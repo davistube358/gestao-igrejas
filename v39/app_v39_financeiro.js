@@ -1,4 +1,11 @@
-/* 2Gather v39 · Financeiro completo · FIN-ALL-24
+/* 2Gather v39 · Financeiro completo · FIN-ALL-25
+   FIN-ALL-25 (só tela; pedido do Diogo em 28/11/2026):
+   - Entrar no Financeiro abre direto a Visão geral do módulo (substitui o painel antigo que aparecia antes de "Abrir Livro financeiro").
+   - No computador (a partir de 1024 px), enquanto o Financeiro está aberto, o MENU LATERAL DO APP mostra só "Início" + as seções do Financeiro
+     (Visão geral, Movimentações, Conferir e conciliar, Campanhas, Convênios, Cadastros, Relatórios). A coluna de menu dentro do módulo sai e o conteúdo usa
+     a largura toda. Ao sair do Financeiro o menu do app volta ao normal; as demais telas não mudam. No celular a barra de baixo do app não muda e o módulo
+     mantém o botão "Menu".
+   - O botão de voltar do cabeçalho leva ao Início do app. No Livro, o resumo de cima não aparece (o Livro já tem o resumo completo do mês).
    FIN-ALL-24 (só tela; não exige SQL novo). NOVO LAYOUT do Financeiro (aprovado pelo Diogo em 28/11/2026, inspirado nos prints de referência):
    - Menu lateral agrupado no lugar da fileira de 11 abas (no celular vira gaveta pelo botão "Menu"):
      Financeiro: Visão geral · Movimentações (Livro, Receitas, Despesas, A pagar, Transferências e cartões) · Conferir e conciliar (A conferir, Conciliação);
@@ -129,7 +136,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
    - Pop-up: não fecha mais ao clicar fora. Só pelo botão X no canto, por Cancelar ou por Esc. Botões do rodapé alinhados. */
 (function () {
   'use strict';
-  var VERSAO = 'FIN-ALL-24';
+  var VERSAO = 'FIN-ALL-25';
   if (window.G2_FIN) return;
   window.G2_FIN = { versao: VERSAO };
   console.info('[2Gather] financeiro ' + VERSAO);
@@ -312,15 +319,18 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     s.textContent = [
       '.g2f-oculto{display:none!important}',
       /* FIN-ALL-24: layout com menu lateral agrupado (gaveta no celular), faixa de meses, resumo do mês e situação por cor */
-      '.g2f-shell{display:block}@media(min-width:900px){.g2f-shell{display:grid;grid-template-columns:212px minmax(0,1fr);gap:18px;align-items:start}}',
+      '.g2f-shell{display:block}',
       '.g2f-nav{display:none;background:#fff;border-radius:16px;padding:6px;box-shadow:0 1px 2px rgba(20,22,26,.06);margin:0 0 12px}.g2f-nav.aberto{display:block}',
-      '@media(min-width:900px){.g2f-nav{display:block!important;position:sticky;top:12px;margin:0}}',
+      '@media(min-width:1024px){#g2fin .g2f-nav{display:none!important}}',
+      /* FIN-ALL-25: itens do Financeiro dentro do menu lateral do app (computador) */
+      '#nav .g2f-navgt{display:none}@media(min-width:1024px){#s-app nav .g2f-navgt{display:block;font-size:11px;font-weight:800;color:var(--tx3,#9AA1AC);text-transform:uppercase;letter-spacing:.4px;padding:14px 14px 4px;width:100%}}',
+      '#nav button.g2f-navfin .g2f-svg{width:21px;height:21px}',
       '.g2f-nav .gt{font-size:11px;font-weight:800;color:var(--tx3,#9AA1AC);text-transform:uppercase;letter-spacing:.4px;padding:10px 10px 4px}',
       '#g2fin .g2f-nav{position:static;width:auto;height:auto;inset:auto;transform:none;z-index:auto}',
       '#g2fin .g2f-nav button{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;border:none!important;background:none;padding:9px 10px!important;border-radius:10px!important;font-family:inherit;font-size:13.5px!important;font-weight:600;color:var(--tx2,#5E6470);cursor:pointer;text-align:left;box-shadow:none!important}',
       '#g2fin .g2f-nav button:hover{background:var(--bg,#F6F7F9)}#g2fin .g2f-nav button.on{background:var(--pri-s,#EAF0FF);color:var(--pri,#2F5BEA)}#g2fin .g2f-nav button .g2f-svg{width:17px;height:17px}',
       '#g2fin .g2f-sub button,#g2fin .g2f-meses button{flex-direction:row!important;min-height:0!important;height:auto!important;margin:0!important;box-shadow:none!important}',
-      '.g2f-menu{display:inline-flex;margin-left:auto}@media(min-width:900px){.g2f-menu{display:none!important}}',
+      '.g2f-menu{display:inline-flex;margin-left:auto}@media(min-width:1024px){.g2f-menu{display:none!important}}',
       '.g2f-sub{display:flex;gap:20px;border-bottom:1px solid var(--ln,#ECEEF1);margin:0 0 12px;overflow-x:auto;scrollbar-width:none}',
       '.g2f-sub button{flex:0 0 auto;border:none;background:none;padding:10px 0 9px;font-family:inherit;font-size:13.5px;font-weight:600;color:var(--tx2,#5E6470);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}',
       '.g2f-sub button.on{color:var(--tx,#14161A);border-bottom-color:var(--tx,#14161A)}',
@@ -784,7 +794,8 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     if (!v39()) return toast('O Financeiro novo funciona só na versão v39.');
     css();
     carregarCtx().then(function () {
-      if (!algum()) return toast('Você não tem acesso ao Financeiro.');
+      if (!algum()) { S.semAcessoFin = true; return toast('Você não tem acesso ao Financeiro.'); }
+      S.semAcessoFin = false;
       var vis = abasVisiveis();
       if (aba && vis.some(function (a) { return a.id === aba; })) S.aba = aba;
       if (!vis.some(function (a) { return a.id === S.aba; })) S.aba = vis.length ? vis[0].id : 'despesas';
@@ -797,7 +808,12 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     S.aberto = false; S.cache = null; S.cartDet = null; ANO = null; GREP = null; fecharMod();
     var o = $('g2fin'); if (o) o.remove();
     var main = $('main'); if (main) esconderMain(main, false);
-    dashCarregar(true); window.scrollTo(0, 0);
+    navAppDevolver(); window.scrollTo(0, 0);
+    // FIN-ALL-25: a Visão geral substituiu o painel antigo; "voltar" leva ao Início do app
+    var ini = inicioApp(), g = G();
+    var b = document.querySelector('#nav button[data-a="nav"][data-v="' + ini + '"]');
+    if (b) return b.click();   // mesmo caminho do botão Início do menu do app
+    try { if (g && typeof g.irAba === 'function') g.irAba(ini); } catch (e) { /* segue */ }
   }
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && $('g2f-mod')) fecharMod(); });
 
@@ -808,18 +824,55 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
       var gt = s.g !== gAnt ? '<div class="gt">' + esc(s.g) + '</div>' : ''; gAnt = s.g;
       return gt + '<button type="button" data-a="secao" data-v="' + s.id + '" class="' + (s === sec ? 'on' : '') + '"' + (s === sec ? ' aria-current="page"' : '') + '>' + ic(s.i) + esc(s.nome) + '</button>'; }).join('');
     o.innerHTML = '<div class="g2f-shell"><div role="navigation" class="g2f-nav g2f-noprint' + (S.navAberto ? ' aberto' : '') + '" id="g2f-nav" aria-label="Menu do Financeiro">' + nav + '</div><div class="g2f-main">' +
-      '<div class="g2f-head g2f-noprint"><button type="button" class="g2f-back" data-a="fechar" aria-label="Voltar ao painel Financeiro">' + ic('chevl', 20) + '</button>' +
+      '<div class="g2f-head g2f-noprint"><button type="button" class="g2f-back" data-a="fechar" aria-label="Voltar ao início" title="Voltar ao início">' + ic('chevl', 20) + '</button>' +
       '<div><div class="ini-ola">' + esc(sec.nome) + '</div><div class="ini-sub">' + esc(subs.length > 1 ? cur.nome : 'Financeiro') + (temInstituto() ? ' · ' + esc(visaoRot()) : '') + (comPer ? ' · ' + MESES[S.mes - 1] + ' de ' + S.ano : '') + '</div></div>' +
       '<button type="button" class="g2f-btn g2f-soft g2f-sm g2f-menu" data-a="menuNav" aria-controls="g2f-nav" aria-expanded="' + (S.navAberto ? 'true' : 'false') + '">' + ic('list') + 'Menu</button></div>' +
       htmlSeletor('livro') +
       (subs.length > 1 ? '<div class="g2f-sub g2f-noprint" role="tablist">' + subs.map(function (id) {
         return '<button type="button" role="tab" data-a="aba" data-v="' + id + '" class="' + (id === S.aba ? 'on' : '') + '"' + (id === S.aba ? ' aria-selected="true"' : '') + '>' + esc(abaPor(id).nome) + '</button>'; }).join('') + '</div>' : '') +
       (comPer ? htmlMeses() : '') +
-      (sec.id === 'mov' && podeAno() ? '<div id="g2f-res" class="g2f-res g2f-noprint"></div>' : '') +
+      (sec.id === 'mov' && S.aba !== 'livro' && podeAno() ? '<div id="g2f-res" class="g2f-res g2f-noprint"></div>' : '') +   // o Livro já tem o resumo completo do mês
       '<div id="g2f-bd" aria-live="polite"><div class="empty">Carregando…</div></div></div></div>';
+    navApp();
     // no celular a faixa de meses e as abas internas rolam: deixa o item atual à vista
     if (o.querySelectorAll) [].forEach.call(o.querySelectorAll('.g2f-meses .on,.g2f-sub .on'), function (x) { var pai = x.parentNode; if (pai && pai.scrollWidth > pai.clientWidth) pai.scrollLeft = Math.max(0, x.offsetLeft - pai.clientWidth / 2 + x.offsetWidth / 2); });
   }
+  function irSecao(v) {
+    var sc = SECOES.filter(function (x) { return x.id === v; })[0]; if (!sc) return;
+    var lst = abasDaSecao(sc), lembra = S.secAba && S.secAba[sc.id]; if (!lst.length) return;
+    S.aba = lst.indexOf(lembra) >= 0 ? lembra : (lst.indexOf(S.aba) >= 0 ? S.aba : lst[0]); S.cartDet = null; GREP = null; S.cache = null; S.navAberto = false;
+    pintarBase(); window.scrollTo(0, 0); return recarregar();
+  }
+  /* FIN-ALL-25: no computador, enquanto o Financeiro está aberto, o menu lateral do app mostra só "Início" + as seções do Financeiro.
+     Ao sair do Financeiro o app redesenha o próprio menu (e, se for preciso, devolvemos o que estava lá). No celular nada muda no menu do app. */
+  function desktop() { try { return window.matchMedia('(min-width:1024px)').matches; } catch (e) { return false; } }
+  function inicioApp() { try { if (typeof window.inicioId === 'function') return window.inicioId(); } catch (e) { /* segue */ } var b = document.querySelector('#nav button[data-a="nav"]'); return b ? b.getAttribute('data-v') : 'painel'; }
+  function navApp() {
+    var nav = $('nav'); if (!nav) return;
+    if (!S.aberto || !desktop() || !$('g2fin')) return navAppDevolver();
+    if (!nav.__g2fCap) {
+      nav.__g2fCap = true;
+      nav.addEventListener('click', function (ev) {
+        var b = ev.target.closest && ev.target.closest('[data-fsec]'); if (!b) return;
+        ev.preventDefault(); ev.stopPropagation(); irSecao(b.getAttribute('data-fsec'));
+      }, true);
+    }
+    var sec = secaoDe(S.aba), ini = inicioApp(), gAnt = '';
+    var sig = 'g2f|' + sec.id + '|' + ini + '|' + abasVisiveis().map(function (a) { return a.id; }).join(',');
+    if (nav.getAttribute('data-g2f') === sig && nav.querySelector('[data-fsec]')) return;
+    if (!nav.querySelector('[data-fsec]')) nav.__g2fOrig = nav.innerHTML;   // o que o app tinha desenhado
+    var bIni = nav.__g2fOrig ? (function () { var d = document.createElement('div'); d.innerHTML = nav.__g2fOrig; var x = d.querySelector('button[data-v="' + ini + '"]'); return x ? x.innerHTML : ''; })() : '';
+    nav.innerHTML = '<button data-a="nav" data-v="' + esc(ini) + '">' + (bIni || ic('home') + 'Início') + '</button>' +
+      SECOES.filter(function (s) { return abasDaSecao(s).length; }).map(function (s) {
+        var gt = s.g !== gAnt ? '<div class="g2f-navgt">' + esc(s.g) + '</div>' : ''; gAnt = s.g;
+        return gt + '<button type="button" class="g2f-navfin' + (s === sec ? ' on' : '') + '" data-fsec="' + s.id + '"' + (s === sec ? ' aria-current="page"' : '') + '>' + ic(s.i) + esc(s.nome) + '</button>'; }).join('');
+    nav.setAttribute('data-g2f', sig); nav.classList.remove('muitas');
+  }
+  function navAppDevolver() {
+    var nav = $('nav'); if (!nav || !nav.querySelector('[data-fsec]')) return;
+    nav.innerHTML = nav.__g2fOrig || ''; nav.removeAttribute('data-g2f'); nav.__g2fOrig = null;
+  }
+  try { window.matchMedia('(min-width:1024px)').addEventListener('change', function () { navApp(); }); } catch (e) { /* navegador antigo: o intervalo cobre */ }
   function htmlMeses() {
     var ag = new Date(), ehHoje = S.ano === ag.getFullYear() && S.mes === ag.getMonth() + 1;
     return '<div class="g2f-meses g2f-noprint" role="group" aria-label="Mês"><span class="ano"><button type="button" data-a="anoAnt" aria-label="Ano anterior">' + ic('chevl') + '</button><b>' + S.ano + '</b><button type="button" data-a="anoProx" aria-label="Próximo ano">' + ic('chevr') + '</button></span>' +
@@ -2986,12 +3039,7 @@ function itensAbertos(f) {
     switch (a) {
       case 'fechar': return fechar();
       case 'aba': S.aba = v; S.cartDet = null; GREP = null; S.cache = null; S.navAberto = false; (S.secAba = S.secAba || {})[secaoDe(v).id] = v; pintarBase(); return recarregar();
-      case 'secao': {
-        var sc = SECOES.filter(function (x) { return x.id === v; })[0]; if (!sc) return;
-        var lst = abasDaSecao(sc), lembra = S.secAba && S.secAba[sc.id];
-        S.aba = lst.indexOf(lembra) >= 0 ? lembra : (lst.indexOf(S.aba) >= 0 ? S.aba : lst[0]); S.cartDet = null; GREP = null; S.cache = null; S.navAberto = false;
-        pintarBase(); window.scrollTo(0, 0); return recarregar();
-      }
+      case 'secao': return irSecao(v);
       case 'menuNav': { S.navAberto = !S.navAberto; var nv = $('g2f-nav'); if (nv) nv.classList.toggle('aberto', S.navAberto); b.setAttribute('aria-expanded', S.navAberto ? 'true' : 'false'); return; }
       case 'mesSel': S.mes = Math.max(1, Math.min(12, parseInt(v, 10) || S.mes)); S.cache = null; pintarBase(); return recarregar();
       case 'anoAnt': S.ano--; S.cache = null; pintarBase(); return recarregar();
@@ -3362,13 +3410,17 @@ function itensAbertos(f) {
       }
       if (!cfg().usuario || !v39()) return;
       if (S.aberto) {
-        if (!telaFinanceiro()) { S.aberto = false; var o2 = $('g2fin'); if (o2) o2.remove(); return; }
+        if (!telaFinanceiro()) { S.aberto = false; S.autoAberto = false; var o2 = $('g2fin'); if (o2) o2.remove(); navAppDevolver(); return; }
         var main = $('main');
         if (main && !$('g2fin')) restaurar();
         else if (main) esconderMain(main, true);
+        navApp();
         return;
       }
-      pintarDash();
+      if (!telaFinanceiro()) { S.autoAberto = false; navAppDevolver(); return; }
+      // FIN-ALL-25: a Visão geral do módulo substitui o painel antigo (abre uma vez por entrada na tela Financeiro)
+      if (!S.autoAberto) { S.autoAberto = true; return abrir('painel'); }
+      if (S.semAcessoFin) pintarDash();
     } finally { ocupado = false; }
   }
   setInterval(manter, 1500);
@@ -3386,6 +3438,7 @@ function itensAbertos(f) {
     msgTexto: msgTexto, genParcelas: genParcelas, addMeses: addMeses, bt: bt, carregarCtx: carregarCtx, carregarCat: carregarCat, pintarBase: pintarBase, restaurar: restaurar, manter: manter, corpo: corpo,
     formDesp: formDesp, pagarDesp: pagarDesp, tPagar: tPagar, previaFatura: previaFatura, linhaDesp: linhaDesp, formCorrDesp: formCorrDesp, editMov: editMov, interceptForm: null, formPagarFatura: formPagarFatura, estornarFatura: estornarFatura, itensAbertos: itensAbertos, proximaFatura: proximaFatura, resolverFone: resolverFone, foneDe: foneDe, htmlCamp: htmlCamp, zap: zap, ofertarRecibo: ofertarRecibo, resolverFonesCamp: resolverFonesCamp, totaisCaixa: totaisCaixa, despesasPrevistas: despesasPrevistas, carregarAPagar: carregarAPagar, desenharLivro: desenharLivro, htmlDetCartao: htmlDetCartao, linhaCartao: linhaCartao, parcelasPrevistas: parcelasPrevistas, formImportarFatura: formImportarFatura, parseFatura: parseFatura, conferirFatura: conferirFatura, mesFechamento: mesFechamento, vencFatura: vencFatura,
     previstasCartao: previstasCartao, setPlanos: function (p) { PLANOS = p; }, setFatimp: function (f) { FATIMP = f; }, setFats: function (f) { FATS = f; }, setDesp: function (d) { DESP = d; }, clique: clique, tConv: tConv, formConv: formConv, setGrants: function (g) { GRANTS = g; }, getGrep: function () { return GREP; },
+    navApp: navApp, navAppDevolver: navAppDevolver, irSecao: irSecao, fecharFin: fechar,
     pintarBase: pintarBase, SECOES: SECOES, abasDaSecao: abasDaSecao, htmlMeses: htmlMeses, desenharResumo: desenharResumo, setRes: function (o) { RES.ov = o; }, tEntrada: tEntrada, linhaMov: linhaMov, linhaPagar: linhaPagar,
     arvoreCats: arvoreCats, opCats: opCats, opGrupos: opGrupos, ancestrais: ancestrais, formCat: formCat, htmlCatsModelo: htmlCatsModelo, htmlConv: htmlConv,
     setGrep: function (g) { GREP = g; }, desenharRelConv: desenharRelConv,
