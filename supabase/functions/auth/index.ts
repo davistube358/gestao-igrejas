@@ -4,6 +4,7 @@
 // B63 (LGPD-1): acao publica "politica"; cadastro grava o aceite na mesma transacao
 //   (edge_create_access_request_with_consent, D1b); acao protegida "anonimizarConta" (D9/D10).
 // CONFIG_1: acao publica "configPublica" (nome, cor e imagens da igreja para a tela de login).
+// PERFIS_1: acao publica "perfisCadastro" (lista do cadastro definida pelo master); "cadastro" aceita perfilExtra (ministerio/funcao).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -55,6 +56,7 @@ const M = {
 const RE_USER = /^[a-z0-9._-]{3,30}$/;
 const RE_MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RE_CODIGO = /^[a-z][a-z0-9_]{0,39}$/; // PERFIS_1: codigo de perfil (access_profiles.code)
 const RE_VERSAO = /^\S[\s\S]{0,39}$/; // mesma faixa da coluna version (1 a 40 caracteres)
 const BUCKET_FOTOS = "person-photos";
 const BUCKET_MEDIA = "2gather-media"; // CONFIG_1: logo, ícone e favicon da igreja em <igreja>/branding/
@@ -206,13 +208,17 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
   const uid = created.data.user.id;
 
   // pedido de acesso + aceite da politica numa transacao so (se o aceite falhar, o pedido e desfeito no banco)
-  const r = await rpc(c.admin, "edge_create_access_request_with_consent", {
+  // PERFIS_1: ministerio/funcao informado no cadastro (opcional). So com ele a Edge usa a funcao _v2 (o banco confere a lista do master).
+  const extra = String(b.perfilExtra ?? "").trim().toLowerCase();
+  const args: Json = {
     p_auth_user_id: uid, p_username: usuario, p_email: email, p_church_id: church, p_full_name: nome,
     p_term_version: politicaV,
     p_whatsapp: String(b.fone ?? "").slice(0, 20) || null, p_preferred_name: null,
     p_requested_profile_code: String(b.perfil ?? "") || null, p_requested_gc_id: gc, p_notes: String(b.obs ?? "").slice(0, 300) || null,
     p_fingerprint: await fingerprint(req),
-  });
+  };
+  if (RE_CODIGO.test(extra)) args.p_requested_extra_profile_code = extra;
+  const r = await rpc(c.admin, args.p_requested_extra_profile_code ? "edge_create_access_request_with_consent_v2" : "edge_create_access_request_with_consent", args);
   if (r.code) {
     await c.admin.auth.admin.deleteUser(uid).catch(() => {}); // nao deixa conta Auth orfa
     if (r.code === "USERNAME_UNAVAILABLE") return fail(409, M.usuarioExiste, origin);
@@ -255,6 +261,22 @@ async function aPolicy(c: Clients, origin: string | null) {
   if (r.code === "RPC_MISSING") return out(200, { ok: true, texto: "", versao: null, em_preparacao: true }, origin);
   if (r.code) return fail(500, M.erroGeral, origin);
   return out(200, { ok: true, texto: String(r.data?.texto ?? ""), versao: r.data?.versao ?? null }, origin);
+}
+
+// PERFIS_1: lista "Funcao" e "Serve em algum ministerio/funcao?" da tela Solicitar acesso, como o master definiu.
+//   Sempre da igreja configurada. Sem a funcao no banco (PERFIS_1 nao aplicado), devolve em_preparacao e o front fica com a lista fixa.
+async function aSignupProfiles(c: Clients, origin: string | null) {
+  const church = first("DEFAULT_CHURCH_ID");
+  if (!RE_UUID.test(church)) return out(200, { ok: true, principais: [], ministerios: [], em_preparacao: true }, origin);
+  const r = await rpc(c.admin, "edge_signup_profiles", { p_church_id: church });
+  if (r.code === "RPC_MISSING") return out(200, { ok: true, principais: [], ministerios: [], em_preparacao: true }, origin);
+  if (r.code) return fail(500, M.erroGeral, origin);
+  const lim = (x: unknown, n: number) => String(x ?? "").slice(0, n);
+  const principais = (Array.isArray(r.data?.principais) ? r.data.principais : [])
+    .map((p: any) => ({ codigo: lim(p.codigo, 40), nome: lim(p.nome, 80), explicacao: lim(p.explicacao, 200), pedeGc: p.pedeGc !== false }));
+  const ministerios = (Array.isArray(r.data?.ministerios) ? r.data.ministerios : [])
+    .map((p: any) => ({ codigo: lim(p.codigo, 40), nome: lim(p.nome, 80), explicacao: lim(p.explicacao, 200) }));
+  return out(200, { ok: true, principais, ministerios }, origin);
 }
 
 // CONFIG_1: nome, cor e imagens da igreja para a tela de login (antes de entrar). Sempre da igreja configurada.
@@ -449,6 +471,7 @@ export async function handle(req: Request): Promise<Response> {
       case "gcsPublico": return await aGcs(c, origin);
       case "politica": return await aPolicy(c, origin);
       case "configPublica": return await aConfigPublic(c, origin);
+      case "perfisCadastro": return await aSignupProfiles(c, origin);
     }
     if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta"].includes(acao)) {
       const user = await callerOf(c.admin, req);

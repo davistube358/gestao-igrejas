@@ -1,4 +1,8 @@
-/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-3
+/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-4
+   ACESSO-4 (PERFIS_1): a lista "Função" vem do banco pela Edge auth (ação perfisCadastro, igreja da Edge): nome, ordem, explicação
+     e se pede GC são os que o master definiu em Perfis → "No cadastro". Campo novo, opcional, "Serve em algum ministério/função?"
+     (só aparece se o master marcou alguma visão para o cadastro); vai como perfilExtra e é confirmado na aprovação.
+     Edge antiga, sem PERFIS_1 ou sem internet: fica a lista fixa de sempre (index.html) e o envio de antes (perfil()).
    ACESSO-3 (LGPD-1, Build 63): o cadastro envia politicaV (versão da Política de Privacidade exibida/vigente,
      via G2_LGPD.versaoPublica). A Edge "auth" grava pedido + aceite numa transação. Com a Edge ANTIGA, o
      cadastro segue como antes (sem politicaV). Com a Edge NOVA e sem política publicada, a Edge responde 503
@@ -71,20 +75,55 @@
   }
 
   var SEM_GC_FUNCAO = ['secretaria', 'tesouraria', 'voluntarioLV', 'voluntarioInst', 'profissional'];
+  /* ACESSO-4: lista vinda do banco (null = lista fixa do index.html) */
+  var listaDb = null, pedeGcDb = {}, explicaDb = {};
+  function semGc(valor) { return listaDb ? pedeGcDb[valor] === false : SEM_GC_FUNCAO.indexOf(perfil(valor)) >= 0; }
+  function dicaFuncao() {
+    var pap = $('c-papel'); if (!pap) return;
+    var d = $('c-papel-dica');
+    if (!d) { d = document.createElement('div'); d.id = 'c-papel-dica'; d.style.cssText = 'font-size:11.5px;color:#666;margin:4px 2px 0;line-height:1.4'; pap.parentNode.insertBefore(d, pap.nextSibling); }
+    d.textContent = (listaDb && explicaDb[pap.value]) || '';
+  }
+  function montarListas(r) {
+    var pap = $('c-papel'); if (!pap || !r || !Array.isArray(r.principais) || !r.principais.length) return;
+    var antes = pap.value; listaDb = true; pedeGcDb = {}; explicaDb = {};
+    pap.innerHTML = r.principais.map(function (p) {
+      pedeGcDb[p.codigo] = p.pedeGc !== false; explicaDb[p.codigo] = p.explicacao || '';
+      return '<option value="' + esc(p.codigo) + '">' + esc(p.nome) + '</option>';
+    }).join('');
+    if (antes && pedeGcDb.hasOwnProperty(antes)) pap.value = antes;
+    var mins = Array.isArray(r.ministerios) ? r.ministerios : [], box = $('c-min-box');
+    if (!mins.length) { if (box) box.remove(); }
+    else {
+      if (!box) {
+        box = document.createElement('div'); box.id = 'c-min-box';
+        box.innerHTML = '<label for="c-min">Serve em algum ministério/função? (opcional)</label><select id="c-min"></select>' +
+          '<div id="c-min-dica" style="font-size:11.5px;color:#666;margin:4px 2px 0;line-height:1.4">A liderança confirma na liberação do acesso.</div>';
+        var ref = $('c-papel-dica') || pap; ref.parentNode.insertBefore(box, ref.nextSibling);
+      }
+      var sel = $('c-min'); sel.innerHTML = '<option value="">Não sirvo / não sei</option>' +
+        mins.map(function (m) { return '<option value="' + esc(m.codigo) + '"' + (m.explicacao ? ' title="' + esc(m.explicacao) + '"' : '') + '>' + esc(m.nome) + '</option>'; }).join('');
+    }
+    dicaFuncao(); ajustarGcPorFuncao();
+  }
+  function carregarListas() {
+    edge('perfisCadastro', {}).then(montarListas).catch(function () { /* Edge antiga ou sem PERFIS_1: fica a lista fixa */ });
+  }
   function ajustarGcPorFuncao() {
     var sel = $('c-gc'), pap = $('c-papel'); if (!sel || !pap) return;
-    var sem = SEM_GC_FUNCAO.indexOf(perfil(pap.value)) >= 0, dica = $('c-gc-dica');
+    var sem = semGc(pap.value), dica = $('c-gc-dica');
     if (!dica) { dica = document.createElement('div'); dica.id = 'c-gc-dica'; dica.style.cssText = 'font-size:11.5px;color:#8A5A00;margin:4px 2px 0;line-height:1.4'; sel.parentNode.insertBefore(dica, sel.nextSibling); }
     if (sem) { sel.dataset.antes = sel.value || sel.dataset.antes || ''; sel.value = ''; sel.disabled = true; dica.textContent = 'Esta função não participa de GC: não precisa escolher.'; }
     else { sel.disabled = false; if (sel.dataset.antes && !sel.value) sel.value = sel.dataset.antes; dica.textContent = ''; }
   }
-  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'c-papel') ajustarGcPorFuncao(); });
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'c-papel') { ajustarGcPorFuncao(); dicaFuncao(); } });
   function abrirCadastro() {
     ['s-login', 's-cadastro', 's-app'].forEach(function (x) { var el = $(x); if (el) el.classList.toggle('hide', x !== 's-cadastro'); });
     window.scrollTo(0, 0);
     if ($('cad-form')) $('cad-form').classList.remove('hide');
     if ($('cad-ok')) $('cad-ok').classList.add('hide');
     erroEm('c-erro', '');
+    carregarListas();
     var sel = $('c-gc'); if (!sel) return;
     sel.innerHTML = '<option value="">Carregando...</option>';
     edge('gcsPublico', {}).then(function (r) {
@@ -106,8 +145,9 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v('c-email'))) return erroEm('c-erro', 'Informe um e-mail válido. Ele é usado para recuperar a senha.');
     if ($('c-aceite') && !$('c-aceite').checked) return erroEm('c-erro', 'Para se cadastrar, leia e aceite a Política de Privacidade.');
     var d = { nome: v('c-nome'), usuario: u, email: v('c-email'), fone: v('c-fone'), senha: senha,
-              perfil: perfil(v('c-papel')), aceite: true, obs: v('c-obs') };
-    if (v('c-gc') && SEM_GC_FUNCAO.indexOf(d.perfil) < 0) d.gcId = v('c-gc');
+              perfil: listaDb ? v('c-papel') : perfil(v('c-papel')), aceite: true, obs: v('c-obs') };
+    if (v('c-gc') && !semGc(listaDb ? d.perfil : v('c-papel'))) d.gcId = v('c-gc');
+    if (listaDb && v('c-min')) d.perfilExtra = v('c-min');
     erroEm('c-erro', ''); var b = $('b-cadastrar'); if (b) b.disabled = true;
     carregando(true, 'Enviando cadastro...');
     var L = window.G2_LGPD;
@@ -118,7 +158,7 @@
       if ($('cad-form')) $('cad-form').classList.add('hide');
       if ($('cad-ok')) $('cad-ok').classList.remove('hide');
       if ($('c-aceite')) $('c-aceite').checked = false;
-      ['c-nome', 'c-usuario', 'c-fone', 'c-email', 'c-senha', 'c-senha2', 'c-obs'].forEach(function (id) { if ($(id)) $(id).value = ''; });
+      ['c-nome', 'c-usuario', 'c-fone', 'c-email', 'c-senha', 'c-senha2', 'c-obs', 'c-min'].forEach(function (id) { if ($(id)) $(id).value = ''; });
       if ($('l-usuario')) $('l-usuario').value = u;
     }).catch(function (e) {
       if (L && typeof L.esquecerVersaoPublica === 'function') L.esquecerVersaoPublica();   // política pode ter mudado: busca de novo no próximo envio
@@ -139,5 +179,5 @@
   }
   function instalar() { var a = religar('b-ir-cadastro', abrirCadastro), b = religar('b-cadastrar', cadastrar); return a && b; }
   if (!instalar()) { var n = 0, t = setInterval(function () { if (instalar() || ++n > 40) clearInterval(t); }, 250); }
-  window.G2_ACESSO = { versao: 'ACESSO-3', perfil: perfil };
+  window.G2_ACESSO = { versao: 'ACESSO-4', perfil: perfil, listaDoBanco: function () { return !!listaDb; } };
 })();
