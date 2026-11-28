@@ -1,4 +1,10 @@
-/* 2Gather v39 · Financeiro completo · FIN-ALL-25
+/* 2Gather v39 · Financeiro completo · FIN-ALL-26
+   FIN-ALL-26 (só tela; pedido do Diogo em 28/11/2026):
+   - A tela antiga do Financeiro não aparece mais antes da Visão geral: ao entrar, a área mostra na hora um esqueleto da Visão geral.
+   - Carga mais rápida: permissões e CNPJs buscados uma vez (em paralelo, guardados por 30 s e adiantados logo após o login);
+     a Visão geral busca o catálogo junto com o resto e não repete a lista de despesas abertas. Voltar à Visão geral mostra na hora
+     o que já estava carregado (mesmo mês e CNPJ, até 5 min) e atualiza por trás. As permissões continuam conferidas no servidor.
+   - Celular: cabeçalho, seletor Igreja/Instituto e aviso de CNPJ mais compactos; "Mês a mês" vira lista em cartões. Nada foi removido.
    FIN-ALL-25 (só tela; pedido do Diogo em 28/11/2026):
    - Entrar no Financeiro abre direto a Visão geral do módulo (substitui o painel antigo que aparecia antes de "Abrir Livro financeiro").
    - No computador (a partir de 1024 px), enquanto o Financeiro está aberto, o MENU LATERAL DO APP mostra só "Início" + as seções do Financeiro
@@ -136,7 +142,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
    - Pop-up: não fecha mais ao clicar fora. Só pelo botão X no canto, por Cancelar ou por Esc. Botões do rodapé alinhados. */
 (function () {
   'use strict';
-  var VERSAO = 'FIN-ALL-25';
+  var VERSAO = 'FIN-ALL-26';
   if (window.G2_FIN) return;
   window.G2_FIN = { versao: VERSAO };
   console.info('[2Gather] financeiro ' + VERSAO);
@@ -349,6 +355,24 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
       '#g2fin *,#g2f-dash *{box-sizing:border-box}',
       '.g2f-svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}',
       '.g2f-head{display:flex;align-items:center;gap:12px;margin:2px 0 14px}',
+      '.g2f-sk{border-radius:14px;margin:0 0 12px;background:linear-gradient(90deg,#ECEEF1 25%,#F5F6F8 50%,#ECEEF1 75%);background-size:200% 100%;animation:g2fsk 1.2s ease-in-out infinite}',
+      '.g2f-skg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g2f-skg .g2f-sk{margin:0 0 2px}@media(min-width:760px){.g2f-skg{grid-template-columns:repeat(4,1fr)}}.g2f-skg{margin:0 0 12px}',
+      /* FIN-ALL-26: celular (até 599 px) — cabeçalho, seletor de CNPJ, aviso e "Mês a mês" mais compactos; nada some, só muda o arranjo */
+      '@media(max-width:599px){' +
+        '#g2fin .g2f-head{gap:10px;margin:0 0 10px}#g2fin .g2f-head .ini-ola{font-size:22px;line-height:1.15}#g2fin .g2f-head .ini-sub{font-size:12px;line-height:1.3}' +
+        '#g2fin .g2f-back{width:38px;height:38px;flex:0 0 38px}#g2fin .g2f-menu{padding:7px 10px}' +
+        '#g2fin .g2f-vis{gap:6px;flex-wrap:nowrap;margin-bottom:10px}#g2fin .g2f-vis button{flex:1 1 0;min-width:0;padding:7px 10px;border-radius:12px}#g2fin .g2f-vis button b{font-size:13px}#g2fin .g2f-vis button small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}' +
+        '#g2fin .g2f-banner{font-size:11.5px;padding:7px 10px;gap:6px;flex-wrap:nowrap;align-items:flex-start}#g2fin .g2f-banner .g2f-dica{display:none}' +
+        '#g2fin .g2f-meses{margin-bottom:10px}#g2fin .g2f-ext .c{padding:10px 12px}#g2fin .g2f-ext b{font-size:18px}#g2fin .g2f-ext .big b{font-size:19px}' +
+        '#g2fin .g2f-dh{flex-wrap:wrap}#g2fin .g2f-dh .g2f-mut{font-size:11px}#g2fin .g2f-ch{height:120px}#g2fin .g2f-note{font-size:11px}' +
+        '#g2fin .g2f-fut thead{display:none}#g2fin .g2f-fut,#g2fin .g2f-fut tbody{display:block;width:100%}' +
+        '#g2fin .g2f-fut tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding:9px 2px;border-bottom:1px solid var(--ln,#ECEEF1)}#g2fin .g2f-fut tr:last-child{border-bottom:none}' +
+        '#g2fin .g2f-fut td{display:block;padding:0!important;border:none!important;text-align:left!important;font-size:12.5px}' +
+        '#g2fin .g2f-fut td:first-child{font-weight:800;font-size:13px}#g2fin .g2f-fut td:last-child{grid-column:2;grid-row:1;text-align:right!important}' +
+        '#g2fin .g2f-fut td:nth-child(2)::before,#g2fin .g2f-fut td:nth-child(3)::before{content:attr(data-l) " ";color:var(--tx3,#8A919C);font-size:11px}' +
+        '#g2fin .g2f-fut td:nth-child(3){text-align:right!important}' +
+      '}',
+      '@keyframes g2fsk{0%{background-position:200% 0}100%{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.g2f-sk{animation:none}}',
       '.g2f-head .ini-ola{margin:0}.g2f-head .ini-sub{margin:2px 0 0}',
       '.g2f-back{flex:0 0 38px;width:38px;height:38px;border:none;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(20,22,26,.06);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--tx,#14161A)}',
       '.g2f-tabs button{display:inline-flex;align-items:center;gap:6px}.g2f-tabs button .g2f-svg{width:15px;height:15px}',
@@ -790,11 +814,27 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     esconderMain(main, true);
     return true;
   }
+  /* FIN-ALL-26: enquanto as permissões chegam, a área principal mostra um esqueleto da Visão geral (a tela antiga não aparece antes) */
+  function esqueleto() {
+    if (S.aberto || !montar()) return;
+    var o = $('g2fin'); if (!o || o.querySelector('.g2f-skw')) return;
+    var b = function (h, w) { return '<div class="g2f-sk" style="height:' + h + 'px' + (w ? ';width:' + w : '') + '"></div>'; };
+    o.innerHTML = '<div class="g2f-skw" aria-busy="true" aria-label="Carregando o Financeiro"><div class="g2f-head"><button type="button" class="g2f-back" data-a="fechar" aria-label="Voltar ao início">' + ic('chevl', 20) + '</button>' +
+      '<div><div class="ini-ola">Visão geral</div><div class="ini-sub">Financeiro · carregando…</div></div></div>' + b(46) + '<div class="g2f-skg">' + b(74) + b(74) + b(74) + b(74) + '</div>' + b(64) + b(160) + '</div>';
+  }
+  function desfazerEsqueleto() {
+    var o = $('g2fin'); if (o && !S.aberto) o.remove();
+    var main = $('main'); if (main && !S.aberto) esconderMain(main, false);
+  }
   function abrir(aba) {
     if (!v39()) return toast('O Financeiro novo funciona só na versão v39.');
     css();
+    var seq = S.abrindo = (S.abrindo || 0) + 1;
+    if (!S.aberto) esqueleto();
     carregarCtx().then(function () {
-      if (!algum()) { S.semAcessoFin = true; return toast('Você não tem acesso ao Financeiro.'); }
+      if (S.abrindo !== seq) return;   // saiu da tela ou abriu de novo enquanto carregava
+      S.abrindo = 0;
+      if (!algum()) { S.semAcessoFin = true; desfazerEsqueleto(); return toast('Você não tem acesso ao Financeiro.'); }
       S.semAcessoFin = false;
       var vis = abasVisiveis();
       if (aba && vis.some(function (a) { return a.id === aba; })) S.aba = aba;
@@ -802,10 +842,10 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
       S.aberto = true; S.cache = null; S.cartDet = null;
       if (!montar()) return;
       pintarBase(); recarregar(); window.scrollTo(0, 0);
-    }).catch(function (e) { toast(traduz(e)); });
+    }).catch(function (e) { if (S.abrindo === seq) { S.abrindo = 0; desfazerEsqueleto(); } toast(traduz(e)); });
   }
   function fechar() {
-    S.aberto = false; S.cache = null; S.cartDet = null; ANO = null; GREP = null; fecharMod();
+    S.abrindo = 0; S.aberto = false; S.cache = null; S.cartDet = null; ANO = null; GREP = null; fecharMod();
     var o = $('g2fin'); if (o) o.remove();
     var main = $('main'); if (main) esconderMain(main, false);
     navAppDevolver(); window.scrollTo(0, 0);
@@ -911,9 +951,20 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     var b = $('g2f-bd'); if (b) b.innerHTML = h;
     if (S.aberto && String(h).indexOf('Carregando…') < 0) S.cache = { aba: S.aba, ano: S.ano, mes: S.mes, html: h, t: Date.now() };
   }
-  function carregarCtx() {
+  /* FIN-ALL-26: o contexto (permissões) era buscado 3 vezes em fila a cada tela. Agora: uma busca, guardada por 30 s,
+     com contexto e CNPJs em paralelo. As permissões continuam sendo conferidas no servidor em cada RPC. */
+  var CTX = { em: 0, p: null, ig: '' };
+  function carregarCtx(forcar) {
     if (!igrejaId()) return Promise.reject(new Error('Igreja não identificada. Atualize a página.'));
-    return rpc('v39_fin_context', C({})).then(function (x) { S.ctx = x || { perms: [] }; return carregarEntidades(); });
+    var ig = igrejaId();
+    if (!forcar && S.ctx && CTX.ig === ig && Date.now() - CTX.em < 30000) return Promise.resolve();
+    if (!forcar && CTX.p && CTX.ig === ig) return CTX.p;
+    CTX.ig = ig;
+    var pr = CTX.p = Promise.all([rpc('v39_fin_context', C({})), carregarEntidades(forcar)]).then(function (r) {
+      if (CTX.p === pr) { CTX.p = null; CTX.em = Date.now(); }
+      S.ctx = r[0] || { perms: [] };
+    }, function (e) { if (CTX.p === pr) CTX.p = null; throw e; });
+    return pr;
   }
   /* ───────────── FIN-ALL-15: CNPJ em uso (Igreja ou Instituto) ───────────── */
   function carregarEntidades(forcar) {
@@ -935,7 +986,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   function visaoCnpj() { var e = entAtual(); return e && e.cnpjEfetivo ? cnpjFmt(e.cnpjEfetivo) : ''; }
   function bannerVisao() {
     var e = entAtual(), cn = visaoCnpj();
-    return '<div class="g2f-banner' + (visaoInst() ? '' : ' ig') + ' g2f-noprint">' + ic('bank', 16) + '<span>Você está vendo e lançando em <b>' + esc(visaoRot()) + '</b>' + (e && e.nome ? ' · ' + esc(e.nome) : '') + ' · ' + (cn ? 'CNPJ ' + esc(cn) + (e && e.usaCnpjDaIgreja ? ' (o da Igreja)' : '') : '<b>CNPJ não informado</b>') + '. Para mudar, use o seletor no topo.</span></div>';
+    return '<div class="g2f-banner' + (visaoInst() ? '' : ' ig') + ' g2f-noprint">' + ic('bank', 16) + '<span>Você está vendo e lançando em <b>' + esc(visaoRot()) + '</b>' + (e && e.nome ? ' · ' + esc(e.nome) : '') + ' · ' + (cn ? 'CNPJ ' + esc(cn) + (e && e.usaCnpjDaIgreja ? ' (o da Igreja)' : '') : '<b>CNPJ não informado</b>') + '.<span class="g2f-dica"> Para mudar, use o seletor no topo.</span></span></div>';
   }
   function htmlSeletor(modo) {
     if (!temInstituto()) return '';
@@ -997,7 +1048,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     corpo('<div class="empty">Carregando…</div>');
     if ($('g2f-res')) pintarResumo(true);
     var r = { painel: tPainel, livro: tLivro, conferir: tConferir, entrada: tEntrada, despesas: tDespesas, pagar: tPagar, transf: tTransf, conc: tConc, camp: tCamp, conv: tConv, cad: tCad, rel: tRel }[S.aba];
-    carregarCtx().then(carregarCat).then(function () { return r(); }).catch(function (e) { console.warn('[2Gather][fin]', e); corpo('<div class="card">' + esc(traduz(e)) + '</div>'); });
+    carregarCtx().then(function () { return S.aba === 'painel' ? null : carregarCat(); })   /* a Visão geral busca o catálogo junto com o resto, se faltar */.then(function () { return r(); }).catch(function (e) { console.warn('[2Gather][fin]', e); corpo('<div class="card">' + esc(traduz(e)) + '</div>'); });
   }
   function restaurar() {
     if (!montar()) return;
@@ -1370,7 +1421,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     if (!fu.linhas.length) return '<div class="g2f-note">Nada a receber nem a pagar em aberto.</div>';
     return '<div class="sec">Mês a mês</div><div class="card"><div class="g2f-tw"><table class="g2f-tbl g2f-fut"><thead><tr><th>Quando</th><th class="r">A receber</th><th class="r">A pagar</th><th class="r">Saldo previsto</th></tr></thead><tbody>' +
       fu.linhas.slice(0, compacto ? 7 : 24).map(function (m) {
-        return '<tr><td>' + esc(m.rot) + '</td><td class="r g2f-pos">' + (m.rec ? brl(m.rec) : '—') + '</td><td class="r g2f-neg">' + (m.pag ? brl(m.pag) : '—') + '</td><td class="r ' + (m.acum < 0 ? 'g2f-neg' : '') + '"><b>' + brl(m.acum) + '</b></td></tr>'; }).join('') +
+        return '<tr><td data-l="Quando">' + esc(m.rot) + '</td><td data-l="A receber" class="r g2f-pos">' + (m.rec ? brl(m.rec) : '—') + '</td><td data-l="A pagar" class="r g2f-neg">' + (m.pag ? brl(m.pag) : '—') + '</td><td data-l="Saldo previsto" class="r ' + (m.acum < 0 ? 'g2f-neg' : '') + '"><b>' + brl(m.acum) + '</b></td></tr>'; }).join('') +
       '</tbody></table></div></div><div class="g2f-note">O saldo previsto começa no saldo atual das contas e vai somando o que vence em cada mês. Compras no cartão entram pelo vencimento da fatura em que caem: a segunda parcela só pesa no mês dela.</div>';
   }
   function blocoFuturo(fu, compacto) {
@@ -3245,19 +3296,27 @@ function itensAbertos(f) {
     for (var i = 0; i < hs.length; i++) if (/^\s*financeiro\s*$/i.test(hs[i].textContent || '')) return hs[i];
     return null;
   }
+  function chaveDash() { return S.ano + '-' + pad(S.mes) + '|' + (S.visao || 'ig'); }
   function tPainel() {
-    return dashDados().then(function () { D.em = Date.now(); corpo(htmlDash(true)); carregarAno(false); });
+    var k = chaveDash();
+    if (D.dados && !D.dados.erro && !D.dados.semAcesso && D.k === k && Date.now() - D.em < 300000) { corpo(htmlDash(true)); carregarAno(false); }
+    return dashDados().then(function () {
+      D.em = Date.now(); D.k = k;
+      if (S.aberto && S.aba === 'painel' && chaveDash() === k) corpo(htmlDash(true));
+      carregarAno(false);
+    });
   }
   function dashDados() {
     return carregarCtx().then(function () {
       if (!algum()) { D.dados = { semAcesso: true }; return; }
+      var vaiAPagar = pode('financial.expenses.view') || pode('financial.book.view') || pode('financial.expenses.pay');   // carregarAPagar já traz as despesas abertas
       var ps = [pode('financial.book.view') || pode('financial.reports.view') ? rpc('v39_fin_overview', C({ p_year: S.ano, p_month: S.mes })).catch(function () { return null; }) : Promise.resolve(null),
         pode('financial.sources.view') ? rpc('v39_fin_source_pending', C({})).catch(function () { return null; }) : Promise.resolve(null),
-        (pode('financial.expenses.approve') || pode('financial.expenses.pay')) ? rpc('v39_fin_expenses', C({ p_filter: 'abertas' })).catch(function () { return null; }) : Promise.resolve(null),
+        (pode('financial.expenses.approve') || pode('financial.expenses.pay')) && !vaiAPagar ? rpc('v39_fin_expenses', C({ p_filter: 'abertas' })).catch(function () { return null; }) : Promise.resolve(null),
         pode('financial.campaigns.view') ? rpcCamps().catch(function () { return null; }) : Promise.resolve(null),
         pode('financial.reports.view') ? rpc('v39_fin_report', C({ p_year: S.ano, p_month: S.mes })).catch(function () { return null; }) : Promise.resolve(null), carregarSent(),
-        (pode('financial.expenses.view') || pode('financial.book.view') || pode('financial.expenses.pay')) ? carregarAPagar().catch(function () { APAGAR = []; PREV = []; return []; }) : Promise.resolve([])];
-      return Promise.all(ps.concat([S.cat ? null : carregarCat().catch(function () { return null; })])).then(function (r) { if (r[3]) CAMPS = r[3]; D.dados = { ov: r[0], pend: r[1], desp: r[2], camps: r[3], rep: r[4] }; });
+        vaiAPagar ? carregarAPagar().catch(function () { APAGAR = []; PREV = []; DESP = []; return []; }) : Promise.resolve([])];
+      return Promise.all(ps.concat([S.cat ? null : carregarCat().catch(function () { return null; })])).then(function (r) { if (r[3]) CAMPS = r[3]; D.dados = { ov: r[0], pend: r[1], desp: vaiAPagar ? DESP : r[2], camps: r[3], rep: r[4] }; });
     });
   }
   function dashCarregar(forcar) {
@@ -3405,10 +3464,11 @@ function itensAbertos(f) {
       var at = $('g2f-atalhos'); if (at) at.remove();
       var u = String(eu().id || eu().usuario || eu().email || '') + '|' + (igrejaId() || '');
       if (u !== ultimoUsuario) {
-        ultimoUsuario = u; S.ctx = null; S.cat = null; S.cache = null; D.dados = null; S.aberto = false; CAMPS = []; SENT = null; PLANOS = {}; FATIMP = []; FATS = []; S.entidades = null; S.visao = null; S.entEm = 0; ANO = null; ITENS = {}; PRODS = null; CAMPMAP = {};
+        ultimoUsuario = u; S.ctx = null; CTX.em = 0; CTX.p = null; S.abrindo = 0; S.cat = null; S.cache = null; D.dados = null; S.aberto = false; CAMPS = []; SENT = null; PLANOS = {}; FATIMP = []; FATS = []; S.entidades = null; S.visao = null; S.entEm = 0; ANO = null; ITENS = {}; PRODS = null; CAMPMAP = {};
         var o = $('g2fin'); if (o) o.remove(); var d = $('g2f-dash'); if (d) d.remove(); fecharMod();
       }
       if (!cfg().usuario || !v39()) return;
+      if (!S.ctx && !CTX.p && igrejaId() && Date.now() - (CTX.erro || 0) > 60000) carregarCtx().catch(function () { CTX.erro = Date.now(); /* tenta de novo ao abrir */ });   // FIN-ALL-26: adianta as permissões antes do clique em Financeiro
       if (S.aberto) {
         if (!telaFinanceiro()) { S.aberto = false; S.autoAberto = false; var o2 = $('g2fin'); if (o2) o2.remove(); navAppDevolver(); return; }
         var main = $('main');
@@ -3417,7 +3477,8 @@ function itensAbertos(f) {
         navApp();
         return;
       }
-      if (!telaFinanceiro()) { S.autoAberto = false; navAppDevolver(); return; }
+      if (!telaFinanceiro()) { S.autoAberto = false; if (S.abrindo) { S.abrindo = 0; var sk = $('g2fin'); if (sk) sk.remove(); } navAppDevolver(); return; }
+      if (S.abrindo) { var m2 = $('main'); if (m2) { if (!$('g2fin')) esqueleto(); else esconderMain(m2, true); } return; }
       // FIN-ALL-25: a Visão geral do módulo substitui o painel antigo (abre uma vez por entrada na tela Financeiro)
       if (!S.autoAberto) { S.autoAberto = true; return abrir('painel'); }
       if (S.semAcessoFin) pintarDash();
@@ -3435,7 +3496,7 @@ function itensAbertos(f) {
   window.G2_FIN._lerValor = lerValor;
   window.G2_FIN._t = { trocarVisao: trocarVisao, futuroCalc: futuroCalc, blocoFuturo: blocoFuturo, htmlSeletor: htmlSeletor, bannerVisao: bannerVisao, carregarEntidades: carregarEntidades, S: S, tLivro: tLivro, tCamp: tCamp, tDespesas: tDespesas, tConferir: tConferir, tCad: tCad, tTransf: tTransf, tConc: tConc, tRel: tRel, htmlDash: htmlDash, D: D,
     setCamps: function (c) { CAMPS = c; }, setSent: function (s) { SENT = s; }, filaMsgs: filaMsgs, previstos: previstos, novaEntrada: novaEntrada, novoComp: novoComp, editParc: editParc, zap: zap, receber: receber,
-    msgTexto: msgTexto, genParcelas: genParcelas, addMeses: addMeses, bt: bt, carregarCtx: carregarCtx, carregarCat: carregarCat, pintarBase: pintarBase, restaurar: restaurar, manter: manter, corpo: corpo,
+    msgTexto: msgTexto, genParcelas: genParcelas, addMeses: addMeses, bt: bt, carregarCtx: function () { return carregarCtx(true); }, carregarCat: carregarCat, pintarBase: pintarBase, restaurar: restaurar, manter: manter, corpo: corpo,
     formDesp: formDesp, pagarDesp: pagarDesp, tPagar: tPagar, previaFatura: previaFatura, linhaDesp: linhaDesp, formCorrDesp: formCorrDesp, editMov: editMov, interceptForm: null, formPagarFatura: formPagarFatura, estornarFatura: estornarFatura, itensAbertos: itensAbertos, proximaFatura: proximaFatura, resolverFone: resolverFone, foneDe: foneDe, htmlCamp: htmlCamp, zap: zap, ofertarRecibo: ofertarRecibo, resolverFonesCamp: resolverFonesCamp, totaisCaixa: totaisCaixa, despesasPrevistas: despesasPrevistas, carregarAPagar: carregarAPagar, desenharLivro: desenharLivro, htmlDetCartao: htmlDetCartao, linhaCartao: linhaCartao, parcelasPrevistas: parcelasPrevistas, formImportarFatura: formImportarFatura, parseFatura: parseFatura, conferirFatura: conferirFatura, mesFechamento: mesFechamento, vencFatura: vencFatura,
     previstasCartao: previstasCartao, setPlanos: function (p) { PLANOS = p; }, setFatimp: function (f) { FATIMP = f; }, setFats: function (f) { FATS = f; }, setDesp: function (d) { DESP = d; }, clique: clique, tConv: tConv, formConv: formConv, setGrants: function (g) { GRANTS = g; }, getGrep: function () { return GREP; },
     navApp: navApp, navAppDevolver: navAppDevolver, irSecao: irSecao, fecharFin: fechar,
