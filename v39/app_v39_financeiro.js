@@ -1,4 +1,6 @@
-/* 2Gather v39 · Financeiro completo · FIN-ALL-26
+/* 2Gather v39 · Financeiro completo · FIN-ALL-27
+   FIN-ALL-27 (auditoria de segurança FIN_SEC_1, 28/11/2026): botão Cancelar da despesa aprovada só para a tesouraria;
+     botão Convênio para quem só lança despesa: só nas próprias, antes da aprovação (o banco confere o mesmo e o mês fechado).
    FIN-ALL-26 (só tela; pedido do Diogo em 28/11/2026):
    - A tela antiga do Financeiro não aparece mais antes da Visão geral: ao entrar, a área mostra na hora um esqueleto da Visão geral.
    - Carga mais rápida: permissões e CNPJs buscados uma vez (em paralelo, guardados por 30 s e adiantados logo após o login);
@@ -142,7 +144,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
    - Pop-up: não fecha mais ao clicar fora. Só pelo botão X no canto, por Cancelar ou por Esc. Botões do rodapé alinhados. */
 (function () {
   'use strict';
-  var VERSAO = 'FIN-ALL-26';
+  var VERSAO = 'FIN-ALL-27';
   if (window.G2_FIN) return;
   window.G2_FIN = { versao: VERSAO };
   console.info('[2Gather] financeiro ' + VERSAO);
@@ -1840,11 +1842,11 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
     }
     if ((st === 'approved' || st === 'partially_paid') && tes() && pode('financial.expenses.pay')) { if (!naFatura) a.push(noCartao ? bt('pagarDesp', e.id, 'Lançar na fatura') : bt('pagarDesp', e.id, cron.length ? 'Pagar parcela' : 'Pagar')); }
     if (['approved', 'partially_paid', 'paid'].indexOf(st) >= 0 && pode('financial.expenses.create') && (e.meu || tes())) a.push(bt('corrDesp', e.id, 'Corrigir', 'sec'));
-    if (['draft', 'correction_requested', 'pending_approval', 'approved'].indexOf(st) >= 0 && (e.meu || tes())) a.push(bt('cancDesp', e.id, 'Cancelar', 'red'));
+    if ((['draft', 'correction_requested', 'pending_approval'].indexOf(st) >= 0 && e.meu) || (['draft', 'correction_requested', 'pending_approval', 'approved'].indexOf(st) >= 0 && tes())) a.push(bt('cancDesp', e.id, 'Cancelar', 'red'));
     if (tes() && pode('financial.expenses.reverse')) (e.pagamentos || []).forEach(function (p) { if (p.status === 'posted') a.push(bt('estPag', p.id, 'Estornar pgto ' + dataBR(p.data), 'red')); });
     if (e.comprovantePath) a.push(bt('verComp', e.comprovantePath, 'Documento', 'sec'));
     var gConv = convPor(convDe('desp', e.id));
-    if (GVINC && !GVINC.semSql && (gConv || convAtivos('').length) && ['cancelled', 'rejected', 'reversed'].indexOf(st) < 0 && (pode('financial.expenses.create') || pode('financial.expenses.approve') || pode('financial.accounts.manage'))) a.push(bt('convDesp', e.id, 'Convênio', 'sec'));
+    if (GVINC && !GVINC.semSql && (gConv || convAtivos('').length) && ['cancelled', 'rejected', 'reversed'].indexOf(st) < 0 && (pode('financial.expenses.approve') || pode('financial.accounts.manage') || (pode('financial.expenses.create') && e.meu && ['draft', 'correction_requested', 'pending_approval'].indexOf(st) >= 0))) a.push(bt('convDesp', e.id, 'Convênio', 'sec'));
     var tom = st === 'paid' ? 'verde' : (st === 'pending_approval' || st === 'correction_requested') ? 'amarelo' : (st === 'rejected' || st === 'cancelled') ? 'vermelho' : 'cinza';
     var chip = naFatura ? pill('na fatura do cartão', 'verde') : (pl ? pill('cartão ' + (cartao(pl.cartaoId) ? '•' + cartao(pl.cartaoId).final : '') + (pl.parcelas > 1 ? ' · ' + pl.parcelas + 'x' : ''), 'dour') : (cron.length > 1 ? pill(cron.length + ' parcelas', 'dour') : ''));
     var stc = st === 'paid' ? 'st-ok' : ['cancelled', 'rejected', 'reversed'].indexOf(st) >= 0 ? 'st-cz' : (e.vencimento && String(e.vencimento).slice(0, 10) < hoje() && ['approved', 'partially_paid'].indexOf(st) >= 0) ? 'st-at' : 'st-ab';
