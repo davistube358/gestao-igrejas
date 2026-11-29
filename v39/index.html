@@ -473,6 +473,56 @@ img.av{object-fit:cover;border-radius:50%;background:var(--bg);display:block;fle
 .espg{margin-bottom:6px}
 .espt{display:flex;flex-direction:column;gap:1px;margin:12px 4px 7px}
 .espt b{font-size:14px;letter-spacing:-.1px}.espt span{font-size:11.5px;color:var(--tx3);font-weight:600}
+/* ═════════ GCS-2 · lista de GCs (mobile primeiro) ═════════ */
+.gcx-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.gcx-sum div{background:#fff;border-radius:16px;padding:10px 6px;text-align:center;box-shadow:0 1px 2px rgba(20,22,26,.05)}
+.gcx-sum b{display:block;font-size:20px;font-weight:800;letter-spacing:-.4px;color:var(--tx)}
+.gcx-sum span{font-size:10.5px;color:var(--tx2);font-weight:700;line-height:1.2;display:block}
+.gcx-sum .al b{color:var(--vermelho)}
+.gcx-bar{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.gcx-busca{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:0 12px;box-shadow:0 1px 2px rgba(20,22,26,.05);margin:0}
+.gcx-busca svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:var(--tx3);stroke-width:2;stroke-linecap:round}
+.gcx-busca input{border:none!important;box-shadow:none!important;background:transparent!important;padding:13px 0!important;margin:0!important;font-size:15px;min-width:0}
+.gcx-novo{width:auto!important;white-space:nowrap;padding:12px 16px!important}
+.gcx-chips{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 4px;margin-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center}
+.gcx-chips::-webkit-scrollbar{display:none}
+.gcx-chips button{flex:0 0 auto;border:none;background:#fff;border-radius:99px;padding:9px 14px;font-size:13px;font-weight:700;color:var(--tx2);cursor:pointer;
+ font-family:inherit;box-shadow:0 1px 2px rgba(20,22,26,.05);min-height:38px}
+.gcx-chips button i{font-style:normal;font-size:11px;background:var(--bg);color:var(--tx2);border-radius:99px;padding:1px 7px;margin-left:3px}
+.gcx-chips button.on{background:var(--tx);color:#fff}.gcx-chips button.on i{background:rgba(255,255,255,.18);color:#fff}
+.gcx-setor>svg{width:17px;height:17px;flex:0 0 17px;fill:none;stroke:var(--tx3);stroke-width:2;stroke-linejoin:round;margin:0 2px 0 4px}
+.gcx-setor button.on{background:var(--pri);color:#fff}
+.gcx-ord{display:flex;justify-content:space-between;align-items:center;margin:4px 4px 10px;font-size:12px;color:var(--tx3);font-weight:700}
+.gcx-ord label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:var(--tx2)}
+.gcx-ord select{width:auto;padding:7px 10px;margin:0;font-size:12.5px;border-radius:10px;background:#fff;border:none;box-shadow:0 1px 2px rgba(20,22,26,.05)}
+.gcx-grid{display:grid;grid-template-columns:1fr;gap:12px;padding-bottom:84px}
+.gcx-card{margin:0!important;cursor:pointer;transition:box-shadow .15s,transform .15s;display:flex;flex-direction:column}
+.gcx-card:hover{box-shadow:0 6px 18px rgba(20,22,26,.09)}
+.gcx-card:active{transform:scale(.995)}
+.gcx-top{display:flex;gap:12px;align-items:center;padding:14px 14px 10px}
+.gcx-ft{width:56px;height:56px;flex:0 0 56px;border-radius:16px;background:var(--pri-s) center/cover no-repeat}
+.gcx-tt{min-width:0;flex:1}
+.gcx-tt h4{margin:0 0 5px;font-size:16.5px;font-weight:800;letter-spacing:-.2px;line-height:1.2;word-break:break-word}
+.gcx-tags{display:flex;flex-wrap:wrap;gap:5px}
+.gcx-pres{height:4px;background:var(--bg);margin:0 14px;border-radius:99px;overflow:hidden}
+.gcx-pres i{display:block;height:100%;border-radius:99px}
+.gcx-card .bd{padding:8px 14px 14px;display:flex;flex-direction:column;flex:1}
+.gcx-card .ln{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--tx2);margin-top:6px;line-height:1.4}
+.gcx-card .ln>svg{width:15px;height:15px;flex:0 0 15px;margin-top:1px;fill:none;stroke:var(--tx3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gcx-card .ln b{color:var(--tx);font-weight:700}
+.gcx-prox{display:inline-block;background:var(--pri-s);color:var(--pri);border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:2px}
+.gcx-card .mini{margin:12px 0 12px}
+.gcx-card .acoes{margin-top:auto}
+.gcx-card .acoes .btn{min-height:42px}
+.gcx-fab{display:flex;align-items:center;justify-content:center;z-index:45}
+@media (max-width:699px){
+  .gcx-novo{display:none!important}
+  .gcx-sum{gap:6px}.gcx-sum div{padding:9px 4px;border-radius:14px}.gcx-sum b{font-size:18px}.gcx-sum span{font-size:9.5px}
+}
+@media (min-width:700px){
+  .gcx-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:20px}
+  .gcx-fab{display:none}
+}
 </style>
 </head>
 <body>
@@ -632,14 +682,14 @@ img.av{object-fit:cover;border-radius:50%;background:var(--bg);display:block;fle
 <script src="./app_v39_p1.js?v=P1.2"></script>
 <script src="./app_v39_p1_contracts_gc_culto_evento.js?v=P1.4.4"></script>
 <script src="./app_v39_p1_qa.js?v=P1.2"></script>
-<script src="./app.js?v=CAD-IGREJA-1"></script>
+<script src="./app.js?v=GCS-2"></script>
 <script src="./app_v39_lgpd.js?v=LGPD-4"></script>
 <script src="./app_v39_cadastro_acesso.js?v=ACESSO-5"></script>
-<script src="./app_v39_usuarios_acesso.js?v=USUARIOS-6"></script>
+<script src="./app_v39_usuarios_acesso.js?v=USUARIOS-7"></script>
 <script src="./app_v39_acesso_gc.js"></script>
 <script src="./app_v39_cpf_opcional.js?v=CPF-2"></script>
 <script src="./app_v39_correcoes.js?v=correcao-9"></script> 
-<script src="./app_v39_setores.js?v=SETOR-1"></script> 
+<script src="./app_v39_setores.js?v=SETOR-2"></script> 
 <script src="./app_v39_financeiro.js?v=FIN-ALL-27"></script>
 <script src="./app_v39_fin_entidades.js?v=FIN-ALL-14.2"></script>
 <script src="./app_v39_fin_grupo.js?v=FIN-GRP-1"></script>

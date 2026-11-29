@@ -6,7 +6,7 @@
    - Supervisor só recebe os GCs dos seus setores (e os relatórios ficam restritos a eles). */
 (function () {
   'use strict';
-  var VERSAO = 'SETOR-1';
+  var VERSAO = 'SETOR-2';   // SETOR-2 (GCS-2): o filtro por setor passou para a lista de GCs do app.js (chips, com "Meu setor"); aqui fica o select só como reserva
   var setores = [], porGc = {}, carregado = false, filtroSetor = '', ultimoGC = '';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -109,7 +109,7 @@
       h += m.length ? '<h3 style="margin:0 0 4px">Meu setor</h3>' + m.map(function (s) { return '<div class="sb" style="font-size:13px"><b>' + esc(s.nome) + '</b> · ' + (s.gcs || []).length + ' GC(s)' + (s.pastorNome ? ' · Pastor: ' + esc(s.pastorNome) : '') + '</div>'; }).join('')
         : '<div class="aviso" style="margin:0">Você ainda não está em um setor. Peça ao pastor para incluir você; até lá, nenhum GC aparece aqui.</div>';
     }
-    if (setores.length > 1) h += '<label style="margin-top:10px">Filtrar por setor</label><select id="g2-setor-filtro"><option value="">Todos os setores</option>' +
+    if (setores.length > 1 && !document.querySelector('#main .gcx')) h += '<label style="margin-top:10px">Filtrar por setor</label><select id="g2-setor-filtro"><option value="">Todos os setores</option>' +
       setores.map(function (s) { return '<option value="' + esc(s.id) + '"' + (filtroSetor === s.id ? ' selected' : '') + '>' + esc(s.nome) + '</option>'; }).join('') +
       (gestor() ? '<option value="__sem__"' + (filtroSetor === '__sem__' ? ' selected' : '') + '>Sem setor</option>' : '') + '</select>';
     return h + '</div>';
@@ -126,6 +126,7 @@
         d.innerHTML = '<b>Setor:</b> ' + (s ? esc(s.nome) : '<span style="color:#a87700">sem setor</span>');
         if (ln && ln.parentNode) ln.parentNode.insertBefore(d, ln); else (c.querySelector('.bd') || c).appendChild(d);
       }
+      if (c.classList.contains('gcx-card')) continue;   // SETOR-2: a lista nova filtra sozinha
       c.style.display = !filtroSetor || (filtroSetor === '__sem__' ? !s : (s && s.id === filtroSetor)) ? '' : 'none';
     }
   }
@@ -210,5 +211,5 @@
   /* primeira carga */
   var feitoPara = null;
   setInterval(function () { if (v39() && igrejaId() && feitoPara !== igrejaId() && window.G2_V39 && G2_V39.client) { feitoPara = igrejaId(); carregar().then(function () { var g = G(); if (g) g.render(); }); } }, 800);
-  window.G2_SETORES = { versao: VERSAO, recarregar: carregar };
+  window.G2_SETORES = { versao: VERSAO, recarregar: carregar, lista: function () { return setores.slice(); } };
 })();

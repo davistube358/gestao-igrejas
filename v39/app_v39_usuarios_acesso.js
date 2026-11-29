@@ -1,4 +1,7 @@
-/* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-6
+/* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-7
+   USUARIOS-7 (JORNADA_1): ficha do usuário separa a jornada (perfil principal) das funções e ministérios.
+     Bloco "Funções e ministérios": somar/tirar função com motivo (v39_user_function_set), automáticas da equipe e da liderança de GC
+     (v39_user_functions). Sem o JORNADA_1 no banco, o bloco não aparece e a ficha fica como antes.
    USUARIOS-6 (PERFIS_1): visões por ministério e por função.
      - Perfis: lista vem de v39_profiles_admin (perfis do sistema + visões de ministério/função da igreja); sem a RPC, a lista antiga.
        Botão "+ Nova visão de ministério ou função" (v39_profile_ministry_save). Em cada perfil: bloco "No cadastro" (aparece, nome,
@@ -21,7 +24,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-6';
+  var VERSAO = 'USUARIOS-7';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
 
@@ -302,7 +305,8 @@
       .map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === perfilAtual ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     if (perfilAtual === 'master') opts = '<option value="master" selected>Master</option>' + opts;
     var o = janela('<h2 style="margin:0 0 2px">' + esc(uNome(x)) + '</h2><div style="font-size:12.5px;color:#666;margin-bottom:12px">@' + esc(x.username || '') + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
-      '<label>Perfil de acesso</label><div style="display:flex;gap:8px"><select id="g2u-perfil" style="flex:1">' + opts + '</select><button class="btn pr sm" id="g2u-salvarp">Salvar</button></div>' +
+      '<label>Jornada (perfil principal)</label><div style="display:flex;gap:8px"><select id="g2u-perfil" style="flex:1">' + opts + '</select><button class="btn pr sm" id="g2u-salvarp">Salvar</button></div>' +
+      '<div id="g2u-fun"></div>' +   // USUARIOS-7 (JORNADA_1): funções e ministérios somados à jornada
       '<div style="font-weight:700;margin:16px 0 4px">Módulos</div><div style="font-size:12px;color:#888;margin-bottom:6px">"Padrão do perfil" segue o perfil. "Liberado" ou "Bloqueado" criam uma exceção só para esta pessoa.</div>' +
       '<div id="g2u-mods"><div class="empty">Carregando...</div></div>' +
       '<div style="height:12px"></div><button class="btn ' + (susp ? 'pr' : 'dg') + '" id="g2u-susp" style="width:100%">' + (susp ? 'Reativar acesso' : 'Suspender acesso') + '</button>' +
@@ -312,7 +316,7 @@
       var novo = o.querySelector('#g2u-perfil').value; if (novo === perfilAtual) return toast('O perfil já é este.');
       var m = prompt('Motivo da troca de perfil:', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
       rpc('change_user_profile', { p_user_account_id: id, p_church_id: igrejaId(), p_profile_code: novo, p_reason: m })
-        .then(function () { toast('Perfil alterado para ' + nomeCodigo(novo) + ' ✓. Vale no próximo acesso da pessoa.', 5000); x.profile_code = novo; perfilAtual = novo; carregarMods(); })
+        .then(function () { toast('Perfil alterado para ' + nomeCodigo(novo) + ' ✓. Vale no próximo acesso da pessoa.', 5000); x.profile_code = novo; perfilAtual = novo; carregarMods(); carregarFun(); })
         .catch(function (e) { toast(traduz(e), 5000); });
     });
     o.querySelector('#g2u-susp').addEventListener('click', function () {
@@ -351,7 +355,47 @@
         .then(function () { toast('Acesso a ' + nomeModulo(mod) + ' atualizado ✓'); carregarMods(); })
         .catch(function (e) { sel.value = atual; sel.disabled = false; toast(traduz(e), 5000); });
     });
+    /* USUARIOS-7 (JORNADA_1): a jornada (perfil principal) diz o nível e o alcance; as funções e ministérios dizem os módulos.
+       Manuais: o master soma ou tira, com motivo (tirar encerra, não apaga). Automáticas: vêm da equipe do ministério ou da
+       liderança/supervisão de GC, e saem sozinhas quando a pessoa sai. Sem o JORNADA_1 no banco, o bloco não aparece. */
+    var funBox = o.querySelector('#g2u-fun');
+    function carregarFun() {
+      rpc('v39_user_functions', { p_church_id: igrejaId(), p_user_account_id: id }).then(function (r) {
+        if (!r || !r.ok) { funBox.innerHTML = ''; return; }
+        var man = r.manuais || [], eq = r.equipe || [], tem = {};
+        man.forEach(function (f) { tem[f.code] = true; });
+        var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg,#F0F1F4);border-radius:14px;padding:4px 10px;margin:0 6px 6px 0;font-size:12.5px">' + txt + (extra || '') + '</span>'; };
+        var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:#888">· pela equipe</span>'); });
+        if (r.gcAuto) auto.unshift(chip('GC e Lar de Vida <span style="color:#888">· lidera ou supervisiona GC</span>'));
+        var disp = (r.disponiveis || []).filter(function (f) { return !tem[f.code]; });
+        funBox.innerHTML = '<div style="font-weight:700;margin:16px 0 4px">Funções e ministérios</div>' +
+          '<div style="font-size:12px;color:#888;margin-bottom:6px">A jornada diz o nível (meu GC, meu setor, a igreja). As funções dizem os módulos. ' +
+          'Ex.: Líder com "GC e Lar de Vida" lidera o GC dele; Líder só do Kids (pela equipe) não abre o GC.</div>' +
+          (man.length ? man.map(function (f) { return chip(esc(f.name || f.code), ' <a href="#" data-tirar="' + esc(f.code) + '" style="color:#C2262B;text-decoration:none;font-weight:700" title="Tirar">×</a>'); }).join('') : '') +
+          auto.join('') +
+          (!man.length && !auto.length ? '<div style="font-size:12.5px;color:#999;margin-bottom:6px">Nenhuma função. A pessoa fica só com a jornada.</div>' : '') +
+          (disp.length ? '<div style="display:flex;gap:8px;margin-top:4px"><select id="g2u-funsel" style="flex:1;margin:0"><option value="">Somar uma função...</option>' +
+            disp.map(function (f) { return '<option value="' + esc(f.code) + '">' + esc(f.name || f.code) + (f.code === 'gc_area' ? ' (liderança do GC)' : '') + '</option>'; }).join('') +
+            '</select><button class="btn gh sm" id="g2u-funadd">Somar</button></div>' : '');
+        var add = funBox.querySelector('#g2u-funadd');
+        if (add) add.addEventListener('click', function () {
+          var c = funBox.querySelector('#g2u-funsel').value; if (!c) return toast('Escolha a função.');
+          mudarFun(c, true);
+        });
+      }).catch(function () { funBox.innerHTML = ''; });   // banco sem JORNADA_1: tela como antes
+    }
+    function mudarFun(code, ligar) {
+      var m = prompt((ligar ? 'Motivo para somar a função' : 'Motivo para tirar a função') + ':', ''); if (m === null) return; m = m.trim();
+      if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
+      rpc('v39_user_function_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ligar: ligar, p_reason: m })
+        .then(function () { toast((ligar ? 'Função somada' : 'Função retirada') + ' ✓. Vale no próximo acesso da pessoa.', 5000); carregarFun(); carregarMods(); })
+        .catch(function (e) { toast(traduz(e), 5000); });
+    }
+    funBox.addEventListener('click', function (ev) {
+      var a = ev.target.closest('[data-tirar]'); if (!a) return; ev.preventDefault(); mudarFun(a.getAttribute('data-tirar'), false);
+    });
     carregarMods();
+    carregarFun();
   }
 
   function ehMaster() { var u = cfg().usuario || {}; return String(u.papel || '').toLowerCase() === 'master'; }
