@@ -1,4 +1,7 @@
-/* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-7
+/* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-8
+   USUARIOS-8 (29/11): perfil e acesso num lugar só, em Configurações: cartão "Perfis e acessos" (master) com
+     Cadastros aguardando liberação · Usuários · Perfis e funções · Cadastro de novos usuários (CAD_IGREJA_1, antes em
+     Configurações da igreja). O cartão "Perfis por ministério e função" de Configurações da igreja saiu de lá (mesma tela, agora aqui).
    USUARIOS-7 (JORNADA_1): ficha do usuário separa a jornada (perfil principal) das funções e ministérios.
      Bloco "Funções e ministérios": somar/tirar função com motivo (v39_user_function_set), automáticas da equipe e da liderança de GC
      (v39_user_functions). Sem o JORNADA_1 no banco, o bloco não aparece e a ficha fica como antes.
@@ -24,7 +27,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-7';
+  var VERSAO = 'USUARIOS-8';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
 
@@ -681,14 +684,68 @@
       var b1 = botao('g2-btn-meus', 'gh', 'Meus dados', abrirMeusDados), g1 = document.createElement('div'); g1.className = 'gap';
       if (ref) { ref.parentNode.insertBefore(b1, ref); ref.parentNode.insertBefore(g1, ref); } else card.appendChild(b1);
     }
-    if (ehMaster() && !$('g2-btn-usuarios')) {
+    if (ehMaster()) {
       var antigo = card.querySelector('[data-a="abrirPedidosAcesso"]'); if (antigo) { var g = antigo.nextElementSibling; antigo.remove(); if (g && g.className === 'gap') g.remove(); }
-      var b2 = botao('g2-btn-usuarios', 'pr', 'Usuários e acessos' + (pendentes.length ? ' · <b style="color:#ffd27a">' + pendentes.length + ' aguardando</b>' : ''), abrirHub), g2 = document.createElement('div'); g2.className = 'gap';
-      var depois = card.querySelector('[data-a="aba"][data-v="config"]');
-      if (depois) { depois.parentNode.insertBefore(g2, depois.nextSibling); depois.parentNode.insertBefore(b2, g2.nextSibling); }
-      else { card.appendChild(b2); }
+      var velho = $('g2-btn-usuarios'); if (velho) { var gv = velho.previousElementSibling; velho.remove(); if (gv && gv.className === 'gap') gv.remove(); }
+      var assinatura = pendentes.length + '|' + (cadIgr.dados ? (cadIgr.dados.aceita ? 's' : 'n') + (cadIgr.dados.erro || '') : '-');
+      var pa = $('g2-perfis-acessos');
+      if (pa && pa.getAttribute('data-ass') === assinatura) return;
+      if (!cadIgr.dados && !cadIgr.carregando) carregarCadIgr();
+      var html = cartaoPerfisAcessos(); if (pa) { pa.outerHTML = html; } else card.insertAdjacentHTML('afterend', html);
+      pa = $('g2-perfis-acessos'); if (pa) pa.setAttribute('data-ass', assinatura);
     }
   }
+  /* USUARIOS-8: cartão único "Perfis e acessos" em Configurações (somente master) */
+  var cadIgr = { igreja: '', dados: null, carregando: false };
+  function carregarCadIgr() {
+    var ig = igrejaId(); if (cadIgr.igreja !== ig) cadIgr = { igreja: ig, dados: null, carregando: false };
+    cadIgr.carregando = true;
+    return rpc('v39_signup_church_get', { p_church_id: ig }).then(function (r) { cadIgr.dados = r || {}; })
+      .catch(function (e) { cadIgr.dados = { erro: /PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'ausente' : 'falha' }; })
+      .then(function () { cadIgr.carregando = false; });
+  }
+  function linhaPA(acao, titulo, sub, extra) {
+    return '<div class="row cl" data-pa="' + acao + '" style="cursor:pointer;min-height:52px"><div class="info"><div class="nm">' + titulo + '</div><div class="sb">' + sub + '</div></div>' +
+      (extra || '') + '<span style="color:#aaa;font-size:18px;margin-left:6px">›</span></div>';
+  }
+  function cartaoPerfisAcessos() {
+    var n = pendentes.length, d = cadIgr.dados;
+    var cad = !d ? 'carregando…' : d.erro ? (d.erro === 'ausente' ? 'indisponível neste banco' : 'não foi possível carregar') : d.aceita ? 'esta igreja aparece no Solicitar acesso' : 'esta igreja não aparece no Solicitar acesso';
+    return '<div class="card" id="g2-perfis-acessos"><h3 style="margin:0 0 2px">Perfis e acessos</h3>' +
+      '<div style="font-size:11.5px;color:#888;line-height:1.45;margin-bottom:4px">Tudo de perfil e acesso fica aqui: quem entra, a jornada e as funções de cada pessoa, o que cada perfil libera e o cadastro de novos usuários.</div>' +
+      linhaPA('ped', 'Cadastros aguardando liberação', n ? n + ' aguardando' : 'nenhum aguardando', n ? '<span class="pill p-vermelho">' + n + '</span>' : '') +
+      linhaPA('usu', 'Usuários', 'jornada, funções e ministérios, módulos, suspensão') +
+      linhaPA('per', 'Perfis e funções', 'o que cada perfil, função e visão de ministério libera; aparece no cadastro?') +
+      (d && d.erro === 'ausente' ? '' : linhaPA('cad', 'Cadastro de novos usuários', cad, d && !d.erro ? '<span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'liberado' : 'fechado') + '</span>' : '')) +
+      '</div>';
+  }
+  function abrirCadIgreja() {
+    var d = cadIgr.dados || {};
+    var o = janela('<h2 style="margin:0 0 6px">Cadastro de novos usuários</h2>' +
+      '<div style="font-size:13.5px;font-weight:600">Aceita cadastro pela tela Solicitar acesso: <span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'sim' : 'não') + '</span></div>' +
+      '<div style="font-size:12px;color:#888;line-height:1.5;margin-top:6px">' + (d.temPolitica
+        ? (d.aparece ? 'Esta igreja <b>aparece</b> no campo "Igreja" do cadastro (Política de Privacidade versão ' + esc(d.versaoPolitica || '') + ').' : 'Esta igreja <b>não aparece</b> no cadastro.')
+        : 'Publique a Política de Privacidade desta igreja (Configurações da igreja › Privacidade e LGPD) antes de aceitar cadastros.') +
+      ' Com uma igreja só liberada, o campo "Igreja" fica escondido. Para escolher quais perfis e funções aparecem no cadastro, use <b>Perfis e funções</b>.</div>' +
+      '<div style="height:12px"></div>' + (d.aceita || d.temPolitica ? '<button class="btn ' + (d.aceita ? 'gh' : 'pr') + '" id="g2c-mudar" style="width:100%">' + (d.aceita ? 'Tirar do cadastro' : 'Liberar no cadastro') + '</button><div class="gap"></div>' : '') +
+      '<button class="btn gh" id="g2c-x" style="width:100%">Fechar</button>');
+    o.querySelector('#g2c-x').addEventListener('click', fecharJanela);
+    var b = o.querySelector('#g2c-mudar'); if (!b) return;
+    b.addEventListener('click', function () {
+      var novo = !d.aceita;
+      if (!confirm(novo ? 'Liberar esta igreja no campo "Igreja" da tela Solicitar acesso?' : 'Tirar esta igreja da tela Solicitar acesso? Pedidos já enviados continuam na lista para liberar.')) return;
+      b.disabled = true;
+      rpc('v39_signup_church_set', { p_church_id: igrejaId(), p_aceita: novo })
+        .then(function () { toast(novo ? 'Igreja liberada no cadastro ✓' : 'Igreja retirada do cadastro.'); })
+        .catch(function (e) { toast(/SIGNUP_POLICY_REQUIRED/.test(String(e && (e.message || e.details))) ? 'Publique a Política de Privacidade antes de liberar o cadastro.' : 'Não foi possível salvar. Tente de novo.', 5000); })
+        .then(function () { return carregarCadIgr(); }).then(function () { fecharJanela(); pintarBotaoUsuarios(); });
+    });
+  }
+  document.addEventListener('click', function (ev) {
+    var r = ev.target.closest && ev.target.closest('[data-pa]'); if (!r || !ehMaster()) return;
+    var a = r.getAttribute('data-pa');
+    if (a === 'ped') carregar(true).then(abrirLista); else if (a === 'usu') abrirUsuarios(); else if (a === 'per') abrirPerfis(); else if (a === 'cad') abrirCadIgreja();
+  });
   setInterval(pintarBotaoUsuarios, 700);
   /* item "Meus dados" no menu das iniciais */
   new MutationObserver(function () {
@@ -753,5 +810,5 @@
   }, 2000);
   setInterval(function () { if (logado() && podeAprovar) carregar(true); }, 120000);
 
-  window.G2_USUARIOS = { versao: VERSAO, abrir: function () { carregar(true).then(abrirLista); }, usuarios: abrirUsuarios, hub: abrirHub, perfis: abrirPerfis, meusDados: abrirMeusDados, recarregar: function () { return carregar(true); } };
+  window.G2_USUARIOS = { versao: VERSAO, abrir: function () { carregar(true).then(abrirLista); }, usuarios: abrirUsuarios, hub: abrirHub, perfis: abrirPerfis, cadastro: abrirCadIgreja, irPerfisAcessos: function () { var g = G(); if (g) g.irAba('conta'); }, meusDados: abrirMeusDados, recarregar: function () { return carregar(true); } };
 })();
