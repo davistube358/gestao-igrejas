@@ -2341,7 +2341,7 @@ function v39AplicarModulos(mods) {
   Object.keys(lig).forEach(function (k) {
     var m = lig[k], d = V39_MODULOS[k]; if (!d) return;
     if (m.excecao === 'deny') d.controla.forEach(function (c) { delete on[c]; });
-    else if (m.excecao === 'allow') d.libera.forEach(function (c) { on[c] = true; });
+    else if (m.excecao === 'allow' || m.doMinisterio) d.libera.forEach(function (c) { on[c] = true; });   // PERFIS-1: visão da equipe do ministério abre o módulo
   });
   u.perms = on; salvarCfg();
 }
@@ -3881,6 +3881,9 @@ function rConfig() {
       (c.politicaModelo ? '<span class="pill p-cinza" data-a="cfModeloPolitica" style="cursor:pointer">restaurar modelo</span>' : '') + '</div>' : '') +
     blocoPublicarPolitica(c) + blocoRestringidas() + '</div>' +
     blocoJornadaCfg() +
+    (cfg.token === 'supabase-v39' && papel() === 'master' ? '<div class="card"><h3>Perfis por ministério e função</h3>' +   // PERFIS-1
+      '<div style="font-size:11.5px;color:#888;line-height:1.5;margin-bottom:8px">Crie a visão de um ministério (toda a equipe) ou de uma função (ex.: Professor do Kids), marque o que ela pode ver e fazer e escolha se aparece na tela <b>Solicitar acesso</b>. A visão vale para quem está na equipe do ministério; quem coloca na equipe é o líder do ministério.</div>' +
+      '<button class="btn gh sm" data-a="cfPerfisMin">Abrir perfis e visões</button></div>' : '') +
     '<button class="btn pr" data-a="cfSalvar">Salvar configurações</button>';
 }
 /* SYNC-V39-17: etapas da jornada (salvas à parte, com o botão do próprio quadro) */
@@ -7533,6 +7536,7 @@ function fechar() {
 /* ───────── eventos ───────── */
 var ACOES = {
   abrirPedidosAcesso: function () { if (window.G2_USUARIOS) G2_USUARIOS.abrir(); else toast('Atualize a página para abrir os pedidos de acesso.'); },
+  cfPerfisMin: function () { if (window.G2_USUARIOS && G2_USUARIOS.perfis) G2_USUARIOS.perfis(); else toast('Atualize a página para abrir os perfis.'); },   // PERFIS-1
   aba: function (v) { irAba(v); }, nav: function (v) { irRaiz(v); }, voltar: voltar, abrirGC: function (v) { abrirGC(v); }, editarGC: function (v) { editarGC(v); },
   excluirGC: function (v) { excluirGC(v); }, salvarGC: function () { salvarGC(false); }, salvarGCmodal: function () { salvarGC(true); },
   escolherFoto: function () { $('foto-input').click(); },
@@ -8501,7 +8505,7 @@ window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }
 (function () {
   'use strict';
   if (window.G2_BUILD) return;                       // evita carregar duas vezes
-  var BUILD = 'AUD-1';   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  var BUILD = 'PERFIS-1';   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
   window.G2_BUILD = BUILD;
   console.info('[2Gather] versão ' + BUILD);
 
