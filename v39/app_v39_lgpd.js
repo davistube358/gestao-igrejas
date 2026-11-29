@@ -1,4 +1,5 @@
-/* 2Gather v39 · LGPD e Auditoria (Build 63) · LGPD-3
+/* 2Gather v39 · LGPD e Auditoria (Build 63) · LGPD-4
+   - LGPD-4 (CAD_IGREJA_1): antes do login, a política vem da igreja escolhida no Solicitar acesso (G2_ACESSO.igrejaCadastro()).
    - LGPD-3: politica() devolve tambem o modelo com marcadores {{...}} (POLITICA_1); o editor de Configuracoes usa o modelo.
    Carregar DEPOIS do app.js. Contrato: sql/B63_1_aceite_politica_aplicar.sql, B63_2_anonimizacao_aplicar.sql,
    B63_3_auditoria_aplicar.sql e a Edge Function "auth" (acoes politica, cadastro com politicaV e anonimizarConta).
@@ -17,7 +18,8 @@
    Nao guarda dados pessoais: so versao da politica e situacao do aceite do proprio usuario (em memoria). */
 (function () {
   'use strict';
-  var VERSAO = 'LGPD-3';
+  var VERSAO = 'LGPD-4';
+  function igrejaCad() { var A = window.G2_ACESSO; var id = A && typeof A.igrejaCadastro === 'function' ? A.igrejaCadastro() : ''; return id ? { igrejaId: id } : {}; }
   if (window.G2_LGPD) return;
   console.info('[2Gather] lgpd ' + VERSAO);
 
@@ -129,7 +131,7 @@
         return { ok: true, texto: r.texto, modelo: typeof r.modelo === 'string' ? r.modelo : undefined, versao: r.versao, publicadaEm: r.publicadaEm || '', fonte: 'supabase' };   // LGPD-3: modelo com marcadores (POLITICA_1)
       }, function (e) { if (ausente(e)) { avisar('v39_privacy_policy_current', e); return null; } throw erro(e, 'A política'); });
     }
-    return edge('politica', {}).then(function (j) {
+    return edge('politica', igrejaCad()).then(function (j) {
       if (j.__status === 400 || j.em_preparacao || !j.versao || !String(j.texto || '').trim()) { avisar('Edge auth politica', { code: j.__status }); return null; }
       versaoPub = j.versao;
       return { ok: true, texto: j.texto, versao: j.versao, fonte: 'edge' };
@@ -138,7 +140,7 @@
   /** Versao a enviar no cadastro (a exibida; se a pessoa nao abriu o texto, a vigente). null = Edge antiga ou sem politica. */
   function versaoPublica() {
     if (versaoPub) return Promise.resolve(versaoPub);
-    return edge('politica', {}).then(function (j) { if (j && j.versao && !j.em_preparacao) versaoPub = j.versao; return versaoPub; }, function () { return null; });
+    return edge('politica', igrejaCad()).then(function (j) { if (j && j.versao && !j.em_preparacao) versaoPub = j.versao; return versaoPub; }, function () { return null; });
   }
   function esquecerVersaoPublica() { versaoPub = null; }
 

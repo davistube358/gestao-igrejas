@@ -3884,7 +3884,32 @@ function rConfig() {
     (cfg.token === 'supabase-v39' && papel() === 'master' ? '<div class="card"><h3>Perfis por ministério e função</h3>' +   // PERFIS-1
       '<div style="font-size:11.5px;color:#888;line-height:1.5;margin-bottom:8px">Crie a visão de um ministério (toda a equipe) ou de uma função (ex.: Professor do Kids), marque o que ela pode ver e fazer e escolha se aparece na tela <b>Solicitar acesso</b>. A visão vale para quem está na equipe do ministério; quem coloca na equipe é o líder do ministério.</div>' +
       '<button class="btn gh sm" data-a="cfPerfisMin">Abrir perfis e visões</button></div>' : '') +
+    blocoCadIgreja() +
     '<button class="btn pr" data-a="cfSalvar">Salvar configurações</button>';
+}
+/* CAD-IGREJA-1: esta igreja aparece no campo "Igreja" da tela Solicitar acesso? (só master; salvo à parte, na hora) */
+var cadIgr = { igreja: '', dados: null, carregando: false };
+function blocoCadIgreja() {
+  if (cfg.token !== 'supabase-v39' || papel() !== 'master') return '';
+  var ig = cfg.usuario && cfg.usuario.igrejaId;
+  if (cadIgr.igreja !== ig) { cadIgr = { igreja: ig, dados: null, carregando: false }; }
+  if (!cadIgr.dados && !cadIgr.carregando) {
+    cadIgr.carregando = true;
+    v39RpcApp('v39_signup_church_get', { p_church_id: ig }).then(function (r) { cadIgr.dados = r || {}; })
+      .catch(function (e) { cadIgr.dados = { erro: /PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'ausente' : 'falha' }; })
+      .then(function () { cadIgr.carregando = false; if (cfg.aba === 'config') render(); });
+  }
+  var d = cadIgr.dados, corpo;
+  if (!d) corpo = '<div class="empty" style="padding:10px">Carregando...</div>';
+  else if (d.erro === 'ausente') return '';   // banco sem CAD_IGREJA_1: card não aparece
+  else if (d.erro) corpo = '<div class="empty" style="padding:10px">Não foi possível carregar.</div>';
+  else corpo = '<div style="font-size:13.5px;font-weight:600">Aceita cadastro pela tela Solicitar acesso: <span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'sim' : 'não') + '</span></div>' +
+    '<div style="font-size:11.5px;color:#888;line-height:1.5;margin-top:6px">' + (d.temPolitica
+      ? (d.aparece ? 'Esta igreja <b>aparece</b> no campo "Igreja" do cadastro (Política de Privacidade versão ' + esc(d.versaoPolitica || '') + ').' : 'Esta igreja <b>não aparece</b> no cadastro.')
+      : 'Publique a Política de Privacidade desta igreja (quadro Privacidade e LGPD) antes de aceitar cadastros.') +
+    ' Com uma igreja só liberada, o campo "Igreja" fica escondido.</div>' +
+    (d.aceita || d.temPolitica ? '<button class="btn ' + (d.aceita ? 'gh' : 'pr') + ' sm" data-a="cfCadIgreja" data-v="' + (d.aceita ? 'nao' : 'sim') + '" style="margin-top:8px">' + (d.aceita ? 'Tirar do cadastro' : 'Liberar no cadastro') + '</button>' : '');
+  return '<div class="card"><h3>Cadastro de novos usuários</h3>' + corpo + '</div>';
 }
 /* SYNC-V39-17: etapas da jornada (salvas à parte, com o botão do próprio quadro) */
 var jorDraft = null;
@@ -7536,6 +7561,14 @@ function fechar() {
 /* ───────── eventos ───────── */
 var ACOES = {
   abrirPedidosAcesso: function () { if (window.G2_USUARIOS) G2_USUARIOS.abrir(); else toast('Atualize a página para abrir os pedidos de acesso.'); },
+  cfCadIgreja: function (v) {   // CAD-IGREJA-1
+    var novo = v === 'sim', ig = cfg.usuario && cfg.usuario.igrejaId;
+    if (!confirm(novo ? 'Liberar esta igreja no campo "Igreja" da tela Solicitar acesso?' : 'Tirar esta igreja da tela Solicitar acesso? Pedidos já enviados continuam na lista para liberar.')) return;
+    v39RpcApp('v39_signup_church_set', { p_church_id: ig, p_aceita: novo })
+      .then(function () { toast(novo ? 'Igreja liberada no cadastro ✓' : 'Igreja retirada do cadastro.'); })
+      .catch(function (e) { toast(/SIGNUP_POLICY_REQUIRED/.test(String(e && (e.message || e.details))) ? 'Publique a Política de Privacidade antes de liberar o cadastro.' : 'Não foi possível salvar. Tente de novo.', 5000); })
+      .then(function () { cadIgr.dados = null; render(); });
+  },
   cfPerfisMin: function () { if (window.G2_USUARIOS && G2_USUARIOS.perfis) G2_USUARIOS.perfis(); else toast('Atualize a página para abrir os perfis.'); },   // PERFIS-1
   aba: function (v) { irAba(v); }, nav: function (v) { irRaiz(v); }, voltar: voltar, abrirGC: function (v) { abrirGC(v); }, editarGC: function (v) { editarGC(v); },
   excluirGC: function (v) { excluirGC(v); }, salvarGC: function () { salvarGC(false); }, salvarGCmodal: function () { salvarGC(true); },
@@ -8505,7 +8538,7 @@ window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }
 (function () {
   'use strict';
   if (window.G2_BUILD) return;                       // evita carregar duas vezes
-  var BUILD = 'PERFIS-1';   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  var BUILD = 'CAD-IGREJA-1';   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
   window.G2_BUILD = BUILD;
   console.info('[2Gather] versão ' + BUILD);
 

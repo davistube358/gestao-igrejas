@@ -5,6 +5,9 @@
 //   (edge_create_access_request_with_consent, D1b); acao protegida "anonimizarConta" (D9/D10).
 // CONFIG_1: acao publica "configPublica" (nome, cor e imagens da igreja para a tela de login).
 // PERFIS_1: acao publica "perfisCadastro" (lista do cadastro definida pelo master); "cadastro" aceita perfilExtra (ministerio/funcao).
+// CAD_IGREJA_1: acao publica "igrejasCadastro" (igrejas que aceitam cadastro). cadastro, gcsPublico, politica, perfisCadastro e
+//   configPublica aceitam igrejaId; sem igrejaId, a igreja configurada (DEFAULT_CHURCH_ID), como antes. igrejaId diferente so vale
+//   se o banco confirmar (edge_signup_church_ok: ativa, marcada pelo master e com politica publicada).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -51,6 +54,7 @@ const M = {
   politicaAusente: "O cadastro está temporariamente indisponível: a Política de Privacidade ainda não foi publicada. Tente mais tarde.",
   anonNaoAtivo: "A anonimização da conta ainda não está ativada no servidor.",
   pedidoNaoEncontrado: "Pedido de anonimização concluído não encontrado.",
+  igrejaIndisponivel: "Esta igreja não está recebendo cadastros pelo app. Escolha outra ou fale com a liderança.",
 };
 
 const RE_USER = /^[a-z0-9._-]{3,30}$/;
@@ -131,6 +135,17 @@ async function rpc(admin: any, fn: string, args: Json): Promise<{ data: any; cod
   return { data: null, code };
 }
 
+// CAD_IGREJA_1: igreja do pedido. Sem igrejaId (ou igual a configurada): a configurada. Outra: so se o banco confirmar.
+//   null = indisponivel (id invalido, igreja nao marcada pelo master, sem politica, ou banco sem CAD_IGREJA_1).
+async function igrejaDe(c: Clients, b: Json): Promise<string | null> {
+  const padrao = first("DEFAULT_CHURCH_ID");
+  const pedida = String(b.igrejaId ?? "").trim();
+  if (!pedida || pedida === padrao) return RE_UUID.test(padrao) ? padrao : null;
+  if (!RE_UUID.test(pedida)) return null;
+  const r = await rpc(c.admin, "edge_signup_church_ok", { p_church_id: pedida });
+  return !r.code && r.data === true ? pedida : null;
+}
+
 async function callerOf(admin: any, req: Request) {
   const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") || "");
   if (!m) return null;
@@ -185,8 +200,8 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
   if (senha.length < 6) return fail(400, M.senhaMin, origin);
   if (b.aceite !== true) return fail(400, M.aceite, origin);
   if (!RE_MAIL.test(email)) return fail(400, M.email, origin);
-  const church = first("DEFAULT_CHURCH_ID");
-  if (!RE_UUID.test(church)) return fail(503, M.config, origin);
+  const church = await igrejaDe(c, b);
+  if (!church) return b.igrejaId ? fail(400, M.igrejaIndisponivel, origin, { codigo: "CHURCH_SIGNUP_UNAVAILABLE" }) : fail(503, M.config, origin);
   const gc = b.gcId && RE_UUID.test(String(b.gcId)) ? String(b.gcId) : null;
 
   // B63/D1b: o aceite precisa citar a versao exibida. Sem versao (front antigo em cache), nada e criado.
@@ -242,9 +257,9 @@ async function aForgot(c: Clients, b: Json, req: Request, origin: string | null)
   return out(200, { ok: true, msg: M.esqueci }, origin); // resposta sempre igual
 }
 
-async function aGcs(c: Clients, origin: string | null) {
-  const church = first("DEFAULT_CHURCH_ID");
-  if (!RE_UUID.test(church)) return out(200, { ok: true, gcs: [] }, origin);
+async function aGcs(c: Clients, b: Json, origin: string | null) {
+  const church = await igrejaDe(c, b);
+  if (!church) return out(200, { ok: true, gcs: [], igrejaIndisponivel: !!b.igrejaId }, origin);
   // funcao da v3: devolve id, church_id e name. Aqui so saem id e nome, sempre da igreja configurada.
   const r = await rpc(c.admin, "edge_list_public_growth_groups", { p_church_id: church });
   if (r.code === "RPC_MISSING") return out(200, { ok: true, gcs: [], em_preparacao: true }, origin);
@@ -254,9 +269,9 @@ async function aGcs(c: Clients, origin: string | null) {
 }
 
 // B63: texto vigente da politica para quem ainda nao entrou (tela de login e cadastro). Sempre da igreja configurada.
-async function aPolicy(c: Clients, origin: string | null) {
-  const church = first("DEFAULT_CHURCH_ID");
-  if (!RE_UUID.test(church)) return out(200, { ok: true, texto: "", versao: null, em_preparacao: true }, origin);
+async function aPolicy(c: Clients, b: Json, origin: string | null) {
+  const church = await igrejaDe(c, b);
+  if (!church) return out(200, { ok: true, texto: "", versao: null, em_preparacao: true }, origin);
   const r = await rpc(c.admin, "edge_privacy_policy_public", { p_church_id: church });
   if (r.code === "RPC_MISSING") return out(200, { ok: true, texto: "", versao: null, em_preparacao: true }, origin);
   if (r.code) return fail(500, M.erroGeral, origin);
@@ -265,9 +280,9 @@ async function aPolicy(c: Clients, origin: string | null) {
 
 // PERFIS_1: lista "Funcao" e "Serve em algum ministerio/funcao?" da tela Solicitar acesso, como o master definiu.
 //   Sempre da igreja configurada. Sem a funcao no banco (PERFIS_1 nao aplicado), devolve em_preparacao e o front fica com a lista fixa.
-async function aSignupProfiles(c: Clients, origin: string | null) {
-  const church = first("DEFAULT_CHURCH_ID");
-  if (!RE_UUID.test(church)) return out(200, { ok: true, principais: [], ministerios: [], em_preparacao: true }, origin);
+async function aSignupProfiles(c: Clients, b: Json, origin: string | null) {
+  const church = await igrejaDe(c, b);
+  if (!church) return out(200, { ok: true, principais: [], ministerios: [], em_preparacao: true }, origin);
   const r = await rpc(c.admin, "edge_signup_profiles", { p_church_id: church });
   if (r.code === "RPC_MISSING") return out(200, { ok: true, principais: [], ministerios: [], em_preparacao: true }, origin);
   if (r.code) return fail(500, M.erroGeral, origin);
@@ -279,12 +294,24 @@ async function aSignupProfiles(c: Clients, origin: string | null) {
   return out(200, { ok: true, principais, ministerios }, origin);
 }
 
+// CAD_IGREJA_1: igrejas que aceitam cadastro (id e nome). "padrao" marca a igreja configurada na Edge.
+//   Sem a funcao no banco: so a configurada (o front esconde o campo com uma igreja so).
+async function aSignupChurches(c: Clients, origin: string | null) {
+  const padrao = first("DEFAULT_CHURCH_ID");
+  const r = await rpc(c.admin, "edge_signup_churches", {});
+  if (r.code === "RPC_MISSING") return out(200, { ok: true, igrejas: [], em_preparacao: true }, origin);
+  if (r.code) return fail(500, M.erroGeral, origin);
+  const igrejas = (Array.isArray(r.data) ? r.data : []).filter((x: any) => RE_UUID.test(String(x?.id ?? "")))
+    .map((x: any) => ({ id: String(x.id), nome: String(x.nome ?? "").slice(0, 120), padrao: String(x.id) === padrao }));
+  return out(200, { ok: true, igrejas }, origin);
+}
+
 // CONFIG_1: nome, cor e imagens da igreja para a tela de login (antes de entrar). Sempre da igreja configurada.
 //   Imagens saem como links assinados de 1 hora (o bucket é privado). Sem configuração salva pelo Supabase,
 //   devolve config null e o front segue com a fonte antiga.
-async function aConfigPublic(c: Clients, origin: string | null) {
-  const church = first("DEFAULT_CHURCH_ID");
-  if (!RE_UUID.test(church)) return out(200, { ok: true, config: null, em_preparacao: true }, origin);
+async function aConfigPublic(c: Clients, b: Json, origin: string | null) {
+  const church = await igrejaDe(c, b);
+  if (!church) return out(200, { ok: true, config: null, em_preparacao: true }, origin);
   const r = await rpc(c.admin, "edge_config_public", { p_church_id: church });
   if (r.code === "RPC_MISSING") return out(200, { ok: true, config: null, em_preparacao: true }, origin);
   if (r.code) return fail(500, M.erroGeral, origin);
@@ -468,10 +495,11 @@ export async function handle(req: Request): Promise<Response> {
       case "login": return await aLogin(c, b, req, origin);
       case "cadastro": return await aRegister(c, b, req, origin);
       case "recuperar": return await aForgot(c, b, req, origin);
-      case "gcsPublico": return await aGcs(c, origin);
-      case "politica": return await aPolicy(c, origin);
-      case "configPublica": return await aConfigPublic(c, origin);
-      case "perfisCadastro": return await aSignupProfiles(c, origin);
+      case "gcsPublico": return await aGcs(c, b, origin);
+      case "politica": return await aPolicy(c, b, origin);
+      case "configPublica": return await aConfigPublic(c, b, origin);
+      case "perfisCadastro": return await aSignupProfiles(c, b, origin);
+      case "igrejasCadastro": return await aSignupChurches(c, origin);
     }
     if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta"].includes(acao)) {
       const user = await callerOf(c.admin, req);

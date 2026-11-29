@@ -1,4 +1,8 @@
-/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-4
+/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-5
+   ACESSO-5 (CAD_IGREJA_1): campo "Igreja" no topo do Solicitar acesso, com as igrejas que o master liberou (Edge igrejasCadastro;
+     só aparecem igrejas com Política de Privacidade publicada). Já vem na igreja padrão da Edge. Ao trocar, GCs, funções,
+     ministérios e a política (G2_LGPD) passam a ser os da igreja escolhida; o cadastro vai com igrejaId e a Edge confere no banco.
+     Com uma igreja só (ou Edge/banco sem CAD_IGREJA_1), o campo não aparece e tudo segue como antes.
    ACESSO-4 (PERFIS_1): a lista "Função" vem do banco pela Edge auth (ação perfisCadastro, igreja da Edge): nome, ordem, explicação
      e se pede GC são os que o master definiu em Perfis → "No cadastro". Campo novo, opcional, "Serve em algum ministério/função?"
      (só aparece se o master marcou alguma visão para o cadastro); vai como perfilExtra e é confirmado na aprovação.
@@ -46,6 +50,7 @@
     var s = cfgSb();
     if (!s.url || !s.key) return Promise.reject(new Error('Configuração do servidor indisponível. Atualize a página.'));
     var corpo = {}; for (var k in (dados || {})) corpo[k] = dados[k]; corpo.acao = acao;
+    if (igrejaSel && acao !== 'igrejasCadastro' && !corpo.igrejaId) corpo.igrejaId = igrejaSel;   // ACESSO-5
     return fetch(s.url + '/functions/v1/auth', {
       method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
       headers: { 'Content-Type': 'application/json', apikey: s.key, Authorization: 'Bearer ' + s.key },
@@ -74,6 +79,33 @@
     return 'discipulo';
   }
 
+  /* ACESSO-5: igreja escolhida ('' = a padrão da Edge) */
+  var igrejaSel = '';
+  function carregarIgrejas() {
+    return edge('igrejasCadastro', {}).then(function (r) {
+      var l = (r && Array.isArray(r.igrejas)) ? r.igrejas : [], box = $('c-igreja-box'), form = $('cad-form');
+      if (l.length < 2 || !form) { if (box) box.remove(); igrejaSel = ''; return false; }
+      if (!box) {
+        box = document.createElement('div'); box.id = 'c-igreja-box';
+        box.innerHTML = '<label for="c-igreja">Igreja *</label><select id="c-igreja"></select>' +
+          '<div style="font-size:11.5px;color:#666;margin:4px 2px 0;line-height:1.4">Escolha a igreja (ou filial) onde você participa. A liberação é feita pela liderança dela.</div>';
+        form.insertBefore(box, form.firstChild);
+      }
+      var sel = $('c-igreja'), atual = igrejaSel || ((l.filter(function (x) { return x.padrao; })[0] || l[0]).id);
+      sel.innerHTML = l.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.nome) + '</option>'; }).join('');
+      if (l.some(function (x) { return x.id === atual; })) sel.value = atual;
+      igrejaSel = sel.value; return true;
+    }).catch(function () { return false; });   // Edge antiga: sem o campo
+  }
+  function trocarIgreja() {
+    var sel = $('c-igreja'); igrejaSel = sel ? sel.value : '';
+    var L = window.G2_LGPD; if (L && typeof L.esquecerVersaoPublica === 'function') L.esquecerVersaoPublica();
+    if ($('c-gc')) { $('c-gc').dataset.antes = ''; $('c-gc').value = ''; }
+    if ($('c-aceite')) $('c-aceite').checked = false;   // a política pode ser outra: aceite de novo
+    carregarGcs(); carregarListas();
+  }
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'c-igreja') trocarIgreja(); });
+
   var SEM_GC_FUNCAO = ['secretaria', 'tesouraria', 'voluntarioLV', 'voluntarioInst', 'profissional'];
   /* ACESSO-4: lista vinda do banco (null = lista fixa do index.html) */
   var listaDb = null, pedeGcDb = {}, explicaDb = {};
@@ -85,7 +117,8 @@
     d.textContent = (listaDb && explicaDb[pap.value]) || '';
   }
   function montarListas(r) {
-    var pap = $('c-papel'); if (!pap || !r || !Array.isArray(r.principais) || !r.principais.length) return;
+    var pap = $('c-papel');
+    if (!pap || !r || !Array.isArray(r.principais) || !r.principais.length) { if ($('c-min-box')) $('c-min-box').remove(); return; }   // ACESSO-5: não deixa ministérios de outra igreja
     var antes = pap.value; listaDb = true; pedeGcDb = {}; explicaDb = {};
     pap.innerHTML = r.principais.map(function (p) {
       pedeGcDb[p.codigo] = p.pedeGc !== false; explicaDb[p.codigo] = p.explicacao || '';
@@ -123,7 +156,9 @@
     if ($('cad-form')) $('cad-form').classList.remove('hide');
     if ($('cad-ok')) $('cad-ok').classList.add('hide');
     erroEm('c-erro', '');
-    carregarListas();
+    carregarIgrejas().then(function () { carregarListas(); carregarGcs(); });
+  }
+  function carregarGcs() {
     var sel = $('c-gc'); if (!sel) return;
     sel.innerHTML = '<option value="">Carregando...</option>';
     edge('gcsPublico', {}).then(function (r) {
@@ -144,6 +179,7 @@
     if ($('c-senha2') && senha !== $('c-senha2').value) return erroEm('c-erro', 'As senhas não conferem.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v('c-email'))) return erroEm('c-erro', 'Informe um e-mail válido. Ele é usado para recuperar a senha.');
     if ($('c-aceite') && !$('c-aceite').checked) return erroEm('c-erro', 'Para se cadastrar, leia e aceite a Política de Privacidade.');
+    if ($('c-igreja') && !v('c-igreja')) return erroEm('c-erro', 'Escolha a igreja.');
     var d = { nome: v('c-nome'), usuario: u, email: v('c-email'), fone: v('c-fone'), senha: senha,
               perfil: listaDb ? v('c-papel') : perfil(v('c-papel')), aceite: true, obs: v('c-obs') };
     if (v('c-gc') && !semGc(listaDb ? d.perfil : v('c-papel'))) d.gcId = v('c-gc');
@@ -179,5 +215,5 @@
   }
   function instalar() { var a = religar('b-ir-cadastro', abrirCadastro), b = religar('b-cadastrar', cadastrar); return a && b; }
   if (!instalar()) { var n = 0, t = setInterval(function () { if (instalar() || ++n > 40) clearInterval(t); }, 250); }
-  window.G2_ACESSO = { versao: 'ACESSO-4', perfil: perfil, listaDoBanco: function () { return !!listaDb; } };
+  window.G2_ACESSO = { versao: 'ACESSO-5', perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
 })();
