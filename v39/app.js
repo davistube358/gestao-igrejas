@@ -2483,7 +2483,20 @@ function v39CarregarEquipeFotos(r) {
       g.temIcone = !!x.icone; g.iconeV = x.icone || ''; g.iconePath = x.icone || '';
     });
   }).catch(function (e) { console.warn('[2Gather][fotos GC] leitura falhou', e); });
-  return Promise.all([pEq, pPerm, pFoto, pFotoGC]).then(function () { if (r.gcs) db.gcs = r.gcs; return r; });
+  /* ENCAMINHA-GC-1: o banco encaminha quem está sem GC (GC compatível mais próximo -> supervisor do setor, ou fila do pastor) e
+     a fila do Lar de Vida recebe o GC sugerido e o responsável. Sem as RPCs no banco, a fila fica como antes. */
+  var pRot = v39RpcApp('v39_gc_route_pending', { p_church_id: ig }).catch(function () { return null; }).then(function () {
+    if (!pode('lvDirecionar') && papel() !== 'master' && papel() !== 'pastor') return null;
+    return v39RpcApp('v39_gc_routing_list', { p_church_id: ig }).then(function (mapa) {
+      if (!mapa || typeof mapa !== 'object') return;
+      (r.pessoas || db.pessoas || []).forEach(function (p) {
+        var x = mapa[p.id];
+        if (x) { p.supRespId = x.supRespId || ''; p.supRespNome = x.supRespNome || ''; p.gcSugeridoId = x.gcSugeridoId || ''; p.filaMotivo = x.supRespId === PASTOR ? (x.filaMotivo || '') : ''; }
+        else if (!p._pend && p.supRespId) { p.supRespId = ''; p.supRespNome = ''; p.gcSugeridoId = ''; p.filaMotivo = ''; }
+      });
+    }).catch(function (e) { console.warn('[2Gather][encaminhamento] leitura falhou', e); });
+  });
+  return Promise.all([pEq, pPerm, pFoto, pFotoGC, pRot]).then(function () { if (r.gcs) db.gcs = r.gcs; return r; });
 }
 /** Grava líder, supervisor e discípulos do GC (função oficial de vínculo com o GC). */
 function v39GravarEquipeGC(g, gcId, ant) {
@@ -3187,11 +3200,19 @@ var m = prompt('Devolver ' + p.nome + ' ao pastor. Motivo (opcional):', '');
 if (m === null) return;
 p.supRespId = PASTOR; p.supRespNome = 'Pastor'; p.filaMotivo = 'Devolvido por ' + eu().nome + (m.trim() ? ': ' + m.trim() : '');
 p.updatedAt = agora(); p._pend = true;
+if (cfg.token === 'supabase-v39' && v39Uuid(p.id)) v39RpcApp('v39_gc_routing_return', { p_church_id: cfg.usuario.igrejaId, p_person_id: p.id, p_motivo: m.trim() || null })   // ENCAMINHA-GC-1
+  .catch(function (e) { console.warn('[2Gather][encaminhamento] devolver', e); toast('Não foi possível registrar a devolução no servidor. Tente de novo.', 5000); });
 salvarDB(); render(); sincAuto(); toast('Devolvido ao pastor ✓');
 }
 function lvReencaminhar(pid) {
 var p = pessoaPor(pid); if (!p) return;
 p.supRespId = ''; p.supRespNome = ''; p.filaMotivo = ''; p.updatedAt = agora(); p._pend = true;
+if (cfg.token === 'supabase-v39' && v39Uuid(p.id)) {   // ENCAMINHA-GC-1: o banco recalcula
+  salvarDB(); render(); toast('Reencaminhando ao supervisor do GC compatível mais próximo...');
+  return v39RpcApp('v39_gc_routing_reroute', { p_church_id: cfg.usuario.igrejaId, p_person_id: p.id })
+    .catch(function (e) { console.warn('[2Gather][encaminhamento] reencaminhar', e); toast('Não foi possível reencaminhar agora. Tente de novo.', 5000); })
+    .then(function () { sincronizar(false); });
+}
 salvarDB(); sincronizar(false); toast('Reencaminhando ao supervisor do GC compatível mais próximo...');
 }
 
@@ -3232,7 +3253,6 @@ function lvSalvarForm(pid, forcar) {
 var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
 if (!pid && !forcar && $('v-nome')) {
   if (lvModoCad === 'visitante' && modoVisitante() && !eventoAbertoAgora()) { render(); return toast(msgBloqueioCadastro(), 6000); }
-  if (lvModoCad === 'membro' && !v('v-gc')) return toast('Escolha o GC para onde o membro será direcionado.');
   if (!v('v-nome')) return toast('Informe o nome.');
   if (!v('v-sexo')) return toast('Informe o sexo — ele define o GC indicado (homens ou mulheres).');
   if (!v('v-bairro')) return toast('Informe o bairro — ele define o GC mais próximo.');
@@ -3280,10 +3300,9 @@ var ant = pid ? pessoaPor(pid) : null, o = {};
 if (ant && travaLgpd(ant)) { lvPendente = null; return toast(msgTravaLgpd(travaLgpd(ant)), 5500); }   // QA63R-04
 if (ant) for (var k in ant) o[k] = ant[k];
 else if (modo === 'membro') {
-  if (!v('v-gc')) return toast('Escolha o GC para onde o membro será direcionado.');
-  o.id = 'p' + Date.now() + Math.floor(Math.random() * 1000); o.tipo = 'Membro'; o.status = 'Ativo'; o.gcId = v('v-gc');
-  o.origem = 'membro igreja'; o.prim = hoje(); o.jornada = JM(); o.criadoPor = eu().id; o.deleted = false;
-  o.direcionadoPor = eu().nome; o.direcionadoEm = hoje(); o.lvStatus = '';
+  // ENCAMINHA-GC-1 (decisão do Diogo, 30/11): sem escolha de GC no cadastro; o sistema sugere o GC e o supervisor libera
+  o.id = 'p' + Date.now() + Math.floor(Math.random() * 1000); o.tipo = 'Membro'; o.status = 'Ativo'; o.gcId = '';
+  o.origem = 'membro igreja'; o.prim = hoje(); o.jornada = JM(); o.criadoPor = eu().id; o.deleted = false; o.lvStatus = '';
 }
 else {
   o.id = 'p' + Date.now() + Math.floor(Math.random() * 1000); o.tipo = 'Visitante'; o.status = 'Em visita'; o.gcId = '';
@@ -3309,7 +3328,7 @@ if ($('v-nome') && !ant && cfg.aba === 'lvnovo') ['v-nome', 'v-apelido', 'v-fone
 salvarDB(); fechar(); render(); sincronizar(false);
 if (!ant && window.G2_KIDS && typeof G2_KIDS.aposCadastroVisitante === 'function') { try { G2_KIDS.aposCadastroVisitante(o); } catch (eK) { /* segue */ } }   // KIDS-5: volta ao Kids
 lvGCManual = false;
-toast(ant ? 'Cadastro atualizado ✓' : modo === 'membro' ? nomeChamado(o) + ' cadastrado(a) e direcionado(a) ao ' + gcNome(o.gcId) + ' ✓ — o GC foi avisado'
+toast(ant ? 'Cadastro atualizado ✓' : modo === 'membro' ? nomeChamado(o) + ' cadastrado(a) ✓ — segue para o supervisor do GC mais compatível analisar e liberar'
   : nomeChamado(o) + ' cadastrado(a) ✓ — segue para o supervisor direcionar ao GC', 4200);
 }
 function lvVincular(mid, descartarId) {
@@ -3381,11 +3400,10 @@ var topo = lvModoCad === 'visitante' && pode('visitantes') ? inicioVoluntario() 
 var h = topo + '<div class="tabs" id="lv-tabs">' + [['visitante', 'Visitante do culto'], ['membro', 'Membro sem GC']].map(function (x) {
   return '<button data-a="lvModo" data-v="' + x[0] + '" class="' + (lvModoCad === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
 if (lvModoCad === 'membro') {
-  setTimeout(lvAtualizarGC, 0);
-  return h + '<div class="aviso">Cadastre aqui quem <b>já frequenta a igreja</b> e ainda <b>não está em um GC</b>. O cadastro já é direcionado ao GC escolhido e o líder recebe um aviso. ' +
-    'Não depende do horário do culto.</div>' +
-    '<div class="card"><h3>Membro da igreja sem GC</h3>' + lvForm(null) + '<div id="v-gcwrap"></div>' +
-    '<div style="height:16px"></div><button class="btn pr" data-a="lvSalvarNovo">Salvar e direcionar ao GC</button></div>';
+  return h + '<div class="aviso">Cadastre aqui quem <b>já frequenta a igreja</b> e ainda <b>não está em um GC</b>. O sistema analisa sexo, idade e endereço, ' +
+    'sugere o GC mais compatível e envia ao supervisor desse GC, que analisa e libera. Não depende do horário do culto.</div>' +
+    '<div class="card"><h3>Membro da igreja sem GC</h3>' + lvForm(null) +
+    '<div style="height:16px"></div><button class="btn pr" data-a="lvSalvarNovo">Salvar e enviar ao supervisor</button></div>';
 }
 var st = situacaoCadastro();
 if (st.s !== 'aberto' && modoVisitante()) {
@@ -8657,7 +8675,7 @@ window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }
 (function () {
   'use strict';
   if (window.G2_BUILD) return;                       // evita carregar duas vezes
-  var BUILD = 'PERFIS-3B';   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  var BUILD = 'ENCAMINHA-GC-1';   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
   window.G2_BUILD = BUILD;
   console.info('[2Gather] versão ' + BUILD);
 
