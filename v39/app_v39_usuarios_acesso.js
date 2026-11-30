@@ -1,4 +1,5 @@
-/* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-9
+/* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-10: tela Perfis mostra "Acesso pelo vínculo" (o que nível e perfil liberam por liderar GC, setor ou equipe; só informação).
    USUARIOS-9 (PERFIS_2): nível + perfis com ministério. Tudo detectado pelo banco; sem o PERFIS_2, as telas ficam como no USUARIOS-8.
      - Ficha do usuário: "Nível" (Voluntário, Discípulo, Líder, Supervisor, Pastor) no lugar de "Jornada"; bloco "Perfis" com os perfis
        somados ("Músico · Kids"), somar com ministério quando o perfil pede (v39_user_profile_set) e tirar com motivo (encerra, não apaga).
@@ -34,7 +35,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-9';
+  var VERSAO = 'USUARIOS-10';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;   // USUARIOS-9: perfis pedidos no cadastro (PERFIS_2)
@@ -555,12 +556,29 @@
   var admPerfis = null;
   /* USUARIOS-9: "visão de equipe" é só a do PERFIS_1 (kind ministry/function). Perfil criado pela igreja (kind church) é perfil. */
   function ehVisao(p) { return !!(p && p.tipo && p.tipo !== 'system' && p.tipo !== 'church'); }
+  /* USUARIOS-10: o que o nível ou perfil libera pelo vínculo (liderar ou supervisionar GC, setor, equipe do ministério) ou pelo
+     nome, além das permissões marcadas. Só informação: não muda acesso. Permissão marcada vale para a igreja toda; o vínculo, só
+     para o GC, setor ou ministério da pessoa. */
+  var MIN_EQ = 'É dado junto com o ministério e coloca a pessoa na equipe. O que ela vê no ministério vem da equipe: escala, eventos e o que o ministério libera.';
+  var VINCULO = {
+    volunteer_level: 'Sozinho não libera nada. O que a pessoa faz vem dos perfis (Recepção, Músico, Professor...) e da equipe do ministério.',
+    disciple: 'Participa do GC em que está. Pelo nível: lista de pessoas da igreja. Não coloca pessoa no GC nem libera a casa no Lar de Vida.',
+    leader: 'Pelo nível: lista de pessoas da igreja. Quem lidera um GC recebe também o perfil Líder de GC (encontros, chamada, membros e Lar de Vida do GC dele).',
+    supervisor: 'GCs do setor que supervisiona: vê e acompanha os GCs, coloca a pessoa no GC e cuida da fila do encaminhamento (liberar, devolver, reencaminhar). Pelo nível: lista de pessoas da igreja.',
+    pastor: 'Além das permissões marcadas, o nível Pastor libera pelo nome as regras de liderança da igreja toda: GCs e setores, fila do encaminhamento, Lar de Vida e aprovação de acessos.',
+    gc_area: 'Entra sozinho para quem lidera ou supervisiona um GC. GC que lidera: encontros, chamada, valores, membros e agenda; libera a casa no Lar de Vida das pessoas do GC. GCs do setor que supervisiona: o mesmo, mais a fila do encaminhamento.',
+    ministry_leader: 'Líder do ministério na equipe: monta a equipe, as funções, os eventos e a escala, e dá os perfis da equipe. ' + MIN_EQ,
+    musician: MIN_EQ, teacher: MIN_EQ, media: MIN_EQ, intercession: MIN_EQ,
+    volunteer: 'Pelo nome: ver cultos, presença no culto e consentimento no cadastro. Na equipe de um ministério, o que vê vem do ministério.',
+    secretary: 'Pelo nome: cultos e eventos (criar e presença), consentimentos, jornada, treinamentos, alterar cadastro de pessoas e pedir despesa.',
+    treasury: 'Pelo nome: operar a tesouraria, pedir despesas e acompanhar o fluxo financeiro.'
+  };
   function cartaoPerfil(p, i) {
-    var cad = p.cadastro, equipe = ehVisao(p);
+    var cad = p.cadastro, equipe = ehVisao(p), vin = !equipe && VINCULO[p.code], np = +(p.permissoes || 0);
     var sub = p.code === 'master' ? 'acesso total · não editável'
       : (equipe ? (p.funcao ? 'Função ' + esc(p.funcao) + ' · ' : 'Toda a equipe · ') + esc(p.ministerio || '') + ' · ' : '') +
         (p.grupo === 'funcao' && p.escopo ? esc(ESCOPO_TXT[p.escopo] || p.escopo) + (p.tipo === 'church' ? ' · criado pela igreja' : '') + ' · ' : '') +
-        (p.pessoas || 0) + ' pessoa(s) · ' + (p.permissoes || 0) + ' permissão(ões)' + (cad && cad.mostrar ? ' · <b style="color:#2E9E5B">no cadastro</b>' : '') +
+        (p.pessoas || 0) + ' pessoa(s) · ' + (vin && !np ? '<b style="color:#2B6CB0">acesso pelo vínculo</b>' : np + ' permissão(ões)' + (vin ? ' · <b style="color:#2B6CB0">+ vínculo</b>' : '')) + (cad && cad.mostrar ? ' · <b style="color:#2E9E5B">no cadastro</b>' : '') +
         (p.ativo === false ? ' · <b style="color:#C2262B">inativo</b>' : '');
     return '<div class="card" data-p="' + i + '" style="margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:10px' + (p.ativo === false ? ';opacity:.6' : '') + '"><div style="flex:1"><b>' + esc(nomePerfil(p)) + '</b>' +
       '<div style="font-size:12px;color:#999">' + sub + '</div></div><div style="color:#aaa">›</div></div>';
@@ -636,6 +654,9 @@
       (ehPerfP2 && (perf.escopo === 'ministry' || perf.escopo === 'both') ? '<div style="background:var(--bg,#F0F1F4);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">Perfil ' +
         (perf.escopo === 'ministry' ? 'de ministério: é dado junto com o ministério e coloca a pessoa na equipe.' : 'que vale na igreja toda ou num ministério.') +
         ' O que a equipe do ministério vê continua vindo do ministério; o que você marcar aqui vale para quem tem o perfil.</div>' : '') +
+      (!equipe && VINCULO[perf.code] ? '<div style="background:#EBF4FF;border-left:4px solid #2B6CB0;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">' +
+        '<b>Acesso pelo vínculo</b><br>' + esc(VINCULO[perf.code]) +
+        '<div style="color:#666;margin-top:4px">Isso já funciona sem marcar nada abaixo. As permissões marcadas abaixo valem para a igreja toda (todos os GCs e ministérios); por isso o acesso de liderança fica no vínculo.</div></div>' : '') +
       blocoEq + blocoCad +
       '<div id="g2p-mods"><div class="empty">Carregando...</div></div>' +
       '<div style="position:sticky;bottom:0;background:var(--bg,#fff);padding-top:8px"><button class="btn pr" id="g2p-salvar" style="width:100%;display:none">Salvar alterações</button>' +
