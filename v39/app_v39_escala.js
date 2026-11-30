@@ -1,4 +1,7 @@
-/* 2Gather v39 · Avisos pessoais (sino) e "Minhas escalas" · ESCALA-6 (KIDS_4)
+/* 2Gather v39 · Avisos pessoais (sino) e "Minhas escalas" · ESCALA-7 (KIDS_4)
+   ESCALA-7 (30/11, decisão do Diogo): "Minhas escalas" só aparece no Início quando há algo para responder (confirmar, pedido de troca,
+             troca para autorizar). O cartão vazio com a explicação saiu (aparecia até para master/pastor fora da equipe); avisos e
+             lembretes continuam no sino. Substitui o ESCALA-2 (cartão sempre visível).
    ESCALA-6: escala confirmada (ou "não posso") sai do Início e fica nos Avisos (sino), em "Minhas próximas escalas"; no Início só
              o que pede ação. Lembretes 24 h / 12 h / 2 h vêm do banco (KIDS_13). Notificação do aparelho com o app aberto.
    ESCALA-5: atualiza a cada render após 15 s (antes 60 s) e a cada 60 s com o app aberto (antes 2 min); recarregar() chamado pelo Kids ao salvar.
@@ -14,7 +17,7 @@
    O WhatsApp continua pelo wa.me do líder (na sala do culto, módulo Kids); depois vira mensagem automática pela API. */
 (function () {
   'use strict';
-  var VERSAO = 'ESCALA-6';
+  var VERSAO = 'ESCALA-7';
   if (window.G2_ESCALA) return;
   console.info('[2Gather] escala ' + VERSAO);
 
@@ -132,14 +135,8 @@
     var r = E.esc; if (!r) return '';
     var todas = r.escalas || [], es = todas.filter(function (x) { return x.resposta === 'pending'; }), pm = r.paraMim || [], au = r.autorizar || [];
     var vazio = !es.length && !pm.length && !au.length;
-    if (vazio && (todas.length || !E.kids.length)) return '';   // ESCALA-6: confirmadas ficam nos Avisos
+    if (vazio) return '';   // ESCALA-7: sem nada para responder, o cartão não aparece (confirmadas e lembretes ficam no sino)
     var h = '<div class="card" style="margin:10px 0 12px;padding:10px 14px"><div class="nm" style="font-size:15px;margin-bottom:4px">Minhas escalas · Kids</div>';
-    if (vazio) {
-      var lid = E.kids.some(function (m) { return m.meuPapel === 'admin' || m.meuPapel === 'leader'; });
-      return h + '<div class="sb">Nenhuma escala nos próximos 60 dias. Quando o líder escalar você numa sala, o aviso chega no sino e você confirma aqui.' +
-        (lid ? ' Para escalar: Kids → Agenda → Ajustar · salas e escala → Professores.' : '') + '</div>' +
-        (lid ? '<button class="btn gh sm" style="margin-top:8px" data-e="abrirKids" data-v="' + esc(E.kids[0].id) + '">Abrir o Kids</button>' : '') + '</div>';
-    }
     au.forEach(function (t) {
       h += '<div style="padding:8px 0;border-top:1px solid var(--ln,#eceef1)">' + pill('troca para autorizar', '#6c4bd1') +
         '<div style="margin-top:4px"><b>' + esc(t.de) + '</b> → <b>' + esc(t.para) + '</b></div><div class="sb">' + rotulo(t) + (t.motivo ? ' · motivo: ' + esc(t.motivo) : '') + '</div>' +
