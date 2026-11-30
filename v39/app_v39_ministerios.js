@@ -1,4 +1,8 @@
-/* 2Gather v39 · Ministérios · MIN-11
+/* 2Gather v39 · Ministérios · MIN-12
+   MIN-12 (PERFIS_2B): na janela "Incluir na equipe" / "Alterar", campo "Perfil neste ministério" (opcional): o líder escolhe tipo,
+          perfil e funções de uma vez. Ao salvar, grava a equipe (v39_min_member_set) e depois dá o perfil (v39_user_profile_set,
+          motivo automático). Sem conta no app, a pessoa entra na equipe e o perfil não é dado (avisa). "Funções" passa a se chamar
+          "Funções na escala" (servem para a escala e as salas; não mudam acesso). Tirar perfil continua no botão "Perfis".
    MIN-11 (PERFIS_2): na aba Equipe, o líder do ministério (e o master/pastor) vê os perfis de cada pessoa NESTE ministério
           ("Perfis: Professor, Músico") e, pelo botão "Perfis", dá ou tira perfil com motivo (v39_ministry_team_profiles para ler,
           v39_user_profile_set para gravar, sempre com este ministério). O líder não dá "Líder de ministério" nem perfis da igreja toda
@@ -27,7 +31,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-11';
+  var VERSAO = 'MIN-12';
   if (window.G2_MIN) return;
   var M = window.G2_MIN = { versao: VERSAO };
   console.info('[2Gather] ministerios ' + VERSAO);
@@ -554,6 +558,20 @@
     var ts = ehAdmin() ? ['volunteer', 'coordinator', 'support', 'other', 'assistant', 'leader'] : ['volunteer', 'coordinator', 'support', 'other'];
     return ts.map(function (t) { return '<option value="' + t + '"' + (t === atual ? ' selected' : '') + '>' + TIPO[t] + '</option>'; }).join('');
   }
+  /* MIN-12: perfil escolhido junto com a equipe (só com o PERFIS_2 e permissão de dar perfil) */
+  function campoPerfilEq(m, p) {
+    var pe = S.perfisEq[m.id]; if (!pe || typeof pe !== 'object' || !pe.disponiveis) return '';
+    var x = p ? perfisDe(m, p.pessoaId) : null;
+    if (p && (!x || x.eu)) return '';   // sem conta no app ou a própria pessoa: perfil não se mexe aqui
+    var tem = {}; ((x && x.perfis) || []).forEach(function (f) { tem[f.code] = true; });
+    var disp = pe.disponiveis.filter(function (f) { return !tem[f.code]; });
+    if (!disp.length && !(x && x.perfis.length)) return '';
+    return '<label>' + (p ? 'Somar perfil neste ministério' : 'Perfil neste ministério') + ' <span style="font-weight:500;color:#999">(opcional)</span></label>' +
+      (x && x.perfis.length ? '<div class="sb" style="margin-bottom:4px">Já tem: <b>' + x.perfis.map(function (f) { return esc(f.name); }).join(', ') + '</b> (para tirar, use o botão Perfis)</div>' : '') +
+      (disp.length ? '<select id="mm-perfil"><option value="">' + (p ? 'Nenhum a mais' : 'Sem perfil por enquanto') + '</option>' +
+        disp.map(function (f) { return '<option value="' + esc(f.code) + '">' + esc(f.name) + '</option>'; }).join('') + '</select>' : '') +
+      '<div class="sb">O perfil diz o que a pessoa faz neste ministério (ex.: Professor). Só para quem tem acesso ao app.</div>';
+  }
   function formMembro(p) {
     var m = minAtual(); if (!m) return;
     var novo = !p, marc = p ? (p.funcoes || []).map(function (f) { return f.id; }) : [];
@@ -562,7 +580,8 @@
         '<div class="ini-sub" style="margin:2px 0 6px">Não achou? A pessoa precisa estar cadastrada na igreja (Cadastro de pessoas). Só quem tem acesso ao app pode ser escalado.</div>' :
         '<input type="hidden" id="mm-pessoa" value="' + esc(p.pessoaId) + '">') +
       '<label>Tipo</label><select id="mm-tipo">' + opcoesTipo(p ? p.tipo : 'volunteer') + '</select>' +
-      '<label>Funções</label>' + checksFuncoes(m, marc) +
+      campoPerfilEq(m, p) +   // MIN-12
+      '<label>Funções na escala</label>' + checksFuncoes(m, marc) +
       (novo ? '' : '<label>Situação</label><select id="mm-status"><option value="active"' + (p.status === 'active' ? ' selected' : '') + '>Ativo</option><option value="paused"' + (p.status === 'paused' ? ' selected' : '') + '>Pausado</option><option value="ended">Encerrar participação</option></select>' +
         '<label>Motivo (obrigatório para pausar ou encerrar)</label><input id="mm-motivo">' + (minAtual() && minAtual().tipo === 'kids' ? '<div class="sb">Ao pausar ou encerrar, a pessoa sai das escalas dos próximos cultos do Kids.</div>' : '')) +
       '<div class="gap"></div><button class="btn pr" data-m="salvarMembro">Salvar</button>' +
@@ -627,8 +646,24 @@
     var p = { ministerioId: S.atual, pessoaId: pes, tipo: $('mm-tipo').value, funcoes: fun,
               status: $('mm-status') ? $('mm-status').value : 'active', motivo: $('mm-motivo') ? ($('mm-motivo').value.trim() || null) : null };
     if (p.status !== 'active' && !p.motivo) return toast('Informe o motivo.', true);
+    var sp = $('mm-perfil'), perfil = sp && sp.value && p.status === 'active' ? sp.value : '', nomePerf = perfil ? sp.options[sp.selectedIndex].textContent : '';
+    var id = S.atual, novo = !$('mm-status');
     rpc('v39_min_member_set', { p: p }).then(function () {
-      fecharModal(); toast('Equipe atualizada.'); var id = S.atual; delete S.membros[id];
+      fecharModal();
+      if (!perfil) return 'Equipe atualizada.';
+      // MIN-12: dá o perfil depois de gravar a equipe (precisa da conta da pessoa, que vem da leitura da equipe)
+      return rpc('v39_ministry_team_profiles', { p_church_id: S.igreja, p_ministry_id: id }).then(function (r) {
+        S.perfisEq[id] = r || { pessoas: {}, disponiveis: [] };
+        var x = r && r.pessoas && r.pessoas[pes];
+        if (!x) return 'Equipe atualizada. O perfil ' + nomePerf + ' não foi dado: a pessoa não tem acesso ao app.';
+        if (x.eu) return 'Equipe atualizada. Você não pode dar perfil para si mesmo.';
+        return rpc('v39_user_profile_set', { p_church_id: S.igreja, p_user_account_id: x.contaId, p_profile_code: perfil, p_ministry_id: id, p_ligar: true,
+                                             p_reason: novo ? 'Incluída na equipe com o perfil' : 'Perfil somado ao alterar a equipe' })
+          .then(function () { return 'Equipe atualizada e perfil ' + nomePerf + ' dado. Vale no próximo acesso da pessoa.'; })
+          .catch(function (e) { return 'Equipe atualizada, mas o perfil não foi dado: ' + traduz(e); });
+      });
+    }).then(function (msg) {
+      toast(msg, /não foi dado|não pode/.test(msg)); delete S.membros[id];
       return carregarLista(true).then(function () { carregarDetalhe(id, true); });
     }).catch(function (e) { toast(traduz(e), true); });
   }
