@@ -1157,17 +1157,14 @@ var IC_LISTA = '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>';
 /** Barra inferior: no máximo 5 itens fixos (Início, Agenda, Pessoas, Avisos, Perfil). Os demais módulos ficam em blocos no Início. */
 function abasAtuais() {
   if (cfg.modo === 'lv') {
-    var A = [];
-    if (pode('visitantes')) A.push({ id: 'lvnovo', nome: 'Início', ic: IC_INICIO });
+    var A = [{ id: 'inicio', nome: 'Início', ic: IC_INICIO }];   // INICIO-1: tela de módulos (o cadastro de visitante abre pelo botão do topo e pelo cartão)
     if (temInst()) A.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST });
     if (pode('lvVisitas')) A.push({ id: 'lvcasas', nome: 'Lar de Vida', ic: IC_LAR });
     if (temCultos() && !pode('lvVisitas')) A.push({ id: 'cultos', nome: 'Agenda', ic: IC_AGENDA });
     A.push({ id: 'avisos', nome: 'Avisos', ic: IC_AVISOS });
     if (pode('visitantes')) A.push({ id: 'lvmeus', nome: 'Cadastros', ic: IC_LISTA });
     else if (pode('consulta')) A.push({ id: 'membros', nome: 'Pessoas', ic: IC_PESSOAS });
-    /* MENU-MIN-1 (PERFIS_2): no modo voluntário não há tela Início com a grade de módulos; quem tem só o nível Voluntário
-       (ex.: equipe do Kids) ficava sem como abrir Ministérios. Entra na barra quando sobra lugar (não tira aba de ninguém). */
-    if (window.G2_MIN && A.length < 4) { var iAv = A.map(function (a) { return a.id; }).indexOf('avisos'); A.splice(iAv < 0 ? A.length : iAv, 0, { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN }); }
+    /* INICIO-1: Ministérios e os demais módulos ficam na tela Início (antes, MENU-MIN-1 punha Ministérios na barra quando sobrava lugar) */
     A = A.slice(0, 4); A.push({ id: 'conta', nome: 'Configurações', ic: IC_CONFIG });
     return A;
   }
@@ -1184,7 +1181,7 @@ function abasAtuais() {
           { id: 'pessoas', nome: 'Pessoas', ic: IC_PESSOAS }, { id: 'alertas', nome: 'Avisos', ic: IC_AVISOS },
           { id: 'mais', nome: 'Configurações', ic: IC_CONFIG }];
 }
-function inicioId() { return cfg.modo === 'lv' ? (pode('visitantes') ? 'lvnovo' : temInst() ? 'instituto' : pode('lvVisitas') ? 'lvcasas' : abasAtuais().some(function (a) { return a.id === 'ministerios'; }) ? 'ministerios' : 'conta') : cfg.modo === 'ger' ? 'bi' : 'painel'; }
+function inicioId() { return cfg.modo === 'lv' ? 'inicio' : cfg.modo === 'ger' ? 'bi' : 'painel'; }
 function validarContexto() {
   if (!pode('rede') && !pode('gc')) { cfg.modo = 'lv'; }
   else if (pode('rede') && cfg.modo === 'lv') { cfg.modo = 'ger'; }
@@ -1286,7 +1283,7 @@ function render() {
   var f = {
     bi: rBI, gcs: rGCs, novo: rNovoGC, usuarios: rUsuarios, conta: rConta,
     painel: rPainel, pessoas: rPessoas, chamada: rChamada, alertas: rAlertas, mais: rMaisGC,
-    lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, instpac: rInstPac, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, lvmeus: rLVMeus, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos, ministerios: rMinisterios
+    lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, instpac: rInstPac, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, inicio: rInicio, lvmeus: rLVMeus, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos, ministerios: rMinisterios
   }[cfg.aba];
   if (cfg.modo === 'gc' && !g) {
     $('main').innerHTML = '<div class="empty">' + (db.gcs.length ? 'Você ainda não está vinculado a um GC. Fale com a liderança.' : 'Carregando dados do GC...') + '</div>';
@@ -1385,17 +1382,21 @@ var IC_ENC = '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 
 var IC_GC = '<path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21V13h6v8"/>';
 var IC_CULTO = '<path d="M12 2v5M9.5 4.5h5"/><path d="M4 21V11l8-4 8 4v10"/><path d="M10 21v-5h4v5"/>';
 function modulosDisponiveis() {
-  var m = [], ger = cfg.modo === 'ger';
+  /* INICIO-1: cada módulo aparece para quem tem a permissão, em qualquer modo (gestor, GC ou voluntário). As mesmas regras de
+     abasExtras() decidem se a tela abre; antes, Cultos, Instituto, Financeiro e Treinamentos só apareciam no modo gestor. */
+  var m = [], ger = cfg.modo === 'ger', lv = cfg.modo === 'lv';
   if (ger) m.push({ id: 'gcs', nome: 'GCs', ic: IC_GC, cor: '#2f6fd6' });
   else if (cfg.modo === 'gc') m.push({ id: 'chamada', nome: 'Encontros', ic: IC_ENC, cor: '#2f6fd6' });
+  if (pode('visitantes')) m.push({ id: 'lvnovo', nome: 'Visitantes', ic: IC_VIS, cor: '#a87700' });
   if (ger && pode('lvDirecionar')) m.push({ id: 'lv', nome: 'Lar de Vida', ic: IC_LAR, cor: '#1f9d63' });
   else if (cfg.modo === 'gc') m.push({ id: 'lar', nome: 'Lar de Vida', ic: IC_LAR, cor: '#1f9d63' });
-  if (ger && temCultos()) m.push({ id: 'cultos', nome: 'Cultos', ic: IC_CULTO, cor: '#7a4fd6' });
-  if (ger && temInst()) m.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST, cor: '#E5484D' });
+  else if (lv && pode('lvVisitas')) m.push({ id: 'lvcasas', nome: 'Lar de Vida', ic: IC_LAR, cor: '#1f9d63' });
+  if (temCultos()) m.push({ id: 'cultos', nome: 'Cultos', ic: IC_CULTO, cor: '#7a4fd6' });
+  if (temInst()) m.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST, cor: '#E5484D' });
   if (pode('consulta') && cfg.modo !== 'gc') m.push({ id: 'membros', nome: 'Membros', ic: IC_MEM, cor: '#d6572f' });
   else if (cfg.modo === 'gc') m.push({ id: 'pessoas', nome: 'Pessoas', ic: IC_MEM, cor: '#d6572f' });
-  if (ger && podeFin()) m.push({ id: 'financeiro', nome: 'Financeiro', ic: IC_FIN, cor: '#c99a1a' });
-  if (ger && temCursos()) m.push({ id: 'cursos', nome: 'Treinamentos', ic: IC_CURSO, cor: '#0f8a8a' });
+  if (podeFin()) m.push({ id: 'financeiro', nome: 'Financeiro', ic: IC_FIN, cor: '#c99a1a' });
+  if (temCursos()) m.push({ id: 'cursos', nome: 'Treinamentos', ic: IC_CURSO, cor: '#0f8a8a' });
   if (ger) m.push({ id: 'relatorios', nome: 'Relatórios', ic: IC_REL, cor: '#5E6470' });
   m.push(window.G2_MIN ? { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, cor: '#d6457a' } : { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, cor: '#9aa0a6', breve: true });   // MIN-1
   m.forEach(function (x) {
@@ -1403,6 +1404,14 @@ function modulosDisponiveis() {
     if (x.id === 'lar') x.n = lvBadgeGC();
   });
   return m;
+}
+var IC_VIS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>';   // INICIO-1
+/* INICIO-1: tela Início do modo voluntário. Topo: o resumo do culto e o botão "Cadastrar visitante" (quem cadastra visitantes);
+   depois, os módulos que a pessoa pode usar (Ministérios, Cultos, Instituto, Lar de Vida, Pessoas...). */
+function rInicio() {
+  var h = pode('visitantes') ? inicioVoluntario()
+    : '<div class="ini-ola">Olá' + (pri(eu().nome) ? ', ' + esc(pri(eu().nome)) : '') + '!</div><div class="ini-sub">Escolha um módulo para começar.</div>';
+  return h + '<div class="sec">Módulos</div>' + blocoModulos();
 }
 function blocoModulos() {
   return '<div class="mods">' + modulosDisponiveis().map(function (x) {
@@ -7764,7 +7773,8 @@ var ACOES = {
     muralApagar: function (v) { if (confirm('Apagar esta mensagem do mural?')) muralAcao('muralApagar', { id: v }, 'Mensagem apagada'); },
     muralOrar: function (v) { muralAcao('muralOrar', { id: v }); }, notifAtivar: notifAtivar,
     filtroCh: function (v) { filtroCh = v; render(); }, chTodosP: chTodosP,
-    lvIrForm: function () { var t = $('lv-tabs'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { if ($('v-nome')) $('v-nome').focus(); }, 350); },
+    lvIrForm: function () { var t = $('lv-tabs'); if (!t) { lvModoCad = 'visitante'; irAba('lvnovo'); t = $('lv-tabs'); }   // INICIO-1: do Início, abre o cadastro
+      if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { if ($('v-nome')) $('v-nome').focus(); }, 350); },
     encSel: function (v) { chDraft = null; cfg.dataChamada = v; cfg.dataChamadaGC = gcA(); salvarCfg(); render(); },
     avisarEscala: function (v) { avisarEscalaModal(v); }, recEnviar: recEnviar, salvarSenhaNova: salvarSenhaNova,
     sairSenhaTemp: function () { senhaObrig = false; fechar(); sair(false); },
@@ -8675,7 +8685,7 @@ window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }
 (function () {
   'use strict';
   if (window.G2_BUILD) return;                       // evita carregar duas vezes
-  var BUILD = 'ENCAMINHA-GC-1';   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  var BUILD = 'INICIO-1';   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
   window.G2_BUILD = BUILD;
   console.info('[2Gather] versão ' + BUILD);
 
