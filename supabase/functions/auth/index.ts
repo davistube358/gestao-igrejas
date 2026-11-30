@@ -8,6 +8,8 @@
 // CAD_IGREJA_1: acao publica "igrejasCadastro" (igrejas que aceitam cadastro). cadastro, gcsPublico, politica, perfisCadastro e
 //   configPublica aceitam igrejaId; sem igrejaId, a igreja configurada (DEFAULT_CHURCH_ID), como antes. igrejaId diferente so vale
 //   se o banco confirmar (edge_signup_church_ok: ativa, marcada pelo master e com politica publicada).
+// PERFIS_2: perfisCadastro devolve tambem niveis, perfis (com escopo) e listaMinisterios; cadastro aceita perfis[]
+//   ({codigo, ministerioId}) e grava por edge_create_access_request_with_consent_v3. Sem o PERFIS_2 no banco, como antes.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -233,7 +235,18 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
     p_fingerprint: await fingerprint(req),
   };
   if (RE_CODIGO.test(extra)) args.p_requested_extra_profile_code = extra;
-  const r = await rpc(c.admin, args.p_requested_extra_profile_code ? "edge_create_access_request_with_consent_v2" : "edge_create_access_request_with_consent", args);
+  // PERFIS_2: perfis pedidos (codigo + ministerio opcional). O banco confere cada um contra a lista do cadastro da igreja.
+  //   Sem a funcao _v3 no banco (PERFIS_2 nao aplicado), o cadastro segue como antes, sem os perfis.
+  const perfis = (Array.isArray(b.perfis) ? b.perfis : []).slice(0, 20)
+    .map((p: any) => ({ codigo: String(p?.codigo ?? "").trim().toLowerCase(), ministerioId: RE_UUID.test(String(p?.ministerioId ?? "")) ? String(p.ministerioId) : null }))
+    .filter((p: { codigo: string }) => RE_CODIGO.test(p.codigo));
+  let r: { data: any; code: string | null } = { data: null, code: "RPC_MISSING" };
+  if (perfis.length && !args.p_requested_extra_profile_code) {
+    r = await rpc(c.admin, "edge_create_access_request_with_consent_v3", { ...args, p_perfis: perfis });
+  }
+  if (r.code === "RPC_MISSING") {
+    r = await rpc(c.admin, args.p_requested_extra_profile_code ? "edge_create_access_request_with_consent_v2" : "edge_create_access_request_with_consent", args);
+  }
   if (r.code) {
     await c.admin.auth.admin.deleteUser(uid).catch(() => {}); // nao deixa conta Auth orfa
     if (r.code === "USERNAME_UNAVAILABLE") return fail(409, M.usuarioExiste, origin);
@@ -291,7 +304,17 @@ async function aSignupProfiles(c: Clients, b: Json, origin: string | null) {
     .map((p: any) => ({ codigo: lim(p.codigo, 40), nome: lim(p.nome, 80), explicacao: lim(p.explicacao, 200), pedeGc: p.pedeGc !== false }));
   const ministerios = (Array.isArray(r.data?.ministerios) ? r.data.ministerios : [])
     .map((p: any) => ({ codigo: lim(p.codigo, 40), nome: lim(p.nome, 80), explicacao: lim(p.explicacao, 200) }));
-  return out(200, { ok: true, principais, ministerios }, origin);
+  // PERFIS_2: nivel (um), perfis (varios, com escopo) e ministerios ativos. Sem o PERFIS_2 no banco, nao vem nada disso.
+  const arr = (x: unknown) => (Array.isArray(x) ? x : []);
+  const ESC = ["church", "ministry", "both", "gc"];
+  const niveis = arr(r.data?.niveis)
+    .map((p: any) => ({ codigo: lim(p.codigo, 40), nome: lim(p.nome, 80), explicacao: lim(p.explicacao, 200), pedeGc: p.pedeGc !== false }));
+  const perfis = arr(r.data?.perfis)
+    .map((p: any) => ({ codigo: lim(p.codigo, 40), nome: lim(p.nome, 80), explicacao: lim(p.explicacao, 200), escopo: ESC.includes(String(p.escopo)) ? String(p.escopo) : "church" }));
+  const listaMinisterios = arr(r.data?.listaMinisterios)
+    .filter((m: any) => RE_UUID.test(String(m?.id ?? ""))).map((m: any) => ({ id: String(m.id), nome: lim(m.nome, 80) }));
+  const extra = niveis.length ? { niveis, perfis, listaMinisterios } : {};
+  return out(200, { ok: true, principais, ministerios, ...extra }, origin);
 }
 
 // CAD_IGREJA_1: igrejas que aceitam cadastro (id e nome). "padrao" marca a igreja configurada na Edge.

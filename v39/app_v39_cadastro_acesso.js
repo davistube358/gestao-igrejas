@@ -1,4 +1,9 @@
-/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-5
+/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-6
+   ACESSO-6 (PERFIS_2): com o PERFIS_2 no banco, a Edge manda niveis, perfis e listaMinisterios. O campo "Função" vira "Nível na igreja"
+     (Voluntário, Discípulo, Líder...: um só) e entra o bloco "Como você serve? (opcional)": a pessoa marca um ou mais perfis da lista
+     pré-cadastrada (Músico, Professor, Recepção...) e, nos perfis de ministério, escolhe o ministério. Vai como perfis[] ({codigo,
+     ministerioId}); a liderança confirma na liberação. O campo antigo "Serve em algum ministério/função?" não aparece nesse modo.
+     O GC segue o nível (pedeGc). Sem o PERFIS_2 (Edge ou banco), tudo como no ACESSO-5.
    ACESSO-5 (CAD_IGREJA_1): campo "Igreja" no topo do Solicitar acesso, com as igrejas que o master liberou (Edge igrejasCadastro;
      só aparecem igrejas com Política de Privacidade publicada). Já vem na igreja padrão da Edge. Ao trocar, GCs, funções,
      ministérios e a política (G2_LGPD) passam a ser os da igreja escolhida; o cadastro vai com igrejaId e a Edge confere no banco.
@@ -116,8 +121,68 @@
     if (!d) { d = document.createElement('div'); d.id = 'c-papel-dica'; d.style.cssText = 'font-size:11.5px;color:#666;margin:4px 2px 0;line-height:1.4'; pap.parentNode.insertBefore(d, pap.nextSibling); }
     d.textContent = (listaDb && explicaDb[pap.value]) || '';
   }
+  /* ACESSO-6 (PERFIS_2): nível + perfis com ministério */
+  var modoP2 = false, perfisDb = [], minsDb = [];
+  function rotuloPapel(txt) {
+    var pap = $('c-papel'), l = pap && pap.previousElementSibling;
+    if (l && l.tagName === 'LABEL') { if (!l.dataset.orig) l.dataset.orig = l.textContent; l.textContent = txt || l.dataset.orig; }
+  }
+  function sairP2() { modoP2 = false; perfisDb = []; minsDb = []; if ($('c-perfis-box')) $('c-perfis-box').remove(); rotuloPapel(''); }
+  var ESC_TXT = { ministry: 'escolha o ministério', both: 'na igreja toda ou num ministério' };
+  function montarPerfis() {
+    var box = $('c-perfis-box'), pap = $('c-papel');
+    var lista = perfisDb.filter(function (p) { return p.escopo !== 'ministry' || minsDb.length; });
+    if (!lista.length) { if (box) box.remove(); return; }
+    if (!box) {
+      box = document.createElement('div'); box.id = 'c-perfis-box';
+      var ref = $('c-papel-dica') || pap; ref.parentNode.insertBefore(box, ref.nextSibling);
+    }
+    var optsMin = function (e0) {
+      return '<option value="">' + (e0 === 'both' ? 'Na igreja toda' : 'Escolha o ministério...') + '</option>' +
+        minsDb.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.nome) + '</option>'; }).join('');
+    };
+    box.innerHTML = '<label>Como você serve? <span style="font-weight:500;color:#aaa">(opcional, marque um ou mais)</span></label>' +
+      '<div style="font-size:11.5px;color:#666;margin:0 2px 6px;line-height:1.4">A liderança confirma na liberação do acesso.</div>' +
+      lista.map(function (p) {
+        var comMin = (p.escopo === 'ministry' || p.escopo === 'both') && minsDb.length;
+        return '<div class="c-perf" style="border:1px solid rgba(0,0,0,.1);border-radius:10px;padding:9px 11px;margin-bottom:6px">' +
+          '<label style="display:flex;gap:10px;align-items:flex-start;margin:0;font-weight:600;cursor:pointer;min-height:24px">' +
+          '<input type="checkbox" data-perf="' + esc(p.codigo) + '" data-nome="' + esc(p.nome) + '" style="width:20px;height:20px;flex:0 0 20px;margin:1px 0 0">' +
+          '<span style="flex:1;font-size:14px">' + esc(p.nome) + (p.explicacao ? '<br><span style="font-size:11.5px;color:#888;font-weight:500">' + esc(p.explicacao) + '</span>' : '') +
+          (comMin ? '<br><span style="font-size:11.5px;color:#a87700;font-weight:500">' + ESC_TXT[p.escopo] + '</span>' : '') + '</span></label>' +
+          (comMin ? '<select data-min="' + esc(p.codigo) + '" data-esc="' + esc(p.escopo) + '" style="display:none;margin:8px 0 0">' + optsMin(p.escopo) + '</select>' : '') + '</div>';
+      }).join('');
+  }
+  document.addEventListener('change', function (ev) {
+    var c = ev.target; if (!c || !c.getAttribute || !c.getAttribute('data-perf')) return;
+    var s = c.closest('.c-perf').querySelector('select[data-min]'); if (s) s.style.display = c.checked ? '' : 'none';
+  });
+  function perfisEscolhidos() {
+    var l = [], falta = '';
+    document.querySelectorAll('#c-perfis-box input[data-perf]').forEach(function (c) {
+      if (!c.checked) return;
+      var s = c.closest('.c-perf').querySelector('select[data-min]'), mid = s ? s.value : '';
+      if (s && s.getAttribute('data-esc') === 'ministry' && !mid) { falta = falta || c.getAttribute('data-nome'); return; }
+      l.push({ codigo: c.getAttribute('data-perf'), ministerioId: mid || null });
+    });
+    return { lista: l, falta: falta };
+  }
   function montarListas(r) {
     var pap = $('c-papel');
+    if (pap && r && Array.isArray(r.niveis) && r.niveis.length) {   // ACESSO-6: PERFIS_2
+      var antesN = pap.value; listaDb = true; modoP2 = true; pedeGcDb = {}; explicaDb = {};
+      pap.innerHTML = r.niveis.map(function (p) {
+        pedeGcDb[p.codigo] = p.pedeGc !== false; explicaDb[p.codigo] = p.explicacao || '';
+        return '<option value="' + esc(p.codigo) + '">' + esc(p.nome) + '</option>';
+      }).join('');
+      pap.value = pedeGcDb.hasOwnProperty(antesN) ? antesN : (pedeGcDb.hasOwnProperty('disciple') ? 'disciple' : r.niveis[0].codigo);
+      rotuloPapel('Nível na igreja');
+      if ($('c-min-box')) $('c-min-box').remove();
+      perfisDb = Array.isArray(r.perfis) ? r.perfis : []; minsDb = Array.isArray(r.listaMinisterios) ? r.listaMinisterios : [];
+      montarPerfis(); dicaFuncao(); ajustarGcPorFuncao();
+      return;
+    }
+    sairP2();
     if (!pap || !r || !Array.isArray(r.principais) || !r.principais.length) { if ($('c-min-box')) $('c-min-box').remove(); return; }   // ACESSO-5: não deixa ministérios de outra igreja
     var antes = pap.value; listaDb = true; pedeGcDb = {}; explicaDb = {};
     pap.innerHTML = r.principais.map(function (p) {
@@ -140,7 +205,7 @@
     dicaFuncao(); ajustarGcPorFuncao();
   }
   function carregarListas() {
-    edge('perfisCadastro', {}).then(montarListas).catch(function () { /* Edge antiga ou sem PERFIS_1: fica a lista fixa */ });
+    edge('perfisCadastro', {}).then(montarListas).catch(function () { sairP2(); /* Edge antiga ou sem PERFIS_1: fica a lista fixa */ });
   }
   function ajustarGcPorFuncao() {
     var sel = $('c-gc'), pap = $('c-papel'); if (!sel || !pap) return;
@@ -183,7 +248,11 @@
     var d = { nome: v('c-nome'), usuario: u, email: v('c-email'), fone: v('c-fone'), senha: senha,
               perfil: listaDb ? v('c-papel') : perfil(v('c-papel')), aceite: true, obs: v('c-obs') };
     if (v('c-gc') && !semGc(listaDb ? d.perfil : v('c-papel'))) d.gcId = v('c-gc');
-    if (listaDb && v('c-min')) d.perfilExtra = v('c-min');
+    if (listaDb && !modoP2 && v('c-min')) d.perfilExtra = v('c-min');
+    if (modoP2) {   // ACESSO-6
+      var pe = perfisEscolhidos(); if (pe.falta) return erroEm('c-erro', 'Escolha o ministério em "' + pe.falta + '".');
+      if (pe.lista.length) d.perfis = pe.lista;
+    }
     erroEm('c-erro', ''); var b = $('b-cadastrar'); if (b) b.disabled = true;
     carregando(true, 'Enviando cadastro...');
     var L = window.G2_LGPD;
@@ -195,6 +264,7 @@
       if ($('cad-ok')) $('cad-ok').classList.remove('hide');
       if ($('c-aceite')) $('c-aceite').checked = false;
       ['c-nome', 'c-usuario', 'c-fone', 'c-email', 'c-senha', 'c-senha2', 'c-obs', 'c-min'].forEach(function (id) { if ($(id)) $(id).value = ''; });
+      if (modoP2) montarPerfis();   // ACESSO-6: desmarca os perfis
       if ($('l-usuario')) $('l-usuario').value = u;
     }).catch(function (e) {
       if (L && typeof L.esquecerVersaoPublica === 'function') L.esquecerVersaoPublica();   // política pode ter mudado: busca de novo no próximo envio
@@ -215,5 +285,5 @@
   }
   function instalar() { var a = religar('b-ir-cadastro', abrirCadastro), b = religar('b-cadastrar', cadastrar); return a && b; }
   if (!instalar()) { var n = 0, t = setInterval(function () { if (instalar() || ++n > 40) clearInterval(t); }, 250); }
-  window.G2_ACESSO = { versao: 'ACESSO-5', perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
+  window.G2_ACESSO = { versao: 'ACESSO-6', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
 })();
