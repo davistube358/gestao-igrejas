@@ -1,4 +1,9 @@
-/* 2Gather v39 · Ministérios · MIN-10
+/* 2Gather v39 · Ministérios · MIN-11
+   MIN-11 (PERFIS_2): na aba Equipe, o líder do ministério (e o master/pastor) vê os perfis de cada pessoa NESTE ministério
+          ("Perfis: Professor, Músico") e, pelo botão "Perfis", dá ou tira perfil com motivo (v39_ministry_team_profiles para ler,
+          v39_user_profile_set para gravar, sempre com este ministério). O líder não dá "Líder de ministério" nem perfis da igreja toda
+          (Secretaria, Tesouraria...): o banco confere. Tirar o último perfil deste ministério encerra a participação na equipe.
+          Só aparece para quem tem conta no app e não aparece para a própria pessoa. Sem o PERFIS_2 no banco, nada muda.
    MIN-10: G2_MIN._u.fotoUrl (fotos já carregadas na Agenda, usadas nas salas do evento).
    MIN-9: botão "Retirar" na Equipe (encerra a participação com motivo; no Kids, sai das escalas futuras — KIDS_12).
    MIN-8: Agenda em cards (dia, mês e dia da semana, "amanhã/daqui a N dias", abas Próximas/Anteriores); no Kids, a escala de
@@ -22,7 +27,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-10';
+  var VERSAO = 'MIN-11';
   if (window.G2_MIN) return;
   var M = window.G2_MIN = { versao: VERSAO };
   console.info('[2Gather] ministerios ' + VERSAO);
@@ -166,7 +171,11 @@
     PERMISSION_DENIED: 'Sem permissão neste ministério.', ACCESS_DENIED: 'Sem acesso ativo a esta igreja.', MINISTRY_NOT_FOUND: 'Ministério não encontrado.',
     MIN_NAME_REQUIRED: 'Informe o nome do ministério.', MIN_NAME_DUPLICATE: 'Já existe um ministério com este nome.', MIN_PERSON_INVALID: 'A pessoa precisa estar ativa nesta igreja.',
     MIN_LEADERS_EQUAL: 'Líder e auxiliar devem ser pessoas diferentes.', MIN_CLOSED: 'Ministério encerrado não pode ser alterado nem reaberto.',
-    MIN_STATUS_INVALID: 'Situação inválida.', REASON_REQUIRED: 'Informe o motivo.', MIN_FUNCTION_NAME_REQUIRED: 'Informe o nome da função.',
+    MIN_STATUS_INVALID: 'Situação inválida.', REASON_REQUIRED: 'Informe o motivo.',
+    MINISTRY_REQUIRED: 'Escolha o ministério deste perfil.', MINISTRY_NOT_ALLOWED: 'Este perfil vale para a igreja toda: só o master dá, pela ficha do usuário.',
+    FUNCTION_UNCHANGED: 'Nada mudou: a pessoa já tem (ou já não tem) este perfil neste ministério.', FUNCTION_NOT_AVAILABLE: 'Este perfil não está disponível.',
+    SELF_ACTION_FORBIDDEN: 'Você não pode alterar os seus próprios perfis.', MASTER_ONLY: 'Somente o Master altera os perfis de Master ou Pastor.',
+    USER_ACCESS_NOT_FOUND: 'Esta pessoa não tem acesso ao app nesta igreja.', MIN_INACTIVE: 'Este ministério não está ativo.', MIN_FUNCTION_NAME_REQUIRED: 'Informe o nome da função.',
     MIN_FUNCTION_DUPLICATE: 'Já existe uma função com este nome.', MIN_FUNCTION_INVALID: 'Função inválida ou inativa.', MIN_LEADER_ACTIVE: 'Troque o líder/auxiliar no cadastro do ministério antes de pausar ou encerrar.',
     MIN_MEMBER_NOT_FOUND: 'A pessoa não participa deste ministério.', MIN_INACTIVE: 'O ministério não está ativo.', EVENT_TITLE_REQUIRED: 'Informe o nome do evento.',
     EVENT_START_REQUIRED: 'Informe a data.', EVENT_DATES_INVALID: 'O término está antes do início.', EVENT_NOT_FOUND: 'Evento não encontrado.',
@@ -201,7 +210,8 @@
 
   /* ───────── estado ───────── */
   var S = { igreja: null, lista: null, carregando: false, erro: '', semServidor: false, podeCriar: false,
-            atual: null, aba: 'agenda', eventos: {}, membros: {}, carregandoDet: {}, busca: { q: '', res: [], sel: null, t: 0 } };
+            atual: null, aba: 'agenda', eventos: {}, membros: {}, carregandoDet: {}, busca: { q: '', res: [], sel: null, t: 0 },
+            perfisEq: {} };   // MIN-11: perfis da equipe por ministério (null = banco sem PERFIS_2 ou sem permissão)
   M._s = S;
   function minAtual() { return (S.lista || []).filter(function (m) { return m.id === S.atual; })[0] || null; }
   function ehLider(m) { return m && (m.meuPapel === 'admin' || m.meuPapel === 'leader'); }
@@ -209,7 +219,7 @@
 
   function resetSeTrocouIgreja() {
     var ig = igrejaId();
-    if (ig !== S.igreja) { S.igreja = ig; S.lista = null; S.atual = null; S.eventos = {}; S.membros = {}; S.erro = ''; S.semServidor = false; S.podeCriar = false; }
+    if (ig !== S.igreja) { S.igreja = ig; S.lista = null; S.atual = null; S.eventos = {}; S.membros = {}; S.perfisEq = {}; S.erro = ''; S.semServidor = false; S.podeCriar = false; }
   }
   function carregarLista(forcar) {
     resetSeTrocouIgreja();
@@ -233,6 +243,7 @@
       rpc('v39_min_events', { p_ministry_id: id, p_de: null, p_ate: null }).then(function (r) { S.eventos[id] = r || []; }).catch(function (e) { S.eventos[id] = { erro: traduz(e) }; }),
       rpc('v39_min_members', { p_ministry_id: id, p_incluir_encerrados: false }).then(function (r) { S.membros[id] = r || []; }).catch(function (e) { S.membros[id] = { erro: traduz(e) }; })
     ]).then(function () { S.carregandoDet[id] = false; pintar(); });
+    if (forcar) delete S.perfisEq[id];
   }
 
   /* ───────── telas ───────── */
@@ -401,8 +412,19 @@
     });
     return h;
   }
+  /* MIN-11 (PERFIS_2): perfis da equipe neste ministério */
+  function carregarPerfisEq(id) {
+    if (!id || S.perfisEq[id] !== undefined) return;
+    S.perfisEq[id] = 'carregando';
+    rpc('v39_ministry_team_profiles', { p_church_id: S.igreja, p_ministry_id: id })
+      .then(function (r) { S.perfisEq[id] = r || { pessoas: {}, disponiveis: [] }; })
+      .catch(function () { S.perfisEq[id] = null; })   // banco sem PERFIS_2 ou sem permissão: a tela fica como antes
+      .then(pintar);
+  }
+  function perfisDe(m, pid) { var pe = S.perfisEq[m.id]; return pe && typeof pe === 'object' && pe.pessoas ? pe.pessoas[pid] || null : null; }
   function telaEquipe(m, lid) {
     var mb = S.membros[m.id], h = '';
+    if ((lid || ehAdmin()) && m.status !== 'closed') carregarPerfisEq(m.id);
     if (lid && m.status !== 'closed') h += '<button class="btn gh" data-m="novoMembro">+ Incluir pessoa na equipe</button><div class="gap"></div>';
     if (!mb) return h + '<div class="empty">Carregando equipe…</div>';
     if (mb.erro) return h + '<div class="aviso r">' + esc(mb.erro) + '</div>';
@@ -412,8 +434,10 @@
       var pausa = p.status === 'paused';
       return '<div class="row"><div class="info"><div class="nm">' + esc(p.nome) + ' ' + pill(TIPO[p.tipo] || p.tipo, '#2f6fd6') + (pausa ? ' ' + pill('Pausado', '#c99a1a') : '') + '</div>' +
         '<div class="sb">' + (fun ? esc(fun) : 'sem função definida') + (p.temLogin ? '' : ' · sem acesso ao app (não pode ser escalado)') + '</div>' +
+        (function () { var x = perfisDe(m, p.pessoaId); return x && x.perfis.length ? '<div class="sb">Perfis: <b>' + x.perfis.map(function (f) { return esc(f.name); }).join(', ') + '</b></div>' : ''; })() +
         (pausa && p.motivoPausa ? '<div class="sb">Pausa: ' + esc(p.motivoPausa) + '</div>' : '') + '</div>' +
         (lid && m.status !== 'closed' ? '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn gh sm" data-m="editarMembro" data-v="' + esc(p.pessoaId) + '">Alterar</button>' +
+          (function () { var x = perfisDe(m, p.pessoaId); return x && !x.eu ? '<button class="btn gh sm" data-m="perfisMembro" data-v="' + esc(p.pessoaId) + '">Perfis</button>' : ''; })() +
           (p.pessoaId === m.liderId || p.pessoaId === m.auxiliarId ? '' : '<button class="btn gh sm" style="color:#c0392b" data-m="retirarMembro" data-v="' + esc(p.pessoaId) + '">Retirar</button>') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
     return h;
@@ -545,6 +569,39 @@
       '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
     S.busca = { q: '', res: [], sel: null, t: 0, ministerio: m.id };
   }
+  /* MIN-11 (PERFIS_2): dar ou tirar perfil neste ministério */
+  function formPerfis(pid) {
+    var m = minAtual(), l = S.membros[S.atual], p = Array.isArray(l) && l.filter(function (x) { return x.pessoaId === pid; })[0];
+    var x = m && perfisDe(m, pid), pe = S.perfisEq[S.atual]; if (!m || !p || !x) return;
+    var tem = {}; x.perfis.forEach(function (f) { tem[f.code] = true; });
+    var disp = ((pe && pe.disponiveis) || []).filter(function (f) { return !tem[f.code]; });
+    modal('<h2>Perfis de ' + esc(p.nome) + '</h2><div class="ini-sub">Em ' + esc(m.nome) + '. O perfil diz o que a pessoa faz neste ministério (ex.: Professor, Músico). ' +
+      'Perfis da igreja toda (Secretaria, Tesouraria...) só o master dá, pela ficha do usuário.</div>' +
+      '<div class="card" style="padding:2px 14px;margin-top:10px">' + (x.perfis.length ? x.perfis.map(function (f) {
+        return '<div class="row"><div class="info"><div class="nm">' + esc(f.name) + '</div></div><button class="btn gh sm" style="color:#c0392b" data-m="tirarPerfil" data-v="' + esc(f.code) + '" data-pessoa="' + esc(pid) + '" data-nome="' + esc(f.name) + '">Tirar</button></div>';
+      }).join('') : '<div class="empty">Nenhum perfil neste ministério.</div>') + '</div>' +
+      (x.perfis.length === 1 ? '<div class="sb" style="color:#8A5A00">Tirar o único perfil deste ministério também tira a pessoa da equipe (o histórico fica).</div>' : '') +
+      (disp.length ? '<label>Dar perfil</label><select id="mp-perfil"><option value="">Escolha o perfil...</option>' +
+        disp.map(function (f) { return '<option value="' + esc(f.code) + '">' + esc(f.name) + '</option>'; }).join('') + '</select>' : '') +
+      '<label>Motivo *</label><input id="mp-motivo" maxlength="300" placeholder="Ex.: passou a dar aula na sala 2">' +
+      (disp.length ? '<div class="gap"></div><button class="btn pr" data-m="darPerfil" data-v="' + esc(pid) + '">Dar perfil</button>' : '') +
+      '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+  }
+  function mudarPerfil(pid, code, ligar, nome) {
+    var x = perfisDe(minAtual(), pid); if (!x) return;
+    var mot = $('mp-motivo') ? $('mp-motivo').value.trim() : ''; if (mot.length < 3) return toast('Informe o motivo (pelo menos 3 letras).', true);
+    rpc('v39_user_profile_set', { p_church_id: S.igreja, p_user_account_id: x.contaId, p_profile_code: code, p_ministry_id: S.atual, p_ligar: ligar, p_reason: mot })
+      .then(function () {
+        toast((ligar ? 'Perfil dado: ' : 'Perfil retirado: ') + nome + '. Vale no próximo acesso da pessoa.');
+        var id = S.atual; carregarDetalhe(id, true);   // equipe pode mudar (entrou ou saiu); limpa os perfis da equipe
+        S.perfisEq[id] = 'carregando';
+        return rpc('v39_ministry_team_profiles', { p_church_id: S.igreja, p_ministry_id: id })
+          .then(function (r) { S.perfisEq[id] = r || { pessoas: {}, disponiveis: [] }; }).catch(function () { S.perfisEq[id] = null; })
+          .then(function () { if (perfisDe(minAtual(), pid)) formPerfis(pid); else fecharModal(); pintar(); });
+      })
+      .catch(function (e) { toast(traduz(e), true); });
+  }
+
   /* MIN-9: retirar da equipe = encerrar a participação (nada é apagado; histórico fica) */
   function formRetirar(p) {
     var m = minAtual(); if (!m) return;
@@ -664,6 +721,9 @@
     salvarMembro: salvarMembro,
     retirarMembro: function (v) { var l = S.membros[S.atual]; var p = Array.isArray(l) && l.filter(function (x) { return x.pessoaId === v; })[0]; if (p) formRetirar(p); },
     confirmarRetirar: confirmarRetirar,
+    perfisMembro: function (v) { formPerfis(v); },   // MIN-11
+    darPerfil: function (v) { var s = $('mp-perfil'); if (!s || !s.value) return toast('Escolha o perfil.', true); mudarPerfil(v, s.value, true, s.options[s.selectedIndex].textContent); },
+    tirarPerfil: function (v, t) { mudarPerfil(t.getAttribute('data-pessoa'), v, false, t.getAttribute('data-nome')); },
     novoEv: function () { formEvento(null); },
     ajustarEv: function (v) { var l = S.eventos[S.atual]; var e = Array.isArray(l) && l.filter(function (x) { return x.id === v; })[0]; if (e) formEvento(e); },
     salvarEv: salvarEv,
@@ -691,7 +751,7 @@
 
   M.html = html;
   M.montar = montar;
-  M.recarregar = function () { S.lista = null; S.eventos = {}; S.membros = {}; return carregarLista(true); };
+  M.recarregar = function () { S.lista = null; S.eventos = {}; S.membros = {}; S.perfisEq = {}; return carregarLista(true); };
   M._t = { traduz: traduz, corpo: corpo, telaLista: telaLista, telaMinisterio: telaMinisterio };
   // KIDS-2: utilitários para o módulo app_v39_kids.js (mesma conexão, modal e toast)
   M._u = { rpc: rpc, cliente: cliente, toast: toast, modal: modal, fecharModal: fecharModal, traduz: traduz, pintar: pintar,

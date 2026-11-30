@@ -1,4 +1,11 @@
-/* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-8
+/* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-9
+   USUARIOS-9 (PERFIS_2): nível + perfis com ministério. Tudo detectado pelo banco; sem o PERFIS_2, as telas ficam como no USUARIOS-8.
+     - Ficha do usuário: "Nível" (Voluntário, Discípulo, Líder, Supervisor, Pastor) no lugar de "Jornada"; bloco "Perfis" com os perfis
+       somados ("Músico · Kids"), somar com ministério quando o perfil pede (v39_user_profile_set) e tirar com motivo (encerra, não apaga).
+     - Perfis: grupos Níveis / Perfis (escopo: igreja toda, por ministério, igreja ou ministério, pelo GC) e, se houver, as visões antigas.
+       "+ Novo perfil" (v39_profile_custom_save) no lugar de "+ Nova visão"; perfil criado pela igreja renomeia, troca o escopo e inativa.
+     - Liberação: nível pedido + perfis pedidos no cadastro (v39_access_request_profiles), cada um pode ser desmarcado; aprova por
+       v39_access_approve_v2 (nível + perfis; perfil com ministério coloca a pessoa na equipe).
    USUARIOS-8 (29/11): perfil e acesso num lugar só, em Configurações: cartão "Perfis e acessos" (master) com
      Cadastros aguardando liberação · Usuários · Perfis e funções · Cadastro de novos usuários (CAD_IGREJA_1, antes em
      Configurações da igreja). O cartão "Perfis por ministério e função" de Configurações da igreja saiu de lá (mesma tela, agora aqui).
@@ -27,9 +34,12 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-8';
+  var VERSAO = 'USUARIOS-9';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
+  var perfisPedidos = {}, temP2 = false;   // USUARIOS-9: perfis pedidos no cadastro (PERFIS_2)
+  var ESCOPO_TXT = { church: 'igreja toda', ministry: 'por ministério', both: 'igreja ou ministério', gc: 'pelo GC que lidera ou supervisiona' };
+  function semFuncao(e) { return /PGRST202|find the function|does not exist|Could not find/i.test(String(e && (e.message || e.details || e.code))); }
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -72,7 +82,16 @@
     MINISTRY_NOT_FOUND: 'Ministério não encontrado nesta igreja.',
     NAME_TOO_LONG: 'O nome pode ter até 80 caracteres.',
     TEXT_TOO_LONG: 'A explicação pode ter até 200 caracteres.',
-    'Somente Master altera': 'Somente um Master altera o acesso de outro Master.'
+    'Somente Master altera': 'Somente um Master altera o acesso de outro Master.',
+    MINISTRY_REQUIRED: 'Escolha o ministério deste perfil.',
+    MINISTRY_NOT_ALLOWED: 'Este perfil vale para a igreja toda: não escolha ministério.',
+    FUNCTION_UNCHANGED: 'Nada mudou: a pessoa já tem (ou já não tem) este perfil.',
+    FUNCTION_NOT_AVAILABLE: 'Este perfil não está disponível. O nível se troca no campo "Nível".',
+    SELF_ACTION_FORBIDDEN: 'Não é possível alterar os seus próprios perfis.',
+    MASTER_ONLY: 'Somente o Master altera os perfis de Master ou Pastor.',
+    PROFILE_NAME_REQUIRED: 'Informe o nome do perfil.',
+    PROFILE_CONFLICT: 'Já existe um perfil com este nome.',
+    USER_ACCESS_NOT_FOUND: 'Este usuário não tem acesso a esta igreja.'
   };
   function traduz(e) {
     var t = String((e && (e.details || e.message || e.code)) || e || '');
@@ -96,12 +115,14 @@
   function nomePerfil(p) {
     var m = { master: 'Master', pastor: 'Pastor', supervisor: 'Supervisor', leader: 'Líder', disciple: 'Discípulo', secretary: 'Secretaria',
               treasury: 'Tesouraria', volunteer: 'Voluntário', life_home_volunteer: 'Voluntário Lar de Vida',
-              institute_volunteer: 'Voluntário Instituto', health_professional: 'Profissional de saúde' };
+              institute_volunteer: 'Voluntário Instituto', health_professional: 'Profissional de saúde', volunteer_level: 'Voluntário' };
     return p ? (p.name || m[p.code] || p.code) : '';
   }
   /* cargos que não são de GC: a aprovação não atribui GC (a pessoa pode ser colocada num GC depois, à mão, se for membro). */
   var SEM_GC = ['health_professional', 'institute_volunteer', 'life_home_volunteer', 'secretary', 'treasury'];
   function semGcPorCargo(codigo) { return SEM_GC.indexOf(String(codigo || '')) >= 0; }
+  /* USUARIOS-9: com o PERFIS_2 a lista vem na ordem dos níveis (ordem); sem ela, por nome, como antes */
+  function ordemPerfil(a, b) { var x = +(a.ordem || 99), y = +(b.ordem || 99); return x - y || nomePerfil(a).localeCompare(nomePerfil(b), 'pt-BR'); }
   function perfilPorId(id) { for (var i = 0; i < perfis.length; i++) if (perfis[i].id === id) return perfis[i]; return null; }
   function gcNome(id) { var g = G(), d = g && g.db(); var l = (d && d.gcs) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].nome; return ''; }
 
@@ -122,7 +143,10 @@
         var p2 = perfis.length ? Promise.resolve() : rpc('v39_list_access_profiles', {})
           .then(function (l) { perfis = lista(l).filter(function (p) { return p.code !== 'master'; }); })
           .catch(function (e) { console.warn('[2Gather][acessos] perfis: rode v39_acesso_apoio.sql', e); });
-        return Promise.all([p1, p2]);
+        var p3 = rpc('v39_access_request_profiles', { p_church_id: igrejaId() })   // USUARIOS-9 (PERFIS_2)
+          .then(function (m) { perfisPedidos = m || {}; temP2 = true; })
+          .catch(function (e) { perfisPedidos = {}; temP2 = !semFuncao(e); });
+        return Promise.all([p1, p2, p3]);
       })
       .catch(function (e) { if (/autoriza|permiss|PERMISSION/i.test(String(e && (e.message || e.details)))) podeAprovar = false; else console.warn('[2Gather][acessos]', e); })
       .then(function () { carregando = false; ultimaCarga = Date.now(); pintar(); });
@@ -167,7 +191,9 @@
       var p = perfilPorId(r.requested_profile_id);
       h += '<div class="card" style="margin-bottom:10px"><div style="font-weight:700">' + esc(nomes[r.person_id] || r.requested_username || 'Sem nome') + '</div>' +
         '<div style="font-size:12.5px;color:#666;line-height:1.5">Usuário: <b>' + esc(r.requested_username || '—') + '</b><br>' +
-        'E-mail: ' + esc(r.email || '—') + '<br>Função pedida: ' + esc(nomePerfil(p) || '—') +
+        'E-mail: ' + esc(r.email || '—') + '<br>' + (temP2 ? 'Nível pedido: ' + esc(nomePerfil(p) || (r.requested_profile_id ? 'não informado (cadastro antigo)' : 'não informado')) +
+          ((perfisPedidos[r.id] || []).length ? '<br>Perfis pedidos: <b>' + (perfisPedidos[r.id] || []).map(function (x) { return esc(nomeItem(x)); }).join(', ') + '</b>' : '')
+          : 'Função pedida: ' + esc(nomePerfil(p) || '—')) +
         (r.requested_extra_profile_name ? '<br>Serve em: <b>' + esc(r.requested_extra_profile_name) + '</b>' : '') +
         (r.requested_gc_id ? '<br>GC: ' + esc(gcNome(r.requested_gc_id) || '—') : '') +
         (r.request_notes ? '<br>Observação: ' + esc(r.request_notes) : '') +
@@ -189,9 +215,65 @@
     });
   }
 
-  function abrirLiberar(r) {
+  function nomeItem(x) { return (x.name || x.code) + (x.ministerioNome ? ' · ' + x.ministerioNome : ''); }
+  /* USUARIOS-9 (PERFIS_2): liberação com nível + perfis pedidos no cadastro */
+  function abrirLiberarP2(r) {
     var gcs = ((G() && G().db().gcs) || []).filter(function (g) { return !g.deleted && g.status !== 'Inativo'; });
-    var optsPerfil = perfis.slice().sort(function (a, b) { return nomePerfil(a).localeCompare(nomePerfil(b), 'pt-BR'); })
+    var itens = (perfisPedidos[r.id] || []).slice();
+    var pedido = perfilPorId(r.requested_profile_id);   // nível pedido (pedido antigo com perfil no lugar do nível: vem em itens, comoPrincipal)
+    var ini = pedido ? pedido.id : '';
+    if (!ini) { var pv = perfis.filter(function (p) { return p.code === 'volunteer_level'; })[0] || perfis.filter(function (p) { return p.code === 'disciple'; })[0]; ini = pv ? pv.id : ''; }
+    var semGcIni = itens.some(function (x) { return x.comoPrincipal && semGcPorCargo(x.code); });
+    var optsNivel = perfis.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === ini ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
+    var optsGc = '<option value="">Sem GC</option>' + gcs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (!semGcIni && g.id === r.requested_gc_id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('');
+    var o = janela('<h2 style="margin:0 0 4px">Liberar acesso</h2>' +
+      '<div style="font-size:13px;color:#666;margin-bottom:10px">' + esc(nomes[r.person_id] || r.requested_username) + ' · usuário <b>' + esc(r.requested_username) + '</b></div>' +
+      '<label>CPF *</label><input id="g2a-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">' +
+      '<label>Nível na igreja *</label><select id="g2a-perfil">' + optsNivel + '</select>' +
+      '<div style="font-size:11.5px;color:#999;margin:4px 0 2px">' + (pedido ? 'Pedido no cadastro: <b>' + esc(nomePerfil(pedido)) + '</b>. Mantenha ou troque.' : 'O cadastro não trouxe um nível: confira.') + '</div>' +
+      '<label>GC</label><select id="g2a-gc">' + optsGc + '</select>' +
+      '<div style="font-size:11.5px;color:#999;margin:4px 0 2px">' + (semGcIni ? '<b style="color:#8A5A00">Pediu um perfil que não entra em GC:</b> o GC pedido foi deixado de fora (' + esc(gcNome(r.requested_gc_id) || 'nenhum') + ').' : 'Se o nível for Líder e o GC estiver sem líder, a pessoa já entra como líder do GC.') + '</div>' +
+      '<div style="font-weight:700;margin:14px 0 4px">Perfis</div>' +
+      (itens.length ? '<div style="font-size:12px;color:#888;margin-bottom:6px">Pedidos no cadastro. Desmarque o que não vale. Perfil com ministério coloca a pessoa na equipe do ministério.</div>' +
+        itens.map(function (x, i) {
+          return '<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(0,0,0,.06);font-weight:600;cursor:pointer">' +
+            '<input type="checkbox" data-it="' + i + '" checked style="width:20px;height:20px;flex:0 0 20px;margin:1px 0 0"><span style="flex:1;font-size:14px">' + esc(nomeItem(x)) +
+            (x.comoPrincipal ? '<br><span style="font-size:11.5px;color:#888;font-weight:500">pedido como função no cadastro antigo</span>' : '') + '</span></label>';
+        }).join('')
+        : '<div style="font-size:12.5px;color:#999">Nenhum perfil pedido. Depois de liberar, some perfis na ficha do usuário (Configurações › Perfis e acessos › Usuários).</div>') +
+      '<div id="g2a-erro" style="display:none;color:#a12424;background:#fdecec;border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
+      '<div style="height:12px"></div><button class="btn pr" id="g2a-ok" style="width:100%">Liberar acesso</button>' +
+      '<div class="gap"></div><button class="btn gh" id="g2a-voltar" style="width:100%">Voltar</button>');
+    var cpf = o.querySelector('#g2a-cpf');
+    cpf.addEventListener('input', function () {
+      var d = soDig(cpf.value).slice(0, 11);
+      cpf.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+    });
+    o.querySelector('#g2a-voltar').addEventListener('click', abrirLista);
+    o.querySelector('#g2a-ok').addEventListener('click', function () {
+      var erro = o.querySelector('#g2a-erro');
+      function falha(m) { erro.textContent = m; erro.style.display = 'block'; }
+      if (!cpfValido(cpf.value)) return falha('Informe um CPF válido.');
+      var nivel = o.querySelector('#g2a-perfil').value; if (!nivel) return falha('Escolha o nível da pessoa.');
+      var escolhidos = [];
+      o.querySelectorAll('input[data-it]').forEach(function (c) { if (c.checked) { var x = itens[+c.getAttribute('data-it')]; escolhidos.push({ codigo: x.code, ministerioId: x.ministerioId || null }); } });
+      var btn = this; btn.disabled = true; btn.textContent = 'Liberando...';
+      rpc('v39_access_approve_v2', { p_request_id: r.id, p_confirmed_person_id: r.person_id, p_cpf: soDig(cpf.value), p_profile_id: nivel,
+          p_gc_id: o.querySelector('#g2a-gc').value || null, p_church_person_status: 'member', p_reason: 'Liberado pelo app', p_perfis: escolhidos })
+        .then(function () {
+          fecharJanela(); toast('Acesso liberado ✓ ' + (nomes[r.person_id] || r.requested_username) + ' já pode entrar com o usuário ' + r.requested_username + '.' +
+            (escolhidos.length ? ' Perfis: ' + escolhidos.length + '.' : ''), 6000);
+          carregar(true); var g = G(); if (g && g.sincronizar) g.sincronizar(false);
+        })
+        .catch(function (e) { console.warn('[2Gather][acessos] aprovar', e); falha(traduz(e)); if (/NOT_PENDING/.test(String(e && (e.details || e.message)))) carregar(true); })
+        .then(function () { btn.disabled = false; btn.textContent = 'Liberar acesso'; });
+    });
+  }
+
+  function abrirLiberar(r) {
+    if (temP2) return abrirLiberarP2(r);
+    var gcs =((G() && G().db().gcs) || []).filter(function (g) { return !g.deleted && g.status !== 'Inativo'; });
+    var optsPerfil = perfis.slice().sort(ordemPerfil)
       .map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === r.requested_profile_id ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     if (!optsPerfil && r.requested_profile_id) optsPerfil = '<option value="' + esc(r.requested_profile_id) + '">Função pedida (lista de perfis indisponível)</option>';
     var perfIni = perfilPorId(r.requested_profile_id), bloqIni = !!(perfIni && semGcPorCargo(perfIni.code));
@@ -304,11 +386,11 @@
   }
   function abrirUsuario(x) {
     var id = uId(x), susp = /susp|inativ|block/i.test(uStatus(x)), perfilAtual = uPerfil(x);
-    var opts = perfis.slice().sort(function (a, b) { return nomePerfil(a).localeCompare(nomePerfil(b), 'pt-BR'); })
+    var opts = perfis.slice().sort(ordemPerfil)
       .map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === perfilAtual ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     if (perfilAtual === 'master') opts = '<option value="master" selected>Master</option>' + opts;
     var o = janela('<h2 style="margin:0 0 2px">' + esc(uNome(x)) + '</h2><div style="font-size:12.5px;color:#666;margin-bottom:12px">@' + esc(x.username || '') + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
-      '<label>Jornada (perfil principal)</label><div style="display:flex;gap:8px"><select id="g2u-perfil" style="flex:1">' + opts + '</select><button class="btn pr sm" id="g2u-salvarp">Salvar</button></div>' +
+      '<label id="g2u-rot">Jornada (perfil principal)</label><div style="display:flex;gap:8px"><select id="g2u-perfil" style="flex:1">' + opts + '</select><button class="btn pr sm" id="g2u-salvarp">Salvar</button></div>' +
       '<div id="g2u-fun"></div>' +   // USUARIOS-7 (JORNADA_1): funções e ministérios somados à jornada
       '<div style="font-weight:700;margin:16px 0 4px">Módulos</div><div style="font-size:12px;color:#888;margin-bottom:6px">"Padrão do perfil" segue o perfil. "Liberado" ou "Bloqueado" criam uma exceção só para esta pessoa.</div>' +
       '<div id="g2u-mods"><div class="empty">Carregando...</div></div>' +
@@ -365,6 +447,7 @@
     function carregarFun() {
       rpc('v39_user_functions', { p_church_id: igrejaId(), p_user_account_id: id }).then(function (r) {
         if (!r || !r.ok) { funBox.innerHTML = ''; return; }
+        if (Array.isArray(r.ministerios)) return pintarPerfisP2(r);   // USUARIOS-9: banco com PERFIS_2
         var man = r.manuais || [], eq = r.equipe || [], tem = {};
         man.forEach(function (f) { tem[f.code] = true; });
         var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg,#F0F1F4);border-radius:14px;padding:4px 10px;margin:0 6px 6px 0;font-size:12.5px">' + txt + (extra || '') + '</span>'; };
@@ -387,14 +470,63 @@
         });
       }).catch(function () { funBox.innerHTML = ''; });   // banco sem JORNADA_1: tela como antes
     }
-    function mudarFun(code, ligar) {
-      var m = prompt((ligar ? 'Motivo para somar a função' : 'Motivo para tirar a função') + ':', ''); if (m === null) return; m = m.trim();
+    function mudarFun(code, ligar, minId, rotulo) {
+      var p2 = minId !== undefined;   // USUARIOS-9: chamada do bloco Perfis (PERFIS_2)
+      var m = prompt((ligar ? (p2 ? 'Motivo para somar o perfil' : 'Motivo para somar a função') : (p2 ? 'Motivo para tirar o perfil' : 'Motivo para tirar a função')) +
+        (rotulo ? ' "' + rotulo + '"' : '') + ':', ''); if (m === null) return; m = m.trim();
       if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      rpc('v39_user_function_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ligar: ligar, p_reason: m })
-        .then(function () { toast((ligar ? 'Função somada' : 'Função retirada') + ' ✓. Vale no próximo acesso da pessoa.', 5000); carregarFun(); carregarMods(); })
+      (p2 ? rpc('v39_user_profile_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ministry_id: minId || null, p_ligar: ligar, p_reason: m })
+          : rpc('v39_user_function_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ligar: ligar, p_reason: m }))
+        .then(function () { toast((ligar ? (p2 ? 'Perfil somado' : 'Função somada') : (p2 ? 'Perfil retirado' : 'Função retirada')) + ' ✓. Vale no próximo acesso da pessoa.', 5000); carregarFun(); carregarMods(); })
         .catch(function (e) { toast(traduz(e), 5000); });
     }
+    /* USUARIOS-9 (PERFIS_2): nível em cima; perfis com ministério aqui. Automáticos: equipe do ministério e liderança de GC. */
+    function pintarPerfisP2(r) {
+      var rot = o.querySelector('#g2u-rot'); if (rot) rot.textContent = 'Nível na igreja';
+      var man = r.manuais || [], eq = r.equipe || [], disp = r.disponiveis || [], mins = r.ministerios || [];
+      var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg,#F0F1F4);border-radius:14px;padding:5px 10px;margin:0 6px 6px 0;font-size:12.5px;max-width:100%">' + txt + (extra || '') + '</span>'; };
+      var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:#888">· pela equipe</span>'); });
+      if (r.gcAuto) auto.unshift(chip('Líder de GC <span style="color:#888">· lidera ou supervisiona GC</span>'));
+      funBox.innerHTML = '<div style="font-weight:700;margin:16px 0 4px">Perfis</div>' +
+        '<div style="font-size:12px;color:#888;margin-bottom:6px">O nível diz até onde a pessoa enxerga (meu GC, meu setor, a igreja). Os perfis dizem o que ela faz. ' +
+        'Perfil de ministério (Músico, Professor...) vale no ministério escolhido e coloca a pessoa na equipe.</div>' +
+        man.map(function (f, i) {
+          return chip(esc(f.name || f.code) + (f.ministerioNome ? ' <span style="color:#666">· ' + esc(f.ministerioNome) + '</span>' : ''),
+            ' <a href="#" data-tirarp="' + i + '" style="color:#C2262B;text-decoration:none;font-weight:700;padding:0 2px" title="Tirar">×</a>');
+        }).join('') + auto.join('') +
+        (!man.length && !auto.length ? '<div style="font-size:12.5px;color:#999;margin-bottom:6px">Nenhum perfil. A pessoa fica só com o nível.</div>' : '') +
+        (disp.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">' +
+          '<select id="g2u-funsel" style="flex:1 1 180px;margin:0"><option value="">Somar um perfil...</option>' +
+            disp.map(function (f) { return '<option value="' + esc(f.code) + '" data-esc="' + esc(f.escopo || 'church') + '">' + esc(f.name || f.code) +
+              (f.escopo && f.escopo !== 'church' ? ' (' + esc(ESCOPO_TXT[f.escopo] || f.escopo) + ')' : '') + '</option>'; }).join('') + '</select>' +
+          '<select id="g2u-funmin" style="flex:1 1 150px;margin:0;display:none"></select>' +
+          '<button class="btn gh sm" id="g2u-funadd" style="flex:0 0 auto">Somar</button></div>' +
+          '<div id="g2u-fundica" style="font-size:11.5px;color:#999;margin-top:4px"></div>' : '');
+      var sel = funBox.querySelector('#g2u-funsel'), selM = funBox.querySelector('#g2u-funmin'), dica = funBox.querySelector('#g2u-fundica');
+      function escopo() { var op = sel && sel.options[sel.selectedIndex]; return op ? op.getAttribute('data-esc') || 'church' : 'church'; }
+      function ajustar() {
+        if (!sel) return; var e = escopo(), com = sel.value && (e === 'ministry' || e === 'both');
+        selM.style.display = com ? '' : 'none';
+        selM.innerHTML = '<option value="">' + (e === 'both' ? 'Igreja toda' : 'Escolha o ministério...') + '</option>' +
+          mins.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.nome) + '</option>'; }).join('');
+        dica.textContent = !sel.value ? '' : e === 'gc' ? 'Abre a liderança do GC e do Lar de Vida. Quem lidera ou supervisiona GC já tem automaticamente.'
+          : e === 'ministry' ? (mins.length ? 'Escolha em qual ministério a pessoa serve com este perfil.' : 'Cadastre um ministério antes (aba Ministérios).')
+          : e === 'both' ? 'Pode valer na igreja toda ou só num ministério.' : 'Vale para a igreja toda.';
+      }
+      if (sel) { sel.addEventListener('change', ajustar); ajustar(); }
+      var add = funBox.querySelector('#g2u-funadd');
+      if (add) add.addEventListener('click', function () {
+        var c = sel.value; if (!c) return toast('Escolha o perfil.');
+        var e = escopo(), mid = (e === 'ministry' || e === 'both') ? selM.value : '';
+        if (e === 'ministry' && !mid) return toast('Escolha o ministério.');
+        var nm = sel.options[sel.selectedIndex].textContent.replace(/ \(.*\)$/, '') + (mid ? ' · ' + selM.options[selM.selectedIndex].textContent : '');
+        mudarFun(c, true, mid || null, nm);
+      });
+      funBox.__man = man;
+    }
     funBox.addEventListener('click', function (ev) {
+      var p = ev.target.closest('[data-tirarp]');
+      if (p) { ev.preventDefault(); var f = (funBox.__man || [])[+p.getAttribute('data-tirarp')]; if (f) mudarFun(f.code, false, f.ministerioId || null, (f.name || f.code) + (f.ministerioNome ? ' · ' + f.ministerioNome : '')); return; }
       var a = ev.target.closest('[data-tirar]'); if (!a) return; ev.preventDefault(); mudarFun(a.getAttribute('data-tirar'), false);
     });
     carregarMods();
@@ -421,10 +553,13 @@
   /* ═══════════ PERFIS: painel por função e módulo ═══════════ */
   /* USUARIOS-6: com o PERFIS_1 no banco, a lista vem de v39_profiles_admin (sistema + visões de ministério/função). */
   var admPerfis = null;
+  /* USUARIOS-9: "visão de equipe" é só a do PERFIS_1 (kind ministry/function). Perfil criado pela igreja (kind church) é perfil. */
+  function ehVisao(p) { return !!(p && p.tipo && p.tipo !== 'system' && p.tipo !== 'church'); }
   function cartaoPerfil(p, i) {
-    var cad = p.cadastro, equipe = p.tipo && p.tipo !== 'system';
+    var cad = p.cadastro, equipe = ehVisao(p);
     var sub = p.code === 'master' ? 'acesso total · não editável'
       : (equipe ? (p.funcao ? 'Função ' + esc(p.funcao) + ' · ' : 'Toda a equipe · ') + esc(p.ministerio || '') + ' · ' : '') +
+        (p.grupo === 'funcao' && p.escopo ? esc(ESCOPO_TXT[p.escopo] || p.escopo) + (p.tipo === 'church' ? ' · criado pela igreja' : '') + ' · ' : '') +
         (p.pessoas || 0) + ' pessoa(s) · ' + (p.permissoes || 0) + ' permissão(ões)' + (cad && cad.mostrar ? ' · <b style="color:#2E9E5B">no cadastro</b>' : '') +
         (p.ativo === false ? ' · <b style="color:#C2262B">inativo</b>' : '');
     return '<div class="card" data-p="' + i + '" style="margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:10px' + (p.ativo === false ? ';opacity:.6' : '') + '"><div style="flex:1"><b>' + esc(nomePerfil(p)) + '</b>' +
@@ -438,6 +573,19 @@
     rpc('v39_profiles_admin', { p_church_id: igrejaId() }).then(function (adm) {
       admPerfis = adm || { perfis: [], ministerios: [] };
       var ps = admPerfis.perfis || [], sis = [], eq = [];
+      if (ps.some(function (p) { return p.grupo; })) {   // USUARIOS-9: banco com PERFIS_2
+        var niv = [], prf = [];
+        ps.forEach(function (p, i) { (ehVisao(p) ? eq : (p.grupo === 'jornada' || p.code === 'master') ? niv : prf).push(cartaoPerfil(p, i)); });
+        alvo.innerHTML = '<div style="font-weight:700;margin:4px 0 2px">Níveis</div><div style="font-size:12px;color:#888;margin-bottom:6px">Um por pessoa: até onde ela enxerga na igreja (Voluntário → Discípulo → Líder → Supervisor → Pastor).</div>' +
+          (niv.join('') || '<div class="empty">Nenhum nível.</div>') +
+          '<div style="font-weight:700;margin:14px 0 2px">Perfis</div><div style="font-size:12px;color:#888;margin-bottom:6px">O que a pessoa faz. Pode ter vários. Perfil de ministério (Músico, Professor...) é dado junto com o ministério, na ficha do usuário ou na liberação, e coloca a pessoa na equipe.</div>' +
+          (prf.join('') || '<div class="empty">Nenhum perfil.</div>') +
+          '<button class="btn pr" id="g2p-novop" style="width:100%;margin-top:4px">+ Novo perfil</button>' +
+          (eq.length ? '<div style="font-weight:700;margin:16px 0 2px">Visões antigas por ministério</div><div style="font-size:12px;color:#888;margin-bottom:6px">Do modelo anterior (vale para a equipe do ministério). As sem permissão foram inativadas; use perfil + ministério.</div>' + eq.join('') : '');
+        alvo.querySelector('#g2p-novop').addEventListener('click', function () { abrirNovoPerfil(null); });
+        alvo.addEventListener('click', function (ev) { var c = ev.target.closest('[data-p]'); if (c) abrirPerfil(ps[+c.getAttribute('data-p')]); });
+        return;
+      }
       ps.forEach(function (p, i) { (p.tipo && p.tipo !== 'system' ? eq : sis).push(cartaoPerfil(p, i)); });
       alvo.innerHTML = '<div style="font-weight:700;margin:4px 0 6px">Perfis do sistema</div>' + (sis.join('') || '<div class="empty">Nenhum perfil.</div>') +
         '<div style="font-weight:700;margin:14px 0 2px">Ministérios e funções</div><div style="font-size:12px;color:#888;margin-bottom:6px">A visão vale para quem está na equipe do ministério (ou tem a função na equipe). Quem coloca na equipe é o líder do ministério; o que a equipe vê, você define aqui.</div>' +
@@ -461,21 +609,23 @@
     }).catch(function (e) { alvo.innerHTML = '<div class="empty">' + esc(traduz(e)) + '</div>'; });
   }
   function abrirPerfil(perf) {
-    var equipe = !!(perf.tipo && perf.tipo !== 'system'), comAdm = !!admPerfis && perf.code !== 'master';
+    var equipe = ehVisao(perf), comAdm = !!admPerfis && perf.code !== 'master';
+    var proprio = perf.tipo === 'church', ehPerfP2 = perf.grupo === 'funcao';   // USUARIOS-9 (PERFIS_2)
     var cad = perf.cadastro || {};
     var blocoCad = !comAdm ? '' :
       '<details class="card" style="margin-bottom:10px;padding:10px 12px"' + (equipe && !cad.mostrar ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">No cadastro ' +
         '<span style="font-weight:500;font-size:12px;color:' + (cad.mostrar ? '#2E9E5B' : '#999') + '">· ' + (cad.mostrar ? 'aparece' : 'não aparece') + '</span></summary>' +
-        '<div style="font-size:12px;color:#888;margin:6px 0">' + (equipe ? 'Aparece no campo "Serve em algum ministério/função?" da tela Solicitar acesso.' : 'Aparece na lista "Função" da tela Solicitar acesso.') + '</div>' +
+        '<div style="font-size:12px;color:#888;margin:6px 0">' + (equipe ? 'Aparece no campo "Serve em algum ministério/função?" da tela Solicitar acesso.' : ehPerfP2 ? 'Aparece no bloco "Como você serve?" da tela Solicitar acesso' + (perf.escopo === 'ministry' || perf.escopo === 'both' ? ', com a escolha do ministério.' : '.') : perf.grupo === 'jornada' ? 'Aparece na lista "Nível na igreja" da tela Solicitar acesso.' : 'Aparece na lista "Função" da tela Solicitar acesso.') + '</div>' +
         '<label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="g2c-mostrar"' + (cad.mostrar ? ' checked' : '') + ' style="width:auto"> Mostrar no cadastro</label>' +
         '<label>Nome mostrado</label><input id="g2c-rotulo" maxlength="80" value="' + esc(cad.rotulo || nomePerfil(perf)) + '">' +
         '<label>Explicação curta (opcional)</label><input id="g2c-exp" maxlength="200" value="' + esc(cad.explicacao || '') + '" placeholder="Ex.: ajuda nas salas do Kids">' +
         '<label>Ordem na lista</label><input id="g2c-ordem" type="number" min="0" max="999" value="' + esc(cad.ordem == null ? 100 : cad.ordem) + '">' +
-        (equipe ? '' : '<label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin-top:8px"><input type="checkbox" id="g2c-gc"' + (cad.pedeGc ? ' checked' : '') + ' style="width:auto"> Pede GC no cadastro</label>') +
+        (equipe || ehPerfP2 ? '' : '<label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin-top:8px"><input type="checkbox" id="g2c-gc"' + (cad.pedeGc ? ' checked' : '') + ' style="width:auto"> Pede GC no cadastro</label>') +
         '<button class="btn pr sm" id="g2c-salvar" style="width:100%;margin-top:10px">Salvar cadastro</button></details>';
-    var blocoEq = !(comAdm && equipe) ? '' :
-      '<details class="card" style="margin-bottom:10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">Nome e situação</summary>' +
-        '<label>Nome da visão</label><input id="g2e-nome" maxlength="80" value="' + esc(perf.name || '') + '">' +
+    var blocoEq = !(comAdm && (equipe || proprio)) ? '' :
+      '<details class="card" style="margin-bottom:10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">' + (proprio ? 'Nome, alcance e situação' : 'Nome e situação') + '</summary>' +
+        (proprio ? '<label>Alcance</label><select id="g2e-esc">' + ['church', 'ministry', 'both'].map(function (k) { return '<option value="' + k + '"' + (perf.escopo === k ? ' selected' : '') + '>' + ESCOPO_TXT[k] + '</option>'; }).join('') + '</select>' : '') +
+        '<label>' + (proprio ? 'Nome do perfil' : 'Nome da visão') + '</label><input id="g2e-nome" maxlength="80" value="' + esc(perf.name || '') + '">' +
         '<label>Descrição (opcional)</label><input id="g2e-desc" maxlength="300" value="' + esc(perf.descricao || '') + '">' +
         '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn pr sm" id="g2e-salvar" style="flex:1">Salvar nome</button>' +
         '<button class="btn ' + (perf.ativo === false ? 'pr' : 'dg') + ' sm" id="g2e-ativo" style="flex:1">' + (perf.ativo === false ? 'Reativar' : 'Inativar') + '</button></div></details>';
@@ -483,6 +633,9 @@
       (equipe ? '<div style="background:#fff8e6;border-left:4px solid #b7791f;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">Vale para ' +
         (perf.funcao ? 'quem tem a função <b>' + esc(perf.funcao) + '</b>' : 'toda a equipe') + ' no ministério <b>' + esc(perf.ministerio || '') + '</b>' +
         (perf.funcao ? '' : ' (e para o líder e o auxiliar do ministério)') + '. Administração (usuários, segurança, senhas e auditoria) não pode ser dada aqui.</div>' : '') +
+      (ehPerfP2 && (perf.escopo === 'ministry' || perf.escopo === 'both') ? '<div style="background:var(--bg,#F0F1F4);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">Perfil ' +
+        (perf.escopo === 'ministry' ? 'de ministério: é dado junto com o ministério e coloca a pessoa na equipe.' : 'que vale na igreja toda ou num ministério.') +
+        ' O que a equipe do ministério vê continua vindo do ministério; o que você marcar aqui vale para quem tem o perfil.</div>' : '') +
       blocoEq + blocoCad +
       '<div id="g2p-mods"><div class="empty">Carregando...</div></div>' +
       '<div style="position:sticky;bottom:0;background:var(--bg,#fff);padding-top:8px"><button class="btn pr" id="g2p-salvar" style="width:100%;display:none">Salvar alterações</button>' +
@@ -556,20 +709,46 @@
     });
     var be = o.querySelector('#g2e-salvar');
     if (be) be.addEventListener('click', function () {
-      var nome = o.querySelector('#g2e-nome').value.trim(); if (!nome) return toast('Informe o nome da visão.');
+      var nome = o.querySelector('#g2e-nome').value.trim(); if (!nome) return toast(proprio ? 'Informe o nome do perfil.' : 'Informe o nome da visão.');
       be.disabled = true;
-      rpc('v39_profile_ministry_save', { p_church_id: igrejaId(), p: { codigo: perf.code, nome: nome, descricao: o.querySelector('#g2e-desc').value.trim() } })
+      (proprio ? rpc('v39_profile_custom_save', { p_church_id: igrejaId(), p: { codigo: perf.code, nome: nome, descricao: o.querySelector('#g2e-desc').value.trim(), escopo: o.querySelector('#g2e-esc').value } })
+               : rpc('v39_profile_ministry_save', { p_church_id: igrejaId(), p: { codigo: perf.code, nome: nome, descricao: o.querySelector('#g2e-desc').value.trim() } }))
         .then(function () { toast('Nome atualizado ✓'); return reabrir(perf.code); })
         .catch(function (e) { toast(traduz(e), 5000); }).then(function () { be.disabled = false; });
     });
     var ba = o.querySelector('#g2e-ativo');
     if (ba) ba.addEventListener('click', function () {
       var ativar = perf.ativo === false, m = null;
-      if (!ativar) { m = prompt('Motivo para inativar a visão ' + nomePerfil(perf) + ' (a equipe perde o que foi liberado aqui; a equipe do ministério não muda):', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.'); }
+      if (!ativar) { m = prompt(proprio ? 'Motivo para inativar o perfil ' + nomePerfil(perf) + ' (quem tem o perfil perde o que ele libera):' : 'Motivo para inativar a visão ' + nomePerfil(perf) + ' (a equipe perde o que foi liberado aqui; a equipe do ministério não muda):', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.'); }
       ba.disabled = true;
       rpc('v39_profile_set_active', { p_church_id: igrejaId(), p_profile_code: perf.code, p_ativo: ativar, p_motivo: m })
-        .then(function () { toast(ativar ? 'Visão reativada ✓' : 'Visão inativada.'); return reabrir(perf.code); })
+        .then(function () { toast(proprio ? (ativar ? 'Perfil reativado ✓' : 'Perfil inativado.') : (ativar ? 'Visão reativada ✓' : 'Visão inativada.')); return reabrir(perf.code); })
         .catch(function (e) { toast(traduz(e), 5000); }).then(function () { ba.disabled = false; });
+    });
+  }
+
+  /* USUARIOS-9 (PERFIS_2): novo perfil da igreja. Nasce sem permissões e fora do cadastro; depois marca o que ele libera. */
+  function abrirNovoPerfil() {
+    var o = janela('<h2 style="margin:0 0 4px">Novo perfil</h2><div style="font-size:12.5px;color:#888;margin-bottom:10px">O perfil diz o que a pessoa faz (ex.: Fotografia, Cozinha, Diaconia). Ele começa sem nenhuma permissão e fora do cadastro: depois você marca o que ele libera e se aparece na tela Solicitar acesso.</div>' +
+      '<label>Nome do perfil *</label><input id="g2np-nome" maxlength="80" placeholder="Ex.: Fotografia">' +
+      '<label>Descrição (opcional)</label><input id="g2np-desc" maxlength="300">' +
+      '<label>Alcance</label><select id="g2np-esc">' + ['church', 'ministry', 'both'].map(function (k) { return '<option value="' + k + '">' + ESCOPO_TXT[k] + '</option>'; }).join('') + '</select>' +
+      '<div style="font-size:11.5px;color:#999;margin-top:4px">"Por ministério": ao dar o perfil, escolhe-se o ministério e a pessoa entra na equipe. "Igreja ou ministério": o ministério é opcional.</div>' +
+      '<div style="height:12px"></div><button class="btn pr" id="g2np-ok" style="width:100%">Criar perfil</button>' +
+      '<div class="gap"></div><button class="btn gh" id="g2np-voltar" style="width:100%">Voltar</button>');
+    o.querySelector('#g2np-voltar').addEventListener('click', abrirPerfis);
+    o.querySelector('#g2np-ok').addEventListener('click', function () {
+      var btn = this, nome = o.querySelector('#g2np-nome').value.trim(); if (nome.length < 2) return toast('Informe o nome do perfil.');
+      btn.disabled = true;
+      rpc('v39_profile_custom_save', { p_church_id: igrejaId(), p: { nome: nome, descricao: o.querySelector('#g2np-desc').value.trim(), escopo: o.querySelector('#g2np-esc').value } })
+        .then(function (r) {
+          toast('Perfil criado ✓ Agora marque o que ele pode ver e fazer.', 5000);
+          return rpc('v39_profiles_admin', { p_church_id: igrejaId() }).then(function (adm2) {
+            admPerfis = adm2 || admPerfis; var p = ((adm2 && adm2.perfis) || []).filter(function (x) { return x.code === (r && r.codigo); })[0];
+            if (p) abrirPerfil(p); else abrirPerfis();
+          });
+        })
+        .catch(function (e) { toast(traduz(e), 5000); btn.disabled = false; });
     });
   }
 
@@ -687,7 +866,7 @@
     if (ehMaster()) {
       var antigo = card.querySelector('[data-a="abrirPedidosAcesso"]'); if (antigo) { var g = antigo.nextElementSibling; antigo.remove(); if (g && g.className === 'gap') g.remove(); }
       var velho = $('g2-btn-usuarios'); if (velho) { var gv = velho.previousElementSibling; velho.remove(); if (gv && gv.className === 'gap') gv.remove(); }
-      var assinatura = pendentes.length + '|' + (cadIgr.dados ? (cadIgr.dados.aceita ? 's' : 'n') + (cadIgr.dados.erro || '') : '-');
+      var assinatura = pendentes.length + '|' + (temP2 ? 'p2|' : '') + (cadIgr.dados ? (cadIgr.dados.aceita ? 's' : 'n') + (cadIgr.dados.erro || '') : '-');
       var pa = $('g2-perfis-acessos');
       if (pa && pa.getAttribute('data-ass') === assinatura) return;
       if (!cadIgr.dados && !cadIgr.carregando) carregarCadIgr();
@@ -714,8 +893,8 @@
     return '<div class="card" id="g2-perfis-acessos"><h3 style="margin:0 0 2px">Perfis e acessos</h3>' +
       '<div style="font-size:11.5px;color:#888;line-height:1.45;margin-bottom:4px">Tudo de perfil e acesso fica aqui: quem entra, a jornada e as funções de cada pessoa, o que cada perfil libera e o cadastro de novos usuários.</div>' +
       linhaPA('ped', 'Cadastros aguardando liberação', n ? n + ' aguardando' : 'nenhum aguardando', n ? '<span class="pill p-vermelho">' + n + '</span>' : '') +
-      linhaPA('usu', 'Usuários', 'jornada, funções e ministérios, módulos, suspensão') +
-      linhaPA('per', 'Perfis e funções', 'o que cada perfil, função e visão de ministério libera; aparece no cadastro?') +
+      linhaPA('usu', 'Usuários', temP2 ? 'nível, perfis com ministério, módulos, suspensão' : 'jornada, funções e ministérios, módulos, suspensão') +
+      linhaPA('per', temP2 ? 'Níveis e perfis' : 'Perfis e funções', temP2 ? 'o que cada nível e perfil libera; criar perfil; aparece no cadastro?' : 'o que cada perfil, função e visão de ministério libera; aparece no cadastro?') +
       (d && d.erro === 'ausente' ? '' : linhaPA('cad', 'Cadastro de novos usuários', cad, d && !d.erro ? '<span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'liberado' : 'fechado') + '</span>' : '')) +
       '</div>';
   }
