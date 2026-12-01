@@ -15,7 +15,7 @@ try {
 
 var APP = window.APP_CONFIG || {};
 var URL_PADRAO = APP.apiUrl || 'https://script.google.com/macros/s/AKfycbxKyZ1pzhXbWCK-6vtO2av2ip08yxSY8QbyYWfrTyvpRzoU52Rqj1z9jZ1o3o4xKaJYPA/exec';
-var MODO_PWA = !!APP.apiUrl;      // app instalado (Cloudflare Pages): fala com o Apps Script por POST
+var MODO_PWA = !!APP.apiUrl || !!window.V39_CONFIG;   // app instalado (Cloudflare Pages). RAIZ-1: a v39 é sempre PWA hospedado (nunca roda dentro do Apps Script); antes dependia do apiUrl da v38 e por isso o service worker, o ícone padrão e as notificações pelo service worker não ligavam na v39. A comunicação com o servidor não muda: na v39 o chamarBruto vai à Edge (APPS-SCRIPT-0).
 var ICONE_2G = 'icons/icon-192.png';
 // padrão antes da 1ª configuração: no app instalado (PWA) é o 2Gather; na página antiga, o logo embutido
 var LOGO_PADRAO = (window.APP_CONFIG && window.APP_CONFIG.apiUrl) ? ICONE_2G : document.getElementById('h-img').getAttribute('src');
@@ -81,8 +81,31 @@ function toast(msg, ms) { var t = $('toast'); t.textContent = msg; t.style.displ
 function carregando(on, txt) { $('carregando').classList.toggle('on', !!on); $('carregando-txt').textContent = txt || 'Carregando...'; }
 
 var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-var PAPEL_NOME = { master: 'Master', pastor: 'Pastor(a)', supervisor: 'Supervisor', lider: 'Líder', discipulo: 'Discípulo', secretaria: 'Secretaria', tesouraria: 'Tesouraria', voluntario: 'Voluntário', voluntarioLV: 'Voluntário Lar de Vida', voluntarioInst: 'Voluntário Instituto', profissional: 'Profissional de saúde' };
-var ETAPAS = ['1. Visitou', '2. Frequentando', '3. Membro da igreja', '4. Batizado', '5. Em discipulado', '6. Em formação de líder'];
+var PAPEL_NOME = { master: 'Master', pastor: 'Pastor(a)', supervisor: 'Supervisor', lider: 'Líder', discipulo: 'Discípulo', secretaria: 'Secretaria', tesouraria: 'Tesouraria', voluntario: 'Voluntário', voluntarioLV: 'Voluntário Lar de Vida', voluntarioInst: 'Voluntário Instituto', profissional: 'Profissional de saúde', voluntarioNivel: 'Voluntário' };
+var ETAPAS = ['1. Visitou', '2. Frequentando', '3. Membro da igreja', '4. Batizado', '5. Em discipulado', '6. Em formação de líder', 'Instituto'];
+/* SYNC-V39-22: FOTO. (1) Foto de pessoa (Pessoas): o arquivo agora é enviado no caminho que o banco exige (<igreja>/people/<pessoa>/<uuid>.jpg). Antes ia para <igreja>/<pessoa>/<hora>.jpg,
+     o registro oficial era recusado em silêncio e a foto não ficava gravada no cadastro; agora, se o registro falhar, o app avisa. (2) Instituto: a foto do atendido aparece na ficha do médico e em
+     Pacientes e prontuários (requer app_v39_instituto.js INST-8 e INST_S20).
+   SYNC-V39-21: Instituto — telefone/WhatsApp do paciente na ficha do médico (INST_S19), código do paciente na agenda da secretaria e aviso de privacidade atualizado. Sem o S19 a ficha continua igual (sem telefone).
+   SYNC-V39-20: Instituto — documentos (receita, orientações, prontuário) com a identidade do INSTITUTO (logo, CNPJ, endereço), registro profissional (CRM/CRP), 2ª via com registro de cada impressão e tela "Pacientes e prontuários". Requer app_v39_inst_prontuario.js (PRONT-2) e INST_S18.
+   SYNC-V39-19: Instituto — ficha do atendimento com prontuário (anamnese, conduta, receita), histórico compartilhado entre profissionais de saúde, impressão/PDF; "Novo atendido" some para o profissional. Requer app_v39_inst_prontuario.js (PRONT-1) e INST_S15 v2.
+   SYNC-V39-18: Instituto — agendas e atendimentos no Supabase (profissional = pessoa com acesso; prontuário cifrado). Requer app_v39_instituto.js INST-7 e INST_S14.
+   SYNC-V39-17: etapas da jornada vêm da configuração da igreja (v39_journey_stages); 'Instituto' é fixa. */
+var JORNADA = { visitante: '1. Visitou', promovido: '2. Frequentando', membro: '3. Membro da igreja', emUso: {}, podeEditar: false };
+function JV() { return JORNADA.visitante || ETAPAS[0]; }
+function JP() { return JORNADA.promovido || ETAPAS[1]; }
+function JM() { return JORNADA.membro || ETAPAS[2]; }
+function aplicarJornada(r) {
+  if (!r || !Array.isArray(r.etapas) || !r.etapas.length) return;
+  ETAPAS.length = 0; r.etapas.forEach(function (e) { ETAPAS.push(e); });
+  if (ETAPAS.indexOf('Instituto') < 0) ETAPAS.push('Instituto');
+  JORNADA = { visitante: r.visitante, promovido: r.promovido, membro: r.membro, emUso: r.emUso || {}, podeEditar: !!r.podeEditar };
+}
+var INST_ATIV = { Mercado: 'Mercado Solidário', Farmacia: 'Farmácia Solidária', 'Farmácia': 'Farmácia Solidária', Atendimento: 'Atendimentos', Curso: 'Cursos' };
+function auxiliosInstituto(p) {
+  var l = (p && p.instAtividades) || [];
+  return l.length ? 'Instituto: ' + l.map(function (a) { return INST_ATIV[a] || a; }).join(', ') : '';
+}
 var CANAIS = ['Evangelismo', 'Convite de membros', 'GC', 'Redes sociais', 'Outros'];
 
 /* ───────── SHA-256 (puro JS, funciona em qualquer navegador) ───────── */
@@ -164,7 +187,28 @@ function postar(json) {
     .catch(function (e) { throw new Error(e && e.name === 'AbortError' ? 'Tempo esgotado. Verifique a internet.' : (e && e.message && /Servidor|Resposta/.test(e.message) ? e.message : 'Sem conexão com o servidor. Verifique a internet.')); })
     .then(function (x) { clearTimeout(tm); return x; }, function (e) { clearTimeout(tm); throw e; });
 }
+/* APPS-SCRIPT-0: na v39 (config Supabase) o Apps Script foi cortado. As ações públicas que existiam lá vão à Edge auth;
+   qualquer outra é recusada com código claro (antes caía no JSONP, que a CSP da v39 bloqueia, e travava até o tempo esgotar). */
+var V39_SEM_APPS_SCRIPT = !!window.V39_CONFIG;
+var V39_EDGE_PUBLICAS = { recuperar: 1, gcsPublico: 1, politica: 1, configPublica: 1, perfisCadastro: 1, igrejasCadastro: 1 };
+function v39EdgePublica(req) {
+  var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), anon = C.supabaseAnonKey || '';
+  if (!base || !anon) return Promise.reject(new Error('Configuração do Supabase indisponível.'));
+  var corpo = {}; for (var k in req) if (k !== 'token') corpo[k] = req[k];
+  return fetch(base + '/functions/v1/auth', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
+    headers: { 'Content-Type': 'application/json', 'apikey': anon, 'Authorization': 'Bearer ' + anon }, body: JSON.stringify(corpo) })
+    .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (_) {}
+      if (!j) throw new Error('Resposta inválida do servidor.');
+      if (!r.ok && j.ok !== false) j.ok = false;
+      if (j.ok === false && !j.erro) j.erro = j.mensagem || j.message || 'Falha no servidor.';
+      return j; }); })
+    .catch(function (e) { if (e && /Resposta inválida/.test(e.message)) throw e; throw new Error('Sem conexão com o servidor. Verifique a internet.'); });
+}
 function chamarBruto(req, progresso) {
+  if (V39_SEM_APPS_SCRIPT) {
+    if (req && V39_EDGE_PUBLICAS[req.acao]) return v39EdgePublica(req);
+    return Promise.reject(Object.assign(new Error('Ação indisponível nesta versão (' + ((req && req.acao) || '?') + '). O servidor antigo foi desligado.'), { code: 'V39_APPS_SCRIPT_CORTADO', action: req && req.acao }));
+  }
   var json = JSON.stringify(req);
   if (MODO_SCRIPT) {
     return new Promise(function (res, rej) {
@@ -183,7 +227,38 @@ function chamarBruto(req, progresso) {
   });
   return p.then(function () { return jsonp({ acao: 'commit', sid: sid }, 45000); });
 }
+/* SYNC-V39-27: checagem de duplicado no cadastro (chamar('checarPessoa')) na v39. Antes não estava mapeada: a chamada falhava
+   e o cadastro seguia sem checar. Usa a base de pessoas já sincronizada (v39_list_people), com as regras da v38:
+   forte = mesmo nome + (mesmo telefone ou mesma data de nascimento); mesmo telefone sozinho = pode ser da família. */
+function checarPessoaV39(d) {
+  var dig = function (x) { var s = String(x || '').replace(/\D/g, ''); return s.length >= 8 ? s.slice(-8) : ''; };
+  var tok = function (n) { return normalizar(n).split(' ').filter(Boolean); };
+  var qn = normalizar(d.nome), qt = tok(d.nome), qf = dig(d.fone), qb = String(d.nasc || '').slice(0, 10);
+  var mesmoNome = function (p) {
+    var pn = normalizar(p.nome); if (!qn || !pn) return false;
+    if (pn === qn) return true;
+    var pt = tok(p.nome);
+    return qt.length >= 2 && pt.length >= 2 && qt[0] === pt[0] && qt[qt.length - 1] === pt[pt.length - 1];
+  };
+  var itens = (db.pessoas || []).filter(function (p) { return p && p.id && !p.deleted; }).map(function (p) {
+    var nm = mesmoNome(p), mf = !!(qf && dig(p.fone) === qf), mn = !!(qb && String(p.nasc || '').slice(0, 10) === qb);
+    var primeiro = qt.length && tok(p.nome)[0] === qt[0];
+    if (!(nm || mf || (mn && primeiro))) return null;
+    var g = p.gcId ? gcPor(p.gcId) : null, f = String(p.fone || '').replace(/\D/g, '');
+    return { id: p.id, nome: p.nome, apelido: p.apelido || '', gcId: p.gcId || '', gc: g ? g.nome : 'sem GC', lider: g ? (g.liderNome || '') : '',
+      bairro: p.bairro || '', fone4: f.length >= 4 ? f.slice(-4) : '', tipo: p.tipo || '', status: p.status || '',
+      visitasIgreja: +p.visitasIgreja || 0, visitaIgrejaEm: p.visitaIgrejaEm || '', mesmoFone: mf, forte: nm && (mf || mn) };
+  }).filter(Boolean).sort(function (a, b) { return (b.forte - a.forte) || (b.mesmoFone - a.mesmoFone) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
+  return { ok: true, itens: itens.slice(0, 20) };
+}
 function chamar(acao, dados, progresso) {
+  if (cfg.token === 'supabase-v39' && acao === 'checarPessoa' && !(window.G2_V39 && G2_V39.p1 && G2_V39.p1.isRead && G2_V39.p1.isRead(acao))) return Promise.resolve(checarPessoaV39(dados || {}));
+  if (cfg.token === 'supabase-v39' && window.G2_V39 && G2_V39.p1) {
+    if (G2_V39.p1.isMutation(acao)) return G2_V39.p1.execute(acao,dados||{},progresso);
+    if (G2_V39.p1.isRead(acao)) return G2_V39.p1.read(acao,dados||{});
+    return Promise.reject(Object.assign(new Error('Acao v39 nao mapeada: '+acao+'. Fallback Google Apps Script bloqueado.'),{code:'V39_ACTION_NOT_MAPPED',action:acao}));
+  }
+
   var req = { acao: acao, token: cfg.token || '' };
   for (var k in (dados || {})) req[k] = dados[k];
   return chamarBruto(req, progresso).then(function (r) {
@@ -197,17 +272,89 @@ function chamar(acao, dados, progresso) {
 
 /* ───────── permissões ───────── */
 function eu() { return cfg.usuario || {}; }
-function papel() { return eu().papel || ''; }
+var PAPEL_V39_V38 = { leader: 'lider', disciple: 'discipulo', secretary: 'secretaria', treasury: 'tesouraria', volunteer: 'voluntario',
+  life_home_volunteer: 'voluntarioLV', institute_volunteer: 'voluntarioInst', health_professional: 'profissional',
+  volunteer_level: 'voluntarioNivel' };   // PERFIS-2: nível Voluntário (primeiro nível). Menu vazio: o que a pessoa vê vem dos perfis somados.
+function v39PapelLegado(p) { p = String(p || ''); return PAPEL_V39_V38[p] || p; }
+function papel() { return v39PapelLegado(eu().papel); }
 function ehGestor() { return pode('rede'); }
 function ehAdmin() { return pode('usuarios'); }
 function editaPessoas() { return pode('gc') || pode('rede') || pode('lvDirecionar'); }
+/** Alterar dados pessoais de um cadastro existente: master, pastor e secretaria;
+    quem criou o cadastro, nas primeiras 48 horas. (O banco aplica a mesma regra.) */
+var EDICAO_HORAS = 48;
+/* QA63R-01/04 (LGPD): pessoa anonimizada ou com tratamento restrito não entra nas listas gerais e não é alterada
+   por nenhuma entrada do app (o banco recusa com PERSON_ANONYMIZED / PERSON_RESTRICTED). A busca por id (pessoaPor)
+   continua achando o cadastro para a ficha e para o fluxo de anonimização do master. */
+function travaLgpd(p) { return !p ? '' : p.anonimizadoEm ? 'PERSON_ANONYMIZED' : p.restritoLgpd ? 'PERSON_RESTRICTED' : ''; }
+/** Texto do código PERSON_* (a tradução fica no módulo LGPD; aqui só o texto de reserva, se o módulo não carregou). */
+function msgTravaLgpd(cod) {
+  var L = window.G2_LGPD, m = L && typeof L.mensagem === 'function' ? L.mensagem(cod) : '';
+  return m || (cod === 'PERSON_ANONYMIZED' ? 'Esta pessoa foi anonimizada (LGPD): o cadastro não pode ser alterado.'
+    : 'Esta pessoa tem o tratamento restrito (LGPD): o cadastro não pode ser alterado.');
+}
+function avisoTravaLgpd(p) {
+  var c = travaLgpd(p); return c ? '<div class="aviso r" style="margin:8px 0;font-size:12.5px;line-height:1.5">' + esc(msgTravaLgpd(c)) + '</div>' : '';
+}
+function podeAlterarPessoa(p) {
+  if (!p) return editaPessoas() || pode('visitantes');
+  if (travaLgpd(p)) return false;                                                           // QA63R-04
+  var pp = papel();
+  if (pp === 'master' || pp === 'pastor' || pp === 'secretaria') return true;
+  if (p._pend && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(p.id || ''))) return true;        // criado neste aparelho, ainda não enviado
+  var meu = p.criadoPor && (p.criadoPor === eu().id || p.criadoPor === eu().authId);
+  if (!meu) return false;
+  var t = Date.parse(p.criadoEm || '');
+  return isNaN(t) ? false : (Date.now() - t) < EDICAO_HORAS * 3600000;
+}
+/** Trocar/remover a foto de um cadastro: quem pode alterar o cadastro, ou o próprio usuário na própria foto. */
+function podeFotoPessoa(p) {
+  if (!p || travaLgpd(p)) return false;                                                     // QA63R-04: nem a própria foto
+  if (eu().pessoaId && p.id === eu().pessoaId) return true;
+  return podeAlterarPessoa(p);
+}
+function avisoSoLeitura(p) {
+  return '<div class="aviso" style="margin:8px 0;font-size:12.5px;line-height:1.5">Somente <b>secretaria, pastor ou master</b> alteram os dados deste cadastro' +
+    (p && p.criadoPor === eu().id ? ' (o prazo de ' + EDICAO_HORAS + ' horas para corrigir o seu cadastro terminou)' : '') + '.</div>';
+}
+/* tipo do GC e sexo vindos do banco podem estar em inglês ou abreviados */
+function v39TipoGC(t) {
+  var n = String(t || '').trim().toLowerCase();
+  if (/^(homens|men|male|masculino|m)$/.test(n)) return 'Homens';
+  if (/^(mulheres|women|female|feminino|f)$/.test(n)) return 'Mulheres';
+  if (/jovem|jovens|youth|teen|adolesc/.test(n)) return 'Jovens e adolescentes';
+  return t || '';
+}
+function v39Sexo(x) {
+  var n = String(x || '').trim().toLowerCase();
+  if (/^(m|male|masc|masculino|homem)$/.test(n)) return 'Masculino';
+  if (/^(f|female|fem|feminino|mulher)$/.test(n)) return 'Feminino';
+  return x || '';
+}
+function v39NormalizarDados() {
+  (db.gcs || []).forEach(function (g) { g.tipoGC = v39TipoGC(g.tipoGC); if (g.sexoGC) g.sexoGC = v39Sexo(g.sexoGC); });
+  (db.pessoas || []).forEach(function (p) { if (p.sexo) p.sexo = v39Sexo(p.sexo); });
+}
+/** Motivo claro quando a pessoa não combina com o GC. */
+function motivoIncompat(g, p) {
+  var pub = publicoGC(g), i = idadeDe(p), f = faixaGC(g);
+  if (!g.tipoGC) return 'o ' + g.nome + ' está sem “Tipo de GC” (Homens, Mulheres ou Jovens). Peça ao supervisor ou pastor para completar em Editar GC.';
+  if (pub && !p.sexo) return 'o cadastro de ' + pri(p.nome) + ' está sem sexo informado. Peça à secretaria para completar o cadastro.';
+  if (pub && pub !== p.sexo) return pri(p.nome) + ' (' + p.sexo.toLowerCase() + ') não combina com o ' + g.nome + ' (' + g.tipoGC.toLowerCase() + ').';
+  if (!naFaixaGC(f, i)) return i === null ? 'o ' + g.nome + ' tem faixa etária (' + faixaTexto(g) + ') e o cadastro de ' + pri(p.nome) + ' está sem data de nascimento.'
+    : pri(p.nome) + ' tem ' + i + ' anos, fora da faixa do ' + g.nome + ' (' + faixaTexto(g) + ').';
+  if (g.tipoGC === 'Jovens e adolescentes') return pri(p.nome) + ' não está na idade do GC de jovens.';
+  return pri(p.nome) + ' está na idade do GC de jovens; o indicado é um GC de jovens.';
+}
 
 /* ───────── dados ───────── */
 function GCS() { return db.gcs.filter(function (g) { return !g.deleted; }); }
 function GCSativos() { return GCS().filter(function (g) { return g.status !== 'Inativo'; }); }
 function gcPor(id) { for (var i = 0; i < db.gcs.length; i++) if (db.gcs[i].id === id) return db.gcs[i]; return null; }
 function gcNome(id) { var g = gcPor(id); return g ? g.nome : '—'; }
-function PES(gcId) { return db.pessoas.filter(function (p) { return !p.deleted && (!gcId || p.gcId === gcId); }); }
+function PES(gcId) { return db.pessoas.filter(function (p) { return !p.deleted && !travaLgpd(p) && (!gcId || p.gcId === gcId); }); }   // QA63R-01: sem anonimizada/restrita
+/** Todos os cadastros não excluídos, inclusive os travados pela LGPD (só para contagens estruturais, ex.: excluir GC). */
+function PEStodos(gcId) { return db.pessoas.filter(function (p) { return !p.deleted && (!gcId || p.gcId === gcId); }); }
 function ENC(gcId) { return db.encontros.filter(function (e) { return !e.deleted && (!gcId || e.gcId === gcId); }); }
 function encOrd(gcId) { return ENC(gcId).slice().sort(function (a, b) { return a.data < b.data ? -1 : 1; }); }
 function achaEnc(gcId, data) { var l = ENC(gcId); for (var i = 0; i < l.length; i++) if (l[i].data === data) return l[i]; return null; }
@@ -324,7 +471,7 @@ function faixaTexto(g) {
   return f.min !== null ? 'a partir de ' + f.min + ' anos' : 'até ' + f.max + ' anos';
 }
 /** Público do GC: Homens → Masculino; Mulheres → Feminino; Jovens → o definido no GC (vazio = misto). */
-function publicoGC(g) { return g.tipoGC === 'Homens' ? 'Masculino' : g.tipoGC === 'Mulheres' ? 'Feminino' : (g.sexoGC || ''); }
+function publicoGC(g) { var t = v39TipoGC(g.tipoGC); return t === 'Homens' ? 'Masculino' : t === 'Mulheres' ? 'Feminino' : v39Sexo(g.sexoGC || ''); }
 function naFaixaGC(f, i) { return !(f.min !== null && (i === null || i < f.min)) && !(f.max !== null && (i === null || i > f.max)); }
 /** Está na idade de algum GC de jovens? (lista enviada pelo servidor; sem GC de jovens: até IDADE_JOVENS) */
 function ehJovem(p) {
@@ -335,12 +482,12 @@ function ehJovem(p) {
 }
 /** Regra: jovens só no GC de jovens do mesmo público; adultos no GC do mesmo sexo; faixa etária respeitada. */
 function gcCompativel(g, p) {
-  var pub = publicoGC(g), i = idadeDe(p);
-  if (pub && pub !== p.sexo) return false;
+  var pub = publicoGC(g), i = idadeDe(p), tipo = v39TipoGC(g.tipoGC);
+  if (pub && pub !== v39Sexo(p.sexo)) return false;
   if (!naFaixaGC(faixaGC(g), i)) return false;
   var jovem = ehJovem(p);
-  if (g.tipoGC === 'Jovens e adolescentes') return jovem;
-  if (g.tipoGC !== 'Homens' && g.tipoGC !== 'Mulheres') return false;
+  if (tipo === 'Jovens e adolescentes') return jovem;
+  if (tipo !== 'Homens' && tipo !== 'Mulheres') return false;
   return !jovem;
 }
 function ehDecisor() { return papel() === 'master' || papel() === 'pastor'; }
@@ -388,21 +535,104 @@ function buscarCep(cep) {
 function aplicarCep(prefixo) {
   var campo = $(prefixo + '-cep'), info = $(prefixo + '-cepinfo');
   if (!campo) return;
+  var campoAtivo = document.activeElement;
   var d = soDigitos(campo.value);
   if (d.length !== 8) { if (info) info.textContent = ''; return; }
   if (info) { info.style.color = '#999'; info.textContent = 'Consultando CEP...'; }
   buscarCep(d).then(function (r) {
     if (soDigitos(campo.value) !== d) return;
-    if (r.bairro && $(prefixo + '-bairro')) { $(prefixo + '-bairro').value = bairroDaLista(r.bairro) || r.bairro; bairroSync(prefixo); }
+    if (r.bairro && $(prefixo + '-bairro')) { $(prefixo + '-bairro').value = bairroDaLista(r.bairro) || r.bairro; bairroSync(prefixo); bairroTravar(prefixo, true); }   // BAI-1: nome dos Correios, sem digitação
     if (r.cidade && $(prefixo + '-cidade')) $(prefixo + '-cidade').value = r.cidade;
     if (prefixo === 'v' && lvModoCad === 'membro') setTimeout(lvAtualizarGC, 0);
     if (r.logradouro && $(prefixo + '-endereco') && !$(prefixo + '-endereco').value.trim()) $(prefixo + '-endereco').value = r.logradouro + ($(prefixo + '-numero') ? '' : ', ');
     if (info) {
       info.style.color = '#1f6b40';
       info.textContent = 'CEP encontrado: ' + [r.bairro, r.cidade].filter(Boolean).join(' · ') +
-        (r.bairro ? '' : ' — esta cidade usa CEP único; preencha o bairro manualmente.');
+        (r.bairro ? '' : ' — esta cidade usa CEP único; ' + dicaBuscaBairro(prefixo));
     }
-  }).catch(function (e) { if (info) { info.style.color = '#a12424'; info.textContent = e.message + ' Preencha bairro e cidade manualmente.'; } });
+    if (!r.bairro) { cepSemBairro(prefixo, false); return; }
+    if (campoAtivo && document.body.contains(campoAtivo) && typeof campoAtivo.focus === 'function') campoAtivo.focus();
+  }).catch(function (e) {
+    if (info) { info.style.color = '#a12424'; info.textContent = e.message + ' ' + dicaBuscaBairro(prefixo); }
+    cepSemBairro(prefixo, true);
+  });
+}
+/* BAI-1: fonte dos bairros = Correios (pelo CEP, via ViaCEP). Com o CEP encontrado, o bairro vem dos Correios e fica
+   travado; sem CEP, escolhe-se da lista da cidade (montada com os nomes dos Correios). */
+function bairroTravar(px, on) {
+  var sel = $(px + '-bairrosel'), inp = $(px + '-bairro'); if (!inp) return;
+  if (on) inp.dataset.correios = '1'; else delete inp.dataset.correios;
+  inp.readOnly = !!on; inp.title = on ? 'Bairro dos Correios (pelo CEP). Para mudar, corrija o CEP.' : '';
+  if (sel) sel.disabled = !!on;
+}
+var cepBairroCorreios = {};   // cache da sessão: CEP (8 dígitos) -> bairro dos Correios
+function cepsDosCadastros() {
+  var cid = chaveCidade(cidadeIgreja()), vistos = {}, out = [];
+  var add = function (cep, bairro, cidade) {
+    var d = soDigitos(cep); if (d.length !== 8 || vistos[d]) return;
+    var e = separarBairroCidade(bairro, cidade); if (e.cidade && chaveCidade(e.cidade) !== cid) return;
+    vistos[d] = 1; out.push(d);
+  };
+  PES().forEach(function (p) { add(p.cep, p.bairro, p.cidade); });
+  GCS().forEach(function (g) { add(g.cep, g.bairro, g.cidade); });
+  add(enderecoIgreja().cep, enderecoIgreja().bairro, cidadeIgreja());
+  return out;
+}
+/** Consulta os CEPs já cadastrados nos Correios (um por vez, com pausa) e devolve {bairros, n, falhas}. */
+function bairrosPelosCorreios(aoAndar) {
+  var ceps = cepsDosCadastros(), cid = chaveCidade(cidadeIgreja()), achados = {}, falhas = 0, i = 0;
+  function proximo() {
+    if (i >= ceps.length) return Promise.resolve();
+    var d = ceps[i++]; if (aoAndar) aoAndar(i, ceps.length);
+    var feito = cepBairroCorreios[d] !== undefined ? Promise.resolve(cepBairroCorreios[d])
+      : buscarCep(d).then(function (r) { var ok = r.bairro && chaveCidade(r.cidade) === cid ? r.bairro : ''; cepBairroCorreios[d] = ok; return ok; },
+                          function () { falhas++; return ''; });
+    return feito.then(function (bai) { if (bai) achados[normalizar(bai)] = bai; })
+      .then(function () { return new Promise(function (ok) { setTimeout(ok, 120); }); }).then(proximo);
+  }
+  return proximo().then(function () { return { bairros: Object.keys(achados).map(function (k) { return achados[k]; }), n: ceps.length, falhas: falhas }; });
+}
+function cfBairrosCorreios() {
+  cfgDraft = lerCfgForm();
+  carregando(true, 'Consultando os Correios...');
+  bairrosPelosCorreios(function (i, n) { $('carregando-txt').textContent = 'Consultando os Correios: CEP ' + i + ' de ' + n + '...'; }).then(function (r) {
+    var idx = {}; (cfgDraft.bairros || []).forEach(function (bn, j) { idx[normalizar(bn)] = j; });
+    var novos = 0, ajust = 0;
+    r.bairros.forEach(function (bn) {
+      var k = normalizar(bn);
+      if (idx[k] === undefined) { cfgDraft.bairros.push(bn); idx[k] = cfgDraft.bairros.length - 1; novos++; }
+      else if (cfgDraft.bairros[idx[k]] !== bn) { cfgDraft.bairros[idx[k]] = bn; ajust++; }   // grafia dos Correios prevalece
+    });
+    cfgDraft.bairros.sort(function (a, c) { return a.localeCompare(c, 'pt-BR'); });
+    carregando(false); render();
+    toast(r.n ? (novos + ' bairro(s) novo(s) e ' + ajust + ' grafia(s) ajustada(s) pelos Correios, de ' + r.n + ' CEP(s)' + (r.falhas ? ' (' + r.falhas + ' sem resposta)' : '') + '. Revise e salve.')
+      : 'Nenhum CEP nos cadastros desta cidade.', 7000);
+  }).catch(function (e) { carregando(false); toast((e && e.message) || 'Não foi possível consultar os Correios.', 5000); });
+}
+/* CAD-1: CEP sem bairro (não encontrado ou CEP único): busca do bairro na cidade da igreja (Configurações). */
+function dicaBuscaBairro(px) {
+  return ($(px + '-bairrosel') ? 'escolha o bairro de ' : 'digite para buscar o bairro em ') + cidadeIgreja() + '.';
+}
+function cepSemBairro(px, naoAchou) {
+  var cid = $(px + '-cidade');
+  if (naoAchou && cid && !cid.value.trim()) cid.value = cidadeIgreja();
+  var sel = $(px + '-bairrosel'), inp = $(px + '-bairro');
+  var alvo = sel && (!inp || inp.classList.contains('hide')) ? sel : inp;
+  if (alvo && !String((inp && inp.value) || '').trim() && typeof alvo.focus === 'function') setTimeout(function () { alvo.focus(); }, 0);
+}
+/** Bairros conhecidos da cidade da igreja: a lista das Configurações + os já usados nos cadastros dessa cidade. */
+function bairrosConhecidos() {
+  var vistos = {}, out = [], ch = chaveCidade(cidadeIgreja());
+  function add(b) { b = String(b || '').trim(); var k = normalizar(b); if (b && !vistos[k]) { vistos[k] = 1; out.push(b); } }
+  listaBairros().forEach(add);
+  try {
+    ((db && db.pessoas) || []).forEach(function (p) {
+      if (p.deleted || !p.bairro) return;
+      var e = separarBairroCidade(p.bairro, p.cidade);
+      if (!e.cidade || chaveCidade(e.cidade) === ch) add(e.bairro);
+    });
+  } catch (e) { /* sem base local */ }
+  return out.sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
 }
 
 /* ───────── mapa de calor por bairro ───────── */
@@ -584,6 +814,54 @@ function limpo(o) { var c = {}; for (var k in o) if (k !== '_pend') c[k] = o[k];
 function chaveE(e) { return e.gcId + '|' + e.data; }
 
 function sincronizar(avisar) {
+  if (cfg.token === 'supabase-v39') {
+    var P13 = window.G2_V39 && G2_V39.p13;
+    if (!P13 || typeof P13.hydrate !== 'function') { cfg.ultima = agora(); salvarCfg(); pintarStatus('Supabase conectado'); return Promise.resolve({ ok: true, semMudanca: true, v39: true }); }
+    if (sincronizando) return Promise.resolve();
+    sincronizando = true; pintarStatus('Enviando alterações ao Supabase...');
+    v39CarregarConfig();   // CONFIG-1: configurações da igreja pelo Supabase (sem configuração salva lá, segue a fonte antiga)
+    var envio = null;
+    return v39EnviarPendentes().then(function (x) { envio = x; pintarStatus('Atualizando do Supabase...'); return P13.hydrate(cfg.usuario && cfg.usuario.igrejaId); }).then(function (r) {
+      r = r || {};
+      if (r.gcs) db.gcs = r.gcs;
+      if (r.eventos) db.eventos = r.eventos;
+      if (v39SemListaPessoas) return v39CarregarEquipeFotos(r);   // PERFIS-3b: menu pelos perfis e exceções também para quem não lista pessoas (antes: return r e o menu nunca era recalculado). SYNC-V39-27: perfil sem a lista geral (ex.: profissional de saúde) não pede de novo; mesmo caminho de quando o banco recusava
+      return v39RpcApp('v39_list_people', { p_church_id: cfg.usuario && cfg.usuario.igrejaId }).then(function (lista) {
+        if (Array.isArray(lista)) r.pessoas = lista.map(function (x) {
+          var loc = (db.pessoas || []).filter(function (l) { return l.id === x.id; })[0];
+          return Object.assign({}, loc || {}, x, { _pend: false });
+        });
+        v39RpcApp('v39_journey_stages', { p_church_id: cfg.usuario && cfg.usuario.igrejaId }).then(aplicarJornada).catch(function (eJ) { console.warn('[2Gather][jornada] usando etapas padrão', eJ); });
+        return v39CarregarLarDeVida(r).then(v39CarregarEquipeFotos);
+      }).catch(function (err) {
+        if (/PERMISSION_DENIED|Sem permiss/i.test(String((err && (err.message || err.details || err.code)) || ''))) { v39SemListaPessoas = true; return v39CarregarEquipeFotos(r); }   // PERFIS-3b   // SYNC-V39-27: recusa por perfil não é erro e não repete
+        console.warn('[2Gather][pessoas] leitura falhou', err); r.errors = (r.errors || []).concat(['Pessoas: ' + (err && err.message)]); return r;
+      });
+    }).then(function (r) {
+      if (Array.isArray(r.pessoas)) {                         // preserva cadastro local ainda não enviado
+        var locaisP = (db.pessoas || []).filter(function (p) { return p._pend; });
+        db.pessoas = r.pessoas.filter(function (p) { return !locaisP.some(function (l) { return l.id === p.id; }); }).concat(locaisP);
+      }
+      return v39CarregarEncontrosGC(r.gcs || db.gcs).then(function (encontros) {
+        if (encontros) {
+          var locaisE = (db.encontros || []).filter(function (e) { return e._pend; });
+          db.encontros = encontros.filter(function (e) { return !locaisE.some(function (l) { return chaveE(l) === chaveE(e); }); }).concat(locaisE);
+        }
+        if (envio && envio.falhas.length) { r.errors = (r.errors || []).concat(envio.falhas); console.warn('[2Gather][sync] não enviados', envio.falhas); }
+        return r;
+      });
+    }).then(function (r) {
+      v39NormalizarDados();
+      cfg.ultima = agora(); salvarCfg(); salvarDB();
+      validarContexto();
+      if (typeof render === 'function') render();
+      enviarFotosPend().then(buscarFotosPessoas).then(function (m) { return v39BaixarFotosGC().then(function (m2) { if (m || m2) render(); }); }).catch(function () {});
+      if (avisar) toast(r.errors && r.errors.length ? 'Atualizado com avisos' : 'Atualizado ✓');
+      pintarStatus(r.errors && r.errors.length ? 'Supabase conectado · leitura parcial' : null);
+      return { ok: !(r.errors && r.errors.length), v39: true, dados: r };
+    }).catch(function (e) { pintarStatus('Supabase conectado · falha de leitura'); if (avisar) toast(e.message,4500); return { ok:false,v39:true,error:e.message }; })
+      .then(function (r) { sincronizando=false; return r; });
+  }
   if (!cfg.token) return Promise.resolve();
   if (sincronizando) return Promise.resolve();
   sincronizando = true; pintarStatus('Sincronizando...');
@@ -649,7 +927,8 @@ function pintarStatus(txt) {
   if (txt) { el.textContent = txt; return; }
   var pend = pendentesLocais(), np = pend.pessoas.length + pend.encontros.length;
   var base = eu().nome ? pri(eu().nome) + ' · ' : '';
-  if (np) el.textContent = base + np + ' alteração(ões) aguardando envio';
+  if (cfg.token === 'supabase-v39') el.textContent = base + (np ? np + ' alteração(ões) NÃO enviada(s) ao Supabase' : (cfg.ultima ? 'Sincronizado ' + horaLocal(cfg.ultima) : 'Supabase conectado'));
+  else if (np) el.textContent = base + np + ' alteração(ões) aguardando envio';
   else el.textContent = base + (cfg.ultima ? 'Sincronizado ' + horaLocal(cfg.ultima) : 'Conectando...');
 }
 
@@ -660,23 +939,149 @@ function mostrarTela(id) {
 }
 function erroEm(id, msg) { var el = $(id); el.textContent = msg; el.classList.toggle('hide', !msg); }
 
+function v39AuthLogin(usuario, senha) {
+  var C = window.V39_CONFIG || window.APP_CONFIG || {};
+  var base = String(C.supabaseUrl || '').replace(/\/$/, '');
+  var anon = C.supabaseAnonKey || '';
+  if (!base || !anon) return Promise.reject(new Error('Configuração do Supabase indisponível.'));
+
+  return fetch(base + '/functions/v1/auth', {
+    method: 'POST',
+    mode: 'cors',
+    cache: 'no-store',
+    credentials: 'omit',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': anon,
+      'Authorization': 'Bearer ' + anon
+    },
+    body: JSON.stringify({ acao: 'login', usuario: usuario, senha: senha })
+  }).then(function (res) {
+    return res.text().then(function (text) {
+      var data = {};
+      try { data = text ? JSON.parse(text) : {}; }
+      catch (_) { throw new Error('Resposta inválida do serviço de autenticação.'); }
+      if (!res.ok || data.ok === false) {
+        var msg = data.message || data.mensagem || data.error_description || data.error || 'Usuário ou senha inválidos.';
+        var e = new Error(msg); e.status = res.status; e.code = data.code || data.codigo || 'AUTH_LOGIN_FAILED'; throw e;
+      }
+      return data;
+    });
+  }).then(function (data) {
+    var session = data.session || data.sessao || (data.data && data.data.session) || null;
+    if (!session || !session.access_token || !session.refresh_token) throw new Error('A autenticação não devolveu uma sessão válida.');
+    var V = window.G2_V39 || {};
+    var ready = typeof V.init === 'function' ? Promise.resolve(V.init()) : Promise.resolve();
+    return ready.then(function () {
+      if (!V.client || !V.client.auth) throw new Error('Cliente Supabase indisponível após o login.');
+      return V.client.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token });
+    }).then(function (r) {
+      if (r && r.error) throw r.error;
+      if (V.runtime && V.runtime.state) { V.runtime.state.started = true; V.runtime.state.authenticated = true; }
+      if (typeof V.sessionContext === 'function') return Promise.resolve(V.sessionContext()).then(function (ctx) { V.context = ctx; return { data: data, session: session, context: ctx }; });
+      if (V.facade && typeof V.facade.session === 'function') return Promise.resolve(V.facade.session()).then(function (ctx) { V.context = ctx; return { data: data, session: session, context: ctx }; });
+      return { data: data, session: session, context: data.context || null };
+    });
+  });
+}
+function v39LegacyUsuario(login, auth, igrejaSel) {
+  var d = auth.data || {}, c = auth.context || {}, a = c.account || c.userAccount || c.usuario || d.usuario || d.user || {};
+  var person = c.person || c.pessoa || {};
+  var churches = c.churches || c.igrejas || c.accesses || [];
+  var assignments = c.assignments || c.profileAssignments || c.atribuicoes || [];
+  // FIL-1: com acesso a mais de uma igreja (matriz e filiais), perfil e permissões são os da igreja escolhida
+  // (a lembrada, senão a matriz). Com uma igreja só, nada muda.
+  var ativasIg = churches.filter(function (x) { return x && x.status === 'active' && x.church_id; });
+  var escolhidaIg = igrejaSel ? ativasIg.filter(function (x) { return x.church_id === igrejaSel; })[0] : null;
+  if (!escolhidaIg && ativasIg.length > 1) escolhidaIg = ativasIg.filter(function (x) { return !(x.churches && x.churches.parent_church_id); })[0] || ativasIg[0];
+  if (escolhidaIg) {
+    churches = [escolhidaIg];
+    assignments = assignments.filter(function (x) { return x && (x.church_user_access_id || x.access_id) === escolhidaIg.id; });
+  }
+  var now = Date.now();
+  var activeAssignments = assignments.filter(function (x) {
+    if (!x) return false;
+    var from = x.valid_from ? Date.parse(x.valid_from) : null, until = x.valid_until ? Date.parse(x.valid_until) : null;
+    return (!from || from <= now) && (!until || until >= now);
+  });
+  function profileCode(x) {
+    if (!x) return '';
+    var p = x.access_profiles || x.access_profile || x.profile || x.perfil || {};
+    return String(x.profile_code || x.codigo || p.code || p.profile_code || p.slug || p.name || '').toLowerCase();
+  }
+  var primaryAssignment = activeAssignments.filter(function (x) { return x.is_primary === true; })[0] || activeAssignments[0] || null;
+  var codes = activeAssignments.map(profileCode).filter(Boolean), papelAtual = profileCode(primaryAssignment);
+  ['master','pastor','supervisor','leader','disciple'].some(function (code) { if (codes.indexOf(code) >= 0) { papelAtual = code; return true; } return false; });
+  if (!papelAtual) papelAtual = String(a.profile_code || a.papel || c.profileCode || c.papel || d.profile_code || '').toLowerCase() || 'disciple';
+  var accessId = primaryAssignment && (primaryAssignment.church_user_access_id || primaryAssignment.access_id);
+  var primary = churches.filter(function (x) { return x && (x.is_primary === true || x.primary === true || (accessId && x.id === accessId)); })[0] || churches[0] || {};
+  var church = primary.churches || primary.church || primary.igreja || primary;
+  var permissions = c.permissions || c.permissoes || d.permissions || [];
+  if (!Array.isArray(permissions)) permissions = Object.keys(permissions).filter(function (k) { return permissions[k]; });
+  return Object.assign({}, a, {
+    id: a.id || a.user_account_id || person.id || (auth.session.user && auth.session.user.id) || login,
+    usuario: a.username || a.usuario || login,
+    nome: person.preferred_name || person.display_name || person.full_name || person.name || a.name || a.nome || login,
+    papel: v39PapelLegado(papelAtual), perfil: papelAtual, perfilV39: papelAtual, permissoes: permissions,
+    perms: c.permissionOverrides || c.perms || a.perms || {},
+    igrejaId: primary.church_id || church.id || church.church_id || c.churchId || c.church_id || '',
+    churchUserAccessId: primary.id || accessId || '',
+    gcId: c.growthGroupId || c.gcId || a.gcId || '',
+    trocarSenha: !!(d.must_change_password || d.mustChangePassword || a.must_change_password),
+    consent: person.consent !== undefined ? person.consent : true,   // LGPD-1: provisório; lgpdAtualizarConsent() troca pelo v39_privacy_my_status (RPC ausente: fica como antes)
+    _v39Assignments: activeAssignments, _v39ProfileCodes: codes
+  });
+}
+function v39AplicarContextoIgreja(usuario, context) {
+  var V = window.G2_V39 || {}, runtime = V.runtime || {}, state = runtime.state || {};
+  var ctx = context || state.context || V.context || {};
+  var churches = ctx.churches || ctx.igrejas || ctx.accesses || [];
+  var activeChurchId = state.activeChurchId || ctx.activeChurchId || ctx.active_church_id || '';
+  var primary = churches.filter(function (x) {
+    return x && (x.is_primary === true || x.primary === true || (activeChurchId && (x.church_id === activeChurchId || x.id === activeChurchId)));
+  })[0] || churches[0] || {};
+  var igrejaId = (usuario && usuario.igrejaId) || state.churchId || primary.church_id || activeChurchId || '';
+  var churchUserAccessId = (usuario && usuario.churchUserAccessId) || state.churchUserAccessId || primary.id || '';
+  if (usuario) {
+    usuario.igrejaId = igrejaId;
+    usuario.churchUserAccessId = churchUserAccessId;
+  }
+  if (runtime.state) {
+    runtime.state.context = ctx || null;
+    runtime.state.churchId = igrejaId || null;
+    runtime.state.churchUserAccessId = churchUserAccessId || null;
+    if (!runtime.state.activeChurchId && igrejaId) runtime.state.activeChurchId = igrejaId;
+  }
+  return igrejaId;
+}
 function entrar() {
   var u = $('l-usuario').value.trim().toLowerCase(), s = $('l-senha').value;
   if (!u || !s) { erroEm('l-erro', 'Informe usuário e senha.'); return; }
   erroEm('l-erro', ''); $('b-entrar').disabled = true; carregando(true, 'Entrando...');
-  chamar('login', { usuario: u, h: hashSenha(u, s) })
-    .then(function (r) {
-      var trocou = cfg.usuario && cfg.usuario.id !== r.usuario.id;
-      if (trocou) { db = { pessoas: [], encontros: [], gcs: [], equipe: [], pendentes: 0 }; fotos = {}; salvarDB(); salvarFotos(); }
-      cfg.token = r.token; cfg.usuario = r.usuario; cfg.ultima = ''; cfg.hashSync = '';
+  v39AuthLogin(u, s)
+    .then(function (auth) {
+      var usuario = v39LegacyUsuario(u, auth, lsGet(K_IGREJA_ATIVA) || '');   // FIL-1: última igreja usada (matriz ou filial)
+      var trocou = cfg.usuario && cfg.usuario.id !== usuario.id;
+      var trocouIgreja = !trocou && cfg.usuario && cfg.usuario.igrejaId && usuario.igrejaId && cfg.usuario.igrejaId !== usuario.igrejaId;
+      if (trocou || trocouIgreja) { db = { pessoas: [], encontros: [], gcs: [], equipe: [], pendentes: 0 }; fotos = {}; salvarDB(); salvarFotos(); }
+      if (trocouIgreja) { igr = { config: {}, logo: '', logoV: '' }; salvarIgr(); }
+      cfg.token = 'supabase-v39'; cfg.usuario = usuario; cfg.ultima = ''; cfg.hashSync = '';
+      if (window.G2_V39 && G2_V39.runtime && G2_V39.runtime.state) {
+        G2_V39.runtime.state.authenticated = true;
+        G2_V39.runtime.state.context = auth.context || null;
+        v39AplicarContextoIgreja(usuario, auth.context || null);
+      }
       setTimeout(verificarSenhaTemp, 250);
-      setTimeout(verificarConsentimento, 300);
-      cfg.modo = ehGestor() ? 'ger' : 'gc'; cfg.gcAtual = ''; cfg.aba = '';
+      setTimeout(function () { lgpdAtualizarConsent().then(verificarConsentimento); }, 300);
+      cfg.modo = ['master','pastor','supervisor'].indexOf(usuario.papel) >= 0 || ehGestor() ? 'ger' : 'gc'; cfg.gcAtual = ''; cfg.aba = '';
       salvarCfg(); $('l-senha').value = '';
       iniciarApp();
       return sincronizar(false);
     })
-    .catch(function (e) { erroEm('l-erro', e.message); })
+    .catch(function (e) {
+      var msg = e && e.message ? e.message : 'Não foi possível entrar.';
+      erroEm('l-erro', msg);
+    })
     .then(function () { $('b-entrar').disabled = false; carregando(false); });
 }
 function abrirCadastro() {
@@ -709,10 +1114,19 @@ function cadastrar() {
     .then(function () { $('b-cadastrar').disabled = false; carregando(false); });
 }
 function sair(confirmar) {
+  if (cfg.token === 'supabase-v39' && !sair._tentou) {
+    var pend0 = pendentesLocais();
+    if (pend0.pessoas.length + pend0.encontros.length) {
+      sair._tentou = true; carregando(true, 'Enviando alterações antes de sair...');
+      return v39EnviarPendentes().catch(function () {}).then(function () { carregando(false); sair(true); sair._tentou = false; });
+    }
+  }
   if (confirmar && pendentesLocais().pessoas.length + pendentesLocais().encontros.length > 0 &&
       !confirm('Há alterações que ainda não foram enviadas. Se sair agora, elas serão perdidas. Sair mesmo assim?')) return;
   if (confirmar && !confirm('Sair do app neste aparelho?')) return;
-  if (cfg.token) chamar('logout', {}).catch(function () {});
+  if (cfg.token === 'supabase-v39') v39SignOut('local').catch(function () {});
+  else if (cfg.token) chamar('logout', {}).catch(function () {});
+  fecharMenuUsuario();
   limparSessao();
   mostrarTela('s-login');
 }
@@ -722,6 +1136,7 @@ function limparSessao() {
   cfg = { url: url }; salvarCfg();
   db = { pessoas: [], encontros: [], gcs: [], equipe: [], pendentes: 0 }; fotos = {};
   lsDel(K_DB); lsDel(K_FOTOS);
+  try { fotosP = {}; lsDel(K_FOTOSP); } catch (e) { /* cache de fotos de pessoas: AUD-1 */ }
 }
 function sessaoExpirada() {
   limparSessao(); mostrarTela('s-login');
@@ -763,15 +1178,15 @@ var IC_LISTA = '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>';
 /** Barra inferior: no máximo 5 itens fixos (Início, Agenda, Pessoas, Avisos, Perfil). Os demais módulos ficam em blocos no Início. */
 function abasAtuais() {
   if (cfg.modo === 'lv') {
-    var A = [];
-    if (pode('visitantes')) A.push({ id: 'lvnovo', nome: 'Início', ic: IC_INICIO });
+    var A = [{ id: 'inicio', nome: 'Início', ic: IC_INICIO }];   // INICIO-1: tela de módulos (o cadastro de visitante abre pelo botão do topo e pelo cartão)
     if (temInst()) A.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST });
     if (pode('lvVisitas')) A.push({ id: 'lvcasas', nome: 'Lar de Vida', ic: IC_LAR });
     if (temCultos() && !pode('lvVisitas')) A.push({ id: 'cultos', nome: 'Agenda', ic: IC_AGENDA });
     A.push({ id: 'avisos', nome: 'Avisos', ic: IC_AVISOS });
     if (pode('visitantes')) A.push({ id: 'lvmeus', nome: 'Cadastros', ic: IC_LISTA });
     else if (pode('consulta')) A.push({ id: 'membros', nome: 'Pessoas', ic: IC_PESSOAS });
-    A = A.slice(0, 4); A.push({ id: 'conta', nome: 'Perfil', ic: IC_PERFIL });
+    /* INICIO-1: Ministérios e os demais módulos ficam na tela Início (antes, MENU-MIN-1 punha Ministérios na barra quando sobrava lugar) */
+    A = A.slice(0, 4); A.push({ id: 'conta', nome: 'Configurações', ic: IC_CONFIG });
     return A;
   }
   if (cfg.modo === 'ger') {
@@ -780,14 +1195,14 @@ function abasAtuais() {
     if (pode('consulta')) G.push({ id: 'membros', nome: 'Pessoas', ic: IC_PESSOAS });
     else if (temCultos()) G.push({ id: 'gcs', nome: 'GCs', ic: IC_GC });
     G.push({ id: 'avisos', nome: 'Avisos', ic: IC_AVISOS });
-    G.push({ id: 'conta', nome: 'Perfil', ic: IC_PERFIL });
+    G.push({ id: 'conta', nome: 'Configurações', ic: IC_CONFIG });
     return G;
   }
   return [{ id: 'painel', nome: 'Início', ic: IC_INICIO }, { id: 'chamada', nome: 'Encontros', ic: IC_AGENDA },
           { id: 'pessoas', nome: 'Pessoas', ic: IC_PESSOAS }, { id: 'alertas', nome: 'Avisos', ic: IC_AVISOS },
-          { id: 'mais', nome: 'Perfil', ic: IC_PERFIL }];
+          { id: 'mais', nome: 'Configurações', ic: IC_CONFIG }];
 }
-function inicioId() { return cfg.modo === 'lv' ? (pode('visitantes') ? 'lvnovo' : temInst() ? 'instituto' : pode('lvVisitas') ? 'lvcasas' : 'conta') : cfg.modo === 'ger' ? 'bi' : 'painel'; }
+function inicioId() { return cfg.modo === 'lv' ? 'inicio' : cfg.modo === 'ger' ? 'bi' : 'painel'; }
 function validarContexto() {
   if (!pode('rede') && !pode('gc')) { cfg.modo = 'lv'; }
   else if (pode('rede') && cfg.modo === 'lv') { cfg.modo = 'ger'; }
@@ -800,7 +1215,7 @@ function validarContexto() {
         : (eu().gcId && gcPor(eu().gcId)) ? eu().gcId : (meus[0] ? meus[0].id : '');
     }
   }
-  if (cfg.modo === 'gc' && cfg.gcAtual && db.gcs.length && !gcPor(cfg.gcAtual)) cfg.gcAtual = ehGestor() ? '' : cfg.gcAtual;
+  if (cfg.modo === 'gc' && cfg.gcAtual && db.gcs.length && !gcPor(cfg.gcAtual) && !sincronizando) cfg.gcAtual = ehGestor() ? '' : cfg.gcAtual;
   if (cfg.modo === 'gc' && !cfg.gcAtual && ehGestor()) cfg.modo = 'ger';
   var ids = abasAtuais().map(function (a) { return a.id; }).concat(abasExtras());
   if (ids.indexOf(cfg.aba) < 0) cfg.aba = ids[0];
@@ -809,7 +1224,8 @@ function validarContexto() {
 /* ── navegação: cada tela aberta entra numa pilha; "Voltar" (seta, botão do celular ou do navegador) volta à anterior ── */
 var navStack = [], histTipos = [], ignorarPop = 0, modalHist = false;
 var HIST_OK = !MODO_SCRIPT && !!(window.history && history.pushState);
-function fotoNav() { return { modo: cfg.modo, gcAtual: cfg.gcAtual, aba: cfg.aba, curso: cursoAberto, y: window.scrollY || 0 }; }
+function fotoNav() { return { modo: cfg.modo, gcAtual: cfg.gcAtual, aba: cfg.aba, curso: cursoAberto, y: window.scrollY || 0,
+  f: { culto: filtroCulto, gc: filtroGC, busca: buscaGC, p: filtroP, buscaP: buscaP } }; }
 function empilhar(tipo) {
   if (!HIST_OK) return;
   try { history.pushState({ g2: tipo }, ''); histTipos.push(tipo); } catch (e) {}
@@ -823,23 +1239,12 @@ function navegar(muda) {
 function muralNovos() { var v = lerVistos(), ult = v._mural || ''; return (db.mural || []).filter(function (m) { return !m.meu && m.criadoEm > ult; }).length; }
 function irRaiz(id) {
   if (id === 'avisos' || id === 'alertas') { var vv = lerVistos(); vv._mural = new Date().toISOString(); salvarVistos(); }
-  // mantém o caminho até a entrada no contexto atual (ex.: lista de GCs → GC aberto); descarta o resto
-  var k = navStack.length;
-  while (k > 0 && navStack[k - 1].modo === cfg.modo && navStack[k - 1].gcAtual === cfg.gcAtual) k--;
-  navStack = navStack.slice(0, k); cursoAberto = '';
-  if (id !== inicioId()) {
-    navStack.push({ modo: cfg.modo, gcAtual: cfg.gcAtual, aba: inicioId(), curso: '', y: 0 });   // voltar → Início deste perfil
-    if (HIST_OK) {
-      try {
-        if (histTipos[histTipos.length - 1] === 'raiz') { history.replaceState({ g2: 'raiz' }, ''); navStack.splice(navStack.length - 1, 0); }
-        else { history.pushState({ g2: 'raiz' }, ''); histTipos.push('raiz'); }
-      } catch (e) {}
-    }
-  }
-  cfg.aba = id; salvarCfg(); window.scrollTo(0, 0); render();
+  if (id === cfg.aba && !cursoAberto) { window.scrollTo(0, 0); return; }
+  navegar(function () { cfg.aba = id; cursoAberto = ''; });        // Voltar retorna exatamente à tela de onde o usuário saiu
 }
 function restaurar(f) {
   cfg.modo = f.modo; cfg.gcAtual = f.gcAtual; cfg.aba = f.aba; cursoAberto = f.curso || '';
+  if (f.f) { filtroCulto = f.f.culto || filtroCulto; filtroGC = f.f.gc || filtroGC; buscaGC = f.f.busca || ''; filtroP = f.f.p || filtroP; buscaP = f.f.buscaP || ''; }
   salvarCfg(); render(); setTimeout(function () { window.scrollTo(0, f.y || 0); }, 0);
 }
 /** Seta de voltar: usa o histórico do navegador quando existe; senão, volta direto. */
@@ -883,11 +1288,11 @@ function render() {
   validarContexto();
   var g = cfg.modo === 'gc' ? gcPor(cfg.gcAtual) : null;
   $('h-img').src = g ? iconeGC(g.id) : LOGO;
-  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instagenda: 'Agenda', lvcasas: 'Lar de Vida', relatorios: 'Relatórios', financeiro: 'Financeiro', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs' };
+  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lvcasas: 'Lar de Vida', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', conta: 'Configurações', mais: 'Configurações' };
   $('h-tit').textContent = TIT[cfg.aba] ? TIT[cfg.aba] : cfg.modo === 'lv' ? igrNome() : cfg.aba === 'config' ? 'Configurações' : cfg.aba === 'cultos' ? 'Cultos e eventos' : cfg.aba === 'membros' ? 'Cadastro de pessoas' : cfg.aba === 'cursos' ? 'Treinamentos/Reuniões' : cfg.modo === 'ger' ? igrNome() : (g ? g.nome : 'Meu GC');
   $('h-papel').textContent = PAPEL_NOME[papel()] || '';
   var raizes = abasAtuais().map(function (a) { return a.id; }), naRaiz = raizes.indexOf(cfg.aba) >= 0 && !cursoAberto;
-  $('b-voltar').classList.toggle('hide', naRaiz && !(cfg.modo === 'gc' && ehGestor() && cfg.aba === 'painel'));
+  $('b-voltar').classList.toggle('hide', naRaiz && !navStack.length && !(cfg.modo === 'gc' && ehGestor() && cfg.aba === 'painel'));
   $('b-voltar-ger').classList.add('hide');
   var abas = abasAtuais(), abaNav = raizes.indexOf(cfg.aba) >= 0 ? cfg.aba : (navStack.length ? (navStack[0].aba && raizes.indexOf(navStack[0].aba) >= 0 ? navStack[0].aba : inicioId()) : inicioId());
   $('nav').innerHTML = abas.map(function (a) {
@@ -899,17 +1304,20 @@ function render() {
   var f = {
     bi: rBI, gcs: rGCs, novo: rNovoGC, usuarios: rUsuarios, conta: rConta,
     painel: rPainel, pessoas: rPessoas, chamada: rChamada, alertas: rAlertas, mais: rMaisGC,
-    lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, lvmeus: rLVMeus, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos
+    lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, instpac: rInstPac, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, inicio: rInicio, lvmeus: rLVMeus, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos, ministerios: rMinisterios
   }[cfg.aba];
   if (cfg.modo === 'gc' && !g) {
     $('main').innerHTML = '<div class="empty">' + (db.gcs.length ? 'Você ainda não está vinculado a um GC. Fale com a liderança.' : 'Carregando dados do GC...') + '</div>';
   } else $('main').innerHTML = f ? f() : '';
   if (cfg.aba === 'usuarios') carregarUsuarios();
-  if (cfg.aba !== 'config') { if (cfgDraft) aplicarCor(igr.config && igr.config.cor); cfgDraft = null; logoNovo = null; iconeNovo = null; }
+  if (cfg.aba === 'ministerios' && window.G2_MIN) setTimeout(function () { G2_MIN.montar(); }, 0);   // MIN-1
+  if (cfg.aba !== 'config') { if (cfgDraft) aplicarCor(igr.config && igr.config.cor); cfgDraft = null; jorDraft = null; logoNovo = null; iconeNovo = null; }
   if (cfg.aba !== 'painel' && cfg.aba !== 'bi') mapaGcs = null;
   if (cfg.aba === 'lv') setTimeout(lvGeoFila, 0);
   setTimeout(desenharMapa, 0);
   pintarStatus();
+  garantirBotaoUsuario();
+  if (window.G2_ESCALA) { try { G2_ESCALA.aposRender(cfg.aba === inicioId()); } catch (eE) { /* segue */ } }   // KIDS-8: sino e Minhas escalas
 }
 
 /* ═══════════════════ GERENCIADOR ═══════════════════ */
@@ -995,24 +1403,36 @@ var IC_ENC = '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 
 var IC_GC = '<path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21V13h6v8"/>';
 var IC_CULTO = '<path d="M12 2v5M9.5 4.5h5"/><path d="M4 21V11l8-4 8 4v10"/><path d="M10 21v-5h4v5"/>';
 function modulosDisponiveis() {
-  var m = [], ger = cfg.modo === 'ger';
+  /* INICIO-1: cada módulo aparece para quem tem a permissão, em qualquer modo (gestor, GC ou voluntário). As mesmas regras de
+     abasExtras() decidem se a tela abre; antes, Cultos, Instituto, Financeiro e Treinamentos só apareciam no modo gestor. */
+  var m = [], ger = cfg.modo === 'ger', lv = cfg.modo === 'lv';
   if (ger) m.push({ id: 'gcs', nome: 'GCs', ic: IC_GC, cor: '#2f6fd6' });
   else if (cfg.modo === 'gc') m.push({ id: 'chamada', nome: 'Encontros', ic: IC_ENC, cor: '#2f6fd6' });
+  if (pode('visitantes')) m.push({ id: 'lvnovo', nome: 'Visitantes', ic: IC_VIS, cor: '#a87700' });
   if (ger && pode('lvDirecionar')) m.push({ id: 'lv', nome: 'Lar de Vida', ic: IC_LAR, cor: '#1f9d63' });
   else if (cfg.modo === 'gc') m.push({ id: 'lar', nome: 'Lar de Vida', ic: IC_LAR, cor: '#1f9d63' });
-  if (ger && temCultos()) m.push({ id: 'cultos', nome: 'Cultos', ic: IC_CULTO, cor: '#7a4fd6' });
-  if (ger && temInst()) m.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST, cor: '#E5484D' });
+  else if (lv && pode('lvVisitas')) m.push({ id: 'lvcasas', nome: 'Lar de Vida', ic: IC_LAR, cor: '#1f9d63' });
+  if (temCultos()) m.push({ id: 'cultos', nome: 'Cultos', ic: IC_CULTO, cor: '#7a4fd6' });
+  if (temInst()) m.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST, cor: '#E5484D' });
   if (pode('consulta') && cfg.modo !== 'gc') m.push({ id: 'membros', nome: 'Membros', ic: IC_MEM, cor: '#d6572f' });
   else if (cfg.modo === 'gc') m.push({ id: 'pessoas', nome: 'Pessoas', ic: IC_MEM, cor: '#d6572f' });
-  if (ger && podeFin()) m.push({ id: 'financeiro', nome: 'Financeiro', ic: IC_FIN, cor: '#c99a1a' });
-  if (ger && temCursos()) m.push({ id: 'cursos', nome: 'Treinamentos', ic: IC_CURSO, cor: '#0f8a8a' });
+  if (podeFin()) m.push({ id: 'financeiro', nome: 'Financeiro', ic: IC_FIN, cor: '#c99a1a' });
+  if (temCursos()) m.push({ id: 'cursos', nome: 'Treinamentos', ic: IC_CURSO, cor: '#0f8a8a' });
   if (ger) m.push({ id: 'relatorios', nome: 'Relatórios', ic: IC_REL, cor: '#5E6470' });
-  m.push({ id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, cor: '#9aa0a6', breve: true });
+  m.push(window.G2_MIN ? { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, cor: '#d6457a' } : { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, cor: '#9aa0a6', breve: true });   // MIN-1
   m.forEach(function (x) {
     if (x.id === 'lv') x.n = lvFila().length;
     if (x.id === 'lar') x.n = lvBadgeGC();
   });
   return m;
+}
+var IC_VIS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>';   // INICIO-1
+/* INICIO-1: tela Início do modo voluntário. Topo: o resumo do culto e o botão "Cadastrar visitante" (quem cadastra visitantes);
+   depois, os módulos que a pessoa pode usar (Ministérios, Cultos, Instituto, Lar de Vida, Pessoas...). */
+function rInicio() {
+  var h = pode('visitantes') ? inicioVoluntario()
+    : '<div class="ini-ola">Olá' + (pri(eu().nome) ? ', ' + esc(pri(eu().nome)) : '') + '!</div><div class="ini-sub">Escolha um módulo para começar.</div>';
+  return h + '<div class="sec">Módulos</div>' + blocoModulos();
 }
 function blocoModulos() {
   return '<div class="mods">' + modulosDisponiveis().map(function (x) {
@@ -1022,7 +1442,7 @@ function blocoModulos() {
   }).join('') + '</div>';
 }
 function abrirModulo(id) {
-  if (id === 'ministerios') {
+  if (id === 'ministerios' && !window.G2_MIN) {   // MIN-1: com o módulo carregado, abre a aba
     return abrirModal('<h2>Ministérios</h2><div class="aviso" style="margin-top:8px"><b>Em construção.</b> Este módulo vai reunir os ministérios da igreja ' +
       '(louvor, infantil, mídia, recepção, intercessão…), com equipes, escalas e avisos — no mesmo modelo da escala dos encontros do GC.</div>' +
       '<div class="gap"></div><button class="btn pr" data-a="fechar">Entendi</button>');
@@ -1031,6 +1451,8 @@ function abrirModulo(id) {
   irAba(id);
 }
 
+/* MIN-1: a tela de Ministérios é desenhada pelo app_v39_ministerios.js */
+function rMinisterios() { return window.G2_MIN ? G2_MIN.html() : '<div class="empty">Carregando ministérios…</div>'; }
 function rBI() {
   var gcs = GCSativos(), ids = gcs.map(function (g) { return g.id; }), h = inicioGestor();
   if (pode('relFin') || pode('usuarios')) h += '<div class="sec">Visão geral da igreja</div>' + barraPeriodo() + blocoVisaoIgreja(gcs, true);
@@ -1039,29 +1461,84 @@ function rBI() {
   return h;
 }
 
-var buscaGC = '', filtroGC = 'Ativo';
+/* GCS-2 (29/11): lista de GCs redesenhada (mobile primeiro). Mantém tudo da GCS-1: Cadastrar novo GC (rede), Ativos/Inativos/Todos, busca
+   (nome, bairro, líder), foto, situação, tipo e faixa, setor, líder e co-líder, encontros (dia, horário, frequência, próximo), endereço,
+   ativos/média/presença/alertas, Abrir GC e Editar. Novo: resumo do topo, contagem nas abas, filtro por setor (com "Meu setor"),
+   ordenação, barra de presença, cartão inteiro abre o GC e botão flutuante "+" no celular. */
+var buscaGC = '', filtroGC = 'Ativo', filtroSetorGC = '', ordemGC = 'nome';
+var IC_GCX = { lider: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', dia: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  end: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', setor: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 12l9 4 9-4M3 17l9 4 9-4"/>',
+  busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' };
+function icx(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC_GCX[k] + '</svg>'; }
+function gcxSetores() { var S = window.G2_SETORES; return S && typeof S.lista === 'function' ? S.lista() : []; }
+function gcxStatusOk(g, f) { return f === 'todos' || (f === 'Ativo' ? g.status !== 'Inativo' : g.status === 'Inativo'); }
 function rGCs() {
-  var lst = GCS().filter(function (g) {
-    return (filtroGC === 'todos' || (filtroGC === 'Ativo' ? g.status !== 'Inativo' : g.status === 'Inativo')) &&
-      (!buscaGC || (g.nome + ' ' + g.bairro + ' ' + g.liderNome).toLowerCase().indexOf(buscaGC) >= 0);
-  });
-  var h = (pode('rede') ? '<button class="btn" data-a="aba" data-v="novo">+ Cadastrar novo GC</button><div class="gap"></div>' : '') +
-    '<div class="tabs">' + [['Ativo', 'Ativos'], ['Inativo', 'Inativos'], ['todos', 'Todos']].map(function (x) {
-    return '<button data-a="filtroGC" data-v="' + x[0] + '" class="' + (filtroGC === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-    '<input id="busca-gc" placeholder="Buscar GC, bairro ou líder..." value="' + esc(buscaGC) + '" style="margin-bottom:12px">';
-  if (!lst.length) return h + '<div class="card"><div class="empty">Nenhum GC encontrado.<br>Use a aba <b>Novo GC</b> para cadastrar.</div></div>';
+  var todos = GCS(), setores = gcxSetores(), meus = setores.filter(function (s) { return s.meu; }).map(function (s) { return s.id; });
+  var busca = function (g) { return !buscaGC || (g.nome + ' ' + g.bairro + ' ' + g.liderNome).toLowerCase().indexOf(buscaGC) >= 0; };
+  var doSetor = function (g) {
+    if (!filtroSetorGC) return true;
+    if (filtroSetorGC === '__meu__') return meus.indexOf(g.setorId) >= 0;
+    if (filtroSetorGC === '__sem__') return !g.setorId;
+    return g.setorId === filtroSetorGC;
+  };
+  var base = todos.filter(function (g) { return busca(g) && doSetor(g); });
+  var lst = base.filter(function (g) { return gcxStatusOk(g, filtroGC); });
+  var M = {}; todos.forEach(function (g) { M[g.id] = metricas(g.id); });
+  var ord = {
+    nome: function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); },
+    alertas: function (a, b) { return M[b.id].alertas - M[a.id].alertas || ord.nome(a, b); },
+    presenca: function (a, b) { var x = M[a.id].pres, y = M[b.id].pres; return (x === null ? 2 : x) - (y === null ? 2 : y) || ord.nome(a, b); },
+    proximo: function (a, b) { return String(proximoEncontro(a) || '9999').localeCompare(String(proximoEncontro(b) || '9999')) || ord.nome(a, b); }
+  };
+  lst.sort(ord[ordemGC] || ord.nome);
+  // resumo do que está na tela (status + setor + busca)
+  var sAtivos = 0, sMed = 0, sTp = 0, sTm = 0, sAl = 0;
+  lst.forEach(function (g) { var m = M[g.id]; sAtivos += m.ativos; sMed += m.media; sTp += m.tp; sTm += m.tm; sAl += m.alertas; });
+  var h = '<div class="gcx">';
+  h += '<div class="gcx-sum"><div><b>' + lst.length + '</b><span>GC' + (lst.length === 1 ? '' : 's') + '</span></div><div><b>' + sAtivos + '</b><span>pessoas ativas</span></div>' +
+    '<div><b>' + (sTm ? pct(sTp / sTm) : '—') + '</b><span>presença</span></div><div class="' + (sAl ? 'al' : '') + '"><b>' + sAl + '</b><span>alertas</span></div></div>';
+  h += '<div class="gcx-bar"><label class="gcx-busca">' + icx('busca') + '<input id="busca-gc" type="search" autocomplete="off" placeholder="Buscar GC, bairro ou líder..." value="' + esc(buscaGC) + '"></label>' +
+    (pode('rede') ? '<button class="btn gcx-novo" data-a="aba" data-v="novo">+ Cadastrar novo GC</button>' : '') + '</div>';
+  h += '<div class="gcx-chips">' + [['Ativo', 'Ativos'], ['Inativo', 'Inativos'], ['todos', 'Todos']].map(function (x) {
+    var n = base.filter(function (g) { return gcxStatusOk(g, x[0]); }).length;
+    return '<button data-a="filtroGC" data-v="' + x[0] + '" class="' + (filtroGC === x[0] ? 'on' : '') + '">' + x[1] + ' <i>' + n + '</i></button>'; }).join('') + '</div>';
+  var comGC = setores.filter(function (s) { return todos.some(function (g) { return g.setorId === s.id; }); });
+  var semSetor = todos.some(function (g) { return !g.setorId; });
+  var foraDoMeu = meus.length && todos.some(function (g) { return meus.indexOf(g.setorId) < 0; });
+  if (comGC.length > 1 || foraDoMeu || (comGC.length && semSetor && ehDecisor())) {
+    var op = [['', 'Todos os setores']];
+    if (foraDoMeu) op.push(['__meu__', meus.length > 1 ? 'Meus setores' : 'Meu setor']);
+    comGC.forEach(function (s) { op.push([s.id, s.nome]); });
+    if (semSetor && ehDecisor()) op.push(['__sem__', 'Sem setor']);
+    h += '<div class="gcx-chips gcx-setor">' + icx('setor') + op.map(function (x) {
+      return '<button data-a="filtroSetorGC" data-v="' + esc(x[0]) + '" class="' + (filtroSetorGC === x[0] ? 'on' : '') + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+  }
+  h += '<div class="gcx-ord"><span>' + lst.length + ' de ' + todos.length + '</span><label>Ordenar <select id="gcx-ordem">' +
+    opts([['nome', 'Nome'], ['alertas', 'Mais alertas'], ['presenca', 'Menor presença'], ['proximo', 'Próximo encontro']], ordemGC) + '</select></label></div>';
+  if (!lst.length) return h + '<div class="card"><div class="empty">Nenhum GC encontrado.' + (buscaGC || filtroSetorGC ? '<br>Limpe a busca ou o filtro de setor.' : pode('rede') ? '<br>Use <b>+ Cadastrar novo GC</b> para cadastrar.' : '') + '</div></div></div>';
+  h += '<div class="gcx-grid">';
   lst.forEach(function (g) {
-    var m = metricas(g.id), prox = proximoEncontro(g);
-    h += '<div class="gccard"><div class="ft" style="background-image:url(\'' + fotoGC(g.id) + '\')"><span class="st pill ' + (g.status === 'Inativo' ? 'p-cinza' : g.status === 'Multiplicado' ? 'p-dour' : 'p-verde') + '">' + esc(g.status || 'Ativo') + '</span></div>' +
-      '<div class="bd"><h4>' + esc(g.nome) + (g.tipoGC ? ' <span class="pill p-dour" style="vertical-align:middle">' + esc(g.tipoGC) + (faixaTexto(g) ? ' · ' + faixaTexto(g) : '') + '</span>' : '') + '</h4>' +
-      '<div class="ln"><b>Líder:</b> ' + esc(g.liderNome || 'não definido') + (g.coLider ? ' · ' + esc(g.coLider) : '') + '</div>' +
-      '<div class="ln"><b>Encontros:</b> ' + (g.diaSemana !== '' && g.diaSemana != null ? DIAS[+g.diaSemana] + (g.horario ? ', ' + esc(g.horario) : '') + (g.frequencia ? ' · ' + esc(g.frequencia) : '') : 'dia não definido') + (prox ? ' · próximo ' + br(prox) : '') + '</div>' +
-      '<div class="ln"><b>Endereço:</b> ' + esc([g.endereco, g.bairro, g.cidade].filter(Boolean).join(' · ') || 'não informado') + '</div>' +
+    var m = M[g.id], prox = proximoEncontro(g), pr = m.pres, faixa = faixaTexto(g);
+    var cor = pr === null ? 'var(--tx3)' : pr >= 0.7 ? 'var(--verde)' : pr >= 0.4 ? '#C98A00' : 'var(--vermelho)';
+    var temDia = g.diaSemana !== '' && g.diaSemana != null;
+    h += '<div class="gccard gcx-card" data-a="abrirGC" data-v="' + esc(g.id) + '">' +
+      '<div class="gcx-top"><span class="gcx-ft" style="background-image:url(\'' + fotoGC(g.id) + '\')"></span><div class="gcx-tt"><h4>' + esc(g.nome) + '</h4>' +
+      '<div class="gcx-tags"><span class="pill ' + (g.status === 'Inativo' ? 'p-cinza' : g.status === 'Multiplicado' ? 'p-dour' : 'p-verde') + '">' + esc(g.status || 'Ativo') + '</span>' +
+      (g.tipoGC ? '<span class="pill p-dour">' + esc(g.tipoGC) + (faixa ? ' · ' + faixa : '') + '</span>' : '') + '</div></div></div>' +
+      '<div class="gcx-pres" title="Presença nos últimos encontros"><i style="width:' + (pr === null ? 0 : Math.round(pr * 100)) + '%;background:' + cor + '"></i></div>' +
+      '<div class="bd">' +
+      '<div class="ln g2-setor-ln">' + icx('setor') + '<span><b>Setor:</b> ' + (g.setorNome ? esc(g.setorNome) : '<span style="color:#a87700">sem setor</span>') + '</span></div>' +
+      '<div class="ln">' + icx('lider') + '<span><b>Líder:</b> ' + esc(g.liderNome || 'não definido') + (g.coLider ? ' · ' + esc(g.coLider) : '') + '</span></div>' +
+      '<div class="ln">' + icx('dia') + '<span><b>Encontros:</b> ' + (temDia ? DIAS[+g.diaSemana] + (g.horario ? ', ' + esc(g.horario) : '') + (g.frequencia ? ' · ' + esc(g.frequencia) : '') : 'dia não definido') +
+        (prox ? ' <span class="gcx-prox">próximo ' + br(prox) + '</span>' : '') + '</span></div>' +
+      '<div class="ln">' + icx('end') + '<span><b>Endereço:</b> ' + esc([g.endereco, g.bairro, g.cidade].filter(Boolean).join(' · ') || 'não informado') + '</span></div>' +
       '<div class="mini"><div><b>' + m.ativos + '</b><span>ativos</span></div><div><b>' + num1(m.media) + '</b><span>média</span></div>' +
-      '<div><b>' + (m.pres === null ? '—' : pct(m.pres)) + '</b><span>presença</span></div><div><b style="color:' + (m.alertas ? 'var(--vermelho)' : '') + '">' + m.alertas + '</b><span>alertas</span></div></div>' +
+      '<div><b style="color:' + (pr === null ? '' : cor) + '">' + (pr === null ? '—' : pct(pr)) + '</b><span>presença</span></div><div><b style="color:' + (m.alertas ? 'var(--vermelho)' : '') + '">' + m.alertas + '</b><span>alertas</span></div></div>' +
       '<div class="acoes"><button class="btn pr sm" data-a="abrirGC" data-v="' + esc(g.id) + '">Abrir GC</button><button class="btn gh sm" data-a="editarGC" data-v="' + esc(g.id) + '">Editar</button></div></div></div>';
   });
-  return h;
+  h += '</div>';
+  if (pode('rede')) h += '<button class="fab gcx-fab" data-a="aba" data-v="novo" aria-label="Cadastrar novo GC"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>';
+  return h + '</div>';
 }
 
 /* formulário de GC (novo / editar) */
@@ -1094,7 +1571,7 @@ function formGC(g, restrito) {
               : '<div class="g2"><div><label>Status</label><select id="g-status">' + opts([['Ativo', 'Ativo'], ['Inativo', 'Inativo'], ['Multiplicado', 'Multiplicado']], g.status || 'Ativo') + '</select></div>') +
     '<div><label>Data de início</label><input id="g-inicio" type="date" value="' + esc(g.inicio) + '"></div></div>' +
     '<div class="sec" style="margin-left:0">Endereço</div>' +
-    '<label>CEP <span style="font-weight:500;color:#aaa">(opcional)</span></label><input id="g-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(g.cep)) + '">' +
+    '<label>CEP <span style="font-weight:500;color:#aaa">(opcional)</span></label><input id="g-cep" name="gc-postal-code" autocomplete="postal-code" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(g.cep)) + '">' +
     '<div id="g-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
     '<label>Rua e número</label><input id="g-endereco" value="' + esc(g.endereco) + '" placeholder="Rua das Flores, 120">' +
     '<div class="g2"><div>' + campoBairro('g', g.bairro, false, '') + '</div>' +
@@ -1163,7 +1640,9 @@ function salvarGC(fecharModal) {
   else if (fotoNova) envio.foto = fotoNova;
   if (iconeGCNovo) envio.icone = iconeGCNovo;
   delete envio.temIcone; delete envio.iconeV;
+  if (g.id) delete envio.status; // status usa fluxo próprio; update_growth_group rejeita este campo
   carregando(true, 'Salvando GC...');
+  if (g.id) delete envio.status;
   chamar('salvarGC', { gc: envio }, function (i, n) { $('carregando-txt').textContent = 'Enviando foto ' + i + '/' + n + '...'; })
     .then(function (r) {
       var novo = !g.id;
@@ -1172,12 +1651,38 @@ function salvarGC(fecharModal) {
       if (iconeGCNovo && iconeGCNovo !== '__remover__') fotos[r.gc.id + '#ic'] = { v: r.gc.iconeV, data: iconeGCNovo };
       if (iconeGCNovo === '__remover__') delete fotos[r.gc.id + '#ic'];
       salvarFotos(); iconeGCNovo = null;
-      db.gcs = db.gcs.filter(function (x) { return x.id !== r.gc.id; }).concat([r.gc]); salvarDB();
-      gcForm = null; fotoNova = null;
-      if (fecharModal) fechar();
-      toast(novo ? 'GC cadastrado ✓' : 'GC atualizado ✓');
-      if (novo) { cfg.aba = 'gcs'; salvarCfg(); }
-      render(); sincronizar(false);
+      var anterior = g.id ? gcPor(g.id) : null;
+      var fotoGC = fotoNova, iconeGC = r.gc && fotos[r.gc.id + '#ic'] ? fotos[r.gc.id + '#ic'].data : null;
+      var fimImagens = cfg.token !== 'supabase-v39' || !v39Uuid(r.gc.id) ? Promise.resolve(null) : Promise.resolve()
+        .then(function () { if (!fotoGC) return; return v39SalvarImagemGC(r.gc.id, 'foto', fotoGC).then(function (c) { r.gc.temFoto = !!c; r.gc.fotoV = c; r.gc.fotoPath = c; if (c) fotos[r.gc.id] = { v: c, data: fotoGC }; }); })
+        .then(function () { if (!envio.icone) return; return v39SalvarImagemGC(r.gc.id, 'icone', envio.icone).then(function (c) { r.gc.temIcone = !!c; r.gc.iconeV = c; r.gc.iconePath = c; if (c && iconeGC) fotos[r.gc.id + '#ic'] = { v: c, data: iconeGC }; }); })
+        .then(function () { salvarFotos(); }, function (eF) { toast('Os dados do GC foram salvos, mas a imagem não: ' + ((eF && eF.message) || 'erro desconhecido'), 6000); });
+      var fimEquipe = cfg.token !== 'supabase-v39' || g._restrito || !v39Uuid(r.gc.id) ? Promise.resolve(null)
+        : v39GravarEquipeGC(g, r.gc.id, anterior).then(function () {
+            r.gc.liderId = g.liderId || ''; r.gc.liderNome = g.liderNome || ''; r.gc.supervisorId = g.supervisorId || ''; r.gc.supervisorNome = g.supervisorNome || '';
+            r.gc.discipulos = g.discipulos || ''; r.gc.discipulosNomes = g.discipulosNomes || '';
+          }, function (eq) {
+            var t = String((eq && (eq.message || eq.details)) || '');
+            toast('Os dados do GC foram salvos, mas a liderança não: ' + (/PERMISSION|permiss/i.test(t) ? 'somente master ou pastor definem o líder.' : /PERSON_NOT_LINKED/.test(t) ? 'o líder escolhido não tem cadastro de pessoa.' : (eq && eq.message) || 'erro desconhecido'), 7000);
+          });
+      var mudouStatus = !!(g.id && g.status && anterior && g.status !== anterior.status && !g._restrito);
+      var fimStatus = !mudouStatus || cfg.token !== 'supabase-v39' ? Promise.resolve(null)
+        : v39RpcApp('v39_set_growth_group_status', { p_growth_group_id: g.id, p_status: g.status });
+      return Promise.all([fimStatus, fimEquipe, fimImagens]).then(function () {
+        if (mudouStatus) r.gc.status = g.status;
+        db.gcs = db.gcs.filter(function (x) { return x.id !== r.gc.id; }).concat([r.gc]); salvarDB();
+        gcForm = null; fotoNova = null;
+        if (fecharModal) fechar();
+        if (mudouStatus && filtroGC !== 'todos' && filtroGC !== g.status) filtroGC = 'todos';   // continua vendo o GC alterado
+        toast(novo ? 'GC cadastrado ✓' : mudouStatus ? 'GC atualizado e marcado como ' + g.status + ' ✓' : 'GC atualizado ✓');
+        if (novo) { cfg.aba = 'gcs'; salvarCfg(); }
+        render(); sincronizar(false);
+      }, function (eSt) {
+        db.gcs = db.gcs.filter(function (x) { return x.id !== r.gc.id; }).concat([r.gc]); salvarDB();
+        if (fecharModal) fechar();
+        render();
+        throw new Error('Os dados do GC foram salvos, mas a situação (' + g.status + ') não foi alterada: ' + ((eSt && eSt.message) || 'erro desconhecido'));
+      });
     })
     .catch(function (e) { toast(e.message, 4500); })
     .then(function () { carregando(false); });
@@ -1193,7 +1698,7 @@ function editarGC(id) {
 }
 function excluirGC(id) {
   var g = gcPor(id); if (!g) return;
-  if (PES(id).length && !confirm('Este GC tem ' + PES(id).length + ' pessoa(s). Elas continuam na planilha, mas o GC sairá das telas. Excluir?')) return;
+  if (PEStodos(id).length && !confirm('Este GC tem ' + PEStodos(id).length + ' pessoa(s). Elas continuam na planilha, mas o GC sairá das telas. Excluir?')) return;
   if (!confirm('Excluir o GC "' + g.nome + '"? Prefira marcar como Inativo se quiser manter o histórico no Painel.')) return;
   gcForm = {}; for (var k in g) gcForm[k] = g[k];
   carregando(true, 'Excluindo...');
@@ -1434,27 +1939,23 @@ function redefinirSenha(id) {
 
 /* conta */
 function blocoConta() {
-  var u = eu();
+  var u = eu(), v39 = cfg.token === 'supabase-v39';
   return '<div class="card"><div class="row" style="padding-top:0"><div class="fp-click" ' + (u.pessoaId ? 'data-a="fotoDireta" data-v="' + esc(u.pessoaId) + '"' : '') + '>' + avatarU(u) + (u.pessoaId ? '<span>📷</span>' : '') + '</div><div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
     '<div class="sb">@' + esc(u.usuario) + ' · ' + esc(PAPEL_NOME[u.papel] || '') + (u.gcId ? ' · ' + esc(gcNome(u.gcId)) : '') + '</div></div></div>' +
     (pode('config') ? '<button class="btn pr" data-a="aba" data-v="config">Configurações da igreja</button><div class="gap"></div>' : '') +
-    (ehAdmin() ? '<button class="btn gh" data-a="aba" data-v="usuarios">Usuários e acessos' + (db.pendentes ? ' · <b style="color:var(--vermelho)">' + db.pendentes + ' aguardando</b>' : '') + '</button><div class="gap"></div>' : '') +
+    (ehAdmin() ? (v39 ? '<button class="btn gh" data-a="abrirPedidosAcesso">Cadastros aguardando liberação</button><div class="gap"></div>'
+      : '<button class="btn gh" data-a="aba" data-v="usuarios">Usuários e acessos' + (db.pendentes ? ' · <b style="color:var(--vermelho)">' + db.pendentes + ' aguardando</b>' : '') + '</button><div class="gap"></div>') : '') +
     (podeFin() && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="financeiro">Consolidado financeiro</button><div class="gap"></div>' : '') +
     (temCultos() && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="cultos">Cultos e eventos</button><div class="gap"></div>' : '') +
     (temCursos() && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="cursos">Treinamentos/Reuniões</button><div class="gap"></div>' : '') +
     (temInst() && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="instituto">Instituto</button><div class="gap"></div>' : '') +
     (pode('consulta') && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="membros">Consultar cadastro de pessoas</button><div class="gap"></div>' : '') +
-    (pode('visitantes') && cfg.modo !== 'lv' ? '<button class="btn gh" data-a="aba" data-v="lvnovo">Cadastrar visitante do culto</button><div class="gap"></div>' : '') +
-    '<button class="btn gh" data-a="trocarSenha">Trocar minha senha</button><div class="gap"></div>' +
     (pwaPodeInstalar() ? '<button class="btn pr" data-a="pwaInstalar">Instalar o app neste aparelho</button><div class="gap"></div>' : '') +
-    '<button class="btn dg" data-a="sair">Sair deste aparelho</button><div class="gap"></div>' +
-    '<button class="btn dg" data-a="sairTodos">Sair de todos os aparelhos</button>' +
-    '<div style="font-size:11px;color:#999;margin-top:8px;line-height:1.5">Por segurança, a sessão expira após 7 dias sem uso. Ao sair, os dados guardados neste aparelho são apagados.</div></div>' +
-    '<div class="sec">Sincronização</div><div class="card"><div style="font-size:13px;line-height:1.6;color:#444;margin-bottom:12px">' +
-    (cfg.ultima ? '<b style="color:var(--verde)">● Conectado</b><br>Última sincronização: ' + dataHoraLocal(cfg.ultima) : '<b style="color:#999">● Ainda não sincronizado</b>') +
-    '<br>Conexão protegida pelo app oficial' + (STORE_OK ? '' : '<br><b style="color:var(--vermelho)">O navegador está bloqueando o armazenamento local.</b>') +
-    '</div><button class="btn" data-a="sincronizar">Sincronizar agora</button><div class="gap"></div><button class="btn gh" data-a="verPolitica">Política de privacidade</button></div>' +
-    '<div class="meta">' + esc(igrNome()) + ' · 2Gather · app v' + VERSAO_APP + '</div>';
+    '<button class="btn gh" data-a="verPolitica">Política de privacidade</button></div>' +
+    '<div class="card" style="font-size:12.5px;color:var(--tx2,#5E6470);line-height:1.55;display:flex;gap:10px;align-items:center">' +
+      '<span style="flex:0 0 30px;height:30px;border-radius:50%;background:var(--pri);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">' + esc(ini(u.nome || '?')) + '</span>' +
+      '<span>Sincronizar, trocar a senha e sair do app ficam no botão com as suas iniciais, no canto superior direito.</span></div>' +
+    '<div class="meta">' + esc(igrNome()) + ' · 2Gather · versão v39 · SYNC-V39-22</div>';
 }
 function rConta() { return blocoConta(); }
 function trocarSenha() {
@@ -1556,17 +2057,17 @@ var ctxPessoa = {};
 function abrirPessoa(id, ctx) {
   var p = id ? db.pessoas.filter(function (x) { return x.id === id; })[0] : null;
   editP = id || null; ctx = ctx || {}; ctxPessoa = ctx;
-  var ro = !editaPessoas(), dis = ro ? ' disabled' : '';
+  var ro = p ? !podeAlterarPessoa(p) : !editaPessoas(), dis = ro ? ' disabled' : '';
   var g = function (k, d) { return esc(p ? (p[k] || '') : (d || '')); };
   var end = separarBairroCidade(p ? p.bairro : '', p ? p.cidade : '');
   fotoNovaP = null; fpAlvo = { pid: id || '', direto: false };
   abrirModal('<h2>' + (p ? (ro ? esc(p.nome) : 'Editar pessoa') : (ctx.addChamada ? 'Visitante — 1ª visita' : 'Nova pessoa')) + '</h2>' +
-    (p && p.origem ? '<span class="pill p-dour">' + esc(p.origem) + '</span>' : '') + (p ? lvResumoPill(p) + pillIgreja(p) : '') +
+    (p && p.origem ? '<span class="pill p-dour">' + esc(p.origem) + '</span>' : '') + (p ? lvResumoPill(p) + pillIgreja(p) : '') + (p && travaLgpd(p) ? avisoTravaLgpd(p) : p && ro && editaPessoas() ? avisoSoLeitura(p) : '') +
     (ro ? '' : campoFotoPessoa(id || '')) +
     '<label>Nome completo *</label><input id="f-nome" value="' + g('nome') + '"' + dis + '>' +
     '<label>Como gostaria de ser chamado(a) / apelido</label><input id="f-apelido" value="' + g('apelido') + '" placeholder="Ex.: Juninho, Dona Cida"' + dis + '>' +
-    '<div class="g2"><div><label>Tipo</label><select id="f-tipo"' + dis + '>' + opts([['Membro', 'Membro'], ['Visitante', 'Visitante'], ['Criança/Adolescente', 'Criança/Adolescente']], p ? p.tipo : 'Visitante') + '</select></div>' +
-    '<div><label>Status</label><select id="f-status"' + dis + '>' + opts([['Em visita', 'Em visita'], ['Ativo', 'Ativo'], ['Inativo', 'Inativo'], ['Mudou de GC', 'Mudou de GC'], ['Afastado', 'Afastado']], p ? p.status : (ctx.tipo === 'Membro' ? 'Ativo' : 'Em visita')) + '</select></div></div>' +
+    '<div class="g2"><div><label>Tipo</label><select id="f-tipo"' + dis + '>' + opts([['Membro', 'Membro'], ['Visitante', 'Visitante'], ['Criança/Adolescente', 'Criança/Adolescente'], ['Instituto', 'Instituto']], p ? p.tipo : 'Visitante') + '</select></div>' +
+    '<div><label>Status</label><select id="f-status"' + dis + '>' + opts([['Em visita', 'Em visita'], ['Ativo', 'Ativo'], ['Inativo', 'Inativo'], ['Mudou de GC', 'Mudou de GC'], ['Afastado', 'Afastado'], ['Instituto', 'Instituto']], p ? p.status : (ctx.tipo === 'Membro' ? 'Ativo' : 'Em visita')) + '</select></div></div>' +
     '<div class="g2"><div><label>WhatsApp</label><input id="f-fone" type="tel" inputmode="numeric" value="' + g('fone') + '"' + dis + '></div>' +
     '<div><label>Nascimento</label><input id="f-nasc" type="date" value="' + g('nasc') + '"' + dis + '></div></div>' +
     campoSexo('f', p, dis, false) +
@@ -1578,13 +2079,14 @@ function abrirPessoa(id, ctx) {
     '<div><label>Cidade</label><input id="f-cidade" value="' + esc(end.cidade || (p ? '' : cidadePadrao(ctx.gcId))) + '" placeholder="Ex.: Matão/SP"' + dis + '></div></div>' +
     '<div style="font-size:11px;color:#999;margin-top:4px">Bairro e cidade definem a posição no mapa de calor.</div>' +
     (p && p.status === 'Em visita' ? '<div style="font-size:11.5px;color:#8a5b00;margin-top:6px">' + visitasDe(p) + ' de ' + VISITAS_PARA_ATIVO + ' visitas — passa para Ativo automaticamente na ' + VISITAS_PARA_ATIVO + 'ª presença.</div>' : '') +
-    '<label>Etapa da jornada</label><select id="f-jornada"' + dis + '>' + opts(ETAPAS.map(function (e) { return [e, e]; }), p ? p.jornada : ETAPAS[0]) + '</select>' +
+    '<label>Etapa da jornada</label><select id="f-jornada"' + dis + '>' + opts(ETAPAS.map(function (e) { return [e, e]; }), p ? (p.jornada || (p.status === 'Instituto' ? 'Instituto' : '')) : JV()) + '</select>' +
     campoCanal('f', p, dis) +
     camposIgrejaVisita('f', p, dis) +
     '<div class="g2"><div><label>Convidado por</label><input id="f-conv" value="' + g('conv') + '"' + dis + '></div>' +
     '<div><label>Discipulador</label><input id="f-disc" value="' + g('disc') + '"' + dis + '></div></div>' +
     (ehGestor() ? '<label>GC</label><select id="f-gc">' + opts(GCS().map(function (x) { return [x.id, x.nome]; }), p ? p.gcId : gcA()) + '</select>' : '') +
     camposConsent('f', p, dis) +
+    (auxiliosInstituto(p) ? '<div class="aviso" style="margin:12px 0 0;font-size:12.5px;line-height:1.5;background:#EAF0FF;border-left-color:#2F5BEA;color:#1d3d9e"><b>' + esc(auxiliosInstituto(p)) + '</b><br><span style="font-size:11px">Atualizado automaticamente pelas entregas, atendimentos e cursos do Instituto.</span></div>' : '') +
     '<label>Observações</label><textarea id="f-obs" rows="2"' + dis + '>' + g('obs') + '</textarea><div style="height:16px"></div>' +
     (ro ? '' : '<button class="btn pr" data-a="salvarPessoa">Salvar</button><div class="gap"></div>') +
     (p && !ro ? '<button class="btn dg" data-a="excluirPessoa">Excluir pessoa</button><div class="gap"></div>' : '') +
@@ -1594,6 +2096,8 @@ function salvarPessoa(forcar) {
   var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
   if (!v('f-nome')) return toast('Informe o nome.');
   var ant = editP ? db.pessoas.filter(function (x) { return x.id === editP; })[0] : null;
+  if (ant && travaLgpd(ant)) return toast(msgTravaLgpd(travaLgpd(ant)), 5500);                // QA63R-04: não grava nem enfileira
+  if (ant && !podeAlterarPessoa(ant)) return toast('Somente secretaria, pastor ou master alteram este cadastro.', 4500);
   var errC = validarConsent('f', !ant); if (errC) return toast(errC, 4500);
   var o = {};
   if (ant) for (var kk in ant) o[kk] = ant[kk];      // preserva campos que o formulário não mostra (Lar de Vida, origem...)
@@ -1622,6 +2126,9 @@ function gravarPessoaGC(o, ant) {
   if (ant && ant.gcId !== o.gcId) toast(pri(o.nome) + ' transferido(a) para ' + gcNome(o.gcId));
 }
 function excluirPessoa() {
+  var pEx = editP ? pessoaPor(editP) : null;
+  if (pEx && travaLgpd(pEx)) return toast(msgTravaLgpd(travaLgpd(pEx)), 5500);                // QA63R-04
+  if (pEx && !podeAlterarPessoa(pEx)) return toast('Somente secretaria, pastor ou master podem excluir este cadastro.', 4500);
   if (!confirm('Excluir esta pessoa?')) return;
   db.pessoas = db.pessoas.map(function (p) { if (p.id === editP) { p.deleted = true; p.updatedAt = agora(); p._pend = true; } return p; });
   salvarDB(); fechar(); render(); sincAuto();
@@ -1644,7 +2151,7 @@ function promoverVisitantes(gcId) {
   PES(gcId).forEach(function (p) {
     if (p.status !== 'Em visita' || visitasDe(p) < VISITAS_PARA_ATIVO) return;
     p.status = 'Ativo';
-    if (!p.jornada || p.jornada === ETAPAS[0]) p.jornada = ETAPAS[1];
+    if (!p.jornada || p.jornada === JV()) p.jornada = JP();
     p.updatedAt = agora(); p._pend = true;
     promovidos.push(nomeChamado(p));
   });
@@ -1668,6 +2175,12 @@ function rChamada() {
       '<input type="hidden" id="ch-data" value="' + d + '"></div>';
   }
   topo += cartaoEncontro(e);
+  if (e.id) {   // TRAVA-1
+    carregarTravas('gc', [e.id]);
+    var bt = blocoTrava('gc', e.id, e.data > hoje());
+    if (bt) topo += '<div class="card" style="padding:10px 14px">' + bt + '</div>';
+    if (travado('gc', e.id)) return topo + '<div class="trv-ro">' + corpoChamada(id, d, e) + '</div>';
+  }
   if (!podeChamada(e)) {
     return topo + '<div class="card" style="border-left:5px solid var(--vermelho)"><h3>Chamada fechada</h3><div style="font-size:13px;color:#666;line-height:1.55">' +
       (e.data > hoje() ? 'Este encontro ainda não aconteceu. A chamada abre ' + textoJanelaGC(e) + '.'
@@ -1786,16 +2299,438 @@ function pintarAdd() {
       (p.apelido ? ' <span style="color:#a87700;font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div><div class="sb">' + sub + '</div></div><span class="pill p-verde">+ incluir</span></div>';
   }).join('') : '<div class="empty">Todos já estão na chamada deste dia.</div>';
 }
-function salvarChamada() {
+function v39Uuid(x) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x || '')); }
+var v39SemListaPessoas = false;   // SYNC-V39-27: true depois que o banco recusa v39_list_people por perfil (vale até recarregar a página)
+function v39RpcApp(nome, args) {
+  var V = window.G2_V39 || {};
+  var pronto = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
+  return pronto.then(function () {
+    if (!V.client) throw new Error('Cliente Supabase indisponível.');
+    return V.client.schema('app').rpc(nome, args || {});
+  }).then(function (r) { if (r.error) throw r.error; return r.data; });
+}
+function v39StatusPresenca(x) { return x === 'P' ? 'present' : x === 'F' ? 'absent' : x === 'J' ? 'justified' : 'not_recorded'; }
+function v39TipoParticipante(p) {
+  var t = String((p && (p.status || p.tipo)) || '').toLowerCase();
+  return t === 'em visita' || t === 'visitante' ? 'visitor' : t === 'convidado' ? 'guest' : 'member';
+}
+function v39EncontroLegado(detalhe) {
+  var m = detalhe && (detalhe.meeting || detalhe) || {}, roll = detalhe && detalhe.roll_call || [], pres = {}, add = [];
+  roll.forEach(function (x) {
+    pres[x.person_id] = x.attendance_status === 'present' ? 'P' : x.attendance_status === 'absent' ? 'F' : x.attendance_status === 'justified' ? 'J' : '';
+    if (x.was_added_during_roll_call) add.push(x.person_id);
+  });
+  return { id:m.id, meetingId:m.id, gcId:m.growth_group_id, data:m.meeting_date || '', horario:m.starts_at || '', fim:m.ends_at || '', tema:m.theme || '', recados:m.announcements || '', obs:m.notes || '', status:m.status || 'planned', deleted:m.status === 'cancelled', presencas:pres, lista:{add:add,rem:[]}, _supabase:true, _pend:false };
+}
+function v39CarregarEncontrosGC(gcs) {
+  if (cfg.token !== 'supabase-v39') return Promise.resolve(null);
+  var grupos = (gcs || db.gcs || []).filter(function (g) { return g && v39Uuid(g.id) && !g.deleted; });
+  return Promise.all(grupos.map(function (g) {
+    return v39RpcApp('list_gc_meetings', { p_growth_group_id:g.id, p_date_from:null, p_date_to:null }).then(function (rows) {
+      rows = v39Lista(rows);
+      return Promise.all(rows.map(function (m) { return v39RpcApp('get_gc_meeting', {p_meeting_id:m.id}).then(v39EncontroLegado).catch(function () { return null; }); }));
+    }).catch(function (err) { console.warn('[2Gather][GC] encontros nao carregados', g.id, err); return null; });
+  })).then(function (listas) {
+    if (listas.some(function (l) { return l === null; })) return null;   // leitura parcial: mantém os encontros locais
+    return [].concat.apply([], listas).filter(Boolean);
+  }).catch(function () { return null; });
+}
+function v39Lista(x) {
+  if (Array.isArray(x)) return x;
+  if (x && typeof x === 'object') { var k = ['items','meetings','rows','data','encontros']; for (var i = 0; i < k.length; i++) if (Array.isArray(x[k[i]])) return x[k[i]]; }
+  return [];
+}
+function v39PessoaPorId(pid) { return (db.pessoas || []).filter(function (p) { return p.id === pid; })[0] || {}; }
+/* Persiste UM encontro do GC (encontro + chamada) e devolve o registro relido do Supabase.
+   Se houver pessoa ainda sem UUID (criada só no aparelho), o encontro continua pendente. */
+/* Procura no Supabase o encontro do mesmo GC e data (evita GC_MEETING_CONFLICT ao reenviar). */
+async function v39EncontroExistente(gcId, e) {
+  try {
+    var rows = await v39RpcApp('list_gc_meetings', { p_growth_group_id: gcId, p_date_from: e.data, p_date_to: e.data });
+    rows = (Array.isArray(rows) ? rows : []).filter(function (m) { return m.meeting_date === e.data && m.status !== 'cancelled'; });
+    if (!rows.length) return null;
+    var h = String(e.horario || '').slice(0, 5);
+    var mesmo = rows.filter(function (m) { return String(m.starts_at || '').slice(0, 5) === h; })[0];
+    return (mesmo || rows[0]).id;
+  } catch (err) { console.warn('[2Gather][GC] busca de encontro existente falhou', err); return null; }
+}
+async function v39PersistirEncontro(e) {
+  var gcId = e.gcId || gcA();
+  if (!v39Uuid(gcId)) throw new Error('GC inválido para persistência no Supabase.');
+  var meetingId = v39Uuid(e.meetingId) ? e.meetingId : (v39Uuid(e.id) ? e.id : null);
+  var meeting = await v39RpcApp('v39_save_gc_meeting', {
+    p_growth_group_id: gcId, p_meeting_id: meetingId,
+    p_payload: { meeting_date: e.data, starts_at: e.horario || null, ends_at: e.fim || null, theme: e.tema || null, host_person_id: null,
+                 location_text: e.local || null, announcements: e.recados || null, notes: e.obs || null, status: e.deleted ? 'cancelled' : 'planned' },
+    p_reason: e.deleted ? 'Encontro excluído no app' : null
+  });
+  var add = (e.lista && e.lista.add) || [], semUuid = 0;
+  var itens = Object.keys(e.presencas || {}).filter(function (pid) { return e.presencas[pid]; }).map(function (pid) {
+    if (!v39Uuid(pid)) { semUuid++; return null; }
+    return { person_id: pid, attendance_status: v39StatusPresenca(e.presencas[pid]), participant_type: v39TipoParticipante(v39PessoaPorId(pid)),
+             was_added_during_roll_call: add.indexOf(pid) >= 0, justification: null, notes: null };
+  }).filter(Boolean);
+  if (itens.length) await v39RpcApp('save_gc_attendance', { p_meeting_id: meeting.id, p_items: itens, p_reason: null });
+  var remoto = v39EncontroLegado(await v39RpcApp('get_gc_meeting', { p_meeting_id: meeting.id }));
+  var junto = Object.assign({}, e, remoto);
+  junto.presencas = Object.assign({}, e.presencas || {}, remoto.presencas || {});   // não perde marcação local de pessoa ainda sem UUID
+  junto._pend = semUuid > 0;
+  var idx = db.encontros.indexOf(e);
+  if (idx >= 0) db.encontros[idx] = junto; else db.encontros.push(junto);
+  return { encontro: junto, semUuid: semUuid };
+}
+/* Erro PERSON_DUPLICATE do Supabase → id da pessoa já existente (ou ''). */
+function v39DuplicadoId(e) {
+  var txt = String((e && (e.details || e.message)) || '');
+  if (txt.indexOf('PERSON_DUPLICATE') < 0) return '';
+  try { var d = JSON.parse(e.details); var id = d && (d.detail && d.detail.person_id || d.person_id); return v39Uuid(id) ? id : ''; }
+  catch (x) { var m = txt.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i); return m ? m[0] : ''; }
+}
+/* Lar de Vida: jornada, discípulo e visitas de cada pessoa + discípulos de cada GC (etapa C). */
+var LV_CAMPOS = ['lvStatus', 'lvDiscipuloId', 'lvDiscipuloNome', 'lvInicio', 'lvLiberadoPor', 'lvVisitas', 'lvResultado', 'lvObsFinal', 'lvEncerradoEm'];
+function v39CarregarLarDeVida(r) {
+  var ig = cfg.usuario && cfg.usuario.igrejaId;
+  var pLv = v39RpcApp('v39_list_life_home', { p_church_id: ig }).then(function (l) {
+    var mapa = {}; (Array.isArray(l) ? l : []).forEach(function (x) { mapa[x.personId] = x; });
+    (r.pessoas || []).forEach(function (p) { var x = mapa[p.id]; if (x) LV_CAMPOS.forEach(function (k) { p[k] = x[k]; }); });
+  }).catch(function (e) { console.warn('[2Gather][lar] leitura falhou', e); r.errors = (r.errors || []).concat(['Lar de Vida']); });
+  var pDisc = v39RpcApp('v39_gc_discipulos', { p_church_id: ig }).then(function (d) {
+    var gcs = (d && d.gcs) || {};
+    var mem = (d && d.membros) || gcs;
+    (db.gcs || []).forEach(function (g) {
+      var l = mem[g.id] || []; g.discipulos = l.map(function (x) { return x.id; }).join(','); g.discipulosNomes = l.map(function (x) { return x.nome; }).join(', ');
+      g.lvResp = gcs[g.id] || [];                                 // só discípulos/voluntários liberados para visitar
+    });
+    db.voluntariosLV = (d && d.voluntariosLV) || [];
+  }).catch(function (e) { console.warn('[2Gather][lar] discípulos não carregados', e); });
+  return Promise.all([pLv, pDisc]).then(function () { return r; });
+}
+
+/* ═══ SYNC-V39-15: equipe do GC, permissões por módulo e fotos (Supabase) ═══ */
+var V39_PADRAO_PERMS = { supervisor: ['visitantes', 'rede', 'gc', 'gcEvento', 'lvDirecionar', 'lvLiberar'], lider: ['gc', 'gcEvento', 'lvLiberar'],
+  discipulo: ['gc', 'lvVisitas'], secretaria: ['eventos', 'visitantes', 'recados', 'consulta', 'instituto', 'institutoAdmin', 'institutoCursos', 'instMercado', 'agendaPastoral'],
+  tesouraria: ['financeiro', 'relFin'], voluntario: ['visitantes'], voluntarioLV: ['visitantes', 'lvVisitas'], voluntarioInst: ['instituto', 'instMercado'], profissional: ['instituto', 'prontuario'],
+  voluntarioNivel: [] };   // PERFIS-2
+var V39_MODULOS = { gcs: { controla: ['gc', 'gcEvento'], libera: ['gc'] }, life_home: { controla: ['lvVisitas', 'lvLiberar', 'lvDirecionar'], libera: ['lvVisitas'] },
+  worship: { controla: ['eventos', 'recados', 'visitantes'], libera: ['eventos', 'visitantes'] }, events: { controla: ['eventos', 'recados'], libera: ['eventos'] },
+  financial: { controla: ['financeiro', 'relFin'], libera: ['financeiro', 'relFin'] }, people: { controla: ['consulta'], libera: ['consulta'] },
+  institute: { controla: ['instituto', 'institutoAdmin', 'institutoCursos'], libera: ['instituto'] }, solidarity_market: { controla: ['instMercado'], libera: ['instMercado'] },
+  access: { controla: ['usuarios'], libera: ['usuarios'] } };
+function v39AplicarModulos(mods) {
+  var u = cfg.usuario; if (!u) return;
+  var p = v39PapelLegado(u.papel);
+  if (p === 'master' || p === 'pastor' || !V39_PADRAO_PERMS[p]) return;
+  var lig = {};
+  (mods || []).forEach(function (m) { lig[m.modulo] = m; });
+  u.perms = v39PermsDoPapel(p, lig);
+  v39AplicarJornada(u, p, lig);   // JORNADA-1
+  salvarCfg();
+}
+/* JORNADA-1 (decisão do Diogo, 29/11): itens que o banco libera pelo NOME do perfil ou pelo vínculo do GC, e não por permissão de módulo.
+   O filtro de módulos apagava esses itens (o supervisor ficava só com 'rede'; a secretaria sem eventos, recados e visitantes).
+   Ficam na lista do perfil, salvo "Bloqueado" na ficha.
+   Banco: secretaria grava culto/evento (save_worship_service, v39_save_church_event); supervisor grava encontro, chamada,
+   valores e dados nos GCs que supervisiona (JORNADA_1, item 7) e libera Lar de Vida (v39_save_life_home). */
+var V39_PERMS_POR_NOME = { supervisor: ['visitantes', 'gc', 'gcEvento', 'lvDirecionar', 'lvLiberar'], secretaria: ['eventos', 'recados', 'visitantes'] };
+/* regra do menu para um perfil (SYNC-V39-15 + PERFIS-1), separada em função para o JORNADA-1 usar também nas funções somadas */
+function v39PermsDoPapel(p, lig) {
+  var u = cfg.usuario, comJ1 = !!(u && u.funcoes && u.funcoes.ok);   // supervisor só com o banco já no JORNADA_1 (senão a gravação no GC seria recusada)
+  var on = {}, cod = {}, porNome = (p === 'supervisor' && !comJ1) ? [] : (V39_PERMS_POR_NOME[p] || []);
+  (V39_PADRAO_PERMS[p] || []).forEach(function (c) { on[c] = true; });
+  Object.keys(V39_MODULOS).forEach(function (k) { V39_MODULOS[k].controla.forEach(function (c) { (cod[c] = cod[c] || []).push(k); }); });
+  Object.keys(on).forEach(function (c) {
+    var ms = cod[c]; if (!ms || porNome.indexOf(c) >= 0) return;
+    if (!ms.some(function (k) { var m = lig[k]; return !m || m.doPerfil || m.excecao === 'allow'; })) delete on[c];
+  });
+  Object.keys(lig).forEach(function (k) {
+    var m = lig[k], d = V39_MODULOS[k]; if (!d) return;
+    if (m.excecao === 'deny') d.controla.forEach(function (c) { delete on[c]; });
+    else if (m.excecao === 'allow' || m.doMinisterio) d.libera.forEach(function (c) { on[c] = true; });   // PERFIS-1: visão da equipe do ministério abre o módulo
+  });
+  return on;
+}
+/* JORNADA-1 (JORNADA_1 no banco): a jornada (perfil principal: discípulo, líder, supervisor) diz o nível; as funções somadas dizem os módulos.
+   1) função somada à mão (Secretaria, Tesouraria, Voluntário, Profissional de saúde) soma o mesmo que ela daria como perfil principal
+      (mesma regra de módulos, v39PermsDoPapel; sem nada, a lista padrão, como o pode() faria);
+   2) jornada de liderança SEM a função "GC e Lar de Vida" (gc_area: manual, ou automática por liderar/supervisionar GC) fica com o nível de
+      discípulo no GC e no Lar de Vida: sem gcEvento, rede, lvDirecionar e lvLiberar (o 'gc' de membro continua);
+   3) "Bloqueado" na ficha continua valendo por cima de tudo.
+   Sem v39_my_functions (banco sem JORNADA_1) ou sem nada a mudar, u.perms fica exatamente como antes. */
+var V39_FUNCOES_LEGADO = ['secretaria', 'tesouraria', 'voluntario', 'voluntarioLV', 'voluntarioInst', 'profissional'];
+var V39_LIDERANCA_GC = ['gcEvento', 'rede', 'lvDirecionar', 'lvLiberar'];
+function v39AplicarJornada(u, p, lig) {
+  var f = u.funcoes; if (!f || !f.ok) return;
+  var ef = {}, k;
+  if (u.perms && Object.keys(u.perms).length) { for (k in u.perms) if (u.perms[k]) ef[k] = true; }
+  else (PERM_PADRAO_C[p] || []).forEach(function (c) { ef[c] = true; });   // o mesmo que pode() usaria
+  var antes = Object.keys(ef).sort().join();
+  (f.funcoes || []).forEach(function (code) {
+    var l = v39PapelLegado(code); if (V39_FUNCOES_LEGADO.indexOf(l) < 0) return;
+    var pl = v39PermsDoPapel(l, lig), ks = Object.keys(pl);
+    (ks.length ? ks : (PERM_PADRAO_C[l] || [])).forEach(function (c) { ef[c] = true; });
+  });
+  /* PERFIS-3 (PERFIS_2C no banco): perfil NOVO somado (Recepção, Músico, perfil criado pela igreja...) abre no menu os módulos em que o
+     master marcou permissão para ele (ex.: Recepção com "Visualizar cultos" abre Cultos e o cadastro de visitantes). Perfis antigos
+     (Secretaria, Tesouraria, Voluntário...) e "Líder de GC" seguem a regra de cima. Sem a chave no banco, nada muda. */
+  (f.modulosPorPerfil || []).forEach(function (x) {
+    if (!x || x.code === 'gc_area' || V39_FUNCOES_LEGADO.indexOf(v39PapelLegado(x.code)) >= 0) return;
+    (x.modulos || []).forEach(function (m) { var d = V39_MODULOS[m]; if (d) d.libera.forEach(function (c) { ef[c] = true; }); });
+  });
+  if (f.jornadaGrupo === 'jornada' && !f.gcArea) {
+    V39_LIDERANCA_GC.forEach(function (c) { if ((PERM_PADRAO_C.discipulo || []).indexOf(c) < 0) delete ef[c]; });
+  }
+  Object.keys(lig || {}).forEach(function (m) { var d = V39_MODULOS[m]; if (d && lig[m].excecao === 'deny') d.controla.forEach(function (c) { delete ef[c]; }); });
+  if (Object.keys(ef).sort().join() === antes) return;
+  ef._jornada = true;   // perms nunca fica vazio aqui: pode() não volta para a lista padrão
+  u.perms = ef;
+}
+function v39CarregarEquipeFotos(r) {
+  var ig = cfg.usuario && cfg.usuario.igrejaId;
+  var pEq = v39RpcApp('v39_gc_team', { p_church_id: ig }).then(function (t) {
+    db.equipe = (t && t.equipe) || [];
+    var mapa = (t && t.gcs) || {};
+    (r.gcs || db.gcs || []).forEach(function (g) {
+      var x = mapa[g.id]; if (!x) return;
+      g.liderId = x.liderId || ''; g.liderNome = x.liderNome || '';
+      g.supervisorId = x.supervisorId || ''; g.supervisorNome = x.supervisorNome || '';
+    });
+    var me = (db.equipe || []).filter(function (u) { return u.id === eu().id; })[0];
+    if (me && cfg.usuario) { if (me.pessoaId) cfg.usuario.pessoaId = me.pessoaId; if (me.gcId && !cfg.usuario.gcId) cfg.usuario.gcId = me.gcId; }
+  }).catch(function (e) { console.warn('[2Gather][equipe] rode v39_equipe_fotos.sql', e); });
+  var pFun = v39RpcApp('v39_my_functions', { p_church_id: ig }).catch(function () { return null; });   // JORNADA-1: sem a RPC, como antes
+  var pPerm = Promise.all([v39RpcApp('v39_my_module_access', { p_church_id: ig }), pFun])
+    .then(function (x) { if (cfg.usuario) cfg.usuario.funcoes = x[1] || null; v39AplicarModulos(x[0]); })
+    .catch(function (e) { console.warn('[2Gather][permissões] leitura falhou', e); });
+  var pFoto = v39RpcApp('v39_people_photos', { p_church_id: ig, p_person_ids: null }).then(function (l) {
+    var m = {}; (Array.isArray(l) ? l : []).forEach(function (x) { m[x.id] = x; });
+    (r.pessoas || []).forEach(function (p) { var x = m[p.id]; p.temFoto = !!x; p.fotoV = x ? x.fotoV : ''; p.fotoPath = x ? x.path : ''; p.fotoLink = x ? x.linkId : ''; });
+  }).catch(function (e) { console.warn('[2Gather][fotos] leitura falhou', e); });
+  var pFotoGC = v39RpcApp('v39_gc_photos', { p_church_id: ig }).then(function (l) {
+    var m = {}; (Array.isArray(l) ? l : []).forEach(function (x) { (m[x.gcId] = m[x.gcId] || {})[x.tipo] = x.path; });
+    (r.gcs || db.gcs || []).forEach(function (g) {
+      var x = m[g.id] || {};
+      g.temFoto = !!x.foto; g.fotoV = x.foto || ''; g.fotoPath = x.foto || '';
+      g.temIcone = !!x.icone; g.iconeV = x.icone || ''; g.iconePath = x.icone || '';
+    });
+  }).catch(function (e) { console.warn('[2Gather][fotos GC] leitura falhou', e); });
+  /* ENCAMINHA-GC-1: o banco encaminha quem está sem GC (GC compatível mais próximo -> supervisor do setor, ou fila do pastor) e
+     a fila do Lar de Vida recebe o GC sugerido e o responsável. Sem as RPCs no banco, a fila fica como antes. */
+  var pRot = v39RpcApp('v39_gc_route_pending', { p_church_id: ig }).catch(function () { return null; }).then(function () {
+    if (!pode('lvDirecionar') && papel() !== 'master' && papel() !== 'pastor') return null;
+    return v39RpcApp('v39_gc_routing_list', { p_church_id: ig }).then(function (mapa) {
+      if (!mapa || typeof mapa !== 'object') return;
+      (r.pessoas || db.pessoas || []).forEach(function (p) {
+        var x = mapa[p.id];
+        if (x) { p.supRespId = x.supRespId || ''; p.supRespNome = x.supRespNome || ''; p.gcSugeridoId = x.gcSugeridoId || ''; p.filaMotivo = x.supRespId === PASTOR ? (x.filaMotivo || '') : ''; }
+        else if (!p._pend && p.supRespId) { p.supRespId = ''; p.supRespNome = ''; p.gcSugeridoId = ''; p.filaMotivo = ''; }
+      });
+    }).catch(function (e) { console.warn('[2Gather][encaminhamento] leitura falhou', e); });
+  });
+  return Promise.all([pEq, pPerm, pFoto, pFotoGC, pRot]).then(function () { if (r.gcs) db.gcs = r.gcs; return r; });
+}
+/** Grava líder, supervisor e discípulos do GC (função oficial de vínculo com o GC). */
+function v39GravarEquipeGC(g, gcId, ant) {
+  var ok = function (x) { return v39Uuid(x); }, lista = function (t) { return String(t || '').split(',').filter(ok); };
+  var nd = lista(g.discipulos), ad = lista(ant && ant.discipulos);
+  var mudou = (g.liderId || '') !== ((ant && ant.liderId) || '') || (g.supervisorId || '') !== ((ant && ant.supervisorId) || '') || nd.slice().sort().join() !== ad.slice().sort().join();
+  if (!mudou) return Promise.resolve(null);
+  return v39RpcApp('v39_set_gc_team', { p_church_id: cfg.usuario.igrejaId, p_gc_id: gcId, p_leader_user: ok(g.liderId) ? g.liderId : null,
+    p_supervisor_user: ok(g.supervisorId) ? g.supervisorId : null, p_discipulos: nd, p_previous: ad }).then(function (res) {
+    if (res && res.avisos && res.avisos.length) console.warn('[2Gather][equipe]', res.avisos);
+    return res;
+  });
+}
+/* fotos no Storage (bucket privado person-photos) */
+/* UUID v4 em minúsculas (o banco exige o nome do arquivo da foto neste formato) */
+function v39Uuid4() {
+  if (window.crypto && crypto.randomUUID) return String(crypto.randomUUID()).toLowerCase();
+  var b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  var h = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
+function v39DataUrlBlob(u) {
+  var p = String(u).split(','), mime = (p[0].match(/data:([^;]+)/) || [])[1] || 'image/jpeg', bin = atob(p[1] || ''), a = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return new Blob([a], { type: mime });
+}
+function v39BlobDataUrl(b) { return new Promise(function (ok, er) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = er; fr.readAsDataURL(b); }); }
+function v39Cliente() {
+  var V = window.G2_V39 || {}, pr = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
+  return pr.then(function () { if (!V.client) throw new Error('Sem conexão com o servidor.'); return V.client; });
+}
+function v39SalvarFoto(pid, foto) {
+  var ig = cfg.usuario && cfg.usuario.igrejaId;
+  if (!v39Uuid(pid)) return Promise.reject(new Error('Cadastro não encontrado no servidor ainda.'));
+  if (foto === '__remover__') {
+    return v39RpcApp('v39_remove_person_photo', { p_church_id: ig, p_person_id: pid, p_reason: 'Foto removida no app' })
+      .then(function () { var p = pessoaPor(pid); if (p) { p.temFoto = false; p.fotoV = ''; p.fotoPath = ''; } return { fotoV: '' }; });
+  }
+  var blob = v39DataUrlBlob(foto), caminho = ig + '/people/' + pid + '/' + v39Uuid4() + '.jpg';
+  return v39Cliente().then(function (c) { return c.storage.from('person-photos').upload(caminho, blob, { contentType: 'image/jpeg', upsert: false }); })
+    .then(function (r) {
+      if (r.error) throw /row-level|policy|permission|403|unauthorized/i.test(r.error.message || '') ? new Error('Você não tem permissão para enviar fotos. Peça à liderança para liberar “Gerenciar foto de pessoa” no seu perfil.') : r.error;
+      if (!(window.crypto && crypto.subtle && blob.arrayBuffer)) return null;
+      return blob.arrayBuffer().then(function (b) { return crypto.subtle.digest('SHA-256', b); })
+        .then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }).catch(function () { return null; });
+    })
+    .then(function (h) {
+      return v39RpcApp('register_person_photo', { p_church_id: ig, p_person_id: pid, p_storage_path: caminho, p_original_file_name: 'foto.jpg', p_checksum_sha256: h })
+        .catch(function (e) { console.warn('[2Gather][fotos] foto enviada, mas o registro oficial falhou', e); toast('A foto foi enviada, mas não ficou registrada no cadastro: ' + ((e && (e.message || e.details)) || 'erro desconhecido') + '. Avise o administrador.', 8000); });
+    })
+    .then(function () {
+      var p = pessoaPor(pid); if (p) { p.temFoto = true; p.fotoV = caminho; p.fotoPath = caminho; }
+      try { if (window.G2_INST && typeof G2_INST.esquecerFoto === 'function') G2_INST.esquecerFoto(pid); if (instD && instD.pac && instD.pac[pid]) delete instD.pac[pid].foto; instD.t = 0; } catch (eF) { /* segue */ }   // SYNC-V39-27: Instituto busca a foto nova
+      return { fotoV: caminho };
+    });
+}
+/* GC: envia foto/ícone ao bucket 2gather-media e baixa os que faltam no aparelho */
+function v39SalvarImagemGC(gcId, tipo, dado) {
+  var ig = cfg.usuario && cfg.usuario.igrejaId, pasta = ig + '/gcs/' + gcId;
+  return v39Cliente().then(function (c) {
+    var b = c.storage.from('2gather-media');
+    return b.list(pasta, { limit: 100 }).then(function (r) {
+      var velhos = ((r && r.data) || []).filter(function (o) { return o.name.indexOf(tipo + '-') === 0; }).map(function (o) { return pasta + '/' + o.name; });
+      if (dado === '__remover__') return velhos.length ? b.remove(velhos).then(function () { return ''; }) : '';
+      var caminho = pasta + '/' + tipo + '-' + Date.now() + '.jpg';
+      return b.upload(caminho, v39DataUrlBlob(dado), { contentType: 'image/jpeg', upsert: false }).then(function (u) {
+        if (u.error) throw u.error;
+        if (velhos.length) b.remove(velhos).catch(function () {});
+        return caminho;
+      });
+    });
+  });
+}
+function v39BaixarFotosGC() {
+  var lista = [];
+  (db.gcs || []).forEach(function (g) {
+    if (g.temFoto && (!fotos[g.id] || fotos[g.id].v !== g.fotoV)) lista.push({ k: g.id, path: g.fotoPath, v: g.fotoV });
+    if (g.temIcone && (!fotos[g.id + '#ic'] || fotos[g.id + '#ic'].v !== g.iconeV)) lista.push({ k: g.id + '#ic', path: g.iconePath, v: g.iconeV });
+  });
+  if (!lista.length) return Promise.resolve(false);
+  return v39Cliente().then(function (c) {
+    return Promise.all(lista.map(function (x) {
+      return c.storage.from('2gather-media').download(x.path).then(function (r) {
+        if (r.error || !r.data) return;
+        return v39BlobDataUrl(r.data).then(function (u) { fotos[x.k] = { v: x.v, data: u }; });
+      }).catch(function () {});
+    }));
+  }).then(function () { salvarFotos(); return true; });
+}
+function v39BaixarFotos(ids) {
+  var alvo = PES().filter(function (p) { return ids.indexOf(p.id) >= 0 && p.fotoPath; });
+  if (!alvo.length) return Promise.resolve({ itens: [] });
+  return v39Cliente().then(function (c) {
+    return Promise.all(alvo.map(function (p) {
+      return c.storage.from('person-photos').download(p.fotoPath).then(function (r) {
+        if (r.error || !r.data) return null;
+        return v39BlobDataUrl(r.data).then(function (u) { return { id: p.id, fotoV: p.fotoV, foto: u }; });
+      }).catch(function () { return null; });
+    }));
+  }).then(function (l) { return { itens: l.filter(Boolean) }; });
+}
+/* Envia ao Supabase tudo que ficou marcado como pendente no aparelho. */
+async function v39EnviarPendentes() {
+  var res = { enviados: 0, falhas: [], pessoasSemContrato: 0, duplicados: [], recusados: [], travadosLgpd: [] };
+  var H = window.G2_V39 && G2_V39.p1;
+  var pessoas = (db.pessoas || []).filter(function (p) { return p._pend; });
+  for (var i = 0; i < pessoas.length; i++) {
+    var pe = pessoas[i];
+    try {
+      var igrejaId = cfg.usuario && cfg.usuario.igrejaId;
+      if (!v39Uuid(igrejaId)) throw new Error('Igreja ativa não identificada.');
+      var envioP = limpo(pe); if (!v39Uuid(envioP.gcId)) envioP.gcId = '';
+      var nova;
+      try { nova = await v39RpcApp('v39_save_person', { p_church_id: igrejaId, p_person: envioP }); }
+      catch (eDup) {
+        var dupId = v39DuplicadoId(eDup);
+        if (!dupId || v39Uuid(pe.id)) throw eDup;
+        // já cadastrada na igreja: não cria de novo; as marcações da chamada passam para o cadastro existente
+        db.encontros.forEach(function (en) {
+          if (en.presencas && en.presencas[pe.id] !== undefined) { en.presencas[dupId] = en.presencas[pe.id]; delete en.presencas[pe.id]; en._pend = true; }
+          if (en.lista && en.lista.add) en.lista.add = en.lista.add.map(function (x) { return x === pe.id ? dupId : x; });
+        });
+        db.pessoas = db.pessoas.filter(function (x) { return x.id !== pe.id; });
+        res.duplicados.push(pe.nome || 'Pessoa');
+        continue;
+      }
+      if (nova && nova.id && nova.id !== pe.id) {               // troca o id local pelo UUID em encontros, listas e fotos
+          if (fotoPend[pe.id]) { fotoPend[nova.id] = fotoPend[pe.id]; delete fotoPend[pe.id]; }
+          if (fotosP[pe.id]) { fotosP[nova.id] = fotosP[pe.id]; delete fotosP[pe.id]; }
+          salvarFotosP();
+        db.encontros.forEach(function (en) {
+          if (en.presencas && en.presencas[pe.id] !== undefined) { en.presencas[nova.id] = en.presencas[pe.id]; delete en.presencas[pe.id]; en._pend = true; }
+          if (en.lista && en.lista.add) en.lista.add = en.lista.add.map(function (x) { return x === pe.id ? nova.id : x; });
+        });
+      }
+      var gravada = Object.assign({}, pe, nova || {}, { _pend: false });
+      db.pessoas = db.pessoas.filter(function (x) { return x.id !== pe.id && (!nova || x.id !== nova.id); }).concat([gravada]);
+      if (pe.lvStatus !== undefined && v39Uuid(gravada.id)) {
+        try { await v39RpcApp('v39_save_life_home', { p_church_id: igrejaId, p_person: Object.assign({}, envioP, { id: gravada.id }) }); }
+        catch (eLv) { gravada._pend = true; res.falhas.push('Lar de Vida de ' + (pe.nome || 'pessoa') + ': ' + (eLv && eLv.message || eLv)); }
+      }
+      res.enviados++;
+    } catch (err) {
+      var tx = String((err && (err.code || '')) + ' ' + (err && (err.details || '')) + ' ' + (err && (err.message || err)));
+      var travaSrv = /PERSON_ANONYMIZED|PERSON_RESTRICTED/.exec(tx);
+      if (travaSrv) {
+        // QA63R-04: o banco recusou porque a pessoa está anonimizada/restrita (LGPD). Não adianta repetir: tira da fila,
+        // marca o cadastro como travado (a próxima leitura traz o estado do servidor) e avisa com o texto traduzido.
+        pe._pend = false;
+        if (travaSrv[0] === 'PERSON_RESTRICTED') pe.restritoLgpd = true; else pe.anonimizadoEm = pe.anonimizadoEm || agora();
+        if (fotoPend[pe.id]) { delete fotoPend[pe.id]; salvarFotosP(); }
+        res.travadosLgpd.push({ nome: pe.nome || 'Pessoa', codigo: travaSrv[0] });
+        continue;
+      }
+      if (/PERMISSION_DENIED|PERSON_EDIT_DENIED/.test(tx)) {
+        // O servidor recusou por falta de permissão: não adianta tentar de novo. Descarta do aparelho e avisa.
+        if (v39Uuid(pe.id)) {
+          if (pe.lvStatus !== undefined) {              // a liberação do Lar de Vida não depende da permissão de editar o cadastro
+            try { await v39RpcApp('v39_save_life_home', { p_church_id: cfg.usuario && cfg.usuario.igrejaId, p_person: limpo(pe) }); } catch (eLv2) { console.warn('[2Gather][lar] recusado', eLv2); }
+          }
+          pe._pend = false;                              // a próxima leitura traz o cadastro como está no servidor
+        } else {
+          db.pessoas = db.pessoas.filter(function (x) { return x.id !== pe.id; });
+          db.encontros.forEach(function (en) { if (en.presencas && en.presencas[pe.id] !== undefined) { delete en.presencas[pe.id]; en._pend = true; } });
+        }
+        res.recusados.push(pe.nome || 'Pessoa');
+      } else res.falhas.push('Pessoa ' + (pe.nome || pe.id) + ': ' + (err && err.message || err));
+    }
+  }
+  var encs = (db.encontros || []).filter(function (e) { return e._pend; });
+  for (var j = 0; j < encs.length; j++) {
+    try { await v39PersistirEncontro(encs[j]); res.enviados++; }
+    catch (err2) {
+      if (String((err2 && (err2.message || err2.code)) || '') === 'REGISTRO_TRAVADO') {   // TRAVA-1: encontro travado no servidor; descarta a alteração local (não reenvia para sempre)
+        encs[j]._pend = false; res.falhas.push('Encontro ' + br(encs[j].data) + ': encerrado há mais de 24h; a alteração feita sem sinal não foi gravada.');
+      } else res.falhas.push('Encontro ' + br(encs[j].data) + ': ' + (err2 && err2.message || err2));
+    }
+  }
+  salvarDB();
+  if (res.recusados.length) toast('Sem permissão para alterar o cadastro de ' + res.recusados.join(', ') + '. A alteração foi descartada. Somente secretaria, pastor ou master alteram cadastros.', 8000);
+  if (res.travadosLgpd.length) toast(res.travadosLgpd.map(function (x) { return x.nome + ': ' + msgTravaLgpd(x.codigo); }).join(' ') + ' A alteração foi descartada.', 8000);
+  if (res.duplicados.length) toast(res.duplicados.join(', ') + ' já estava(m) cadastrado(s) na igreja. O cadastro existente foi usado e nenhuma pessoa foi duplicada.', 7000);
+  return res;
+}
+async function salvarChamada() {
   var e = encontroAtual(true);
   e.tema = $('ch-tema').value.trim(); e.anfitriao = $('ch-preg').value.trim();
   e.dizimo = valor($('ch-diz').value) ? String(valor($('ch-diz').value)) : '';
   e.oferta = valor($('ch-ofe').value) ? String(valor($('ch-ofe').value)) : '';
   if ($('ch-rec')) e.recados = $('ch-rec').value.trim();
-  e.updatedAt = agora(); e._pend = true;
-  chDraft = null;
-  promoverVisitantes(gcA());
-  salvarDB(); toast('Chamada de ' + br(e.data) + ' salva · ' + presentes(e) + ' presente(s)'); render(); sincronizar(false);
+  e.updatedAt = agora(); e._pend = true; chDraft = null; promoverVisitantes(gcA());
+  if (cfg.token !== 'supabase-v39') { salvarDB(); toast('Chamada de ' + br(e.data) + ' salva · ' + presentes(e) + ' presente(s)'); render(); sincronizar(false); return; }
+  carregando(true, 'Salvando encontro e chamada...');
+  try {
+    var envio = await v39EnviarPendentes();                     // pessoas novas primeiro, depois encontros
+    var atual = achaEnc(e.gcId || gcA(), e.data) || e;
+    var r = { encontro: atual, semUuid: atual._pend ? 1 : 0 };
+    if (envio.falhas.length) throw new Error(envio.falhas.join(' · '));
+    salvarDB(); render();
+    toast(r.semUuid ? 'Chamada salva. ' + r.semUuid + ' pessoa(s) nova(s) ainda aguardam envio do cadastro.' : 'Chamada de ' + br(r.encontro.data) + ' salva no Supabase · ' + presentes(r.encontro) + ' presente(s)', 5000);
+  } catch (err) {
+    salvarDB();
+    console.error('[2Gather][GC]', err); toast('Chamada guardada no aparelho, mas NÃO enviada: ' + ((err && err.message) || 'erro desconhecido'), 6500);
+  } finally { carregando(false); pintarStatus(); }
 }
 
 function msgDe(p, tipo) {
@@ -1892,12 +2827,15 @@ return '<span class="pill p-cinza">próxima visita até ' + br(pz) + '</span>';
 }
 function lvCasasDe(uid) { return PES().filter(function (p) { return p.lvStatus === 'acompanhando' && p.lvDiscipuloId === uid; }); }
 function discipulosDoGC(g) {
+if (g && Array.isArray(g.lvResp) && cfg.token === 'supabase-v39') return g.lvResp.map(function (x) { return { id: x.id, nome: x.nome || 'Discípulo' }; });
 var ids = String((g && g.discipulos) || '').split(',').filter(Boolean);
 var nomes = String((g && g.discipulosNomes) || '').split(', ');
 return ids.map(function (id, i) { return { id: id, nome: nomes[i] || 'Discípulo' }; });
 }
 function lvAguardando(gcId) { return PES(gcId).filter(function (p) { return p.lvStatus === 'pendente'; }); }
-function lvFila() { return PES().filter(function (p) { return !p.gcId && p.status !== 'Inativo' && p.origem !== 'usuário do app' && p.origem !== 'instituto'; }); }
+/** KIDS-2: criança cadastrada pelo Kids (canal = source 'kids') fica fora da fila de visita e do direcionamento a GC. */
+function ehKids(p) { return !!p && p.canal === 'kids'; }
+function lvFila() { return PES().filter(function (p) { return !p.gcId && p.status !== 'Inativo' && p.status !== 'Instituto' && p.tipo !== 'Instituto' && p.origem !== 'usuário do app' && p.origem !== 'instituto' && !ehKids(p); }); }
 function lvBadgeGC() {
 if (cfg.modo !== 'gc') return 0;
 var g = gcPor(gcA()); if (!g) return 0;
@@ -2129,7 +3067,7 @@ function lvLiberar(pid) {
 var p = pessoaPor(pid), g = gcPor(gcA()), sel = $('lvd-' + pid) ? $('lvd-' + pid).value : '';
 if (!p) return;
 if (!sel) return toast('Escolha quem vai visitar (discípulo ou voluntário do Lar de Vida).');
-if (!ehDecisor() && !p.excecaoPor && !gcCompativel(g, p)) return toast('Esta pessoa não é compatível com o ' + g.nome + ' (sexo/idade). Fale com o pastor para redirecionar.', 5000);
+if (!ehDecisor() && !p.excecaoPor && !gcCompativel(g, p)) return toast('Não foi possível liberar: ' + motivoIncompat(g, p), 7000);
 if (lvCasasDe(sel).length >= LV_CASAS) return toast('Este discípulo já tem ' + LV_CASAS + ' casas.');
 p.lvStatus = 'acompanhando'; p.lvDiscipuloId = sel; p.lvDiscipuloNome = nomeResponsavelLV(g, sel);
 p.lvInicio = ($('lvi-' + pid) && $('lvi-' + pid).value) || hoje(); p.lvLiberadoPor = eu().nome; p.lvVisitas = [];
@@ -2191,7 +3129,7 @@ function lvConfirmarEncerrar(pid) {
 var p = pessoaPor(pid); if (!p) return;
 var res = $('v-res').value;
 p.lvStatus = 'encerrado'; p.lvResultado = res; p.lvObsFinal = $('lv-obsfim').value.trim(); p.lvEncerradoEm = hoje();
-if (res === 'Ficou') { p.status = 'Ativo'; if (!p.jornada || p.jornada === ETAPAS[0]) p.jornada = ETAPAS[1]; }
+if (res === 'Ficou') { p.status = 'Ativo'; if (!p.jornada || p.jornada === JV()) p.jornada = JP(); }
 p.updatedAt = agora(); p._pend = true;
 salvarDB(); fechar(); render(); sincAuto();
 toast(res === 'Ficou' ? nomeChamado(p) + ' agora está Ativo ✓' : 'Acompanhamento encerrado');
@@ -2213,6 +3151,7 @@ abrirModal('<h2>' + esc(p.nome) + '</h2><div style="margin:4px 0 8px">' + (p.ori
 }
 
 /* ── aba Lar de Vida do Gerenciador (supervisor, pastor, master) ── */
+var filtroLvFila = 'todos';   // GCS-2: supervisor pode ver só os visitantes encaminhados a ele
 function rLVGer() {
 var fila = lvFila(), gcs = GCSativos(), c = lvContagem(gcs.map(function (g) { return g.id; }));
 var nomeUsr = {}; (db.equipe || []).forEach(function (u) { nomeUsr[u.id] = u.nome; });
@@ -2221,7 +3160,12 @@ var h = '<button class="btn" data-a="lvNovoModal">+ Cadastrar visitante da igrej
   kpi(c.ag, 'Aguardando o líder liberar') + kpi(c.at, 'Visitas atrasadas', c.at ? 'al' : '') + '</div>';
 var doPastor = fila.filter(function (p) { return p.supRespId === PASTOR; });
 if (ehDecisor() && doPastor.length) h += '<div class="aviso r"><b>' + doPastor.length + ' visitante(s) na fila do pastor</b> — sem GC compatível, GC sem supervisor ou devolvidos pelo supervisor. Decida o GC abaixo.</div>';
+var meusFila = ehDecisor() ? fila : fila.filter(function (p) { return p.supRespId && p.supRespId === eu().id; });
+var chipsFila = !ehDecisor() && meusFila.length < fila.length;
+if (chipsFila && filtroLvFila === 'meus') fila = meusFila;
 h += '<div class="sec">' + (ehDecisor() ? 'Direcionar ao GC (' + fila.length + ')' : 'Encaminhados a você (' + fila.length + ')') + '</div>';
+if (chipsFila) h += '<div class="gcx-chips">' + [['todos', 'Todos', lvFila().length], ['meus', 'Só os encaminhados a mim', meusFila.length]].map(function (x) {
+  return '<button data-a="filtroLvFila" data-v="' + x[0] + '" class="' + (filtroLvFila === x[0] ? 'on' : '') + '">' + x[1] + ' <i>' + x[2] + '</i></button>'; }).join('') + '</div>';
 if (!fila.length) h += '<div class="card"><div class="empty">' + (ehDecisor() ? 'Nenhum visitante da igreja aguardando direcionamento.' : 'Nenhum visitante encaminhado a você agora.<br>Os visitantes chegam aqui sozinhos quando o GC compatível mais próximo é um dos seus.') + '</div></div>';
 fila.sort(function (a, b) { return (a.supRespId === PASTOR ? 0 : 1) - (b.supRespId === PASTOR ? 0 : 1) || (a.aceitaVisita === 'Sim' ? 0 : 1) - (b.aceitaVisita === 'Sim' ? 0 : 1) || String(a.prim).localeCompare(String(b.prim)); });
 fila.forEach(function (p) {
@@ -2286,11 +3230,19 @@ var m = prompt('Devolver ' + p.nome + ' ao pastor. Motivo (opcional):', '');
 if (m === null) return;
 p.supRespId = PASTOR; p.supRespNome = 'Pastor'; p.filaMotivo = 'Devolvido por ' + eu().nome + (m.trim() ? ': ' + m.trim() : '');
 p.updatedAt = agora(); p._pend = true;
+if (cfg.token === 'supabase-v39' && v39Uuid(p.id)) v39RpcApp('v39_gc_routing_return', { p_church_id: cfg.usuario.igrejaId, p_person_id: p.id, p_motivo: m.trim() || null })   // ENCAMINHA-GC-1
+  .catch(function (e) { console.warn('[2Gather][encaminhamento] devolver', e); toast('Não foi possível registrar a devolução no servidor. Tente de novo.', 5000); });
 salvarDB(); render(); sincAuto(); toast('Devolvido ao pastor ✓');
 }
 function lvReencaminhar(pid) {
 var p = pessoaPor(pid); if (!p) return;
 p.supRespId = ''; p.supRespNome = ''; p.filaMotivo = ''; p.updatedAt = agora(); p._pend = true;
+if (cfg.token === 'supabase-v39' && v39Uuid(p.id)) {   // ENCAMINHA-GC-1: o banco recalcula
+  salvarDB(); render(); toast('Reencaminhando ao supervisor do GC compatível mais próximo...');
+  return v39RpcApp('v39_gc_routing_reroute', { p_church_id: cfg.usuario.igrejaId, p_person_id: p.id })
+    .catch(function (e) { console.warn('[2Gather][encaminhamento] reencaminhar', e); toast('Não foi possível reencaminhar agora. Tente de novo.', 5000); })
+    .then(function () { sincronizar(false); });
+}
 salvarDB(); sincronizar(false); toast('Reencaminhando ao supervisor do GC compatível mais próximo...');
 }
 
@@ -2319,6 +3271,8 @@ return campoFotoPessoa(p ? p.id : '') + '<label>Nome completo *</label><input id
 }
 function lvAbrirForm(pid) {
 var p = pid ? pessoaPor(pid) : null;
+if (p && travaLgpd(p)) return toast(msgTravaLgpd(travaLgpd(p)), 5500);                        // QA63R-04
+if (p && !podeAlterarPessoa(p)) return toast('Somente secretaria, pastor ou master alteram este cadastro. Quem cadastrou pode corrigir nas primeiras ' + EDICAO_HORAS + ' horas.', 5500);
 lvModoCad = 'visitante';
 abrirModal('<h2>' + (p ? 'Editar visitante' : 'Visitante da igreja') + '</h2><span class="pill p-dour">visita igreja</span>' + lvForm(p) +
   '<div style="height:16px"></div><button class="btn pr" data-a="' + (p ? 'lvSalvarEd' : 'lvSalvarNovo') + '" data-v="' + esc(pid || '') + '">Salvar</button>' +
@@ -2329,7 +3283,6 @@ function lvSalvarForm(pid, forcar) {
 var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
 if (!pid && !forcar && $('v-nome')) {
   if (lvModoCad === 'visitante' && modoVisitante() && !eventoAbertoAgora()) { render(); return toast(msgBloqueioCadastro(), 6000); }
-  if (lvModoCad === 'membro' && !v('v-gc')) return toast('Escolha o GC para onde o membro será direcionado.');
   if (!v('v-nome')) return toast('Informe o nome.');
   if (!v('v-sexo')) return toast('Informe o sexo — ele define o GC indicado (homens ou mulheres).');
   if (!v('v-bairro')) return toast('Informe o bairro — ele define o GC mais próximo.');
@@ -2374,16 +3327,16 @@ if (!v('v-sexo')) return toast('Informe o sexo — ele define o GC indicado (hom
 if (!v('v-bairro')) return toast('Informe o bairro — ele define o GC mais próximo.');
 var modo = forcar && lvPendente ? (lvPendente._modo || 'visitante') : (pid ? 'visitante' : lvModoCad);
 var ant = pid ? pessoaPor(pid) : null, o = {};
+if (ant && travaLgpd(ant)) { lvPendente = null; return toast(msgTravaLgpd(travaLgpd(ant)), 5500); }   // QA63R-04
 if (ant) for (var k in ant) o[k] = ant[k];
 else if (modo === 'membro') {
-  if (!v('v-gc')) return toast('Escolha o GC para onde o membro será direcionado.');
-  o.id = 'p' + Date.now() + Math.floor(Math.random() * 1000); o.tipo = 'Membro'; o.status = 'Ativo'; o.gcId = v('v-gc');
-  o.origem = 'membro igreja'; o.prim = hoje(); o.jornada = ETAPAS[2]; o.criadoPor = eu().id; o.deleted = false;
-  o.direcionadoPor = eu().nome; o.direcionadoEm = hoje(); o.lvStatus = '';
+  // ENCAMINHA-GC-1 (decisão do Diogo, 30/11): sem escolha de GC no cadastro; o sistema sugere o GC e o supervisor libera
+  o.id = 'p' + Date.now() + Math.floor(Math.random() * 1000); o.tipo = 'Membro'; o.status = 'Ativo'; o.gcId = '';
+  o.origem = 'membro igreja'; o.prim = hoje(); o.jornada = JM(); o.criadoPor = eu().id; o.deleted = false; o.lvStatus = '';
 }
 else {
   o.id = 'p' + Date.now() + Math.floor(Math.random() * 1000); o.tipo = 'Visitante'; o.status = 'Em visita'; o.gcId = '';
-  o.origem = 'visita igreja'; o.prim = hoje(); o.jornada = ETAPAS[0]; o.criadoPor = eu().id; o.deleted = false;
+  o.origem = 'visita igreja'; o.prim = hoje(); o.jornada = JV(); o.criadoPor = eu().id; o.deleted = false;
 }
 o.nome = v('v-nome'); o.apelido = v('v-apelido'); o.fone = v('v-fone'); o.nasc = v('v-nasc'); o.cep = mascaraCep(v('v-cep'));
 o.bairro = v('v-bairro'); o.cidade = v('v-cidade'); o.frequentaIgreja = v('v-freqig'); o.igrejaQual = o.frequentaIgreja === 'Sim' ? v('v-igreja') : '';
@@ -2403,8 +3356,9 @@ db.pessoas = db.pessoas.filter(function (x) { return x.id !== o.id; }).concat([o
 lvPendente = null;
 if ($('v-nome') && !ant && cfg.aba === 'lvnovo') ['v-nome', 'v-apelido', 'v-fone', 'v-nasc', 'v-cep', 'v-endereco', 'v-numero', 'v-complemento', 'v-bairro', 'v-obs', 'v-conv'].forEach(function (k) { if ($(k)) $(k).value = ''; });
 salvarDB(); fechar(); render(); sincronizar(false);
+if (!ant && window.G2_KIDS && typeof G2_KIDS.aposCadastroVisitante === 'function') { try { G2_KIDS.aposCadastroVisitante(o); } catch (eK) { /* segue */ } }   // KIDS-5: volta ao Kids
 lvGCManual = false;
-toast(ant ? 'Cadastro atualizado ✓' : modo === 'membro' ? nomeChamado(o) + ' cadastrado(a) e direcionado(a) ao ' + gcNome(o.gcId) + ' ✓ — o GC foi avisado'
+toast(ant ? 'Cadastro atualizado ✓' : modo === 'membro' ? nomeChamado(o) + ' cadastrado(a) ✓ — segue para o supervisor do GC mais compatível analisar e liberar'
   : nomeChamado(o) + ' cadastrado(a) ✓ — segue para o supervisor direcionar ao GC', 4200);
 }
 function lvVincular(mid, descartarId) {
@@ -2476,11 +3430,10 @@ var topo = lvModoCad === 'visitante' && pode('visitantes') ? inicioVoluntario() 
 var h = topo + '<div class="tabs" id="lv-tabs">' + [['visitante', 'Visitante do culto'], ['membro', 'Membro sem GC']].map(function (x) {
   return '<button data-a="lvModo" data-v="' + x[0] + '" class="' + (lvModoCad === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
 if (lvModoCad === 'membro') {
-  setTimeout(lvAtualizarGC, 0);
-  return h + '<div class="aviso">Cadastre aqui quem <b>já frequenta a igreja</b> e ainda <b>não está em um GC</b>. O cadastro já é direcionado ao GC escolhido e o líder recebe um aviso. ' +
-    'Não depende do horário do culto.</div>' +
-    '<div class="card"><h3>Membro da igreja sem GC</h3>' + lvForm(null) + '<div id="v-gcwrap"></div>' +
-    '<div style="height:16px"></div><button class="btn pr" data-a="lvSalvarNovo">Salvar e direcionar ao GC</button></div>';
+  return h + '<div class="aviso">Cadastre aqui quem <b>já frequenta a igreja</b> e ainda <b>não está em um GC</b>. O sistema analisa sexo, idade e endereço, ' +
+    'sugere o GC mais compatível e envia ao supervisor desse GC, que analisa e libera. Não depende do horário do culto.</div>' +
+    '<div class="card"><h3>Membro da igreja sem GC</h3>' + lvForm(null) +
+    '<div style="height:16px"></div><button class="btn pr" data-a="lvSalvarNovo">Salvar e enviar ao supervisor</button></div>';
 }
 var st = situacaoCadastro();
 if (st.s !== 'aberto' && modoVisitante()) {
@@ -2535,7 +3488,8 @@ var PERM_PADRAO_C = {
   supervisor: ['visitantes', 'rede', 'gc', 'gcEvento', 'lvDirecionar', 'lvLiberar'],
   lider: ['gc', 'gcEvento', 'lvLiberar'], discipulo: ['gc', 'lvVisitas'],
   secretaria: ['eventos', 'visitantes', 'recados', 'consulta', 'instituto', 'institutoAdmin', 'institutoCursos', 'instMercado', 'agendaPastoral'], tesouraria: ['financeiro', 'relFin'], voluntario: ['visitantes'], voluntarioLV: ['visitantes', 'lvVisitas'],
-  voluntarioInst: ['instituto', 'instMercado'], profissional: ['instituto', 'prontuario']
+  voluntarioInst: ['instituto', 'instMercado'], profissional: ['instituto', 'prontuario'],
+  voluntarioNivel: []   // PERFIS-2: nível Voluntário; os perfis somados abrem os módulos (v39AplicarJornada)
 };
 
 /* ── logo e dados da igreja (cache local) ── */
@@ -2579,6 +3533,7 @@ function aplicarLogo() {
 }
 function atualizarConfig(c) {
   if (!c) return Promise.resolve(false);
+  if (igr.config && igr.config.salvoSupabase) return Promise.resolve(false);   // CONFIG-1: já migrada; a fonte antiga não sobrescreve
   igr.config = c; salvarIgr();
   if ((c.logoV || '') === (igr.logoV || '') && (c.iconeV || '') === (igr.iconeV || '')) { aplicarLogo(); return Promise.resolve(false); }
   if (!c.logoV && !c.iconeV) { igr.logo = ''; igr.logoV = ''; igr.icone = ''; igr.iconeV = ''; salvarIgr(); aplicarLogo(); return Promise.resolve(true); }
@@ -2588,12 +3543,112 @@ function atualizarConfig(c) {
   }).catch(function () { return false; });
 }
 
+/* ── CONFIG-1: Configurações da igreja pelo Supabase (v39_config_get / v39_config_save; tela de login pela Edge auth
+   'configPublica'). Enquanto o banco não tiver configuração salva (salvoEm vazio), o app segue com a fonte antiga
+   (Apps Script) e o 1º "Salvar" do master migra tudo, inclusive logo e ícone (bucket 2gather-media, <igreja>/branding/). ── */
+var CFG_BUCKET = '2gather-media';
+var cfgInstitutos = null;   // CAD-1: [{registroId, nome, fantasia, cnpj, ie, im, presidente, responsavel, telefone, email, endereco, obs, ativa, principal}]
+function cfgV39Ativo() { return cfg.token === 'supabase-v39' && !!(cfg.usuario && cfg.usuario.igrejaId); }
+function cfgEncarregadoPartes(s) {   // texto livre antigo "nome · telefone · e-mail" -> 3 campos
+  var o = { nome: '', fone: '', email: '' };
+  String(s || '').split(/\s*[·|;]\s*|\s+-\s+/).forEach(function (x) {
+    x = x.trim(); if (!x) return;
+    if (!o.email && /@/.test(x)) o.email = x; else if (!o.fone && /\d{4}/.test(x) && x.replace(/\D/g, '').length >= 8) o.fone = x; else if (!o.nome) o.nome = x;
+  });
+  return o;
+}
+function cfgDoBanco(o) {
+  o = o || {};
+  return { nome: o.nome || '', cnpj: o.cnpj || '', razaoSocial: o.razaoSocial || '', ie: o.ie || '', im: o.im || '', fundacao: o.fundacao || '',   // CAD-1: + razão social, IE, IM pastorPresidente: o.pastorPresidente || '', endereco: o.endereco || {},
+    cultos: o.cultos || [], bairros: o.bairros || [], cor: o.cor || '',
+    encarregadoNome: o.encarregadoNome || '', encarregadoTelefone: o.encarregadoTelefone || '', encarregadoEmail: o.encarregadoEmail || '',
+    encarregado: [o.encarregadoNome, o.encarregadoTelefone, o.encarregadoEmail].filter(Boolean).join(' · '),
+    logoV: o.logoPath || '', iconeV: o.iconePath || '', faviconV: o.faviconPath || '',
+    politicaV: (igr.config || {}).politicaV, salvoSupabase: o.salvoEm || '' };
+}
+function blobParaDataUrl(b) { return new Promise(function (ok, er) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = er; fr.readAsDataURL(b); }); }
+function dataUrlParaBlob(u) {
+  var m = String(u || '').match(/^data:([^;,]+)?(;base64)?,(.*)$/); if (!m) return null;
+  var bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]), arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: m[1] || 'image/png' });
+}
+function cfgClienteV39() { var V = window.G2_V39 || {}; return Promise.resolve(!V.client && typeof V.init === 'function' ? V.init() : null).then(function () { if (!V.client) throw new Error('Cliente Supabase indisponível.'); return V.client; }); }
+function cfgBaixarImg(path) {
+  if (!path) return Promise.resolve('');
+  return cfgClienteV39().then(function (c) { return c.storage.from(CFG_BUCKET).download(path); })
+    .then(function (r) { return r.error || !r.data ? '' : blobParaDataUrl(r.data); }).catch(function () { return ''; });
+}
+function cfgUrlParaDataUrl(u) { if (!u) return Promise.resolve(''); return fetch(u).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(blobParaDataUrl).catch(function () { return ''; }); }
+/** Aplica a configuração vinda do Supabase. imgs (opcional, Edge): links assinados de logo/ícone; sem eles baixa do Storage. */
+function aplicarConfigV39(c, imgs) {
+  igr.config = c; salvarIgr();
+  var mL = (c.logoV || '') !== (igr.logoV || ''), mI = (c.iconeV || '') !== (igr.iconeV || '');
+  if (!mL && !mI) { aplicarLogo(); return Promise.resolve(false); }
+  var pL = !mL ? Promise.resolve(igr.logo) : (imgs ? cfgUrlParaDataUrl(imgs.logo) : cfgBaixarImg(c.logoV));
+  var pI = !mI ? Promise.resolve(igr.icone) : (imgs ? cfgUrlParaDataUrl(imgs.icone) : cfgBaixarImg(c.iconeV));
+  return Promise.all([pL, pI]).then(function (x) {
+    igr.logo = c.logoV ? x[0] : ''; igr.logoV = c.logoV ? (x[0] ? c.logoV : '') : '';
+    igr.icone = c.iconeV ? x[1] : ''; igr.iconeV = c.iconeV ? (x[1] ? c.iconeV : '') : '';
+    salvarIgr(); aplicarLogo(); return true;
+  });
+}
+/** Depois de entrar: lê do banco. Sem configuração salva no Supabase, não mexe (segue a fonte antiga). */
+function v39CarregarConfig() {
+  if (!cfgV39Ativo()) return Promise.resolve(false);
+  return v39RpcApp('v39_config_get', { p_church_id: cfg.usuario.igrejaId }).then(function (r) {
+    cfgInstitutos = (r && r.institutos) || [];   // CAD-1: cadastro legal do(s) Instituto(s) (base única: Financeiro › Entidades)
+    var o = r && r.config; if (!o || !o.salvoEm) { if (cfg.aba === 'config') render(); return false; }
+    return aplicarConfigV39(cfgDoBanco(o));
+  }).then(function (m) { if (m) render(); return m; }).catch(function (e) {
+    if (!/PGRST202|does not exist|schema cache/i.test(String((e && (e.message || e.code)) || ''))) console.warn('[2Gather][config]', e);
+    return false;
+  });
+}
+/** Antes de entrar (tela de login): Edge auth 'configPublica'. Devolve true se aplicou; false = usar a fonte antiga. */
+function v39ConfigPublica() {
+  var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), anon = C.supabaseAnonKey || '';
+  if (!base || !anon) return Promise.resolve(false);
+  return fetch(base + '/functions/v1/auth', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
+    headers: { 'Content-Type': 'application/json', 'apikey': anon, 'Authorization': 'Bearer ' + anon }, body: JSON.stringify({ acao: 'configPublica' }) })
+    .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.ok || !j.config) return false;
+      var c = Object.assign({}, igr.config || {}, { nome: j.config.nome || '', cor: j.config.cor || '', logoV: j.config.logoV || '', iconeV: j.config.iconeV || '',
+        faviconV: j.config.faviconV || '', salvoSupabase: (igr.config && igr.config.salvoSupabase) || 'edge' });
+      return aplicarConfigV39(c, { logo: j.logo || '', icone: j.icone || '' }).then(function () { return true; });
+    }).catch(function () { return false; });
+}
+/** Salvar no Supabase: sobe as imagens novas (ou, na 1ª vez, as que vieram da v38) e grava pela RPC. */
+function salvarConfigV39(c) {
+  var ig = cfg.usuario.igrejaId, migra = !(igr.config && igr.config.salvoSupabase && igr.config.salvoSupabase !== 'edge');
+  var sobe = function (u, nome) {
+    if (u === '__remover__') return Promise.resolve('');
+    var b = u ? dataUrlParaBlob(u) : null; if (!b) return Promise.resolve(undefined);
+    var ext = b.type === 'image/jpeg' ? 'jpg' : b.type === 'image/webp' ? 'webp' : b.type === 'image/svg+xml' ? 'svg' : 'png';
+    var path = ig + '/branding/' + nome + '-' + Date.now() + '.' + ext;
+    return cfgClienteV39().then(function (cl) { return cl.storage.from(CFG_BUCKET).upload(path, b, { contentType: b.type || 'image/png', upsert: false }); })
+      .then(function (r) { if (r.error) throw new Error('Não foi possível enviar a imagem: ' + (r.error.message || r.error)); return path; });
+  };
+  var lg = c.logo !== undefined ? c.logo : (migra && igr.logo ? igr.logo : undefined);
+  var ic = c.icone !== undefined ? c.icone : (migra && igr.icone ? igr.icone : undefined);
+  return Promise.all([sobe(lg, 'logo'), sobe(ic, 'icone'), sobe(c.favicon, 'favicon')]).then(function (paths) {
+    var e = c.endereco || {}, p = { nome: c.nome, cnpj: c.cnpj, razaoSocial: c.razaoSocial || '', ie: c.ie || '', im: c.im || '', fundacao: c.fundacao, pastorPresidente: c.pastorPresidente,
+      endereco: { cep: e.cep || '', rua: e.rua || '', numero: e.numero || '', complemento: e.complemento || '', bairro: e.bairro || '', cidade: e.cidade || '' },
+      cultos: c.cultos || [], bairros: c.bairros || [], cor: c.cor || '',
+      encarregadoNome: c.encarregadoNome || '', encarregadoTelefone: c.encarregadoTelefone || '', encarregadoEmail: c.encarregadoEmail || '' };
+    if (paths[0] !== undefined) p.logoPath = paths[0];
+    if (paths[1] !== undefined) p.iconePath = paths[1];
+    if (paths[2] !== undefined) p.faviconPath = paths[2];
+    return v39RpcApp('v39_config_save', { p_church_id: ig, p: p });
+  }).then(function (r) { return { ok: true, config: cfgDoBanco(r && r.config) }; });
+}
+
 /* ── permissões ── */
 function pode(p) {
   var u = eu();
   if (u.papel === 'master') return SEM_MASTER_C.indexOf(p) < 0;   // master: acesso total, exceto dados de saúde (só o profissional responsável)
-  if (u.perms) return !!u.perms[p];
-  return (PERM_PADRAO_C[u.papel] || []).indexOf(p) >= 0;     // sessão antiga, antes da 1ª sincronização
+  if (u.perms && Object.keys(u.perms).length) return !!u.perms[p];
+  return (PERM_PADRAO_C[v39PapelLegado(u.papel)] || []).indexOf(p) >= 0;     // sessão antiga, antes da 1ª sincronização
 }
 function modoVisitante() { return !pode('gc') && !pode('rede') && !pode('lvDirecionar'); }
 function temCultos() { return pode('eventos') || pode('financeiro') || pode('recados') || pode('relFin'); }
@@ -2604,8 +3659,8 @@ function abasExtras() {
   if (cfg.modo === 'gc') x.push('lar');
   if (cfg.modo === 'lv' && pode('visitantes')) x.push('lvnovo', 'lvmeus');
   if (cfg.modo === 'lv' && pode('lvVisitas')) x.push('lvcasas');
-  x.push('avisos');
-  if (temInst()) x.push('instituto', 'instagenda'); if (temInstCursos()) x.push('instcursos'); if (temEstMercado()) x.push('instmercado'); if (temEstFarmacia()) x.push('instfarmacia');
+  x.push('avisos', 'ministerios');   // MIN-1
+  if (temInst()) x.push('instituto', 'instagenda', 'instpac'); if (temInstCursos()) x.push('instcursos'); if (temEstMercado()) x.push('instmercado'); if (temEstFarmacia()) x.push('instfarmacia');
   if (pode('rede')) x.push('novo');
   if (pode('config')) x.push('config');
   if (pode('visitantes')) x.push('lvnovo', 'lvmeus');
@@ -2653,13 +3708,22 @@ function rCultos() {
     return '<button data-a="filtroCulto" data-v="' + t[0] + '" class="' + (filtroCulto === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
   if (filtroCulto === 'fin') return h + rRelFin();
   if (filtroCulto === 'real') h += graficoCultos('Presença nos últimos cultos e eventos');
-  var hj = hoje();
+  var agoraMs = Date.now();
+  var terminou = function (e) {
+    if (!e.data) return false;
+    var ini = minStr(e.inicio), fim = minStr(e.fim);
+    if (fim === null) fim = ini === null ? 24 * 60 : ini + 120;
+    if (ini !== null && fim <= ini) fim += 24 * 60;             // termina depois da meia-noite
+    var p = e.data.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2], 0, fim).getTime() <= agoraMs;
+  };
   var l = filtroCulto === 'prox'
-    ? evs.filter(function (e) { return e.data >= hj; }).sort(function (a, b) { return (a.data + a.inicio) < (b.data + b.inicio) ? -1 : 1; })
-    : evs.filter(function (e) { return e.data < hj; }).sort(function (a, b) { return (a.data + a.inicio) < (b.data + b.inicio) ? 1 : -1; }).slice(0, 40);
+    ? evs.filter(function (e) { return !terminou(e); }).sort(function (a, b) { return (a.data + a.inicio) < (b.data + b.inicio) ? -1 : 1; })
+    : evs.filter(function (e) { return terminou(e); }).sort(function (a, b) { return (a.data + a.inicio) < (b.data + b.inicio) ? 1 : -1; }).slice(0, 40);
   if (!l.length) return h + '<div class="card"><div class="empty">' + (filtroCulto === 'prox' ? 'Nenhum culto ou evento agendado.' : 'Nenhum culto ou evento realizado ainda.') + '</div></div>';
+  carregarTravas('evento', l.map(function (e) { return e.id; }));   // TRAVA-1
   l.forEach(function (e) {
-    var d = parseData(e.data), aberto = ab && ab.id === e.id;
+    var d = parseData(e.data), aberto = ab && ab.id === e.id, trv = travado('evento', e.id);
     var st = aberto ? ['p-verde', 'cadastro aberto agora'] : e.liberado ? ['p-dour', 'liberado'] : ['p-cinza', 'cadastro fechado'];
     h += '<div class="card"' + (aberto ? ' style="border-left:5px solid var(--verde)"' : '') + '>' +
       '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
@@ -2671,16 +3735,17 @@ function rCultos() {
       (e.pregador ? '<b>Pregador:</b> ' + esc(e.pregador) + '<br>' : '') +
       (e.tituloPalavra ? '<b>Palavra:</b> ' + esc(e.tituloPalavra) + '<br>' : '') +
       (e.tema ? '<b>Tema da ministração:</b> ' + esc(e.tema) + '<br>' : '') +
-      '<b>Visitantes:</b> ' + (e.nVisitantes || 0) + (e.presentes ? ' · <b>Presentes:</b> ' + esc(e.presentes) : '') +
+      linhaContagemCulto(e) +
       (verValor && totalEvento(e) ? ' · <b>Arrecadado:</b> ' + moeda(totalEvento(e)) : '') +
       (e.liberado ? '<br><span style="color:#888">' + textoJanela(e) + '</span>' : '') + linhaMensagem(e) + '</div>' +
       (e.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line">' + esc(e.recados) + '</div>' : '') +
+      blocoTrava('evento', e.id, !terminou(e) && (e.data > hoje() || (e.data === hoje() && minStr(e.inicio) !== null && minStr(e.inicio) > agoraMin()))) +
       '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">' +
       '<button class="btn gh sm" data-a="evFicha" data-v="' + esc(e.id) + '">Ficha</button>' +
-      (pode('eventos') ? '<button class="btn gh sm" data-a="evEditar" data-v="' + esc(e.id) + '">Editar</button>' +
+      (pode('eventos') && !trv ? '<button class="btn gh sm" data-a="evEditar" data-v="' + esc(e.id) + '">Editar</button>' +
         '<button class="btn ' + (e.liberado ? 'dg' : 'vd') + ' sm" data-a="evLiberar" data-v="' + esc(e.id) + '">' + (e.liberado ? 'Fechar cadastro' : 'Liberar cadastro') + '</button>' : '') +
-      (pode('financeiro') ? '<button class="btn gh sm" data-a="evValores" data-v="' + esc(e.id) + '">Valores e presença</button>' : '') +
-      (pode('recados') ? '<button class="btn gh sm" data-a="evRecados" data-v="' + esc(e.id) + '">Recados e tema</button>' : '') +
+      (pode('financeiro') && !trv ? '<button class="btn gh sm" data-a="evValores" data-v="' + esc(e.id) + '">Valores e presença</button>' : '') +
+      (pode('recados') && !trv ? '<button class="btn gh sm" data-a="evRecados" data-v="' + esc(e.id) + '">Recados e tema</button>' : '') +
     (pode('eventos') && (e.msgTexto || e.temImg) ? '<button class="btn pr sm" data-a="evMensagem" data-v="' + esc(e.id) + '">Mensagem WhatsApp</button>' : '') +
       '</div></div>';
   });
@@ -2739,10 +3804,35 @@ function lerEvForm() {
            msgTexto: v('ev-msgtxt'), msgPublico: v('ev-msgpub'), msgGcId: v('ev-msgpub') === 'gc' ? v('ev-msggc') : '',
            msgAgendada: v('ev-msgquando') ? new Date(v('ev-msgquando')).toISOString() : '', _prog: v('ev-msgprog') };
 }
+function eventoCompleto(id, patch) {
+  var atual = eventoPor(id), out = {};
+  if (atual) for (var k in atual) out[k] = atual[k];
+  for (var p in (patch || {})) out[p] = patch[p];
+  out.id = id;
+  return out;
+}
+function statusEventoV39(ev) {
+  if (ev.deleted) return 'cancelled';
+  if (ev.status === 'completed') return 'completed';
+  return ev.liberado ? 'open' : 'planned';
+}
+function salvarEventoV39(ev) {
+  var H = window.G2_V39 && G2_V39.p1 && G2_V39.p1.handlers;
+  var envio = {};
+  for (var k in ev) envio[k] = ev[k];
+  if (cfg.token === 'supabase-v39') envio.status = statusEventoV39(envio);
+  if (cfg.token === 'supabase-v39' && envio._source === 'worship_services' && H && typeof H.salvarCulto === 'function') {
+    return Promise.resolve(H.salvarCulto({ culto: envio })).then(function (r) { return { ok: true, evento: (r && (r.evento || r.culto)) || envio }; });
+  }
+  return chamar('salvarEvento', { evento: envio });
+}
 function salvarEventoSrv(ev, msg) {
   carregando(true, 'Salvando...');
-  return chamar('salvarEvento', { evento: ev }).then(function (r) {
-    db.eventos = (db.eventos || []).filter(function (x) { return x.id !== r.evento.id; }).concat([r.evento]); salvarDB();
+  return salvarEventoV39(ev).then(function (r) {
+    var salvo = {};
+    for (var ke in ev) salvo[ke] = ev[ke];
+    for (var kr in (r.evento || {})) salvo[kr] = r.evento[kr];
+    db.eventos = (db.eventos || []).filter(function (x) { return x.id !== salvo.id; }).concat([salvo]); salvarDB();
     fechar(); render(); toast(msg || 'Salvo ✓');
   }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
 }
@@ -2758,8 +3848,8 @@ function evSalvar(id) {
   var f = lerEvForm();
   if (!f.titulo) return toast('Informe o título.');
   if (!f.data) return toast('Informe a data.');
-  if (id) f.id = id;
   var ant = id ? eventoPor(id) : null;
+  if (id) { f.id = id; if (ant) { f._source = ant._source; if (ant.status === 'completed') f.status = 'completed'; } }
   if (f._prog === 'sim') {
     if (!f.msgTexto && !msgImgNova && !(ant && ant.temImg)) return toast('Escreva o texto ou escolha uma imagem para a mensagem.');
     if (!f.msgAgendada) return toast('Informe a data e a hora do envio da mensagem.');
@@ -2772,9 +3862,23 @@ function evSalvar(id) {
 }
 function evLiberar(id) {
   var e = eventoPor(id); if (!e) return;
-  salvarEventoSrv({ id: id, liberado: !e.liberado }, e.liberado ? 'Cadastro de visitantes fechado' : 'Cadastro de visitantes liberado ✓ (' + textoJanela(e) + ')');
+  salvarEventoSrv(eventoCompleto(id, { liberado: !e.liberado }), e.liberado ? 'Cadastro de visitantes fechado' : 'Cadastro de visitantes liberado ✓ (' + textoJanela(e) + ')');
 }
-function evExcluir(id) { if (confirm('Excluir este culto/evento?')) salvarEventoSrv({ id: id, deleted: true }, 'Evento excluído'); }
+function evExcluir(id) {
+  var atual = eventoPor(id);
+  if (!atual) return toast('Evento não encontrado. Atualize a agenda e tente novamente.');
+  if (!confirm('Excluir o culto/evento "' + (atual.titulo || '') + '"?')) return;
+  var motivo = prompt('Informe o motivo da exclusão:', 'Evento cancelado');
+  if (motivo === null) return;
+  motivo = String(motivo || '').trim();
+  if (motivo.length < 3) return toast('Informe o motivo da exclusão com pelo menos 3 caracteres.', 4500);
+  var envio = {};
+  for (var k in atual) envio[k] = atual[k];
+  envio.id = id; envio.deleted = true;
+  envio.reason = motivo; envio.motivo = motivo; envio.deleteReason = motivo; envio.deletionReason = motivo;
+  envio.cancellation_reason = motivo; envio.exclusion_reason = motivo;
+  salvarEventoSrv(envio, 'Evento excluído');
+}
 function evValores(id) {
   var e = eventoPor(id); if (!e) return;
   abrirModal('<h2>Valores e presença</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
@@ -2785,9 +3889,16 @@ function evValores(id) {
     '<div style="height:16px"></div><button class="btn pr" data-a="evSalvarValores" data-v="' + esc(id) + '">Salvar valores</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
 }
 function evSalvarValores(id) {
+  var atual = eventoPor(id);
+  if (!atual) return toast('Evento não encontrado. Atualize a agenda e tente novamente.');
   var n = function (x) { var t = valor($(x).value); return t ? String(t) : ''; };
   var pr = parseInt($('ev-pres').value, 10);
-  salvarEventoSrv({ id: id, dizimo: n('ev-diz'), oferta: n('ev-ofe'), outras: n('ev-out'), presentes: isNaN(pr) || pr < 0 ? '' : String(pr) }, 'Valores e presença salvos ✓');
+  var envio = {};
+  for (var k in atual) envio[k] = atual[k];
+  envio.id = id;
+  envio.dizimo = n('ev-diz'); envio.oferta = n('ev-ofe'); envio.outras = n('ev-out');
+  envio.presentes = isNaN(pr) || pr < 0 ? '' : String(pr);
+  salvarEventoSrv(envio, 'Valores e presença salvos ✓');
 }
 function evRecados(id) {
   var e = eventoPor(id); if (!e) return;
@@ -2796,7 +3907,7 @@ function evRecados(id) {
     '<label>Recados</label><textarea id="ev-rec" rows="6" placeholder="Avisos, agenda da semana, pedidos de oração...">' + esc(e.recados) + '</textarea>' +
     '<div style="height:16px"></div><button class="btn pr" data-a="evSalvarRecados" data-v="' + esc(id) + '">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
 }
-function evSalvarRecados(id) { salvarEventoSrv({ id: id, tema: $('ev-tema').value.trim(), recados: $('ev-rec').value.trim() }, 'Recados salvos ✓'); }
+function evSalvarRecados(id) { salvarEventoSrv(eventoCompleto(id, { tema: $('ev-tema').value.trim(), recados: $('ev-rec').value.trim() }), 'Recados salvos ✓'); }
 function evFicha(id) {
   var e = eventoPor(id); if (!e) return;
   var verValor = pode('financeiro') || pode('relFin'), vis = e.visitantes || [];
@@ -2804,7 +3915,7 @@ function evFicha(id) {
   abrirModal('<h2>' + esc(e.titulo) + '</h2><div class="sb" style="font-size:12.5px;color:#888;margin-bottom:8px">' + esc(e.tipo || 'Culto') + ' · ' + DIAS[parseData(e.data).getDay()] + ', ' + brCompleto(e.data) + '</div>' +
     linha('Horário', esc([e.inicio, e.fim].filter(Boolean).join(' – '))) + linha('Pregador', esc(e.pregador)) + linha('Título da palavra', esc(e.tituloPalavra)) +
     linha('Tema da ministração', esc(e.tema)) + linha('Cadastro', e.liberado ? 'liberado · ' + textoJanela(e) : 'fechado') +
-    linha('Pessoas presentes', e.presentes ? esc(e.presentes) : '') + linha('Visitantes cadastrados', String(e.nVisitantes || 0)) +
+    linha('Pessoas presentes', e.presentes ? esc(e.presentes) : '') + linha('Visitantes cadastrados', String(e.nVisitantes || 0)) + linhasKidsCulto(e, linha) +
     (verValor ? linha('Dízimos', moeda(valor(e.dizimo))) + linha('Ofertas', moeda(valor(e.oferta))) + linha('Outras', moeda(valor(e.outras))) + linha('Total', '<b>' + moeda(totalEvento(e)) + '</b>') : '') +
     linha('Criado por', esc(e.criadoPor)) + linha('Observações', esc(e.obs)) +
     (e.recados ? '<div class="sec" style="margin-left:0">Recados</div><div style="background:var(--cc);border-radius:10px;padding:10px;font-size:13px;white-space:pre-line">' + esc(e.recados) + '</div>' : '') +
@@ -2829,7 +3940,7 @@ function evSemana() {
   if (!confirm('Criar ' + novos.length + ' culto(s) com o cadastro de visitantes liberado?')) return;
   carregando(true, 'Criando cultos...');
   var p = Promise.resolve();
-  novos.forEach(function (ev) { p = p.then(function () { return chamar('salvarEvento', { evento: ev }).then(function (r) { db.eventos = (db.eventos || []).concat([r.evento]); }); }); });
+  novos.forEach(function (ev) { p = p.then(function () { return salvarEventoV39(ev).then(function (r) { db.eventos = (db.eventos || []).concat([r.evento]); }); }); });
   p.then(function () { salvarDB(); render(); toast(novos.length + ' culto(s) criado(s) ✓'); }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
 }
 
@@ -2845,14 +3956,21 @@ function mascaraCnpj(t) {
 }
 function lerCfgForm() {
   if (!$('cf-nome')) return cfgDraft;
-  var c = { nome: $('cf-nome').value.trim(), cnpj: $('cf-cnpj').value.trim(), fundacao: $('cf-fund').value, pastorPresidente: $('cf-pastor').value.trim(), cultos: [],
+  var c = { nome: $('cf-nome').value.trim(), cnpj: $('cf-cnpj').value.trim(), fundacao: $('cf-fund').value,
+    razaoSocial: $('cf-razao') ? $('cf-razao').value.trim() : ((cfgDraft && cfgDraft.razaoSocial) || ''),   // CAD-1
+    ie: $('cf-ie') ? $('cf-ie').value.trim() : ((cfgDraft && cfgDraft.ie) || ''), im: $('cf-im') ? $('cf-im').value.trim() : ((cfgDraft && cfgDraft.im) || ''), pastorPresidente: $('cf-pastor').value.trim(), cultos: [],
     endereco: { cep: mascaraCep($('cf-cep').value), rua: $('cf-endereco').value.trim(), numero: $('cf-numero').value.trim(), complemento: $('cf-complemento').value.trim(),
                 bairro: $('cf-bairro').value.trim(), cidade: $('cf-cidade').value.trim() },
     bairros: ((cfgDraft && cfgDraft.bairros) || (igr.config && igr.config.bairros) || []).slice(),
     cor: $('cf-cor') ? $('cf-cor').value : ((cfgDraft && cfgDraft.cor) || ''),
-    encarregado: $('cf-encarregado') ? $('cf-encarregado').value.trim() : ((cfgDraft && cfgDraft.encarregado) || ''),
+    encarregadoNome: $('cf-enc-nome') ? $('cf-enc-nome').value.trim() : ((cfgDraft && cfgDraft.encarregadoNome) || ''),   // CONFIG-1: encarregado em 3 campos
+    encarregadoTelefone: $('cf-enc-fone') ? $('cf-enc-fone').value.trim() : ((cfgDraft && cfgDraft.encarregadoTelefone) || ''),
+    encarregadoEmail: $('cf-enc-email') ? $('cf-enc-email').value.trim() : ((cfgDraft && cfgDraft.encarregadoEmail) || ''),
     politica: $('cf-politica') ? $('cf-politica').value : (cfgDraft ? cfgDraft.politica : undefined),
-    politicaModelo: cfgDraft ? cfgDraft.politicaModelo : '' };
+    politicaModelo: cfgDraft ? cfgDraft.politicaModelo : '', politicaAnterior: cfgDraft ? cfgDraft.politicaAnterior : '',
+    politicaVersao: cfgDraft ? cfgDraft.politicaVersao : '', politicaPublicadaEm: cfgDraft ? cfgDraft.politicaPublicadaEm : '', politicaFonte: cfgDraft ? cfgDraft.politicaFonte : '',
+    politicaNovaV: $('cf-politica-versao') ? $('cf-politica-versao').value.trim() : (cfgDraft ? cfgDraft.politicaNovaV : '') };
+  c.encarregado = [c.encarregadoNome, c.encarregadoTelefone, c.encarregadoEmail].filter(Boolean).join(' · ');   // texto único para a fonte antiga
   var rows = document.querySelectorAll('.cf-culto');
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
@@ -2862,14 +3980,22 @@ function lerCfgForm() {
 }
 function rConfig() {
   if (!pode('config')) return '<div class="empty">Sem permissão.</div>';
-  if (!cfgDraft) { var b = igr.config || {}; cfgDraft = { nome: b.nome || '', cnpj: b.cnpj || '', fundacao: b.fundacao || '', pastorPresidente: b.pastorPresidente || '', cultos: (b.cultos || []).slice(),
-    endereco: JSON.parse(JSON.stringify(b.endereco || {})), bairros: (b.bairros || []).slice(), encarregado: b.encarregado || '', cor: b.cor || '' }; }
+  if (!cfgDraft) { var b = igr.config || {}; cfgDraft = { nome: b.nome || '', cnpj: b.cnpj ? mascaraCnpj(b.cnpj) : '', razaoSocial: b.razaoSocial || '', ie: b.ie || '', im: b.im || '', fundacao: b.fundacao || '', pastorPresidente: b.pastorPresidente || '', cultos: (b.cultos || []).slice(),
+    endereco: JSON.parse(JSON.stringify(b.endereco || {})), bairros: (b.bairros || []).slice(), cor: b.cor || '' };
+    var ep = (b.encarregadoNome || b.encarregadoTelefone || b.encarregadoEmail) ? { nome: b.encarregadoNome || '', fone: b.encarregadoTelefone || '', email: b.encarregadoEmail || '' } : cfgEncarregadoPartes(b.encarregado);   // CONFIG-1: texto antigo vira 3 campos
+    cfgDraft.encarregadoNome = ep.nome; cfgDraft.encarregadoTelefone = ep.fone; cfgDraft.encarregadoEmail = ep.email; }
   if (cfgDraft.politica === undefined && !cfgDraft._polCarregando) {
     cfgDraft._polCarregando = true;
-    chamarBruto({ acao: 'politica' }).then(function (r) {
+    politicaTexto().then(function (r) {
       if (!cfgDraft) return;
-      cfgDraft.politica = r && r.ok ? r.texto : ''; cfgDraft.politicaModelo = r && r.ok && r.modelo ? r.texto : (cfgDraft.politicaModelo || '');
-      if (r && r.ok && r.modelo) cfgDraft.politicaModelo = r.texto;
+      cfgDraft.politicaVersao = (r && r.versao) || ''; cfgDraft.politicaPublicadaEm = (r && r.publicadaEm) || ''; cfgDraft.politicaFonte = (r && r.fonte) || 'legado';
+      if (r && r.ok && typeof r.modelo === 'string' && r.modelo) {   // POLITICA_1: o editor mostra o modelo com os marcadores {{...}}; quem lê vê o texto preenchido
+        cfgDraft.politica = r.modelo;
+      } else {
+        cfgDraft.politica = r && r.ok ? r.texto : ''; cfgDraft.politicaModelo = r && r.ok && r.modelo ? r.texto : (cfgDraft.politicaModelo || '');
+        if (r && r.ok && r.modelo) cfgDraft.politicaModelo = r.texto;
+      }
+      if (cfg.token === 'supabase-v39' && cfgDraft.politicaFonte !== 'supabase') return politicaModeloV1();   // CONFIG-1b: sem versão publicada, o editor já vem com o modelo v1
       if (cfg.aba === 'config') render();
     }).catch(function () { if (cfgDraft) cfgDraft.politica = ''; });
   }
@@ -2891,9 +4017,13 @@ function rConfig() {
     }).join('') + '<input type="color" id="cf-cor" value="' + esc(c.cor || COR_PADRAO) + '" title="Outra cor"></div>' +
     '<div style="font-size:11px;color:#888;margin-top:4px">Cor de destaque de botões, ícones e marcações para todos os usuários. Padrão: azul.</div>' +
     '<label>Nome da igreja</label><input id="cf-nome" value="' + esc(c.nome) + '" placeholder="Ex.: Viver Church Matão">' +
+    (cfg.token === 'supabase-v39' ? '<label>Razão social</label><input id="cf-razao" value="' + esc(c.razaoSocial) + '" placeholder="Como está no CNPJ">' : '') +
     '<div class="g2"><div><label>CNPJ</label><input id="cf-cnpj" inputmode="numeric" value="' + esc(c.cnpj) + '" placeholder="00.000.000/0000-00"></div>' +
     '<div><label>Data de fundação</label><input id="cf-fund" type="date" value="' + esc(c.fundacao) + '"></div></div>' +
-    '<label>Pastor presidente</label><input id="cf-pastor" value="' + esc(c.pastorPresidente) + '"></div>' + blocoConfigEndereco(c) +
+    (cfg.token === 'supabase-v39' ? '<div class="g2"><div><label>Inscrição estadual</label><input id="cf-ie" value="' + esc(c.ie) + '"></div>' +
+      '<div><label>Inscrição municipal</label><input id="cf-im" value="' + esc(c.im) + '"></div></div>' +
+      '<div style="font-size:11px;color:#888;margin-top:6px;line-height:1.5">Cadastro legal único: o mesmo CNPJ, razão social e endereço aparecem no Financeiro (Entidades), nos relatórios e na política de privacidade.</div>' : '') +
+    '<label>Pastor presidente</label><input id="cf-pastor" value="' + esc(c.pastorPresidente) + '"></div>' + blocoConfigEndereco(c) + blocoConfigInstitutos() + blocoConfigFiliais() +
     '<div class="card"><h3>Horários de culto</h3>' + (c.cultos.length ? c.cultos.map(function (x, i) {
       return '<div class="cf-culto" style="border:1.5px solid #eee;border-radius:12px;padding:4px 10px 10px;margin-bottom:8px">' +
         '<div class="g2"><div><label>Dia</label><select class="cf-dia">' + opts(DIAS.map(function (d, j) { return [String(j), d]; }), x.dia) + '</select></div>' +
@@ -2904,13 +4034,95 @@ function rConfig() {
     '<button class="btn gh sm" data-a="cfAddCulto">+ Adicionar horário</button>' +
     '<div style="font-size:11px;color:#999;margin-top:8px">Usados para criar os cultos da semana com um toque, na aba Cultos.</div></div>' +
     '<div class="card"><h3>Privacidade e LGPD</h3>' +
-    '<label>Responsável pelos dados (encarregado) — nome e contato</label><input id="cf-encarregado" value="' + esc(c.encarregado) + '" placeholder="Ex.: Maria Souza · (16) 99999-0000 · dados@igreja.org">' +
+    '<label>Responsável pelos dados (encarregado) — nome</label><input id="cf-enc-nome" value="' + esc(c.encarregadoNome) + '" placeholder="Ex.: Maria Souza">' +
+    '<div class="g2"><div><label>Telefone do encarregado</label><input id="cf-enc-fone" inputmode="tel" value="' + esc(c.encarregadoTelefone) + '" placeholder="(16) 99999-0000"></div>' +
+    '<div><label>E-mail do encarregado</label><input id="cf-enc-email" type="email" value="' + esc(c.encarregadoEmail) + '" placeholder="dados@igreja.org"></div></div>' +
     '<label>Política de privacidade</label>' +
     (c.politica === undefined ? '<div class="empty" style="padding:10px">Carregando...</div>'
       : '<textarea id="cf-politica" rows="12" style="font-size:13px;line-height:1.5">' + esc(c.politica) + '</textarea>') +
     '<div style="font-size:11px;color:#999;margin-top:6px;line-height:1.5">É um <b>modelo</b> — revise com um advogado antes de divulgar. Ao alterar o texto, todos os usuários precisarão aceitar a nova versão no próximo acesso.</div>' +
-    (c.politicaModelo ? '<div style="text-align:right;margin-top:6px"><span class="pill p-cinza" data-a="cfModeloPolitica" style="cursor:pointer">restaurar modelo</span></div>' : '') + '</div>' +
+    (cfg.token === 'supabase-v39' ? '<div style="font-size:11px;color:#999;margin-top:4px;line-height:1.5">Marcadores preenchidos com o cadastro da igreja (Financeiro › Entidades): <code>{{IGREJA_NOME}}</code> <code>{{IGREJA_CNPJ}}</code> <code>{{IGREJA_ENDERECO}}</code> <code>{{ENCARREGADO_NOME}}</code> <code>{{ENCARREGADO_EMAIL}}</code> <code>{{ENCARREGADO_TELEFONE}}</code>. Atualizar o cadastro muda o texto exibido sem nova versão.</div>' : '') +
+    (c.politicaModelo || c.politicaAnterior ? '<div style="text-align:right;margin-top:6px">' +
+      (c.politicaAnterior ? '<span class="pill p-cinza" data-a="cfPoliticaAnterior" style="cursor:pointer;margin-right:6px">usar texto anterior</span>' : '') +
+      (c.politicaModelo ? '<span class="pill p-cinza" data-a="cfModeloPolitica" style="cursor:pointer">restaurar modelo</span>' : '') + '</div>' : '') +
+    blocoPublicarPolitica(c) + blocoRestringidas() + '</div>' +
+    blocoJornadaCfg() +
+    (cfg.token === 'supabase-v39' && papel() === 'master' ? '<div class="card"><h3>Perfis e acessos</h3>' +   // USUARIOS-8: perfil e acesso num lugar só (Configurações)
+      '<div style="font-size:11.5px;color:#888;line-height:1.5;margin-bottom:8px">Perfis por ministério e função, usuários e o cadastro de novos usuários ficam agora em <b>Configurações › Perfis e acessos</b>.</div>' +
+      '<button class="btn gh sm" data-a="aba" data-v="conta">Ir para Perfis e acessos</button></div>' : '') +
     '<button class="btn pr" data-a="cfSalvar">Salvar configurações</button>';
+}
+/* CAD-IGREJA-1: esta igreja aparece no campo "Igreja" da tela Solicitar acesso? (só master; salvo à parte, na hora) */
+var cadIgr = { igreja: '', dados: null, carregando: false };
+function blocoCadIgreja() {
+  if (cfg.token !== 'supabase-v39' || papel() !== 'master') return '';
+  var ig = cfg.usuario && cfg.usuario.igrejaId;
+  if (cadIgr.igreja !== ig) { cadIgr = { igreja: ig, dados: null, carregando: false }; }
+  if (!cadIgr.dados && !cadIgr.carregando) {
+    cadIgr.carregando = true;
+    v39RpcApp('v39_signup_church_get', { p_church_id: ig }).then(function (r) { cadIgr.dados = r || {}; })
+      .catch(function (e) { cadIgr.dados = { erro: /PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'ausente' : 'falha' }; })
+      .then(function () { cadIgr.carregando = false; if (cfg.aba === 'config') render(); });
+  }
+  var d = cadIgr.dados, corpo;
+  if (!d) corpo = '<div class="empty" style="padding:10px">Carregando...</div>';
+  else if (d.erro === 'ausente') return '';   // banco sem CAD_IGREJA_1: card não aparece
+  else if (d.erro) corpo = '<div class="empty" style="padding:10px">Não foi possível carregar.</div>';
+  else corpo = '<div style="font-size:13.5px;font-weight:600">Aceita cadastro pela tela Solicitar acesso: <span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'sim' : 'não') + '</span></div>' +
+    '<div style="font-size:11.5px;color:#888;line-height:1.5;margin-top:6px">' + (d.temPolitica
+      ? (d.aparece ? 'Esta igreja <b>aparece</b> no campo "Igreja" do cadastro (Política de Privacidade versão ' + esc(d.versaoPolitica || '') + ').' : 'Esta igreja <b>não aparece</b> no cadastro.')
+      : 'Publique a Política de Privacidade desta igreja (quadro Privacidade e LGPD) antes de aceitar cadastros.') +
+    ' Com uma igreja só liberada, o campo "Igreja" fica escondido.</div>' +
+    (d.aceita || d.temPolitica ? '<button class="btn ' + (d.aceita ? 'gh' : 'pr') + ' sm" data-a="cfCadIgreja" data-v="' + (d.aceita ? 'nao' : 'sim') + '" style="margin-top:8px">' + (d.aceita ? 'Tirar do cadastro' : 'Liberar no cadastro') + '</button>' : '');
+  return '<div class="card"><h3>Cadastro de novos usuários</h3>' + corpo + '</div>';
+}
+/* SYNC-V39-17: etapas da jornada (salvas à parte, com o botão do próprio quadro) */
+var jorDraft = null;
+function jorLer() {
+  if (!jorDraft) return;
+  var ins = document.querySelectorAll('.cf-jor');
+  for (var i = 0; i < ins.length; i++) jorDraft.etapas[+ins[i].getAttribute('data-i')].nome = ins[i].value;
+  ['visitante', 'promovido', 'membro'].forEach(function (k) { var el = $('cf-jor-' + k); if (el) jorDraft[k] = +el.value; });
+}
+function blocoJornadaCfg() {
+  if (!jorDraft) jorDraft = { etapas: ETAPAS.filter(function (e) { return e !== 'Instituto'; }).map(function (e) { return { nome: e, orig: e }; }),
+    visitante: Math.max(0, ETAPAS.indexOf(JV())), promovido: Math.max(0, ETAPAS.indexOf(JP())), membro: Math.max(0, ETAPAS.indexOf(JM())) };
+  var ed = JORNADA.podeEditar, d = jorDraft, opE = d.etapas.map(function (e, i) { return [String(i), e.nome || '(sem nome)']; });
+  var h = '<div class="card"><h3>Jornada da pessoa</h3><div style="font-size:11.5px;color:#888;line-height:1.5;margin-bottom:6px">Etapas usadas na ficha e nos relatórios. A etapa <b>Instituto</b> é fixa (pessoas atendidas pelo Instituto). Etapa com pessoas não pode ser excluída: renomeie ou mova as pessoas antes.</div>' +
+    d.etapas.map(function (e, i) {
+      var n = (JORNADA.emUso || {})[e.orig] || 0;
+      return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="cf-jor" data-i="' + i + '" value="' + esc(e.nome) + '" maxlength="60"' + (ed ? '' : ' disabled') + ' style="flex:1">' +
+        (n ? '<span class="pill p-cinza" title="pessoas nesta etapa">' + n + '</span>' : '') +
+        (ed ? '<button class="btn gh sm" data-a="cfJorMover" data-v="' + i + '|-1" style="padding:0 10px"' + (i ? '' : ' disabled') + ' aria-label="Subir">↑</button>' +
+              '<button class="btn gh sm" data-a="cfJorMover" data-v="' + i + '|1" style="padding:0 10px"' + (i < d.etapas.length - 1 ? '' : ' disabled') + ' aria-label="Descer">↓</button>' +
+              '<button class="btn dg sm" data-a="cfJorRem" data-v="' + i + '" style="padding:0 12px"' + (n ? ' disabled title="Há pessoas nesta etapa"' : '') + ' aria-label="Excluir">×</button>' : '') + '</div>';
+    }).join('') +
+    '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input value="Instituto" disabled style="flex:1"><span class="pill p-cinza">fixa</span></div>' +
+    (ed ? '<button class="btn gh sm" data-a="cfJorAdd">+ Adicionar etapa</button>' : '') +
+    '<div class="g2" style="margin-top:6px"><div><label>Etapa de quem visita</label><select id="cf-jor-visitante"' + (ed ? '' : ' disabled') + '>' + opts(opE, String(d.visitante)) + '</select></div>' +
+    '<div><label>Após a ' + VISITAS_PARA_ATIVO + 'ª presença</label><select id="cf-jor-promovido"' + (ed ? '' : ' disabled') + '>' + opts(opE, String(d.promovido)) + '</select></div></div>' +
+    '<label>Etapa de quem é cadastrado como membro</label><select id="cf-jor-membro"' + (ed ? '' : ' disabled') + '>' + opts(opE, String(d.membro)) + '</select>' +
+    (ed ? '<div style="height:10px"></div><button class="btn gh" data-a="cfJorSalvar">Salvar etapas da jornada</button>' : '<div style="font-size:11px;color:#999;margin-top:8px">Somente master, pastor ou secretaria alteram as etapas.</div>') + '</div>';
+  return h;
+}
+function cfJorSalvar() {
+  jorLer();
+  var d = jorDraft, nomes = d.etapas.map(function (e) { return String(e.nome || '').trim(); });
+  if (nomes.some(function (n) { return !n; })) return toast('Preencha o nome de todas as etapas (ou exclua as vazias).');
+  if (nomes.some(function (n, i) { return nomes.indexOf(n) !== i; })) return toast('Há etapas com o mesmo nome.');
+  if (nomes.indexOf('Instituto') >= 0) return toast('“Instituto” já é uma etapa fixa.');
+  var ren = d.etapas.filter(function (e) { return e.orig && e.orig !== String(e.nome).trim(); }).map(function (e) { return { de: e.orig, para: String(e.nome).trim() }; });
+  cfgDraft = lerCfgForm(); carregando(true, 'Salvando etapas...');
+  v39RpcApp('v39_journey_stages_save', { p_church_id: cfg.usuario && cfg.usuario.igrejaId, p: { etapas: nomes, visitante: nomes[d.visitante], promovido: nomes[d.promovido], membro: nomes[d.membro], renomear: ren } })
+    .then(function (r) {
+      aplicarJornada(r);
+      (db.pessoas || []).forEach(function (p) { ren.forEach(function (x) { if (p.jornada === x.de) p.jornada = x.para; }); });
+      salvarDB(); jorDraft = null; toast('Etapas da jornada salvas ✓'); render();
+    })
+    .catch(function (e) {
+      var t = String((e && (e.message || e.details)) || '');
+      toast(/JOURNEY_STAGE_IN_USE|Ha pessoas/.test(t) ? t.replace(/^.*?Ha pessoas/, 'Há pessoas') : /PERMISSION/.test(t) ? 'Somente master, pastor ou secretaria alteram a jornada.' : 'Não foi possível salvar: ' + t, 7000);
+    }).then(function () { carregando(false); });
 }
 function processarLogo(file) {
   if (!file) return;
@@ -2941,7 +4153,8 @@ function cfSalvar() {
   c.cultos = c.cultos.filter(function (x) { return x.horario || x.nome; });
   if (logoNovo) c.logo = logoNovo;
   if (iconeNovo) c.icone = iconeNovo;
-  delete c.politicaModelo; delete c._polCarregando;
+  delete c.politicaModelo; delete c.politicaAnterior; delete c._polCarregando;
+  delete c.politicaVersao; delete c.politicaPublicadaEm; delete c.politicaFonte; delete c.politicaNovaV;   // LGPD-1: a política v39 é publicada em separado (lgpdPublicar)
   var icF = iconeNovo === '__remover__' ? '' : (iconeNovo || igr.icone), lgF = logoNovo === '__remover__' ? '' : (logoNovo || igr.logo);
   var srcFav = (iconeNovo || logoNovo) ? (icF || lgF) : '';      // ícone da aba só é regerado quando alguma imagem muda
   if (srcFav && !c._favOk) {
@@ -2966,14 +4179,265 @@ function enviarCfg(c) {
   if (c.politica === undefined) delete c.politica;
   var verAntes = (igr.config || {}).politicaV;
   carregando(true, 'Salvando...');
-  chamar('salvarConfig', { config: c }, function (i, n) { $('carregando-txt').textContent = 'Enviando logo ' + i + '/' + n + '...'; }).then(function (r) {
+  var envio = cfgV39Ativo() ? salvarConfigV39(c)   // CONFIG-1: v39 grava no Supabase (antes: 'salvarConfig' não mapeado)
+    : chamar('salvarConfig', { config: c }, function (i, n) { $('carregando-txt').textContent = 'Enviando logo ' + i + '/' + n + '...'; });
+  envio.then(function (r) {
     igr.config = r.config;
     if (logoNovo === '__remover__') { igr.logo = ''; igr.logoV = ''; } else if (logoNovo) { igr.logo = logoNovo; igr.logoV = r.config.logoV; }
     if (iconeNovo === '__remover__') { igr.icone = ''; igr.iconeV = ''; } else if (iconeNovo) { igr.icone = iconeNovo; igr.iconeV = r.config.iconeV; }
+    if (r.config.salvoSupabase) { if (igr.logo) igr.logoV = r.config.logoV; if (igr.icone) igr.iconeV = r.config.iconeV; }   // 1ª gravação: logo/ícone da v38 subiram
     salvarIgr(); aplicarLogo(); logoNovo = null; iconeNovo = null; cfgDraft = null;
     toast(r.config.politicaV !== verAntes ? 'Configurações salvas ✓ — nova versão da política: todos aceitarão no próximo acesso' : 'Configurações salvas ✓', 4500); render();
     if (r.config.politicaV !== verAntes) { cfg.usuario.consent = false; salvarCfg(); setTimeout(verificarConsentimento, 600); }
   }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
+}
+
+/* LGPD-1: publicar versão da política (v39_privacy_policy_publish). O banco exige privacy.manage (master). */
+function podePublicarPolitica() {
+  return cfg.token === 'supabase-v39' && (papel() === 'master' || (eu().permissoes || []).indexOf('privacy.manage') >= 0);
+}
+function proximaVersaoPolitica(v) { var n = parseInt(v, 10); return !v ? '1' : (String(n) === String(v).trim() ? String(n + 1) : ''); }
+/* CONFIG-1b: modelo v1 com marcadores {{...}} (v39/politica_modelo_v1.txt, cópia de docs/politica_privacidade_v1_modelo.txt).
+   Usado no editor enquanto não há versão publicada no Supabase; o texto anterior (v38), se houver, fica em "usar texto anterior". */
+function politicaModeloV1() {
+  return fetch('./politica_modelo_v1.txt?v=CONFIG-1b', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function (t) {
+      if (!cfgDraft || !String(t || '').trim()) return;
+      if (String(cfgDraft.politica || '').trim() && cfgDraft.politica !== t) cfgDraft.politicaAnterior = cfgDraft.politica;
+      cfgDraft.politica = t; cfgDraft.politicaModelo = t;
+    }).catch(function (e) { console.warn('[2Gather] modelo da política indisponível', e); })
+    .then(function () { if (cfg.aba === 'config') render(); });
+}
+/* CAD-1: cadastro legal do(s) Instituto(s) em Configurações. Base única: Financeiro › Entidades (v39_fin_entities);
+   a tela do Instituto e o Financeiro mostram e editam o mesmo registro. */
+function blocoConfigInstitutos() {
+  if (cfg.token !== 'supabase-v39') return '';
+  if (cfgInstitutos === null) { v39CarregarConfig(); return '<div class="card"><h3>Instituto</h3><div class="empty" style="padding:10px">Carregando...</div></div>'; }
+  var M = window.G2_FIN_ENT, ed = !!(M && typeof M.abrirForm === 'function');
+  return '<div class="card"><h3>Instituto</h3>' + (cfgInstitutos.length ? cfgInstitutos.map(function (e) {
+      var a = e.endereco || {}, end = [[a.rua, a.numero].filter(Boolean).join(', '), a.bairro, [a.cidade, a.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ');
+      return '<div style="border:1.5px solid #eee;border-radius:12px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">' +
+        '<div><b>' + esc(e.fantasia || e.nome) + '</b>' + (e.ativa === false ? ' <span class="pill p-cinza">inativo</span>' : '') +
+        '<div style="font-size:12px;color:#666;line-height:1.5">' + esc(e.nome) + '<br>' + (e.cnpj ? 'CNPJ ' + esc(mascaraCnpj(e.cnpj)) : 'Sem CNPJ próprio (usa o da igreja)') +
+        (e.responsavel ? ' · Responsável: ' + esc(e.responsavel) : '') + (end ? '<br>' + esc(end) : '') + '</div></div>' +
+        (ed ? '<button class="btn gh sm" data-a="cfInstEditar" data-v="' + esc(e.registroId) + '">Editar</button>' : '') + '</div></div>';
+    }).join('') : '<div class="empty" style="padding:10px">Nenhum Instituto cadastrado.</div>') +
+    (ed ? '<button class="btn gh sm" data-a="cfInstNovo">+ Instituto</button>' : '') +
+    '<div style="font-size:11px;color:#999;margin-top:8px;line-height:1.5">É o mesmo cadastro do Financeiro (Entidades) e dos documentos do Instituto (receita, prontuário). O nome de exibição e a logo dos documentos ficam na tela do Instituto.</div></div>';
+}
+function cfgInstAbrir(id) {
+  var M = window.G2_FIN_ENT; if (!M || typeof M.abrirForm !== 'function') return toast('Atualize o app para editar o Instituto.', 4000);
+  var e = id ? (cfgInstitutos || []).filter(function (x) { return x.registroId === id; })[0] : null;
+  if (id && !e) return;
+  cfgDraft = lerCfgForm();
+  M.abrirForm(e ? Object.assign({ tipo: 'institute' }, e) : null, function () { cfgInstitutos = null; v39CarregarConfig(); toast('Instituto salvo ✓', 3000); });
+}
+/* ── FIL-1: filiais (derivações do CNPJ da matriz). Cada filial é outra igreja no 2Gather (dados segregados);
+   os masters da matriz entram em todas automaticamente (banco: FIL_1). ── */
+var K_IGREJA_ATIVA = 'gcbv5_igreja_ativa', cfgFiliais = null;
+var FIL_MSG = { PERMISSION_DENIED: 'Só o master da matriz cria ou altera filiais.', BRANCH_LEVEL: 'Filial não pode ter filial: entre na matriz para criar.',
+  BRANCH_NAME_INVALID: 'Informe o nome da filial (3 a 120 letras).', BRANCH_INVALID: 'Dados inválidos.', BRANCH_CNPJ_INVALID: 'CNPJ inválido: confira os números.',
+  BRANCH_MATRIZ_SEM_CNPJ: 'Cadastre o CNPJ da matriz antes (Dados da igreja).', BRANCH_CNPJ_RAIZ: 'O CNPJ da filial precisa ter a mesma raiz (8 primeiros números) da matriz.',
+  BRANCH_CNPJ_EM_USO: 'Este CNPJ já pertence a outra igreja.', BRANCH_NOT_FOUND: 'Filial não encontrada. Atualize a tela.', REASON_REQUIRED: 'Informe o motivo (mínimo de 10 caracteres).',
+  ACCESS_DENIED: 'Sem acesso a esta igreja.' };
+function filMsg(e) { var t = String((e && (e.message || e.code)) || ''); return FIL_MSG[t] || (/PGRST202|find the function/i.test(t) ? 'O servidor ainda não tem as filiais (rode o FIL_1).' : (t || 'Não foi possível concluir.')); }
+function carregarFiliais() {
+  if (!cfgV39Ativo()) return;
+  cfgFiliais = cfgFiliais || { carregando: true };
+  v39RpcApp('v39_branch_list', { p_church_id: cfg.usuario.igrejaId }).then(function (r) { cfgFiliais = r || { filiais: [] }; })
+    .catch(function (e) { var t = String((e && (e.message || e.code)) || ''); cfgFiliais = /PGRST202|find the function/i.test(t) ? { indisponivel: true } : { erro: filMsg(e) }; })
+    .then(function () { if (cfg.aba === 'config') render(); });
+}
+function blocoConfigFiliais() {
+  if (cfg.token !== 'supabase-v39') return '';
+  if (cfgFiliais === null) { carregarFiliais(); return ''; }
+  var F = cfgFiliais; if (F.indisponivel || F.carregando) return '';
+  if (F.erro) return '<div class="card"><h3>Filiais</h3><div class="empty" style="padding:10px">' + esc(F.erro) + '</div></div>';
+  var atual = F.atual, mz = F.matriz || {}, naMatriz = atual === mz.id, l = F.filiais || [];
+  if (!l.length && !F.podeCriar) return '';
+  var h = '<div class="card"><h3>Filiais (derivações do CNPJ)</h3>' +
+    '<div style="font-size:12.5px;color:#555;line-height:1.5;margin-bottom:8px">Matriz: <b>' + esc(mz.nome || '') + '</b>' + (mz.cnpj ? ' · CNPJ ' + esc(mascaraCnpj(mz.cnpj)) : '') +
+    (naMatriz ? ' <span class="pill p-verde">você está aqui</span>' : (mz.tenhoAcesso ? ' <button class="btn gh sm" data-a="filEntrar" data-v="' + esc(mz.id) + '">Entrar na matriz</button>' : '')) + '</div>';
+  h += l.length ? l.map(function (f) {
+    var aqui = f.id === atual, ativa = f.status === 'active';
+    return '<div style="border:1.5px solid #eee;border-radius:12px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">' +
+      '<div><b>' + esc(f.nome) + '</b>' + (aqui ? ' <span class="pill p-verde">você está aqui</span>' : '') + (ativa ? '' : ' <span class="pill p-cinza">inativa</span>') +
+      '<div style="font-size:12px;color:#666;line-height:1.5">' + (f.cnpj ? 'CNPJ ' + esc(mascaraCnpj(f.cnpj)) : 'Sem CNPJ próprio') +
+      ([f.cidade, f.uf].filter(Boolean).length ? ' · ' + esc([f.cidade, f.uf].filter(Boolean).join('/')) : '') + (f.tenhoAcesso ? '' : ' · sem acesso') + '</div></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
+      (f.tenhoAcesso && ativa && !aqui ? '<button class="btn gh sm" data-a="filEntrar" data-v="' + esc(f.id) + '">Entrar</button>' : '') +
+      (F.podeCriar && naMatriz ? '<button class="btn gh sm" data-a="filStatus" data-v="' + esc(f.id) + '|' + (ativa ? 'inactive' : 'active') + '">' + (ativa ? 'Inativar' : 'Reativar') + '</button>' : '') +
+      '</div></div></div>';
+  }).join('') : '<div class="empty" style="padding:10px">Nenhuma filial cadastrada.</div>';
+  if (F.podeCriar && naMatriz) h += '<button class="btn gh sm" data-a="filNova">+ Filial</button>';
+  return h + '<div style="font-size:11px;color:#999;margin-top:8px;line-height:1.5">Cada filial é uma igreja no 2Gather, com membros, GCs, usuários e financeiro próprios. Os masters da matriz entram em todas; os demais usuários só onde forem liberados (tela de Usuários dentro da filial).</div></div>';
+}
+function filNova() {
+  var mz = (cfgFiliais && cfgFiliais.matriz) || {}, raiz = soDigitos(mz.cnpj || '').slice(0, 8);
+  abrirModal('<h2>Nova filial</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0">A filial é criada como outra igreja, ligada a esta matriz. Depois, entre nela para completar os dados em Configurações.</div>' +
+    '<label>Nome da filial *</label><input id="fl-nome" placeholder="Ex.: Viver Church Araraquara">' +
+    '<label>Razão social</label><input id="fl-razao" placeholder="Como está no CNPJ (opcional)">' +
+    '<label>CNPJ (opcional)</label><input id="fl-cnpj" inputmode="numeric" value="' + esc(raiz ? mascaraCnpj(raiz) : '') + '" placeholder="00.000.000/0002-00">' +
+    '<div style="font-size:11px;color:#888;margin-top:4px">Derivação do CNPJ da matriz: os 8 primeiros números são os mesmos' + (raiz ? ' (' + esc(mascaraCnpj(raiz)) + ')' : '') + '. Deixe só a raiz para criar sem CNPJ.</div>' +
+    '<label>CEP</label><input id="fl-cep" inputmode="numeric" maxlength="9" placeholder="00000-000"><div id="fl-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
+    '<label>Endereço</label><input id="fl-endereco"><div class="g2"><div><label>Número</label><input id="fl-numero"></div><div><label>Bairro</label><input id="fl-bairro"></div></div>' +
+    '<label>Cidade/UF</label><input id="fl-cidade" placeholder="Ex.: Araraquara/SP">' +
+    '<div style="height:12px"></div><button class="btn pr" data-a="filSalvar" style="width:100%">Criar filial</button><div class="gap"></div><button class="btn gh" data-a="fechar" style="width:100%">Cancelar</button>');
+}
+function filPayload(get) {
+  var cn = soDigitos(get('fl-cnpj')); if (cn.length === 8) cn = '';   // só a raiz pré-preenchida = sem CNPJ
+  var cid = get('fl-cidade'), m = cid.match(/^(.*?)\s*[\/-]\s*([A-Za-z]{2})$/);
+  return { nome: get('fl-nome'), razaoSocial: get('fl-razao'), cnpj: cn,
+    endereco: { cep: mascaraCep(get('fl-cep')), rua: get('fl-endereco'), numero: get('fl-numero'), bairro: get('fl-bairro'), cidade: m ? m[1] : cid, uf: m ? m[2].toUpperCase() : '' } };
+}
+function filSalvar() {
+  var p = filPayload(function (id) { var e = $(id); return e ? e.value.trim() : ''; });
+  if (p.nome.length < 3) return toast('Informe o nome da filial.');
+  if (p.cnpj && p.cnpj.length !== 14) return toast('CNPJ deve ter 14 números (ou deixe só a raiz para criar sem CNPJ).', 5000);
+  carregando(true, 'Criando filial...');
+  v39RpcApp('v39_branch_create', { p_church_id: cfg.usuario.igrejaId, p: p }).then(function (r) {
+    cfgFiliais = (r && r.lista) || null; fechar(); toast('Filial criada ✓ Use "Entrar" para abrir e completar os dados.', 5000); render();
+  }).catch(function (e) { toast(filMsg(e), 6000); }).then(function () { carregando(false); });
+}
+function filStatus(v) {
+  var x = String(v || '').split('|'), f = ((cfgFiliais && cfgFiliais.filiais) || []).filter(function (y) { return y.id === x[0]; })[0]; if (!f) return;
+  abrirModal('<h2>' + (x[1] === 'inactive' ? 'Inativar' : 'Reativar') + ' filial</h2><div class="sb" style="margin:4px 0">' + esc(f.nome) + '</div>' +
+    (x[1] === 'inactive' ? '<div style="font-size:12px;color:#888;line-height:1.5">Nada é apagado. A filial deixa de aparecer para entrar até ser reativada.</div>' : '') +
+    '<label>Motivo *</label><textarea id="fl-motivo" rows="3" placeholder="Mínimo de 10 caracteres"></textarea>' +
+    '<div style="height:12px"></div><button class="btn pr" data-a="filStatusOk" data-v="' + esc(v) + '" style="width:100%">Confirmar</button><div class="gap"></div><button class="btn gh" data-a="fechar" style="width:100%">Cancelar</button>');
+}
+function filStatusOk(v) {
+  var x = String(v || '').split('|'), mot = $('fl-motivo') ? $('fl-motivo').value.trim() : '';
+  if (mot.length < 10) return toast('Informe o motivo (mínimo de 10 caracteres).');
+  carregando(true, 'Salvando...');
+  v39RpcApp('v39_branch_set_status', { p_church_id: cfg.usuario.igrejaId, p_branch_id: x[0], p_status: x[1], p_reason: mot }).then(function (r) {
+    cfgFiliais = (r && r.lista) || null; fechar(); render();
+  }).catch(function (e) { toast(filMsg(e), 6000); }).then(function () { carregando(false); });
+}
+/* FIL-2: escolher a igreja (matriz ou filial) pelo menu do usuário. Só master; lista só onde há acesso ativo. */
+function abrirTrocaIgreja() {
+  if (eu().papel !== 'master') return toast('Só o master troca de igreja por aqui.', 4000);
+  abrirModal('<h2>Trocar de igreja</h2><div id="ti-lista"><div class="empty" style="padding:10px">Carregando...</div></div>' +
+    '<div style="height:12px"></div><button class="btn gh" data-a="fechar" style="width:100%">Fechar</button>');
+  v39RpcApp('v39_branch_list', { p_church_id: cfg.usuario.igrejaId }).then(function (r) {
+    cfgFiliais = r || cfgFiliais;
+    var el = $('ti-lista'); if (!el) return;
+    el.innerHTML = htmlTrocaIgreja(r || {});
+  }).catch(function (e) { var el = $('ti-lista'); if (el) el.innerHTML = '<div class="empty" style="padding:10px">' + esc(filMsg(e)) + '</div>'; });
+}
+function htmlTrocaIgreja(F) {
+  var atual = F.atual, mz = F.matriz || {}, itens = [];
+  if (mz.id && mz.tenhoAcesso) itens.push({ id: mz.id, nome: mz.nome, cnpj: mz.cnpj, tipo: 'Matriz' });
+  (F.filiais || []).forEach(function (f) { if (f.tenhoAcesso && f.status === 'active') itens.push({ id: f.id, nome: f.nome, cnpj: f.cnpj, tipo: 'Filial', local: [f.cidade, f.uf].filter(Boolean).join('/') }); });
+  if (itens.length < 2) return '<div class="empty" style="padding:10px">Você só tem acesso a esta igreja. As filiais são criadas em Configurações › Filiais.</div>';
+  return '<div style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0 8px">Ao trocar, o app recarrega com os dados da igreja escolhida.</div>' +
+    itens.map(function (x) {
+      var aqui = x.id === atual;
+      return '<div style="border:1.5px solid ' + (aqui ? 'var(--pri, #2A6FDB)' : '#eee') + ';border-radius:12px;padding:8px 10px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+        '<div style="min-width:0"><b>' + esc(x.nome) + '</b> <span class="pill ' + (x.tipo === 'Matriz' ? 'p-dour' : 'p-verde') + '">' + x.tipo + '</span>' +
+        '<div style="font-size:12px;color:#666">' + (x.cnpj ? 'CNPJ ' + esc(mascaraCnpj(x.cnpj)) : 'Sem CNPJ próprio') + (x.local ? ' · ' + esc(x.local) : '') + '</div></div>' +
+        (aqui ? '<span class="pill p-verde">você está aqui</span>' : '<button class="btn pr sm" data-a="filEntrar" data-v="' + esc(x.id) + '">Entrar</button>') + '</div>';
+    }).join('');
+}
+/** Troca a igreja da sessão (matriz/filial): só sem alterações pendentes; limpa os dados locais e recarrega com o perfil daquela igreja. */
+function v39TrocarIgreja(id) {
+  if (!id || !cfg.usuario || id === cfg.usuario.igrejaId) return;
+  if ((db && db.pendentes > 0) || sincronizando) return toast('Há alterações ainda não enviadas. Aguarde a sincronização antes de trocar de igreja.', 5000);
+  var V = window.G2_V39 || {};
+  carregando(true, 'Trocando de igreja...');
+  Promise.resolve(typeof V.sessionContext === 'function' ? V.sessionContext() : null).then(function (ctx) {
+    if (!ctx || !ctx.userAccount) throw new Error('Sessão expirada. Entre novamente.');
+    var acc = (ctx.churches || []).filter(function (x) { return x && x.church_id === id && x.status === 'active'; })[0];
+    if (!acc) throw new Error('Você não tem acesso ativo a esta igreja.');
+    var ant = cfg.usuario, u = v39LegacyUsuario(ant.usuario, { data: {}, context: ctx, session: { user: ctx.authUser } }, id);
+    u.trocarSenha = false; u.consent = ant.consent; if (ant.consentEm) u.consentEm = ant.consentEm;
+    lsSet(K_IGREJA_ATIVA, id);
+    db = { pessoas: [], encontros: [], gcs: [], equipe: [], pendentes: 0 }; fotos = {}; salvarDB(); salvarFotos();
+    igr = { config: {}, logo: '', logoV: '' }; salvarIgr();
+    cfg.usuario = u; cfg.ultima = ''; cfg.hashSync = ''; cfg.gcAtual = ''; cfg.aba = '';
+    cfg.modo = ['master', 'pastor', 'supervisor'].indexOf(u.papel) >= 0 || ehGestor() ? 'ger' : 'gc';
+    salvarCfg();
+    location.reload();
+  }).catch(function (e) { carregando(false); toast((e && e.message) || 'Não foi possível trocar de igreja.', 5000); });
+}
+function blocoPublicarPolitica(c) {
+  if (!podePublicarPolitica() || c.politica === undefined) return '';
+  var novaV = c.politicaNovaV !== undefined && c.politicaNovaV !== '' ? c.politicaNovaV : proximaVersaoPolitica(c.politicaVersao);
+  return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--cc)">' +
+    '<div style="font-size:12px;color:#555;line-height:1.5">' + (c.politicaVersao && c.politicaFonte === 'supabase'
+      ? 'Versão vigente: <b>' + esc(c.politicaVersao) + '</b>' + (c.politicaPublicadaEm ? ' · publicada em ' + dataHoraLocal(c.politicaPublicadaEm) : '')
+      : 'Nenhuma versão publicada no Supabase ainda (o texto acima é o anterior/modelo).') + '</div>' +
+    '<label>Nova versão</label><input id="cf-politica-versao" value="' + esc(novaV) + '" placeholder="Ex.: 2" maxlength="40">' +
+    '<div style="font-size:11px;color:#999;margin:6px 0 8px;line-height:1.5">Publica o texto acima como nova versão. A versão publicada não pode ser alterada depois, e todos os usuários aceitarão no próximo acesso. "Salvar configurações" não publica a política.</div>' +
+    '<button class="btn gh" data-a="lgpdPublicar">Publicar nova versão da política</button></div>';
+}
+function lgpdPublicar() {
+  var txt = $('cf-politica') ? $('cf-politica').value : '', ver = $('cf-politica-versao') ? $('cf-politica-versao').value.trim() : '';
+  if (!txt.trim()) return toast('Escreva o texto da política.', 4000);
+  if (!ver) return toast('Informe o número da nova versão (ex.: 2).', 4000);
+  if (!confirm('Publicar a versão ' + ver + ' da política de privacidade?\n\nEla não poderá ser alterada depois, e todos os usuários precisarão aceitá-la no próximo acesso.')) return;
+  carregando(true, 'Publicando...');
+  chamar('publicarPolitica', { versao: ver, texto: txt }).then(function (r) {
+    if (cfgDraft) { cfgDraft.politica = txt; cfgDraft.politicaVersao = r.versao || ver; cfgDraft.politicaFonte = 'supabase'; cfgDraft.politicaPublicadaEm = agora(); cfgDraft.politicaNovaV = ''; }
+    toast('Política publicada ✓ — versão ' + (r.versao || ver) + ': todos aceitarão no próximo acesso', 4500); render();
+    cfg.usuario.consent = false; salvarCfg(); setTimeout(verificarConsentimento, 600);
+  }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
+}
+
+/* LGPD-2 (D4): "Pessoas restringidas" — retirar a restrição (v39_privacy_restriction_lift, exige privacy.manage no banco).
+   Aparece no card "Privacidade e LGPD" para quem pode gerir a privacidade (mesmo critério de publicar a política) e
+   só se o banco devolver a lista: RPC ausente ou sem permissão -> a área fica vazia. Retirar NÃO reativa o acesso ao app. */
+var restrLgpd = { estado: '', itens: [] };   // '' = não carregado; 'carregando'; 'ok'; 'oculto'
+function lgpdStatusTxt(s) {
+  var m = { active: 'Ativo', visitor: 'Em visita', visiting: 'Em visita', inactive: 'Inativo', away: 'Afastado', moved: 'Mudou de GC', institute: 'Instituto', deceased: 'Falecido' };
+  return m[String(s || '').toLowerCase()] || s || 'anterior';
+}
+function blocoRestringidas() {
+  if (!podePublicarPolitica() || !window.G2_LGPD || typeof G2_LGPD.restringidas !== 'function') return '';
+  if (!restrLgpd.estado) setTimeout(function () { carregarRestringidas(false); }, 0);
+  return '<div id="lgpd-restr">' + htmlRestringidas() + '</div>';
+}
+function htmlRestringidas() {
+  if (restrLgpd.estado !== 'ok') return '';
+  var l = restrLgpd.itens;
+  return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--cc)"><b style="font-size:13px">Pessoas restringidas</b>' +
+    '<div style="font-size:11px;color:#999;margin:4px 0 8px;line-height:1.5">Pessoas com o tratamento restrito a pedido do titular. Retirar a restrição traz a pessoa de volta às listas; prontuário e receitas não mudam e o acesso ao app não é reativado.</div>' +
+    (l.length ? l.map(function (x) {
+      return '<div class="row" style="padding:8px 0;align-items:flex-start"><div class="info"><div class="nm">' + esc(x.nome || 'Pessoa') + '</div>' +
+        '<div class="sb" style="margin:0">Restringida em ' + (dataHoraLocal(x.restritoEm) || '—') + ' · status anterior: ' + esc(lgpdStatusTxt(x.statusAnterior)) + '</div>' +
+        (x.motivo ? '<div class="sb" style="margin:0">Motivo do pedido: ' + esc(x.motivo) + '</div>' : '') + '</div>' +
+        '<button class="btn gh sm" data-a="lgpdRetirarRestricao" data-v="' + esc(x.pessoaId) + '">Retirar restrição</button></div>';
+    }).join('') : '<div class="empty" style="padding:10px">Nenhuma pessoa restringida.</div>') + '</div>';
+}
+function carregarRestringidas(forcar) {
+  if (!window.G2_LGPD || typeof G2_LGPD.restringidas !== 'function') return Promise.resolve();
+  if (restrLgpd.estado === 'carregando' && !forcar) return Promise.resolve();
+  restrLgpd.estado = 'carregando';
+  return G2_LGPD.restringidas().then(function (l) {
+    if (l === null) { restrLgpd = { estado: 'oculto', itens: [] }; } else restrLgpd = { estado: 'ok', itens: l };
+  }).catch(function (e) { console.warn('[2Gather][lgpd] pessoas restringidas', e); restrLgpd = { estado: 'oculto', itens: [] }; })
+    .then(function () { var el = $('lgpd-restr'); if (el) el.innerHTML = htmlRestringidas(); });
+}
+function lgpdRetirarRestricao(pid) {
+  var x = restrLgpd.itens.filter(function (i) { return i.pessoaId === pid; })[0]; if (!x) return;
+  var min = G2_LGPD.motivoMinimo || 10;
+  var motivo = prompt('Retirar a restrição de ' + (x.nome || 'esta pessoa') + '.\n\nInforme o motivo (mínimo de ' + min + ' caracteres). Não escreva dados de saúde: o motivo fica gravado na auditoria.', '');
+  if (motivo === null) return;
+  motivo = String(motivo).trim();
+  if (motivo.length < min) return toast(G2_LGPD.mensagem('RESTRICTION_LIFT_REASON_REQUIRED') || 'Informe o motivo (mínimo de ' + min + ' caracteres).', 5000);
+  if (!confirm('Retirar a restrição de ' + (x.nome || 'esta pessoa') + '?\n\nA pessoa volta às listas com o status ' + lgpdStatusTxt(x.statusAnterior) + '. ' +
+    'O acesso ao app NÃO é reativado. Prontuário e receitas não mudam.')) return;
+  carregando(true, 'Retirando restrição...');
+  G2_LGPD.retirarRestricao(pid, motivo).then(function () {
+    var p = pessoaPor(pid); if (p) { delete p.restritoLgpd; salvarDB(); }
+    restrLgpd.itens = restrLgpd.itens.filter(function (i) { return i.pessoaId !== pid; });
+    var el = $('lgpd-restr'); if (el) el.innerHTML = htmlRestringidas();
+    toast('Restrição retirada ✓ — ' + (x.nome || 'a pessoa') + ' volta às listas após a atualização. O acesso ao app continua desligado.', 6000);
+    sincronizar(false);
+  }).catch(function (e) {
+    toast(e.message, 5500);
+    if (e && e.code === 'PERSON_NOT_RESTRICTED') carregarRestringidas(true);
+  }).then(function () { carregando(false); });
 }
 
 /* ── encontro do GC (criado sozinho no dia; o líder completa os dados) ── */
@@ -3139,12 +4603,13 @@ function bairroDaLista(nome) {
 /** Campo de bairro: lista para escolher (padronizado) + "outro" para digitar. O valor fica sempre em #px-bairro. */
 function campoBairro(px, valor, obrig, dis, ph) {
   var l = listaBairros(), rot = '<label>Bairro' + (obrig ? ' *' : '') + '</label>';
-  if (!l.length) return rot + '<input id="' + px + '-bairro" value="' + esc(valor) + '" placeholder="' + (ph || 'Ex.: Bela Vista') + '"' + (dis || '') + '>';
+  var dl = '<datalist id="' + px + '-bairros-dl">' + bairrosConhecidos().map(function (b) { return '<option value="' + esc(b) + '">'; }).join('') + '</datalist>';   // CAD-1: busca na cidade da igreja
+  if (!l.length) return rot + '<input id="' + px + '-bairro" list="' + px + '-bairros-dl" autocomplete="off" value="' + esc(valor) + '" placeholder="' + (ph || 'Ex.: Bela Vista') + '"' + (dis || '') + '>' + dl;
   var achado = bairroDaLista(valor), outro = !!valor && !achado;
   return rot + '<select id="' + px + '-bairrosel"' + (dis || '') + '><option value="">— selecionar —</option>' +
     l.map(function (b) { return '<option value="' + esc(b) + '"' + (b === achado ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') +
-    '<option value="__outro__"' + (outro ? ' selected' : '') + '>Outro bairro / outra cidade…</option></select>' +
-    '<input id="' + px + '-bairro" class="' + (outro ? '' : 'hide') + '" style="margin-top:6px" value="' + esc(achado || valor || '') + '" placeholder="Digite o bairro"' + (dis || '') + '>';
+    '<option value="__outro__"' + (outro ? ' selected' : '') + '>Mora em outra cidade…</option></select>' +   // BAI-1: na cidade da igreja, só a lista
+    '<input id="' + px + '-bairro" list="' + px + '-bairros-dl" autocomplete="off" class="' + (outro ? '' : 'hide') + '" style="margin-top:6px" value="' + esc(achado || valor || '') + '" placeholder="Bairro (só para quem mora fora de ' + esc(cidadeIgreja()) + ')"' + (dis || '') + '>' + dl;
 }
 /** Mantém a lista e o campo de texto em sincronia (ex.: depois do CEP preencher o bairro). */
 function bairroSync(px) {
@@ -3190,7 +4655,8 @@ function corrigirGrafiaBairros() {
   PES().forEach(function (p) {
     var e = separarBairroCidade(p.bairro, p.cidade);
     if (!e.bairro || chaveCidade(e.cidade || cidadeIgreja()) !== chaveCidade(cidadeIgreja())) return;
-    var certo = bairroDaLista(bairroPorExtenso(e.bairro));
+    var dCep = soDigitos(p.cep), correios = dCep.length === 8 ? cepBairroCorreios[dCep] : '';   // BAI-1: Correios pelo CEP; senão, a lista
+    var certo = correios || bairroDaLista(bairroPorExtenso(e.bairro));
     if (certo && (certo !== p.bairro || !p.cidade)) {
       p.bairro = certo; if (!p.cidade) p.cidade = cidadeIgreja();
       p.updatedAt = agora(); p._pend = true; n++;
@@ -3214,7 +4680,7 @@ function blocoConfigEndereco(c) {
     '<div class="g2"><div><label>Bairro</label><input id="cf-bairro" value="' + esc(e.bairro) + '"></div>' +
     '<div><label>Cidade</label><input id="cf-cidade" value="' + esc(e.cidade || 'Matão/SP') + '"></div></div></div>' +
     '<div class="card"><h3>Bairros de ' + esc(e.cidade || 'Matão/SP') + ' (' + (c.bairros || []).length + ')</h3>' +
-    '<div style="font-size:11.5px;color:#888;line-height:1.5">Nos cadastros, voluntários e discípulos escolhem o bairro desta lista em vez de digitar — evita nomes repetidos com grafias diferentes no mapa.</div>' +
+    '<div style="font-size:11.5px;color:#888;line-height:1.5">Fonte: <b>Correios</b>. Com o CEP, o bairro vem dos Correios e não é digitado; sem CEP, escolhe-se desta lista. Monte a lista pelos CEPs dos cadastros e revise.</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;max-height:220px;overflow-y:auto">' +
     ((c.bairros || []).length ? c.bairros.map(function (b, i) {
       return '<span class="pill p-dour" style="font-size:12px;padding:5px 6px 5px 10px">' + esc(b) +
@@ -3222,10 +4688,11 @@ function blocoConfigEndereco(c) {
     }).join('') : '<div class="empty" style="padding:8px">Nenhum bairro cadastrado ainda.</div>') + '</div>' +
     '<label>Adicionar bairros (um por linha)</label><textarea id="cf-novosbairros" rows="3" placeholder="Bela Vista&#10;Centro&#10;Jardim Paraíso"></textarea>' +
     '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:8px">' +
+    '<button class="btn pr sm" data-a="cfBairrosCorreios">Montar pela base dos Correios</button>' +
     '<button class="btn gh sm" data-a="cfAddBairros">+ Adicionar</button>' +
     '<button class="btn gh sm" data-a="cfImportBairros">Importar dos cadastros</button>' +
     '<button class="btn gh sm" data-a="cfCorrigirBairros">Corrigir grafia nos cadastros</button></div>' +
-    '<div style="font-size:11px;color:#999;margin-top:6px">“Importar” traz os bairros já usados nas pessoas e GCs. Depois de salvar, “Corrigir grafia” ajusta os cadastros antigos para o nome da lista.</div></div>';
+    '<div style="font-size:11px;color:#999;margin-top:6px">“Montar pela base dos Correios” consulta os CEPs já cadastrados e usa o nome oficial dos Correios. Depois de salvar, “Corrigir grafia” ajusta os cadastros antigos (pelo CEP, quando houver; senão, pela lista).</div></div>';
 }
 function cfAddBairros() {
   cfgDraft = lerCfgForm();
@@ -3397,7 +4864,7 @@ function fichaPessoa(id) {
   var end = separarBairroCidade(p.bairro, p.cidade), f = fone(p.fone), idade = idadeDe(p), g = gcPor(p.gcId);
   var rua = [p.endereco, p.numero].filter(Boolean).join(', ') + (p.complemento ? ' - ' + p.complemento : '');
   var mapaUrl = rua || end.bairro ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([rua, end.bairro, end.cidade || cidadeIgreja()].filter(Boolean).join(', ')) : '';
-  var podeEditar = editaPessoas() && (!p.gcId || !!gcPor(p.gcId)) && !p.anonimizadoEm;
+  var podeEditar = podeAlterarPessoa(p) && (!p.gcId || !!gcPor(p.gcId)) && !p.anonimizadoEm && !p.restritoLgpd;   // QA63-01: restrito (LGPD) também trava
   var kv = function (r, v) { return v ? '<div class="kv"><span>' + r + '</span><b>' + v + '</b></div>' : ''; };
   var at = function (ic, rot, href, acao, val) {
     var dis = !href && !acao;
@@ -3414,7 +4881,8 @@ function fichaPessoa(id) {
   var ie = ETAPAS.indexOf(p.jornada);
   if (ie >= 0) tl.push(['ok', 'Jornada: ' + esc(p.jornada.replace(/^\d+\.\s*/, '')), 'etapa atual']);
   if (ie >= 0 && ie < ETAPAS.length - 1) tl.push(['', esc(ETAPAS[ie + 1].replace(/^\d+\.\s*/, '')), 'próxima etapa']);
-  abrirModal('<div class="perfil"><div class="fp-click" data-a="fotoDireta" data-v="' + esc(p.id) + '" title="Trocar foto">' + avatarP(p) + '<span>📷</span></div><h2>' + esc(p.nome) + '</h2>' +
+  var fotoOk = podeFotoPessoa(p);
+    abrirModal('<div class="perfil"><div class="fp-click"' + (fotoOk ? ' data-a="fotoDireta" data-v="' + esc(p.id) + '" title="Trocar foto"' : ' style="cursor:default"') + '>' + avatarP(p) + (fotoOk ? '<span>📷</span>' : '') + '</div><h2>' + esc(p.nome) + '</h2>' +
     (p.apelido ? '<div class="apel">“' + esc(p.apelido) + '”</div>' : '') +
     '<p>' + esc([p.status === 'Em visita' ? 'Visitante' : p.status === 'Ativo' ? (p.tipo || 'Membro') : p.status, g ? g.nome : (p.gcId ? '' : 'sem GC'), p.prim ? 'desde ' + br(p.prim) : ''].filter(Boolean).join(' · ')) + '</p>' +
     '<div class="pills">' + (p.origem ? '<span class="pill p-cinza">' + esc(p.origem) + '</span>' : '') + lvResumoPill(p) + pillIgreja(p) + '</div></div>' +
@@ -3435,10 +4903,12 @@ function fichaPessoa(id) {
       kv('Observações', esc(p.obs)) +
       kv('Cadastrado por', esc((p.criadoPorNome || (p.criadoPor === eu().id ? eu().nome : '') || '—') + (p.criadoEm ? ' em ' + brCompleto(String(p.criadoEm).slice(0, 10)) : (p.prim ? ' · 1ª participação ' + brCompleto(p.prim) : '')))) +
       (p.usuarioId ? kv('Acesso ao app', 'usuário vinculado') : '') +
-      kv('Uso dos dados', p.anonimizadoEm ? 'anonimizado em ' + br(String(p.anonimizadoEm).slice(0, 10)) : textoConsent(p)) + '</div>' +
+      kv('Uso dos dados', p.anonimizadoEm ? 'anonimizado em ' + br(String(p.anonimizadoEm).slice(0, 10))
+        : p.restritoLgpd ? 'restrito a pedido do titular (prontuário/receita sob guarda legal)' : textoConsent(p)) + '</div>' +
     (tl.length ? '<div class="sec">Jornada</div><div class="card"><div class="tl">' + tl.map(function (x) {
       return '<div class="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></div>'; }).join('') + '</div></div>' : '') +
-    (papel() === 'master' && !p.anonimizadoEm ? '<button class="btn dg" data-a="anonimizar" data-v="' + esc(p.id) + '">Anonimizar dados (pedido do titular)</button><div class="gap"></div>' : '') +
+    (window.G2_KIDS && typeof G2_KIDS.blocoVinculos === 'function' && !p.anonimizadoEm && !p.restritoLgpd ? G2_KIDS.blocoVinculos(p.id) : '') +   // KIDS-5: família (vínculos)
+    (papel() === 'master' && !p.anonimizadoEm && !p.restritoLgpd ? '<button class="btn dg" data-a="anonimizar" data-v="' + esc(p.id) + '">Anonimizar dados (pedido do titular)</button><div class="gap"></div>' : '') +
     '<button class="btn gh" data-a="fechar">Fechar</button>');
 }
 function csvConsulta() {
@@ -3826,7 +5296,7 @@ function campoCanal(px, p, dis, rot) {
     '<div id="' + px + '-canalwrap" class="' + (atual === 'Outros' ? '' : 'hide') + '"><label>Qual? (informe)</label>' +
     '<input id="' + px + '-canaloutro" value="' + esc(p ? p.canalOutro : '') + '" placeholder="Ex.: passou na frente da igreja"' + dis + '></div>';
 }
-function textoCanal(p) { return p.canal === 'Outros' && p.canalOutro ? 'Outros — ' + p.canalOutro : (p.canal || ''); }
+function textoCanal(p) { if (p.canal === 'kids') return 'Kids'; if (p.canal === 'kids_concluido') return 'Kids (saiu aos 12)'; return p.canal === 'Outros' && p.canalOutro ? 'Outros — ' + p.canalOutro : (p.canal || ''); }
 
 /* ── base única: consulta antes de cadastrar no GC ── */
 function blocoCorrespondencias(itens, botoes) {
@@ -3932,7 +5402,7 @@ function orgSupervisores(gcs) {
   ordem.sort(function (a, b) { return a === '_sem' ? 1 : b === '_sem' ? -1 : grupos[a].nome.localeCompare(grupos[b].nome, 'pt-BR'); });
   return ordem.map(function (k) {
     var gr = grupos[k], st = orgSoma(gr.gcs.map(orgStatsGC));
-    var fila = PES().filter(function (p) { return !p.gcId && p.status !== 'Inativo' && p.supRespId === k; }).length;
+    var fila = PES().filter(function (p) { return !p.gcId && p.status !== 'Inativo' && p.supRespId === k && !ehKids(p); }).length;
     st.fila = fila;
     return orgNo('s_' + k, k === '_sem' ? 'var(--vermelho)' : 'var(--verde)', esc(gr.nome), 'SUPERVISOR',
       orgChips(st, ['gcs', 'part', 'mem', 'lv'].concat(fila ? ['fila'] : [])),
@@ -3952,7 +5422,7 @@ function blocoOrganograma() {
   var stGC = orgSoma(gcs.map(orgStatsGC));
   var igreja = { part: todas.length, mem: todas.filter(function (p) { return p.status === 'Ativo'; }).length,
                  vis: todas.filter(function (p) { return p.status === 'Em visita'; }).length, gcs: gcs.length, lv: stGC.lv,
-                 fila: PES().filter(function (p) { return !p.gcId && p.status !== 'Inativo'; }).length };
+                 fila: PES().filter(function (p) { return !p.gcId && p.status !== 'Inativo' && !ehKids(p); }).length };
   var pastores = (db.equipe || []).filter(function (u) { return u.papel === 'pastor'; }).map(function (u) { return u.nome; });
   if (!pastores.length && igr.config && igr.config.pastorPresidente) pastores = [igr.config.pastorPresidente];
   var corpoPastor = '<div style="font-size:11px;color:#888;font-weight:700;margin-top:8px">IGREJA</div>' +
@@ -4144,6 +5614,85 @@ function podeChamada(e) {
   if (pode('gcEvento')) return e.data <= hoje();
   return encAbertoGC(e);
 }
+/* ── TRAVA-1: encerrar encontro do GC / culto e travar a edição 24h depois (v39_registro_travas/encerrar/reabrir).
+   O banco é quem trava (gatilhos); aqui só mostra o estado, os botões e deixa a tela em leitura. ── */
+var TRAVAS = { gc: {}, evento: {} }, travasBusca = { gc: {}, evento: {} };
+function trvAtivo() { return cfg.token === 'supabase-v39' && !!(cfg.usuario && cfg.usuario.igrejaId); }
+function carregarTravas(tipo, ids) {
+  if (!trvAtivo()) return;
+  var agoraT = Date.now(), falta = (ids || []).filter(function (id) { return v39Uuid(id) && !(travasBusca[tipo][id] && agoraT - travasBusca[tipo][id] < 60000); });
+  if (!falta.length) return;
+  falta.forEach(function (id) { travasBusca[tipo][id] = agoraT; });
+  v39RpcApp('v39_registro_travas', { p_church_id: cfg.usuario.igrejaId, p_tipo: tipo, p_ids: falta }).then(function (m) {
+    var mudou = false;
+    Object.keys(m || {}).forEach(function (id) { TRAVAS[tipo][id] = m[id]; mudou = true; });
+    if (mudou) render();
+  }).catch(function (e) {
+    if (/PGRST202|does not exist|schema cache/i.test(String((e && (e.message || e.code)) || ''))) return;   // banco ainda sem a TRAVA24_1: segue como antes
+    console.warn('[2Gather][trava]', e);
+  });
+}
+function travaDe(tipo, id) { return (TRAVAS[tipo] || {})[id] || null; }
+function travado(tipo, id) { var t = travaDe(tipo, id); return !!(t && t.travado); }
+function dataHoraTrv(s) { var d = new Date(s); return !s || isNaN(d) ? '' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' às ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function podeEncerrar(tipo) { return tipo === 'gc' ? (pode('gc') || pode('gcEvento') || ehDecisor()) : (pode('eventos') || pode('financeiro') || ehDecisor()); }
+function msgErroTrv(e) { var c = String((e && (e.message || e.code)) || ''); return ({ REGISTRO_TRAVADO: 'Encerrado há mais de 24 horas: a edição está travada. Peça ao pastor para reabrir.', REGISTRO_CANCELADO: 'Registro cancelado não pode ser encerrado nem reaberto.', REGISTRO_FUTURO: 'Ainda não aconteceu: só dá para encerrar a partir do dia (culto: depois do início).', PERMISSION_DENIED: 'Você não tem permissão para esta ação.', REASON_REQUIRED: 'Informe o motivo (mínimo de 10 caracteres).' })[c] || (e && e.message) || 'Não foi possível concluir.'; }
+/** Linha de estado + botões (Encerrar / Reabrir). Vazio se o banco ainda não respondeu ou o registro está cancelado. */
+function blocoTrava(tipo, id, futuro) {   // futuro: ainda não aconteceu (sem botão Encerrar; o banco também recusa com REGISTRO_FUTURO)
+  var t = travaDe(tipo, id), nome = tipo === 'gc' ? 'encontro' : (((eventoPor(id) || {}).tipo || 'culto').toLowerCase());
+  if (!t || t.status === 'cancelled') return '';
+  if (t.travado) return '<div class="trv trv-on">🔒 <b>Encerrado</b> · edição travada desde ' + dataHoraTrv(t.travaEm) + '.' +
+    (ehDecisor() ? ' <button class="btn gh sm" data-a="trvReabrir" data-v="' + tipo + '|' + esc(id) + '">Reabrir</button>' : ' Para corrigir, peça ao pastor para reabrir.') + '</div>';
+  if (t.status === 'completed') return '<div class="trv">✓ Encerrado em ' + dataHoraTrv(t.encerradoEm) + ' · ajustes até ' + dataHoraTrv(t.travaEm) + '</div>';
+  return '<div class="trv">' + (podeEncerrar(tipo) && !futuro ? '<button class="btn vd sm" data-a="trvEncerrar" data-v="' + tipo + '|' + esc(id) + '">Encerrar ' + esc(nome) + '</button> ' : '') +
+    '<span>' + (t.reabertoEm ? 'Reaberto · ' : '') + 'trava automática em ' + dataHoraTrv(t.travaEm) + '</span></div>';
+}
+/* KIDS-3: Kids no culto — "Kids: N" separado e somado no total exibido (o número digitado não muda); criança visitante conta nos visitantes */
+function kidsDoCulto(e) { return e && window.G2_KIDS && typeof G2_KIDS.cultoKids === 'function' ? G2_KIDS.cultoKids(e.id) : null; }
+function linhaContagemCulto(e) {
+  var k = kidsDoCulto(e), kv = k ? (+k.visitantes || 0) : 0, kn = k ? (+k.kids || 0) : 0, p = parseInt(e.presentes, 10);
+  return '<b>Visitantes:</b> ' + ((+e.nVisitantes || 0) + kv) + (kv ? ' <span style="color:#888">(' + kv + ' do Kids)</span>' : '') +
+    (e.presentes ? ' · <b>Presentes:</b> ' + esc(e.presentes) : '') + (kn ? ' · <b>Kids:</b> ' + kn + (isNaN(p) ? '' : ' · <b>Total:</b> ' + (p + kn)) : '');
+}
+function linhasKidsCulto(e, linha) {
+  var k = kidsDoCulto(e); if (!k || !(+k.kids)) return '';
+  var p = parseInt(e.presentes, 10);
+  return linha('Crianças no Kids', k.kids + (k.visitantes ? ' (' + k.visitantes + ' visitante' + (k.visitantes > 1 ? 's' : '') + ')' : '') + (k.faltamRetirar ? ' · <b style="color:#c0392b">' + k.faltamRetirar + ' ainda sem retirada</b>' : '')) +
+    (isNaN(p) ? '' : linha('Total com o Kids', '<b>' + (p + (+k.kids)) + '</b>'));
+}
+function trvEncerrar(v) {
+  var p = String(v).split('|'), tipo = p[0], id = p[1];
+  // KIDS-3: avisa (não bloqueia) se há criança no Kids sem retirada neste culto
+  if (tipo !== 'gc' && window.G2_KIDS && typeof G2_KIDS.pendentesCulto === 'function') {
+    carregando(true, 'Conferindo o Kids...');
+    G2_KIDS.pendentesCulto(id).then(function (k) { carregando(false); trvEncerrarConfirmar(tipo, id, k); }, function () { carregando(false); trvEncerrarConfirmar(tipo, id, null); });
+    return;
+  }
+  trvEncerrarConfirmar(tipo, id, null);
+}
+function trvEncerrarConfirmar(tipo, id, k) {
+  var aviso = k && +k.faltamRetirar ? '\n\nATENÇÃO: ' + k.faltamRetirar + ' criança(s) ainda no Kids sem retirada' + (k.pendentes && k.pendentes.length ? ':\n- ' + k.pendentes.join('\n- ') : '.') : '';
+  if (!confirm('Encerrar ' + (tipo === 'gc' ? 'o encontro' : 'o culto/evento') + '?\n\nDepois de 24 horas ninguém mais consegue editar (só o pastor reabre).' + aviso)) return;
+  carregando(true, 'Encerrando...');
+  v39RpcApp('v39_registro_encerrar', { p_church_id: cfg.usuario.igrejaId, p_tipo: tipo, p_id: id }).then(function (r) {
+    TRAVAS[tipo][id] = Object.assign({}, TRAVAS[tipo][id] || {}, { status: r.status, encerradoEm: r.encerradoEm, travaEm: r.travaEm, travado: false });
+    toast('Encerrado ✓ · ajustes até ' + dataHoraTrv(r.travaEm), 4000); render();
+  }).catch(function (e) { toast(msgErroTrv(e), 5000); }).then(function () { carregando(false); });
+}
+function trvReabrir(v) {
+  abrirModal('<h2>Reabrir para correção</h2><div style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0 8px">A edição fica liberada por 24 horas. O motivo fica registrado na auditoria.</div>' +
+    '<label>Motivo (mínimo de 10 caracteres)</label><textarea id="trv-mot" rows="3" placeholder="Ex.: faltou lançar a presença de um visitante"></textarea>' +
+    '<div style="height:14px"></div><button class="btn pr" data-a="trvReabrirOk" data-v="' + esc(v) + '">Reabrir</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+}
+function trvReabrirOk(v) {
+  var p = String(v).split('|'), tipo = p[0], id = p[1], motivo = ($('trv-mot') ? $('trv-mot').value : '').trim();
+  if (motivo.length < 10) return toast('Informe o motivo com pelo menos 10 caracteres.', 4000);
+  carregando(true, 'Reabrindo...');
+  v39RpcApp('v39_registro_reabrir', { p_church_id: cfg.usuario.igrejaId, p_tipo: tipo, p_id: id, p_motivo: motivo }).then(function (r) {
+    TRAVAS[tipo][id] = Object.assign({}, TRAVAS[tipo][id] || {}, { status: r.status, encerradoEm: null, travaEm: r.travaEm, travado: false, reabertoEm: new Date().toISOString() });
+    fechar(); toast('Reaberto ✓ · edição liberada até ' + dataHoraTrv(r.travaEm), 4500); render();
+  }).catch(function (e) { toast(msgErroTrv(e), 5000); }).then(function () { carregando(false); });
+}
 /* ── equipe do GC (líder + discípulos) para a escala ── */
 function equipeDoGC(gcId) {
   var l = (db.equipeGC || []).filter(function (x) { return x.gcId === gcId; });
@@ -4233,7 +5782,7 @@ function cartaoEncontro(e) {
       return '<span style="background:' + (meu ? '#fff1c7' : 'var(--cc)') + ';border-radius:8px;padding:4px 8px;font-size:11.5px"><b>' + f[1] + ':</b> ' + esc(nomeEquipe(e.gcId, es[f[0]]) || '—') + '</span>';
     }).join('') + '</div>' : '<div style="font-size:11.5px;color:#999;margin-top:6px">Escala ainda não definida.</div>') +
     (e.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line"><b>Recados:</b> ' + esc(e.recados) + '</div>' : '') +
-    (pode('gcEvento') ? '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap"><button class="btn pr sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' +
+    (pode('gcEvento') && !travado('gc', e.id) ? '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap"><button class="btn pr sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' +
       (temEsc ? '<button class="btn gh sm" data-a="avisarEscala" data-v="' + esc(e.data) + '">Avisar escala no WhatsApp</button>' : '') + '</div>' : '') + '</div>';
 }
 function blocoMinhasEscalas() {
@@ -4253,18 +5802,36 @@ function blocoMinhasEscalas() {
 /* ── recuperar acesso ── */
 function abrirRecuperar() {
   abrirModal('<h2>Esqueci a senha ou o usuário</h2><div style="font-size:12.5px;color:#666;line-height:1.5;margin:4px 0 6px">Informe o <b>e-mail</b> do seu cadastro (ou o seu usuário). ' +
-    'Vamos enviar seu usuário e uma <b>senha temporária</b>, válida por 24 horas. Ao entrar, o app pede para você criar uma senha nova.</div>' +
+    (V39_SEM_APPS_SCRIPT ? 'Pelo <b>e-mail</b>, enviamos um link para você criar uma senha nova. Pelo <b>usuário</b>, o pedido vai à liderança, que informa uma senha temporária.</div>' :
+    'Vamos enviar seu usuário e uma <b>senha temporária</b>, válida por 24 horas. Ao entrar, o app pede para você criar uma senha nova.</div>') +
     '<label>E-mail ou usuário</label><input id="rc-chave" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="nome@email.com">' +
     '<div style="height:14px"></div><button class="btn pr" data-a="recEnviar">Enviar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Voltar</button>' +
     '<div style="font-size:11px;color:#999;margin-top:10px;line-height:1.45">Sem e-mail no cadastro? Peça à liderança para corrigir seus dados ou redefinir sua senha.</div>');
+}
+/* APPS-SCRIPT-0: na v39, e-mail -> link de nova senha pelo Supabase Auth (tratado no app_v39_password_recovery.js);
+   e-mail ou usuário -> pedido à liderança pela Edge auth 'recuperar' (como antes). As duas respostas são sempre iguais,
+   para não revelar se o cadastro existe. */
+function v39LinkSenhaPorEmail(email) {
+  var V = window.G2_V39 || {};
+  if (!V39_SEM_APPS_SCRIPT || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return Promise.resolve(false);
+  var pronto = (V.client && V.client.auth) ? Promise.resolve() : Promise.resolve(typeof V.init === 'function' ? V.init() : null);
+  return pronto.then(function () {
+    if (!V.client || !V.client.auth) return false;
+    return V.client.auth.resetPasswordForEmail(email, { redirectTo: new URL('./', location.href).href }).then(function (r) {
+      if (r && r.error) console.warn('[2Gather][senha] link por e-mail', r.error.message || r.error);
+      return !(r && r.error);
+    });
+  }).catch(function (e) { console.warn('[2Gather][senha] link por e-mail', e); return false; });
 }
 function recEnviar() {
   var c = ($('rc-chave').value || '').trim();
   if (c.length < 3) return toast('Informe o e-mail ou o usuário.');
   carregando(true, 'Enviando...');
-  chamarBruto({ acao: 'recuperar', chave: c }).then(function (r) {
+  Promise.all([v39LinkSenhaPorEmail(c), chamarBruto({ acao: 'recuperar', chave: c })]).then(function (x) {
+    var link = x[0], r = x[1];
     if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível enviar agora.');
-    abrirModal('<h2>Verifique seu e-mail</h2><div class="ok-box">' + esc(r.msg) + '</div><div class="gap"></div><button class="btn pr" data-a="fechar">Entendi</button>');
+    var msg = link ? 'Se houver cadastro com esse e-mail, enviamos um link para você criar uma senha nova. Confira também a caixa de spam. O link vale por pouco tempo.' : r.msg;
+    abrirModal('<h2>Verifique seu e-mail</h2><div class="ok-box">' + esc(msg) + '</div><div class="gap"></div><button class="btn pr" data-a="fechar">Entendi</button>');
   }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
 }
 var senhaObrig = false;
@@ -4324,8 +5891,10 @@ function proximoCulto() {
   }).sort(function (a, b) { return (a.data + (a.inicio || '')) < (b.data + (b.inicio || '')) ? -1 : 1; })[0] || null;
 }
 function quandoTxt(iso, hora) {
+  if (!iso) return hora ? esc(hora) : '';
+  var d = parseData(iso); if (!d) return hora ? esc(hora) : '';
   var hj = hoje(), am = parseData(hj); am.setDate(am.getDate() + 1);
-  return (iso === hj ? 'Hoje' : iso === isoData(am) ? 'Amanhã' : DIAS[parseData(iso).getDay()] + ' · ' + br(iso)) + (hora ? ' · ' + esc(hora) : '');
+  return (iso === hj ? 'Hoje' : iso === isoData(am) ? 'Amanhã' : DIAS[d.getDay()] + ' · ' + br(iso)) + (hora ? ' · ' + esc(hora) : '');
 }
 function proximoEncGC(gcId) { var hj = hoje(); return encOrd(gcId).filter(function (e) { return e.data >= hj; })[0] || null; }
 function minhasEscalas() {
@@ -4740,23 +6309,31 @@ function buscarFotosPessoas() {
   PES().forEach(function (p) { if (!p.temFoto && fotosP[p.id] && !fotoPend[p.id]) { delete fotosP[p.id]; mudou = true; } });
   if (mudou) salvarFotosP();
   if (!falta.length) return Promise.resolve(mudou);
-  return chamar('fotosPessoas', { ids: falta.slice(0, 80) }).then(function (r) {
+  return (cfg.token === 'supabase-v39' ? v39BaixarFotos(falta.slice(0, 80)) : chamar('fotosPessoas', { ids: falta.slice(0, 80) })).then(function (r) {
     (r.itens || []).forEach(function (x) { fotosP[x.id] = { v: x.fotoV, data: x.foto }; });
     salvarFotosP(); return true;
   }).catch(function () { return mudou; });
 }
 /** Envia as fotos tiradas/escolhidas que ainda não subiram (o cadastro precisa existir no servidor). */
 function enviarFotosPend() {
-  var ids = Object.keys(fotoPend), p = Promise.resolve();
+  var ids = Object.keys(fotoPend), p = Promise.resolve(), falhas = 0;
   ids.forEach(function (id) {
     p = p.then(function () {
-      return chamar('salvarFotoPessoa', { id: id, foto: fotoPend[id] }).then(function (r) {
+      var trava = travaLgpd(pessoaPor(id));                                  // QA63R-04: cadastro travado (LGPD): não envia, tira da fila
+      if (trava) { delete fotoPend[id]; if (fotosP[id] && fotosP[id].v === 'local') delete fotosP[id]; salvarFotosP(); toast('A foto não foi salva: ' + msgTravaLgpd(trava), 6000); return; }
+      return (cfg.token === 'supabase-v39' ? v39SalvarFoto(id, fotoPend[id]) : chamar('salvarFotoPessoa', { id: id, foto: fotoPend[id] })).then(function (r) {
         if (fotoPend[id] === '__remover__') delete fotosP[id]; else fotosP[id] = { v: r.fotoV, data: fotoPend[id] };
         delete fotoPend[id]; salvarFotosP();
-      }).catch(function (e) { if (!/não encontrado/i.test(e.message)) { delete fotoPend[id]; salvarFotosP(); toast(e.message, 4000); } });
+      }).catch(function (e) {
+        falhas++;
+        if (/não encontrado/i.test(e.message)) return;                       // cadastro ainda não chegou ao servidor: tenta de novo depois
+        delete fotoPend[id]; if (fotosP[id] && fotosP[id].v === 'local') delete fotosP[id];
+        var codF = /PERSON_ANONYMIZED|PERSON_RESTRICTED/.exec(String((e && (e.code || '')) + ' ' + (e && (e.details || '')) + ' ' + (e && e.message || '')));
+        salvarFotosP(); toast('A foto não foi salva: ' + (codF ? msgTravaLgpd(codF[0]) : (e && e.message || 'erro desconhecido')), 6000);
+      });
     });
   });
-  return p;
+  return p.then(function () { return falhas; });
 }
 /** Reduz a foto no aparelho (recorte quadrado, até 360 px) antes de enviar. */
 function processarFotoPessoa(file, pronto) {
@@ -4802,6 +6379,9 @@ function aplicarFotoNova(pid) {
 }
 /** Trocar a foto direto pela ficha / perfil. */
 function trocarFotoDireta(pid) {
+  var pAlvo = pessoaPor(pid);
+  if (pAlvo && travaLgpd(pAlvo)) return toast(msgTravaLgpd(travaLgpd(pAlvo)), 5500);       // QA63R-04
+  if (pAlvo && !podeFotoPessoa(pAlvo)) return toast('Somente secretaria, pastor ou master alteram a foto deste cadastro. Quem cadastrou pode corrigir nas primeiras ' + EDICAO_HORAS + ' horas.', 5500);
   fpAlvo = { pid: pid, direto: true };
   abrirModal('<h2>Foto</h2><div style="text-align:center;margin:10px 0">' + avatarP(pessoaPor(pid) || { id: pid, nome: eu().nome }, ' style="width:110px;height:110px;margin:0 auto;font-size:34px"') + '</div>' +
     '<button class="btn pr" data-a="fpCam">📷 Tirar foto agora</button><div class="gap"></div><button class="btn gh" data-a="fpGal">🖼️ Escolher da galeria</button><div class="gap"></div>' +
@@ -4813,7 +6393,11 @@ function fotoEscolhida(url) {
     fotoPend[pid] = url; if (url === '__remover__') delete fotosP[pid]; else fotosP[pid] = { v: 'local', data: url };
     salvarFotosP(); render();
     carregando(true, 'Enviando foto...');
-    enviarFotosPend().then(function () { carregando(false); render(); toast(url === '__remover__' ? 'Foto removida' : 'Foto salva ✓'); });
+    enviarFotosPend().then(function (falhas) {
+      carregando(false); render();
+      if (!falhas) toast(url === '__remover__' ? 'Foto removida ✓' : 'Foto salva ✓');
+      else if (fotoPend[pid]) toast('A foto será enviada assim que o cadastro desta pessoa chegar ao servidor.', 5000);
+    });
     return;
   }
   fotoNovaP = url; pintarFotoCampo(url === '__remover__' ? '' : url);
@@ -4840,8 +6424,8 @@ function rLVVol() {
 /* ═══════════════════ v36: MÓDULO INSTITUTO — agendas, atendimentos e prontuário ═══════════════════ */
 var IC_INST = '<path d="M12 21s-7-4.4-9-9.2C1.8 8.6 3.6 5 7 5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.2 3.6 4 6.8C19 16.6 12 21 12 21z"/><path d="M12 9v6M9 12h6"/>';
 var instD = { t: 0, carregando: false, agendas: [], ags: [], pac: {}, profissionais: [], perm: {}, hoje: '' };
-var instSel = { agenda: '', data: '' }, instFl = null, instCd = null, instAgForm = null, instBuscaT = null;
-function instLimpar() { instD = { t: 0, carregando: false, agendas: [], ags: [], pac: {}, profissionais: [], perm: {}, hoje: '' }; instSel = { agenda: '', data: '' }; instFl = null; instCd = null; instAgForm = null; estLimpar(); }
+var instSel = { agenda: '', data: '', ini: '' }, instFl = null, instCd = null, instAgForm = null, instBuscaT = null;
+function instLimpar() { instCtxCache = null; instPac = { q: '', itens: null, carregando: false, erro: '', semSql: false }; instD = { t: 0, carregando: false, agendas: [], ags: [], pac: {}, profissionais: [], elegiveis: [], perm: {}, hoje: '' }; instSel = { agenda: '', data: '', ini: '' }; instFl = null; instCd = null; instAgForm = null; estLimpar(); }
 function temInst() { return pode('instituto') || pode('agendaPastoral') || pode('prontuario') || temInstCursos() || temEstMercado() || temEstFarmacia(); }
 function agendaPor(id) { return instD.agendas.filter(function (a) { return a.id === id; })[0] || null; }
 function podeAgendarNa(ag) { return ag && (ag.dono || (ag.tipo === 'pastoral' ? pode('agendaPastoral') : pode('instituto'))); }
@@ -4849,10 +6433,11 @@ function podeAgendarNa(ag) { return ag && (ag.dono || (ag.tipo === 'pastoral' ? 
 function carregarInst(forcar) {
   if (!(pode('instituto') || pode('agendaPastoral') || pode('prontuario') || pode('institutoCursos'))) { instD.t = instD.t || Date.now(); return Promise.resolve(); }
   if (instD.carregando || (!forcar && instD.t && Date.now() - instD.t < 45000)) return Promise.resolve();
+  if (cfg.token === 'supabase-v39' && window.G2_V39 && G2_V39.p1 && typeof G2_V39.p1.isRead === 'function' && !G2_V39.p1.isRead('instDados')) return Promise.resolve();   // módulo do Instituto ainda carregando: __gc.instRecarregar() refaz quando ele ficar pronto
   instD.carregando = true;
-  return chamar('instDados', {}).then(function (r) {
+  return chamar('instDados', instD.periodo || {}).then(function (r) {   // INST-9: período maior quando a agenda navega além do padrão do servidor
     instD.agendas = r.agendas || []; instD.ags = r.agendamentos || []; instD.pac = r.pacientes || {}; instD.profissionais = r.profissionais || [];
-    instD.perm = r.perm || {}; instD.hoje = r.hoje || hoje(); instD.t = Date.now();
+    instD.perm = r.perm || {}; instD.elegiveis = r.elegiveis || []; instD.hoje = r.hoje || hoje(); instD.t = Date.now();
   }).catch(function (e) { toast(e.message, 5000); instD.t = Date.now(); })
     .then(function () { instD.carregando = false; if (['instituto', 'instagenda'].indexOf(cfg.aba) >= 0) render(); });
 }
@@ -4873,6 +6458,25 @@ function ocupanteDe(ag, iso, hora) {
 function passou(iso, hora) { return iso < hoje() || (iso === hoje() && minStr(hora) < agoraMin()); }
 function livresDoDia(ag, iso) { return slotsDoDia(ag, iso).filter(function (h) { return !passou(iso, h) && !ocupanteDe(ag, iso, h); }); }
 function proximosDias(n) { var out = [], d = parseData(hoje()); for (var i = 0; i < n; i++) { out.push(isoData(d)); d.setDate(d.getDate() + 1); } return out; }
+/* INST-9: navegação por semana na agenda (semanas passadas e futuras). */
+function somaDias(iso, n) { var d = parseData(iso); d.setDate(d.getDate() + n); return isoData(d); }
+function inicioSemana(iso) { var d = parseData(iso); d.setDate(d.getDate() - d.getDay()); return isoData(d); }
+function diasDesde(ini, n) { var out = []; for (var i = 0; i < n; i++) out.push(somaDias(ini, i)); return out; }
+/** O servidor devolve, por padrão, de hoje-31 a hoje+120 dias. Fora disso, recarrega com o período da semana (sempre incluindo hoje). */
+function instGarantirPeriodo(ini, fim) {
+  var hj = hoje(), p = instD.periodo || { de: somaDias(hj, -31), ate: somaDias(hj, 120) };
+  if (ini >= p.de && fim <= p.ate) return;
+  var de = somaDias(hj, -31), ate = somaDias(hj, 120);
+  instD.periodo = { de: ini < de ? somaDias(ini, -7) : de, ate: fim > ate ? somaDias(fim, 7) : ate };
+  carregarInst(true);
+}
+function instIrSemana(v) {
+  var n = +v || 0, ini = n === 0 ? inicioSemana(hoje()) : somaDias(instSel.ini || inicioSemana(hoje()), 7 * n);
+  instSel.ini = ini;
+  instSel.data = n === 0 ? hoje() : (instSel.data && instSel.data >= ini && instSel.data <= somaDias(ini, 6) ? instSel.data : ini);
+  instGarantirPeriodo(ini, somaDias(ini, 6));
+  render();
+}
 function proxLivre(ag) {
   var ds = proximosDias(60);
   for (var i = 0; i < ds.length; i++) { var l = livresDoDia(ag, ds[i]); if (l.length) return { data: ds[i], hora: l[0] }; }
@@ -4932,6 +6536,10 @@ function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if 
       [['Abrir minha agenda', 'instAbrirAgenda', minhas[0].id, true]]);
     if (lista.length) h += '<div class="card lp">' + lista.map(function (a) { return linhaAtend(a, true); }).join('') + '</div>';
   }
+  if ((instD.perm || {}).profissionalId && cfg.token === 'supabase-v39') {
+    h += '<div class="big-cta" data-a="instPacAbrir"><div class="bi"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>' +
+        '<div><b>Pacientes e prontuários</b><span>buscar paciente, imprimir e reimprimir receita (2ª via)</span></div></div>';
+  }
   if (instD.agendas.some(podeAgendarNa)) {
     h += '<div class="big-cta" data-a="instNovoAg"><div class="bi"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg></div>' +
       '<div><b>Agendar atendimento</b><span>escolha a especialidade, o profissional e o horário</span></div></div>';
@@ -4960,22 +6568,24 @@ function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if 
   // equipe
   if (instD.perm.admin) {
     var eq = profissionaisDe(instD.agendas);
+    (instD.profissionais || []).forEach(function (p0) { if (!eq.some(function (e) { return e.id === p0.id; })) eq.push({ id: p0.id, nome: p0.nome, agendas: [], esp: p0.especialidade }); });
     h += '<div class="sec sec-l"><span>Equipe — profissionais e pastores (' + eq.length + ')</span><a data-a="instProfForm">+ Adicionar profissional</a></div><div class="card lp">' +
       (eq.length ? eq.map(function (p) {
         return '<div class="row"><div class="av" style="' + corAvatar(p.nome) + '">' + ini(p.nome) + '</div><div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' +
-          p.agendas.map(function (a) { return esc(espNome(a)); }).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(' · ') + '</div></div>' +
+          (p.agendas.length ? p.agendas.map(function (a) { return esc(espNome(a)); }).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(' · ') : (p.esp ? esc(p.esp) + ' · ' : '') + '<b style="color:var(--vermelho)">sem agenda ainda</b>') + '</div></div>' +
           '<button class="btn gh sm" data-a="instAgendaProf" data-v="' + esc(p.id) + '" title="Outra especialidade ou local para este profissional">+ agenda</button></div>';
       }).join('') : '<div class="empty" style="padding:12px">Nenhum profissional ainda.</div>') + '</div>' +
       '<div style="font-size:11.5px;color:var(--tx3);margin:-4px 4px 6px;line-height:1.45">Cada profissional tem a <b>própria agenda</b> e é o único a ver os nomes dos pacientes. Várias especialidades? Cadastre quantos profissionais precisar — o agendamento já pergunta primeiro a especialidade.</div>';
   }
   // atalhos
   h += '<div class="sec">Mais do Instituto</div><div class="mods" style="grid-template-columns:repeat(4,1fr)">' +
-    '<button class="mod" data-a="instNovoAtendido"><span class="mi" style="background:#fff!important;color:#E5484D"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="mn">Novo atendido</span></button>' +
+    (instMostraNovoAtendido() ? '<button class="mod" data-a="instNovoAtendido"><span class="mi" style="background:#fff!important;color:#E5484D"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="mn">Novo atendido</span></button>' : '') +
+    (instD.perm && instD.perm.admin && cfg.token === 'supabase-v39' ? '<button class="mod" data-a="instIdentForm"><span class="mi" style="background:#fff!important;color:#2F5BEA"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h10M7 16h6"/></svg></span><span class="mn">Dados do Instituto</span></button>' : '') +
     (temEstMercado() ? '<button class="mod" data-a="aba" data-v="instmercado"><span class="mi" style="background:#fff!important;color:#C9930A"><svg viewBox="0 0 24 24"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg></span><span class="mn">Mercado</span></button>' : '') +
     (temEstFarmacia() ? '<button class="mod" data-a="aba" data-v="instfarmacia"><span class="mi" style="background:#fff!important;color:#16A36A"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3M12 12v6M9 15h6"/></svg></span><span class="mn">Farmácia</span></button>' : '') +
     (temInstCursos() ? '<button class="mod" data-a="aba" data-v="instcursos"><span class="mi" style="background:#fff!important;color:#0F8A8A"><svg viewBox="0 0 24 24">' + IC_CURSO + '</svg></span><span class="mn">Cursos</span></button>' : '') + '</div>';
-  h += '<div class="card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:#FFF8E6"><b>Privacidade:</b> os nomes dos pacientes e as anotações do atendimento aparecem <b>somente para o profissional responsável</b> pela agenda. ' +
-    'Secretaria, voluntários, pastor e master veem apenas “horário ocupado” e o protocolo.</div>';
+  h += '<div class="card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:#FFF8E6"><b>Privacidade:</b> o <b>nome</b> do paciente aparece para o profissional responsável pela agenda e para a <b>secretaria</b>. O <b>motivo</b> do atendimento, a ficha e o prontuário são só do profissional. ' +
+    'Voluntários, pastor e master veem apenas “horário ocupado” e o protocolo. O <b>prontuário</b> (consultas, anamnese, receitas) é compartilhado só entre os profissionais de saúde que atendem o paciente; cada anotação pode ser marcada como <b>reservada</b>.</div>';
   return h;
 }
 /** Linha de atendimento. dono = true mostra o paciente (quando o servidor liberou o nome). */
@@ -4985,7 +6595,7 @@ function linhaAtend(a, destaque) {
   return '<div class="row' + (pc && ag.dono ? ' cl' : '') + '"' + (pc && ag.dono ? ' data-a="instAtender" data-v="' + esc(a.id) + '"' : '') + '>' +
     (nome ? avatarInst(pc, nome) : '<div class="av" style="background:var(--bg);color:var(--tx3)">' + esc(a.hora) + '</div>') +
     '<div class="info"><div class="nm">' + (nome ? esc(nome) : 'Horário ocupado') + '</div><div class="sb">' + esc(a.hora) + ' · ' + esc(a.codigo) + (destaque ? ' · ' + esc(ag.nome || '') : '') +
-    (a.pessoaCodigo && !nome ? '' : '') + (a.criadoPorNome ? ' · por ' + esc(pri(a.criadoPorNome)) : '') + '</div></div>' + pillAt(a.status) + '</div>';
+    (a.pessoaCodigo && nome ? ' · ' + esc(a.pessoaCodigo) : '') + (a.criadoPorNome ? ' · por ' + esc(pri(a.criadoPorNome)) : '') + '</div></div>' + pillAt(a.status) + '</div>';
 }
 
 /* ═════ detalhe de uma agenda (dias e horários) ═════ */
@@ -4995,16 +6605,25 @@ function rInstAgenda() {
   var ag = agendaPor(instSel.agenda);
   if (!instD.t) return '<div class="card"><div class="empty">Carregando…</div></div>';
   if (!ag) return '<div class="card"><div class="empty">Agenda não encontrada.</div></div>';
-  var dias = proximosDias(21), sel = instSel.data && dias.indexOf(instSel.data) >= 0 ? instSel.data : hoje();
+  // INST-9: semana de domingo a sábado, com navegação (antes: 21 dias a partir de hoje numa faixa com rolagem escondida)
+  if (!instSel.ini) instSel.ini = inicioSemana(instSel.data || hoje());
+  var dias = diasDesde(instSel.ini, 7), hjA = hoje();
+  var sel = instSel.data && dias.indexOf(instSel.data) >= 0 ? instSel.data : (dias.indexOf(hjA) >= 0 ? hjA : dias[0]);
   instSel.data = sel;
   var h = '<div class="card" style="padding:14px 16px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><div style="font-size:11px;color:var(--tx3);font-weight:800;letter-spacing:.6px">' +
     (ag.tipo === 'pastoral' ? 'AGENDA PASTORAL' : 'AGENDA DE SAÚDE') + '</div><div style="font-size:18px;font-weight:800;margin-top:2px">' + esc(ag.nome) + '</div>' +
     '<div style="font-size:12.5px;color:var(--tx2);margin-top:2px">' + esc([ag.especialidade, ag.profissionalNome, ag.local, (ag.duracaoMin || 30) + ' min por atendimento'].filter(Boolean).join(' · ')) + '</div></div>' +
     (ag.dono ? '<span class="pill p-verde">minha agenda</span>' : '') + '</div>' +
     ((instD.perm.admin || ag.dono) ? '<div style="margin-top:10px"><button class="btn gh sm" data-a="instAgendaForm" data-v="' + esc(ag.id) + '">Editar agenda e horários</button></div>' : '') + '</div>';
-  h += '<div class="dstrip">' + dias.map(function (d) {
-    var n = slotsDoDia(ag, d).length, l = livresDoDia(ag, d).length;
-    return '<button class="dch' + (d === sel ? ' on' : '') + (n ? '' : ' off') + '" data-a="instDia" data-v="' + d + '"><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + (n ? (l ? l + ' livre' + (l > 1 ? 's' : '') : 'lotado') : '—') + '</i></button>';
+  var ehSemanaAtual = dias.indexOf(hjA) >= 0;
+  h += '<div class="semnav"><button class="btn gh sm" data-a="instSemana" data-v="-1" aria-label="Semana anterior">‹ Anterior</button>' +
+    '<div class="semrot"><b>' + br(dias[0]) + ' a ' + brCompleto(dias[6]) + '</b>' + (ehSemanaAtual ? '<small>esta semana</small>' : '<a data-a="instSemana" data-v="0">voltar para hoje</a>') + '</div>' +
+    '<button class="btn gh sm" data-a="instSemana" data-v="1" aria-label="Próxima semana">Próxima ›</button></div>';
+  if (instD.carregando) h += '<div style="font-size:11.5px;color:var(--tx3);margin:2px 4px">Carregando atendimentos do período…</div>';
+  h += '<div class="dstrip sem">' + dias.map(function (d) {
+    var n = slotsDoDia(ag, d).length, l = livresDoDia(ag, d).length, nAt = atendDe(ag.id, d).filter(function (a) { return a.status !== 'cancelado'; }).length;
+    var info = d < hjA ? (nAt ? nAt + ' atend.' : (n ? 'passou' : '—')) : (n ? (l ? l + ' livre' + (l > 1 ? 's' : '') : 'lotado') : '—');
+    return '<button class="dch' + (d === sel ? ' on' : '') + (n || nAt ? '' : ' off') + (d === hjA ? ' hj' : '') + '" data-a="instDia" data-v="' + d + '"><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + info + '</i></button>';
   }).join('') + '</div>';
   var slots = slotsDoDia(ag, sel), ags = atendDe(ag.id, sel), fora = ags.filter(function (a) { return a.status !== 'cancelado' && slots.indexOf(a.hora) < 0; }), canc = ags.filter(function (a) { return a.status === 'cancelado'; });
   h += '<div class="sec">' + DIAS[parseData(sel).getDay()] + ', ' + brCompleto(sel) + '</div>';
@@ -5035,7 +6654,7 @@ function linhaAtendSlot(a, ag, hr) {
   return '<div class="slotb"><div class="row" style="border:none;padding-bottom:4px">' +
     (nome ? avatarInst(pc, nome) : '<div class="av" style="background:#FFF5DC;color:#8A5A00;font-size:12px">' + esc(hr) + '</div>') +
     '<div class="info"><div class="nm">' + (nome ? esc(nome) : 'Horário ocupado') + ' <span style="color:var(--tx3);font-weight:600;font-size:12px">' + esc(a.hora) + '</span></div>' +
-    '<div class="sb">' + esc(a.codigo) + (a.criadoPorNome ? ' · agendado por ' + esc(pri(a.criadoPorNome)) : '') + (a.motivo ? '<br><i>' + esc(String(a.motivo).slice(0, 90)) + '</i>' : '') + '</div></div>' + pillAt(a.status) + '</div>' +
+    '<div class="sb">' + esc(a.codigo) + (a.pessoaCodigo && nome ? ' · ' + esc(a.pessoaCodigo) : '') + (a.criadoPorNome ? ' · agendado por ' + esc(pri(a.criadoPorNome)) : '') + (a.motivo ? '<br><i>' + esc(String(a.motivo).slice(0, 90)) + '</i>' : '') + '</div></div>' + pillAt(a.status) + '</div>' +
     (bts ? '<div class="slotbt">' + bts + '</div>' : '') + '</div>';
 }
 
@@ -5141,10 +6760,17 @@ function instCompartilhar() {
 function instStatusAt(v) {
   var p = v.split('|'), id = p[0], st = p[1];
   var a = instD.ags.filter(function (x) { return x.id === id; })[0];
-  if (st === 'cancelado' && !confirm('Cancelar o atendimento ' + (a ? a.codigo : '') + '? O horário volta a ficar livre.')) return;
+  var motivoCanc = '';
+  if (st === 'cancelado') {
+    if (cfg.token === 'supabase-v39') {
+      motivoCanc = prompt('Cancelar o atendimento ' + (a ? a.codigo : '') + '? O horário volta a ficar livre.\nInforme o motivo (mín. 3 letras):', '');
+      if (motivoCanc === null) return;
+      if (motivoCanc.trim().length < 3) return toast('Informe o motivo do cancelamento (mín. 3 letras).');
+    } else if (!confirm('Cancelar o atendimento ' + (a ? a.codigo : '') + '? O horário volta a ficar livre.')) return;
+  }
   if (st === 'faltou' && !confirm('Registrar falta?')) return;
   carregando(true, 'Salvando...');
-  chamar('instStatus', { id: id, status: st }).then(function () { toast(st === 'cancelado' ? 'Atendimento cancelado' : st === 'faltou' ? 'Falta registrada' : 'Atualizado ✓'); return carregarInst(true); })
+  chamar('instStatus', { id: id, status: st, motivo: motivoCanc.trim() }).then(function () { toast(st === 'cancelado' ? 'Atendimento cancelado' : st === 'faltou' ? 'Falta registrada' : 'Atualizado ✓'); return carregarInst(true); })
     .catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); render(); });
 }
 function instRemarcarAbrir(id) {
@@ -5212,37 +6838,373 @@ function instCdSalvar() {
 }
 
 /* ═════ atendimento e prontuário (somente o profissional responsável) ═════ */
+/* ═════ SYNC-V39-19 · atendimento: ficha do paciente + prontuário (consulta, anamnese, conduta, receita) + impressão/PDF ═════ */
+var PRONT_ROT = {
+  med: { q: 'Queixa principal', an: 'Anamnese — história atual, antecedentes, medicamentos em uso, alergias', ex: 'Exame físico e achados', av: 'Avaliação / hipótese diagnóstica', c: 'Conduta e recomendações', rc: 'Receita / prescrição', cm: 'Comentários e observações', rcTit: 'Receita / Prescrição' },
+  psi: { q: 'Demanda / queixa', an: 'Anamnese e histórico', ex: 'Observações da sessão', av: 'Avaliação / formulação', c: 'Conduta e encaminhamentos', rc: 'Orientações ao paciente (opcional)', cm: 'Comentários e observações', rcTit: 'Orientações ao paciente' },
+  past: { q: 'Assunto', an: null, ex: 'Anotações do atendimento', av: null, c: 'Encaminhamentos / próximos passos', rc: null, cm: null, rcTit: '' }
+};
+var PRONT_CAMPOS = [['q', 'queixa', 'pr-q', 2], ['an', 'anamnese', 'pr-an', 6], ['ex', 'exame', 'pr-ex', 4], ['av', 'avaliacao', 'pr-av', 2], ['c', 'conduta', 'pr-c', 3], ['rc', 'receita', 'pr-rc', 4], ['cm', 'comentarios', 'pr-cm', 2]];
+var instPr = { id: '', modo: 'med', itens: [], atual: {}, clinico: true };
+function instModoPr(ag) { return ag.tipo === 'pastoral' ? 'past' : /psic/i.test(ag.especialidade || '') ? 'psi' : 'med'; }
+function instMostraNovoAtendido() { var p = instD.perm || {}; return !(cfg.token === 'supabase-v39' && p.profissionalId && !p.admin && !p.agenda); }
+function instPrLer() {
+  var o = { retorno: ($('pr-r') || {}).value || '', reservado: !!($('pr-res') && $('pr-res').checked) };
+  PRONT_CAMPOS.forEach(function (c) { var e = $(c[2]); o[c[1]] = e ? e.value : ''; });
+  return o;
+}
 function instAtender(id) {
   var a = instD.ags.filter(function (x) { return x.id === id; })[0], ag = a && agendaPor(a.agendaId), pc = a && instD.pac[a.pessoaId];
   if (!a || !ag || !ag.dono || !pc) return toast('Somente o profissional responsável abre este atendimento.');
-  var past = ag.tipo === 'pastoral';
-  abrirModal('<div class="perfil" style="padding-top:0">' + avatarInst(pc, pc.nome, 72) + '<h2 style="font-size:19px">' + esc(pc.nome) + '</h2>' +
+  var modo = instModoPr(ag), v39 = cfg.token === 'supabase-v39';
+  instPr = { id: a.id, modo: modo, itens: [], atual: {}, clinico: true, pc: pc, pessoaId: a.pessoaId };
+  var quando = brCompleto(a.data) + (a.hora ? ' às ' + a.hora : '');
+  abrirModal('<div class="perfil" style="padding-top:0"><div id="pr-foto" style="display:flex;justify-content:center">' + avatarInst(pc, pc.nome, 72) + '</div><h2 style="font-size:19px">' + esc(pc.nome) + '</h2>' +
     '<p>' + esc([pc.codigo, pc.idade !== null && pc.idade !== undefined ? pc.idade + ' anos' : '', pc.sexo, pc.bairro].filter(Boolean).join(' · ')) + '</p>' +
-    '<div class="pills">' + pillAt(a.status) + (pc.igreja ? '<span class="pill p-dour">membro/visitante da igreja</span>' : '') + '</div></div>' +
-    (pc.fone ? '<div class="qas" style="grid-template-columns:1fr 1fr"><a class="qa" target="_blank" rel="noopener" href="https://wa.me/' + (fone(pc.fone).length <= 11 ? '55' : '') + fone(pc.fone) + '"><span>WhatsApp</span></a><a class="qa" href="tel:' + fone(pc.fone) + '"><span>Ligar</span></a></div>' : '') +
-    '<div class="aviso" style="margin:10px 0 4px;font-size:12px;line-height:1.45">🔒 Anotações <b>cifradas</b> e visíveis <b>somente para você</b>' + (past ? '' : '. Master, pastor e secretaria não têm acesso.') + '</div>' +
+    '<div class="pills">' + pillAt(a.status) + '<span class="pill p-cinza">consulta ' + esc(quando) + '</span>' + (pc.igreja ? '<span class="pill p-dour">membro/visitante da igreja</span>' : '') + '</div></div>' +
+    '<div id="pr-contato">' + instContatoHtml(pc.fone) + '</div>' +
+    '<div class="aviso" style="margin:10px 0 4px;font-size:12px;line-height:1.45">\uD83D\uDD12 Prontuário <b>cifrado</b>. ' + (modo === 'past' ? 'As anotações pastorais ficam <b>somente com você</b>.' : 'Visível só para <b>profissionais de saúde</b> que atendem este paciente; secretaria, voluntários, pastor e master não têm acesso. Marque como <b>reservada</b> o que só você deve ver.') + '</div>' +
     (a.motivo ? '<div style="background:var(--bg);border-radius:12px;padding:9px 12px;font-size:12.5px;margin:8px 0"><b>Motivo informado no agendamento:</b><br>' + esc(a.motivo) + '</div>' : '') +
-    '<div id="pr-corpo"><div class="empty" style="padding:14px">Abrindo anotações…</div></div>');
+    '<div id="pr-corpo"><div class="empty" style="padding:14px">Abrindo o prontuário…</div></div>');
+  var semPres = function (msg) {
+    if (!$('pr-corpo')) return;
+    $('pr-corpo').innerHTML = '<div class="aviso" style="font-size:12.5px;line-height:1.5">' + msg + '</div><div style="height:10px"></div>' +
+      (a.data <= hoje() && a.status !== 'atendido' ? '<button class="btn pr" data-a="instRegSalvar" data-v="' + esc(a.id + '|1') + '">Marcar como atendido</button><div class="gap"></div>' : '') +
+      (a.data <= hoje() && (a.status === 'agendado' || a.status === 'confirmado') ? '<button class="btn gh" data-a="instStatusAt" data-v="' + esc(a.id + '|faltou') + '" style="color:var(--vermelho)">Registrar falta</button><div class="gap"></div>' : '') +
+      '<button class="btn gh" data-a="fechar">Fechar</button>';
+  };
+  if (v39 && !window.G2_PRONT) return semPres('<b>Módulo do prontuário não carregado.</b> Publique o arquivo <b>app_v39_inst_prontuario.js</b> (PRONT-2) e atualize a página. Por enquanto você registra só a presença do paciente.');
+  instContatoCarregar(a.pessoaId); instFotoNaFicha(a.pessoaId, pc.nome);
   chamar('instProntuarioDe', { pessoaId: a.pessoaId }).then(function (r) {
-    var itens = r.itens || [], atual = itens.filter(function (e) { return e.agendamentoId === a.id; })[0] || {}, ant = itens.filter(function (e) { return e.agendamentoId !== a.id; });
-    var L = past ? ['Assunto', 'Anotações do atendimento', 'Encaminhamentos / próximos passos'] : ['Queixa / motivo da consulta', 'Evolução, exame e anotações clínicas', 'Conduta e prescrição'];
-    var h = '<label>' + L[0] + '</label><textarea id="pr-q" rows="2" maxlength="4000">' + esc(atual.queixa) + '</textarea><label>' + L[1] + '</label><textarea id="pr-e" rows="5" maxlength="4000">' + esc(atual.evolucao) + '</textarea>' +
-      '<label>' + L[2] + '</label><textarea id="pr-c" rows="3" maxlength="4000">' + esc(atual.conduta) + '</textarea><label>Retorno sugerido em</label><input id="pr-r" type="date" value="' + esc(atual.retorno || '') + '">' +
-      '<div style="height:12px"></div>' + (a.data <= hoje() && a.status !== 'atendido' ? '<button class="btn pr" data-a="instRegSalvar" data-v="' + esc(a.id + '|1') + '">Salvar e marcar como atendido</button><div class="gap"></div>' : '') +
-      '<button class="btn ' + (a.status === 'atendido' ? 'pr' : 'gh') + '" data-a="instRegSalvar" data-v="' + esc(a.id + '|0') + '">Salvar anotações</button>' +
-      (a.data <= hoje() && (a.status === 'agendado' || a.status === 'confirmado') ? '<div class="gap"></div><button class="btn gh" data-a="instStatusAt" data-v="' + esc(a.id + '|faltou') + '" style="color:var(--vermelho)">Registrar falta</button>' : '') +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>';
-    if (ant.length) h += '<div class="sec">Histórico com você (' + ant.length + ')</div>' + ant.map(function (e) {
-      return '<div class="card" style="box-shadow:none;background:var(--bg);padding:10px 12px"><div style="font-size:11.5px;color:var(--tx3);font-weight:800">' + brCompleto(e.data) + '</div>' +
-        (e.queixa ? '<div style="font-size:12.5px;margin-top:3px"><b>' + L[0] + ':</b> ' + esc(e.queixa) + '</div>' : '') + (e.evolucao ? '<div style="font-size:12.5px;margin-top:3px;white-space:pre-line"><b>' + L[1] + ':</b> ' + esc(e.evolucao) + '</div>' : '') +
-        (e.conduta ? '<div style="font-size:12.5px;margin-top:3px;white-space:pre-line"><b>' + L[2] + ':</b> ' + esc(e.conduta) + '</div>' : '') + '</div>'; }).join('');
-    if ($('pr-corpo')) $('pr-corpo').innerHTML = h;
-  }).catch(function (e) { if ($('pr-corpo')) $('pr-corpo').innerHTML = '<div class="aviso r">' + esc(e.message) + '</div>'; });
+    if (r.semProntuario) return semPres('<b>Prontuário ainda não liberado neste servidor.</b> As anotações só serão gravadas depois que a cifra for ativada (INST_S15). Por enquanto você registra a presença do paciente.');
+    instPrDesenhar(a, ag, pc, r);
+  }).catch(function (e) { if ($('pr-corpo')) $('pr-corpo').innerHTML = '<div class="aviso r">' + esc(e.message) + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>'; });
+}
+/* foto do atendido: baixada pelo módulo do Instituto (só para quem pode ver: equipe do Instituto ou o profissional que atende) e guardada só na memória */
+function instFotoNaFicha(pid, nome) {
+  var I = window.G2_INST; if (!I || typeof I.fotoCarregar !== 'function' || !pid) return;
+  I.fotoCarregar(pid).then(function (url) {
+    var el = $('pr-foto'); if (!url || !el || instPr.pessoaId !== pid) return;
+    el.innerHTML = avatarInst({ foto: url }, nome, 72);
+  }).catch(function () {});
+}
+/* botões WhatsApp / Ligar com o telefone do cadastro (buscado no servidor, só para o profissional que atende o paciente) */
+function instContatoHtml(f) {
+  var d = fone(f); if (!d) return '';
+  return '<div class="qas" style="grid-template-columns:1fr 1fr"><a class="qa" target="_blank" rel="noopener" href="https://wa.me/' + (d.length <= 11 ? '55' : '') + d + '"><span>WhatsApp</span></a><a class="qa" href="tel:' + d + '"><span>Ligar</span></a></div>';
+}
+function instContatoCarregar(pid) {
+  if (cfg.token !== 'supabase-v39' || !pid) return;
+  v39RpcApp('v39_inst_patient_contact', { p_church_id: cfg.usuario && cfg.usuario.igrejaId, p_person: pid }).then(function (r) {
+    var el = $('pr-contato'); if (!el || instPr.pessoaId !== pid) return;
+    var f = r && r.fone; if (!f) return;
+    if (instPr.pc) instPr.pc.fone = f;
+    el.innerHTML = instContatoHtml(f);
+  }).catch(function (e) { console.warn('[2Gather][instituto] telefone do paciente (rode INST_S19):', e && (e.message || e)); });
+}
+function instModoItem(e) { if (e && e.modo) return e.modo; if (!instPr.clinico) return 'past'; return /psic/i.test((e && e.especialidade) || '') ? 'psi' : 'med'; }
+function instPrCardHist(e, i) {
+  var R = PRONT_ROT[instModoItem(e)];
+  var linhas = PRONT_CAMPOS.map(function (c) { return e[c[1]] && R[c[0]] ? '<div style="font-size:12.5px;margin-top:4px;white-space:pre-line"><b>' + esc(R[c[0]].split(' — ')[0]) + ':</b> ' + esc(e[c[1]]) + '</div>' : ''; }).join('');
+  var temRec = !!String(e.receita || '').trim() && R.rc;
+  return '<div class="card" style="box-shadow:none;background:var(--bg);padding:10px 12px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:12px;color:var(--tx3);font-weight:800">' + brCompleto(e.data) + (e.hora ? ' · ' + esc(e.hora) : '') + '</span>' +
+    '<span class="pill ' + (e.meu ? 'p-verde' : 'p-cinza') + '">' + (e.meu ? 'você' : esc(e.profissional || 'outro profissional')) + (e.especialidade && !e.meu ? ' · ' + esc(e.especialidade) : '') + '</span>' +
+    (e.reservado ? '<span class="pill p-dour">reservada</span>' : '') + '</div>' + linhas +
+    (e.retorno ? '<div style="font-size:12px;color:var(--tx2);margin-top:4px">Retorno sugerido: ' + brCompleto(e.retorno) + '</div>' : '') +
+    '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn gh sm" data-a="instPrImprimir" data-v="h|' + i + '">Imprimir / PDF</button>' +
+    (e.meu && temRec ? '<button class="btn gh sm" data-a="instPrImprimir" data-v="r|' + i + '">Reimprimir ' + (R.rcTit && /orienta/i.test(R.rcTit) ? 'orientações' : 'receita') + ' (2ª via)</button>' : '') + '</div></div>';
+}
+function instPrDesenhar(a, ag, pc, r) {
+  var R = PRONT_ROT[instPr.modo], itens = r.itens || [], atual = itens.filter(function (e) { return e.agendamentoId === a.id; })[0] || {}, hist = itens.filter(function (e) { return e.agendamentoId !== a.id; });
+  instPr.itens = hist; instPr.atual = atual; instPr.clinico = r.clinico !== false;
+  if (r.invalidos) setTimeout(function () { toast(r.invalidos + ' registro(s) antigo(s) não puderam ser abertos (integridade). Avise o administrador.', 7000); }, 300);
+  var podeMarcar = a.data <= hoje() && a.status !== 'atendido';
+  var campo = function (c) {
+    if (!R[c[0]]) return '';
+    return '<label>' + esc(R[c[0]]) + '</label><textarea id="' + c[2] + '" rows="' + c[3] + '" maxlength="6000">' + esc(atual[c[1]] || '') + '</textarea>';
+  };
+  var f = '<div style="background:var(--bg);border-radius:12px;padding:8px 12px;font-size:12.5px;margin:4px 0 2px"><b>Data da consulta:</b> ' + esc(brCompleto(a.data) + (a.hora ? ' às ' + a.hora : '')) + ' · <b>Profissional:</b> ' + esc((ag.profissionalNome || '') + (ag.especialidade ? ' (' + ag.especialidade + ')' : '')) + '</div>' +
+    PRONT_CAMPOS.map(campo).join('') +
+    '<label>Retorno sugerido em</label><input id="pr-r" type="date" value="' + esc(atual.retorno || '') + '">' +
+    (instPr.modo !== 'past' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:12.5px"><input type="checkbox" id="pr-res" style="width:auto"' + (atual.reservado ? ' checked' : '') + '><span><b>Reservada</b>: só eu vejo esta anotação' + (instPr.modo === 'psi' ? ' <span style="color:var(--tx3)">(recomendado para sessões de psicologia)</span>' : '') + '</span></label>' : '') +
+    '<div style="height:12px"></div>' + (podeMarcar ? '<button class="btn pr" data-a="instRegSalvar" data-v="' + esc(a.id + '|1') + '">Salvar e marcar como atendido</button><div class="gap"></div>' : '') +
+    '<button class="btn ' + (a.status === 'atendido' ? 'pr' : 'gh') + '" data-a="instRegSalvar" data-v="' + esc(a.id + '|0') + '">Salvar anotações</button><div class="gap"></div>' +
+    '<div style="display:grid;grid-template-columns:1fr' + (R.rc ? ' 1fr' : '') + ';gap:8px"><button class="btn gh" data-a="instPrImprimir" data-v="atual">Imprimir / PDF da consulta</button>' + (R.rc ? '<button class="btn gh" data-a="instPrImprimir" data-v="receita">Imprimir ' + esc(instPr.modo === 'psi' ? 'orientações' : 'receita') + '</button>' : '') + '</div>' +
+    (a.data <= hoje() && (a.status === 'agendado' || a.status === 'confirmado') ? '<div class="gap"></div><button class="btn gh" data-a="instStatusAt" data-v="' + esc(a.id + '|faltou') + '" style="color:var(--vermelho)">Registrar falta</button>' : '') +
+    '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>';
+  var h = '<div class="chips" role="tablist" style="margin:6px 0"><button type="button" role="tab" data-a="instPrTab" data-v="nova" class="on">Consulta de hoje</button><button type="button" role="tab" data-a="instPrTab" data-v="hist">Prontuário · ' + hist.length + '</button></div>' +
+    '<div id="pr-nova">' + f + '</div>' +
+    '<div id="pr-hist" class="hide">' + (hist.length
+      ? '<div class="sb" style="font-size:12px;color:var(--tx2);margin:2px 0 8px">Consultas anteriores deste paciente' + (instPr.clinico ? ' feitas por profissionais de saúde do Instituto' : ' feitas por você') + ', da mais recente para a mais antiga.</div>' +
+        '<button class="btn pr" data-a="instPrImprimir" data-v="tudo" style="margin-bottom:8px">Imprimir / salvar PDF do prontuário completo</button>' + hist.map(function (e, i) { return instPrCardHist(e, i, R); }).join('')
+      : '<div class="empty" style="padding:14px">Nenhuma consulta anterior registrada.</div>') +
+    '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button></div>';
+  if ($('pr-corpo')) $('pr-corpo').innerHTML = h;
+}
+function instPrTab(v) {
+  var n = $('pr-nova'), hh = $('pr-hist'); if (!n || !hh) return;
+  n.classList.toggle('hide', v !== 'nova'); hh.classList.toggle('hide', v !== 'hist');
+  [].forEach.call(document.querySelectorAll('[data-a="instPrTab"]'), function (b) { var on = b.getAttribute('data-v') === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+}
+/* ═════ SYNC-V39-20 · documentos com a identidade do INSTITUTO, registro profissional, 2ª via e tela "Pacientes e prontuários" ═════ */
+var instCtxCache = null, instDicaIdent = false, instDicaReg = false;
+function instTemPront2() { return !!(window.G2_PRONT && window.G2_PRONT.v2); }
+function instCtxImpressao(forcar) {
+  if (instCtxCache && !forcar && Date.now() - instCtxCache.t < 120000) return Promise.resolve(instCtxCache.d);
+  return chamar('instImpressaoCtx', {}).then(function (r) { instCtxCache = { t: Date.now(), d: r }; return r; })
+    .catch(function () { return { identidade: null, meuProfissionalId: '', registros: {}, semModulo: true }; });
+}
+function instEnderecoDoc(i) {
+  var rua = [i.rua, i.numero].filter(Boolean).join(', ') + (i.complemento ? ' - ' + i.complemento : '');
+  return [rua, i.bairro, [i.cidade, i.cep ? 'CEP ' + i.cep : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
+}
+function instViaTxt(n) { return n > 1 ? n + 'ª via' : ''; }
+function instPrBlocos(R, e) {
+  var out = [];
+  PRONT_CAMPOS.forEach(function (c) { if (R[c[0]] && String(e[c[1]] || '').trim()) out.push([R[c[0]].split(' — ')[0], e[c[1]]]); });
+  if (e.retorno) out.push(['Retorno sugerido em', brCompleto(e.retorno)]);
+  return out;
+}
+/** tipo: receita | consulta | prontuario. ident = dados do INSTITUTO. assinante = {nome, especialidade, registro}. */
+function instPrDoc(tipo, pc, consultas, ident, via, assinante) {
+  var css = 'body{font:13px/1.5 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:22px}h1{font-size:18px;margin:0}.top{display:flex;align-items:center;gap:14px;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:10px}' +
+    '.top img{max-height:64px;max-width:170px;object-fit:contain}.top .id{flex:1}.top .id b{font-size:16px;display:block}.sm{font-size:11px;color:#555}.tit{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0 10px}' +
+    '.via{border:2px solid #111;border-radius:6px;padding:2px 10px;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.5px}' +
+    '.pac{background:#f3f4f6;padding:8px 10px;border-radius:6px;margin-bottom:10px}.cons{margin-bottom:16px;page-break-inside:avoid}.cons h2{font-size:14px;margin:0 0 4px;border-bottom:1px solid #999;padding-bottom:3px}' +
+    '.sec{margin:7px 0}.sec b{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;color:#444}.sec div{white-space:pre-wrap}' +
+    '.ass{margin-top:48px;width:300px;border-top:1px solid #111;padding-top:4px;font-size:11.5px}.rod{margin-top:22px;font-size:10px;color:#666;border-top:1px solid #ccc;padding-top:6px;line-height:1.5}@page{margin:12mm}';
+  var nomeI = (ident && ident.nome) || 'Instituto', quem = ((typeof eu === 'function' && eu().nome) || '').trim();
+  var linhas = [];
+  if (ident && ident.razaoSocial && ident.razaoSocial !== nomeI) linhas.push(ident.razaoSocial);
+  if (ident && ident.cnpj) linhas.push('CNPJ ' + ident.cnpj);
+  var l2 = ident ? instEnderecoDoc(ident) : '', l3 = ident ? [ident.telefone, ident.email].filter(Boolean).join(' · ') : '';
+  var R0 = PRONT_ROT[instModoItem(consultas[0] || {})];
+  var titulo = tipo === 'receita' ? (R0.rcTit || 'Receita') : tipo === 'prontuario' ? 'Prontuário' : 'Consulta · Prontuário';
+  var h = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(titulo + ' · ' + pc.nome) + '</title><style>' + css + '</style></head><body>' +
+    '<div class="top">' + (ident && ident.logo ? '<img src="' + esc(ident.logo) + '" alt="">' : '') + '<div class="id"><b>' + esc(nomeI) + '</b>' +
+      (linhas.length ? '<div class="sm">' + esc(linhas.join(' · ')) + '</div>' : '') + (l2 ? '<div class="sm">' + esc(l2) + '</div>' : '') + (l3 ? '<div class="sm">' + esc(l3) + '</div>' : '') + '</div></div>' +
+    '<div class="tit"><h1>' + esc(titulo) + '</h1>' + (via > 1 ? '<span class="via">' + esc(instViaTxt(via)) + ' · reimpressa em ' + esc(brCompleto(hoje())) + '</span>' : '<span class="sm">Emitido em ' + esc(brCompleto(hoje())) + '</span>') + '</div>' +
+    '<div class="pac"><b>' + esc(pc.nome) + '</b><div class="sm">' + esc([pc.codigo ? 'Cód. ' + pc.codigo : '', pc.idade !== null && pc.idade !== undefined ? pc.idade + ' anos' : '', pc.sexo].filter(Boolean).join(' · ')) + '</div></div>';
+  consultas.forEach(function (c) {
+    var R = PRONT_ROT[instModoItem(c)];
+    h += '<div class="cons"><h2>Consulta de ' + esc(brCompleto(c.data) + (c.hora ? ' às ' + c.hora : '')) + '</h2><div class="sm">' + esc([c.profissional, c.especialidade].filter(Boolean).join(' · ')) + '</div>';
+    (tipo === 'receita' ? [[R.rcTit || 'Receita', c.receita]] : instPrBlocos(R, c)).forEach(function (b) { if (String(b[1] || '').trim()) h += '<div class="sec"><b>' + esc(b[0]) + '</b><div>' + esc(b[1]) + '</div></div>'; });
+    h += '</div>';
+  });
+  var a = assinante || {};
+  h += '<div class="ass"><b>' + esc(a.nome || 'Profissional responsável') + '</b>' + (a.especialidade ? '<br>' + esc(a.especialidade) : '') + '<br>' +
+    (a.registro ? 'Registro profissional: <b>' + esc(a.registro) + '</b>' : 'Registro profissional: ________________') + '<br><span class="sm">Assinatura e carimbo</span></div>' +
+    '<div class="rod">' + esc(nomeI) + (ident && ident.cnpj ? ' · CNPJ ' + esc(ident.cnpj) : '') + (l3 ? ' · ' + esc(l3) : '') + '<br>Documento confidencial — dados de saúde protegidos pela LGPD. Impresso por ' + esc(quem || 'usuário') + ' em ' + esc(brCompleto(hoje())) + (via > 1 ? ' (' + esc(instViaTxt(via)) + ')' : '') + '. Não compartilhe.</div></body></html>';
+  return h;
+}
+function instImprimirHtml(html) {
+  try {
+    var f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f);
+    var d = f.contentWindow.document; d.open(); d.write(html); d.close();
+    setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Não foi possível abrir a impressão neste aparelho.', 5000); } setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 90000); }, 600);
+  } catch (e) { toast('Não foi possível abrir a impressão neste aparelho.', 5000); }
+}
+/** Registra a impressão no servidor (e recebe o nº da via), monta o documento do Instituto e abre a impressão / Salvar como PDF. */
+function instImprimirDoc(tipo, consultas, o) {
+  o = o || {}; var pc = instPr.pc; if (!pc || !consultas.length) return;
+  carregando(true, 'Preparando o documento...');
+  instCtxImpressao().then(function (ctx) {
+    var log = chamar('instImpressaoLog', { pessoaId: instPr.pessoaId, agendamentoId: o.agendamentoId || '', tipo: tipo })
+      .catch(function (e) { if (e && e.code === 'V39_ACTION_NOT_MAPPED') return { via: 1, semLog: true }; throw e; });
+    return log.then(function (lg) { return { ctx: ctx, via: Number(lg.via || 1) }; });
+  }).then(function (x) {
+    var ctx = x.ctx, ident = ctx.identidade, a;
+    if (tipo === 'prontuario') {
+      var meu = (instD.profissionais || []).filter(function (p) { return p.id === ctx.meuProfissionalId; })[0] || {};
+      a = { nome: meu.nome, especialidade: meu.especialidade, registro: (ctx.registros || {})[ctx.meuProfissionalId] || '' };
+    } else {
+      var c0 = consultas[0]; a = { nome: c0.profissional, especialidade: c0.especialidade, registro: (ctx.registros || {})[c0.profissionalId] || '' };
+    }
+    carregando(false);
+    instImprimirHtml(instPrDoc(tipo, pc, consultas, ident, x.via, a));
+    if (x.via > 1) toast(instViaTxt(x.via) + ' — a reimpressão ficou registrada.', 4500);
+    else if (!ident && !ctx.semModulo && !instDicaIdent) { instDicaIdent = true; setTimeout(function () { toast('Os dados do Instituto ainda não foram cadastrados: o documento sai só com o nome “Instituto”. A gerência cadastra em Instituto › Dados do Instituto.', 7000); }, 900); }
+    else if (!a.registro && ctx.meuProfissionalId && !instDicaReg && (!consultas[0] || consultas[0].profissionalId === ctx.meuProfissionalId || tipo === 'prontuario')) { instDicaReg = true; setTimeout(function () { toast('Informe seu CRM/CRP em Pacientes e prontuários › Meu registro profissional para sair na assinatura.', 7000); }, 900); }
+  }).catch(function (e) { carregando(false); toast((e && e.message) || 'Não foi possível preparar o documento.', 6000); });
+}
+function instPrImprimir(v) {
+  var pc = instPr.pc; if (!pc) return;
+  var a = instPr.id ? instD.ags.filter(function (x) { return x.id === instPr.id; })[0] : null, ag = a && agendaPor(a.agendaId);
+  var base = a && ag ? { data: a.data, hora: a.hora, profissionalId: ag.profissionalId, profissional: ag.profissionalNome, especialidade: ag.especialidade, modo: instPr.modo, meu: true } : null;
+  var form = function () { return Object.assign({}, base, instPrLer()); };
+  if (v === 'receita') {
+    if (!base) return; var c1 = form(); if (!String(c1.receita || '').trim()) return toast('Escreva a receita antes de imprimir.');
+    return instImprimirDoc('receita', [c1], { agendamentoId: instPr.id });
+  }
+  if (v === 'atual') {
+    if (!base) return; var c2 = form(); if (!instPrBlocos(PRONT_ROT[instPr.modo], c2).length) return toast('Preencha a consulta antes de imprimir.');
+    return instImprimirDoc('consulta', [c2], { agendamentoId: instPr.id });
+  }
+  if (v === 'tudo') {
+    var l = [], c3 = base ? form() : null; if (c3 && instPrBlocos(PRONT_ROT[instPr.modo], c3).length) l.push(c3);
+    instPr.itens.forEach(function (e) { l.push(e); });
+    if (!l.length) return toast('Não há consultas para imprimir.');
+    return instImprimirDoc('prontuario', l, {});
+  }
+  var m = String(v).match(/^([hr])\|(\d+)$/), e = m && instPr.itens[+m[2]]; if (!e) return;
+  if (m[1] === 'r') { if (!String(e.receita || '').trim()) return toast('Esta consulta não tem receita.'); return instImprimirDoc('receita', [e], { agendamentoId: e.agendamentoId }); }
+  instImprimirDoc('consulta', [e], { agendamentoId: e.agendamentoId });
+}
+/* ── tela "Pacientes e prontuários" (profissionais de saúde): buscar, abrir o prontuário, imprimir e reimprimir (2ª via) ── */
+var instPac = { q: '', itens: null, carregando: false, erro: '', semSql: false }, instPacT = null;
+function carregarInstPac(q) {
+  instPac.carregando = true;
+  return chamar('instPacientes', { q: q || '' }).then(function (r) { instPac.itens = r.itens || []; instPac.semSql = !!r.semSql; instPac.erro = ''; })
+    .catch(function (e) { instPac.erro = e.message; instPac.itens = []; })
+    .then(function () { instPac.carregando = false; if (cfg.aba === 'instpac') pintarInstPac(); });
+}
+function instPacLinhas() {
+  if (instPac.carregando && !instPac.itens) return '<div class="empty" style="padding:14px">Carregando…</div>';
+  if (instPac.erro) return '<div class="aviso r">' + esc(instPac.erro) + '</div>';
+  if (instPac.semSql) return '<div class="aviso" style="font-size:12.5px;line-height:1.5"><b>Falta rodar o INST_S18 no Supabase</b> para listar os pacientes aqui.</div>';
+  var l = instPac.itens || [];
+  if (!l.length) return '<div class="empty" style="padding:14px">' + (instPac.q ? 'Nenhum paciente com esta busca.' : 'Você ainda não tem pacientes atendidos.') + '</div>';
+  return '<div class="card lp">' + l.map(function (x) {
+    var id = idadeDe({ nasc: x.nasc });
+    return '<div class="row cl" data-a="instPacVer" data-v="' + esc(x.pessoaId) + '"><div class="av" style="' + corAvatar(x.nome) + '">' + ini(x.nome) + '</div><div class="info"><div class="nm">' + esc(x.nome) + '</div>' +
+      '<div class="sb">' + esc([x.codigo, id !== null ? id + ' anos' : '', x.atendimentos + (x.atendimentos === 1 ? ' atendimento' : ' atendimentos'), x.ultimo ? 'último ' + br(String(x.ultimo).slice(0, 10)) : ''].filter(Boolean).join(' · ')) + '</div></div><span style="color:var(--tx3);font-size:18px">›</span></div>';
+  }).join('') + '</div>';
+}
+function pintarInstPac() { var el = $('ip-lista'); if (el) el.innerHTML = instPacLinhas(); }
+function instPintarReg() {
+  var p = instD.perm || {};
+  instCtxImpressao().then(function (ctx) {
+    var el = $('ip-reg'); if (!el) return;
+    var reg = (ctx.registros || {})[p.profissionalId];
+    el.innerHTML = '<div class="card" style="display:flex;gap:10px;align-items:center;padding:12px 14px"><div style="flex:1;min-width:0"><b style="font-size:13.5px">Meu registro profissional (CRM, CRP…)</b><div class="sb" style="font-size:12.5px">' +
+      (reg ? esc(reg) + ' · sai na assinatura da receita' : '<span style="color:var(--vermelho)">não informado — a assinatura sai com linha em branco</span>') + '</div></div><button class="btn gh sm" data-a="instRegProfForm">' + (reg ? 'Alterar' : 'Informar') + '</button></div>' +
+      (!ctx.identidade && !ctx.semModulo ? '<div class="aviso" style="font-size:12px;line-height:1.5;margin-bottom:8px">Os <b>dados do Instituto</b> (logo, CNPJ, endereço) ainda não foram cadastrados: os documentos saem só com o nome “Instituto”. A gerência cadastra em <b>Instituto › Dados do Instituto</b>.</div>' : '') +
+      (ctx.semSql ? '<div class="aviso" style="font-size:12px;line-height:1.5;margin-bottom:8px">Falta rodar o <b>INST_S18</b> no Supabase para os documentos do Instituto, o registro profissional e a 2ª via.</div>' : '');
+  });
+}
+function rInstPac() {
+  if (!temInst()) return '<div class="empty">Sem acesso.</div>';
+  carregarInst();
+  var h = '<div class="ini-ola" style="font-size:22px">Pacientes e prontuários</div><div class="ini-sub">Pacientes que você atende ou já atendeu. Abra o prontuário, imprima e reimprima a receita (2ª via).</div>';
+  if (!instD.t) return h + '<div class="card"><div class="empty">Carregando…</div></div>';
+  if (!(instD.perm || {}).profissionalId) return h + '<div class="card"><div class="empty">Esta tela é só para profissionais de saúde cadastrados no Instituto.</div></div>';
+  if (!instTemPront2()) return h + '<div class="aviso" style="font-size:12.5px;line-height:1.5"><b>Módulo do prontuário desatualizado.</b> Publique o <b>app_v39_inst_prontuario.js (PRONT-2)</b> e atualize a página.</div>';
+  if (!instPac.itens && !instPac.carregando) carregarInstPac(instPac.q);
+  setTimeout(instPintarReg, 0);
+  return h + '<div id="ip-reg"></div><div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="ip-busca" placeholder="Buscar pelo nome ou código do paciente" value="' + esc(instPac.q) + '" autocomplete="off"></div>' +
+    '<div id="ip-lista">' + instPacLinhas() + '</div>' +
+    '<div class="card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:#FFF8E6"><b>Privacidade:</b> a lista é só dos <b>seus</b> pacientes. A <b>receita</b> só é reimpressa por quem fez o atendimento; a 2ª via sai marcada e cada impressão fica registrada.</div>';
+}
+function instPacVer(pid) {
+  var x = (instPac.itens || []).filter(function (i) { return i.pessoaId === pid; })[0]; if (!x) return;
+  var pc = { nome: x.nome, codigo: x.codigo, idade: idadeDe({ nasc: x.nasc }), sexo: v39Sexo(x.sexo), bairro: '', foto: '' };
+  instPr = { id: '', modo: 'med', itens: [], atual: {}, clinico: true, pc: pc, pessoaId: pid };
+  abrirModal('<div class="perfil" style="padding-top:0"><div id="pr-foto" style="display:flex;justify-content:center">' + avatarInst(null, pc.nome, 72) + '</div><h2 style="font-size:19px">' + esc(pc.nome) + '</h2><p>' + esc([pc.codigo, pc.idade !== null && pc.idade !== undefined ? pc.idade + ' anos' : '', pc.sexo].filter(Boolean).join(' · ')) + '</p></div><div id="pr-contato"></div>' +
+    '<div class="aviso" style="margin:10px 0 4px;font-size:12px;line-height:1.45">\uD83D\uDD12 Prontuário <b>cifrado</b>: visível só para profissionais de saúde que atendem este paciente.</div><div id="pr-corpo"><div class="empty" style="padding:14px">Abrindo o prontuário…</div></div>');
+  instContatoCarregar(pid); instFotoNaFicha(pid, pc.nome);
+  chamar('instProntuarioDe', { pessoaId: pid }).then(function (r) {
+    if (!$('pr-corpo')) return;
+    if (r.semProntuario) { $('pr-corpo').innerHTML = '<div class="aviso" style="font-size:12.5px">Prontuário ainda não liberado neste servidor (INST_S15).</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>'; return; }
+    instPr.itens = r.itens || []; instPr.clinico = r.clinico !== false;
+    if (r.invalidos) setTimeout(function () { toast(r.invalidos + ' registro(s) antigo(s) não puderam ser abertos (integridade). Avise o administrador.', 7000); }, 300);
+    $('pr-corpo').innerHTML = (instPr.itens.length
+      ? '<div class="sb" style="font-size:12px;color:var(--tx2);margin:2px 0 8px">' + instPr.itens.length + ' consulta(s), da mais recente para a mais antiga. Para a <b>2ª via da receita</b>, toque em “Reimprimir receita” na consulta desejada.</div>' +
+        '<button class="btn pr" data-a="instPrImprimir" data-v="tudo" style="margin-bottom:8px">Imprimir / salvar PDF do prontuário completo</button>' + instPr.itens.map(function (e, i) { return instPrCardHist(e, i); }).join('')
+      : '<div class="empty" style="padding:14px">Nenhuma consulta registrada para este paciente.</div>') + '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>';
+  }).catch(function (e) { if ($('pr-corpo')) $('pr-corpo').innerHTML = '<div class="aviso r">' + esc(e.message) + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>'; });
+}
+function instRegProfForm() {
+  instCtxImpressao().then(function (ctx) {
+    var reg = (ctx.registros || {})[(instD.perm || {}).profissionalId] || '';
+    abrirModal('<h2>Registro profissional</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0">Número do seu conselho (CRM, CRP, CRN, CREFITO…). Sai na assinatura da receita, das orientações e do prontuário.</div>' +
+      '<label>Registro</label><input id="rp-reg" maxlength="40" value="' + esc(reg) + '" placeholder="Ex.: CRM-SP 123456" autocomplete="off">' +
+      '<div style="height:12px"></div><button class="btn pr" data-a="instRegProfSalvar">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+  });
+}
+function instRegProfSalvar() {
+  var v = ($('rp-reg') ? $('rp-reg').value : '').trim();
+  carregando(true, 'Salvando...');
+  chamar('instRegistroProf', { profissionalId: (instD.perm || {}).profissionalId, registro: v }).then(function () { instCtxCache = null; fechar(); toast(v ? 'Registro salvo ✓' : 'Registro removido'); instPintarReg(); })
+    .catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
+}
+/* ── dados do Instituto para os documentos (logo, CNPJ, endereço) — semelhante às configurações da igreja ── */
+var instIdent = { logo: '' };
+function instIdentHtml(i) {
+  var logo = instIdent.logo, igrLogo = (igr && (igr.logo || igr.icone)) || '';
+  return '<h2>Dados do Instituto</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0">Aparecem no cabeçalho e no rodapé da <b>receita</b>, das <b>orientações</b> e do <b>prontuário</b>. Os documentos mostram só o Instituto.</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn gh sm" data-a="instIdentIgreja">Preencher endereço e CNPJ com os dados da igreja</button></div>' +
+    '<label>Logo do Instituto</label><div class="fotoprev" id="ii-logoprev" style="height:110px;background-size:contain;background-color:#F0F1F4;' + (logo ? "background-image:url('" + logo + "');border:none;color:transparent" : '') + '">Sem logo</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn gh sm" data-a="instIdentLogo">Escolher imagem</button>' + (/^data:image/.test(igrLogo) ? '<button class="btn gh sm" data-a="instIdentLogoIgreja">Usar o logo da igreja</button>' : '') + '<button class="btn gh sm" data-a="instIdentLogoRem" style="color:var(--vermelho)">Remover</button></div>' +
+    '<div style="font-size:10.5px;color:var(--tx3);margin-top:4px">PNG ou JPG, de preferência com fundo transparente ou branco.</div>' +
+    '<label>Nome do Instituto *</label><input id="ii-nome" maxlength="200" value="' + esc(i.nome) + '" placeholder="Ex.: Instituto Viver">' +
+    '<label>Razão social</label><input id="ii-razao" maxlength="200" value="' + esc(i.razaoSocial) + '">' +
+    '<div class="g2"><div><label>CNPJ</label><input id="ii-cnpj" inputmode="numeric" maxlength="18" value="' + esc(i.cnpj) + '" placeholder="00.000.000/0000-00"></div><div><label>Responsável / presidente</label><input id="ii-resp" maxlength="200" value="' + esc(i.responsavel) + '"></div></div>' +
+    '<div class="g2"><div><label>Telefone</label><input id="ii-fone" type="tel" maxlength="40" value="' + esc(i.telefone) + '"></div><div><label>E-mail</label><input id="ii-email" type="email" maxlength="200" autocapitalize="none" value="' + esc(i.email) + '"></div></div>' +
+    '<label>CEP</label><input id="ii-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(i.cep)) + '"><div id="ii-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
+    '<label>Rua</label><input id="ii-endereco" maxlength="200" value="' + esc(i.rua) + '">' +
+    '<div class="g2"><div><label>Número</label><input id="ii-numero" maxlength="40" value="' + esc(i.numero) + '"></div><div><label>Complemento</label><input id="ii-complemento" maxlength="200" value="' + esc(i.complemento) + '"></div></div>' +
+    '<div class="g2"><div><label>Bairro</label><input id="ii-bairro" maxlength="200" value="' + esc(i.bairro) + '"></div><div><label>Cidade</label><input id="ii-cidade" maxlength="200" value="' + esc(i.cidade) + '"></div></div>' +
+    '<div style="height:12px"></div><button class="btn pr" data-a="instIdentSalvar">Salvar dados do Instituto</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>';
+}
+function instIdentForm() {
+  if (!instTemPront2()) return toast('Publique o app_v39_inst_prontuario.js (PRONT-2) e atualize a página.', 5000);
+  carregando(true, 'Carregando...');
+  chamar('instIdentidade', {}).then(function (r) {
+    carregando(false);
+    if (r.semSql) return toast('Falta rodar o INST_S18 no Supabase.', 6000);
+    if (!r.edita) return toast('Somente quem gerencia o Instituto altera estes dados.', 5000);
+    var i = r.identidade || {}; if (/^\d{14}$/.test(String(i.cnpj || ''))) i.cnpj = mascaraCnpj(i.cnpj);   // CAD-1: base única guarda só números
+    ['nome', 'razaoSocial', 'cnpj', 'responsavel', 'telefone', 'email', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'logo'].forEach(function (k) { if (i[k] == null) i[k] = ''; });
+    instIdent = { logo: i.logo || '' }; abrirModal(instIdentHtml(i));
+  }).catch(function (e) { carregando(false); toast(e.message, 5000); });
+}
+function instIdentPintarLogo() { var p = $('ii-logoprev'); if (!p) return; var l = instIdent.logo; p.style.backgroundImage = l ? "url('" + l + "')" : ''; p.style.border = l ? 'none' : ''; p.style.color = l ? 'transparent' : ''; p.textContent = l ? '' : 'Sem logo'; }
+function instProcessarLogo(file) {
+  if (!file) return;
+  var fr = new FileReader();
+  fr.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      var max = 480, url = '';
+      for (var t = 0; t < 7; t++) {
+        var k = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        url = cv.toDataURL('image/png'); if (url.length > 150000) url = cv.toDataURL('image/jpeg', 0.85);
+        if (url.length < 150000) break; max = Math.round(max * 0.8);
+      }
+      if (url.length >= 150000) return toast('Não foi possível reduzir esta logo. Tente outra imagem.');
+      instIdent.logo = url; instIdentPintarLogo();
+    };
+    img.onerror = function () { toast('Arquivo de imagem inválido.'); };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+function instIdentLogo() {
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none'; document.body.appendChild(inp);
+  inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (inp.parentNode) inp.parentNode.removeChild(inp); if (f) instProcessarLogo(f); });
+  inp.click();
+}
+function instIdentIgreja() {
+  var c = igr.config || {}, e = c.endereco || {}, set = function (id, v) { var el = $(id); if (el && !String(el.value || '').trim() && v) el.value = v; };
+  set('ii-cnpj', c.cnpj); set('ii-resp', c.pastorPresidente); set('ii-cep', mascaraCep(e.cep)); set('ii-endereco', e.rua); set('ii-numero', e.numero); set('ii-complemento', e.complemento); set('ii-bairro', e.bairro); set('ii-cidade', e.cidade);
+  toast('Campos vazios preenchidos com os dados da igreja. Confira e ajuste o que for do Instituto.', 5000);
+}
+function instIdentSalvar() {
+  var v = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
+  if (v('ii-nome').length < 3) return toast('Informe o nome do Instituto.');
+  var d = { nome: v('ii-nome'), razaoSocial: v('ii-razao'), cnpj: v('ii-cnpj'), responsavel: v('ii-resp'), telefone: v('ii-fone'), email: v('ii-email'), cep: v('ii-cep'), rua: v('ii-endereco'), numero: v('ii-numero'), complemento: v('ii-complemento'), bairro: v('ii-bairro'), cidade: v('ii-cidade'), logo: instIdent.logo || '' };
+  carregando(true, 'Salvando...');
+  chamar('instIdentidadeSalvar', { identidade: d }).then(function () { instCtxCache = null; fechar(); toast('Dados do Instituto salvos ✓ Os próximos documentos já saem com eles.', 5000); })
+    .catch(function (e) { toast(e.message, 6000); }).then(function () { carregando(false); });
 }
 function instRegSalvar(v) {
   var p = v.split('|'), id = p[0], marcar = p[1] === '1';
   carregando(true, 'Salvando...');
-  chamar('instRegistro', { agendamentoId: id, queixa: $('pr-q').value, evolucao: $('pr-e').value, conduta: $('pr-c').value, retorno: $('pr-r').value, marcarAtendido: marcar }).then(function () {
+  var d = instPrLer(); d.agendamentoId = id; d.marcarAtendido = marcar;
+  chamar('instRegistro', d).then(function () {
     fechar(); toast(marcar ? 'Atendimento registrado ✓' : 'Anotações salvas ✓'); return carregarInst(true);
   }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); render(); });
 }
@@ -5253,7 +7215,35 @@ function sugerirLogin(nome) {
   var p = normalizar(nome).replace(/[^a-z ]/g, ' ').split(' ').filter(function (w) { return w && !tit[w]; });
   return p.length > 1 ? p[0] + '.' + p[p.length - 1] : (p[0] || '');
 }
+function instProfFormV39() {
+  var el = instD.elegiveis || [];
+  var h = '<h2>Novo profissional</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:2px 0 6px">Escolha uma pessoa que <b>já tem acesso ao app</b> como <b>Profissional de saúde</b> (ou Pastor). Ela passa a ver só a própria agenda e os próprios pacientes.</div>' +
+    (el.length
+      ? '<label>Pessoa com acesso *</label><select id="pf-pessoa">' + opts([['', '— escolher —']].concat(el.map(function (x) { return [x.pessoaId, x.nome + ' (' + (x.perfil === 'pastor' ? 'pastor(a)' : 'profissional de saúde') + (x.usuario ? ' · @' + x.usuario : '') + ')']; })), '') + '</select>' +
+        '<label>Especialidade *</label><input id="pf-esp" list="esp-lista2" placeholder="Ex.: Psicologia, Clínica geral" autocomplete="off"><datalist id="esp-lista2">' +
+        ESPECIALIDADES_SUG.concat(instD.agendas.map(function (x) { return x.especialidade; })).filter(function (v, i, arr) { return v && arr.indexOf(v) === i; }).map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
+        '<div style="font-size:11.5px;color:var(--tx3);margin-top:4px;line-height:1.45">Para pastor(a), escreva <b>Pastoral</b> como especialidade e crie uma agenda do tipo Pastoral.</div>' +
+        '<div style="height:10px"></div><button class="btn pr" data-a="instProfSalvar">Cadastrar e configurar a agenda</button><div class="gap"></div>'
+      : '<div class="aviso" style="font-size:12.5px;line-height:1.5"><b>Nenhuma pessoa disponível.</b> Primeiro libere o acesso em <b>Usuários</b> (menu de configurações → Cadastros aguardando liberação) com o nível <b>Profissional de saúde</b> e volte aqui. Quem já é profissional não aparece nesta lista.</div><div class="gap"></div>') +
+    '<button class="btn gh" data-a="fechar">Cancelar</button>';
+  abrirModal(h);
+}
+function instProfSalvarV39() {
+  var v = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
+  if (!v('pf-pessoa')) return toast('Escolha a pessoa.');
+  if (!v('pf-esp')) return toast('Informe a especialidade.');
+  var x = (instD.elegiveis || []).filter(function (e) { return e.pessoaId === v('pf-pessoa'); })[0] || {}, esp = v('pf-esp');
+  carregando(true, 'Cadastrando...');
+  chamar('instCriarProfissional', { profissional: { pessoaId: v('pf-pessoa'), nome: x.nome || '', especialidade: esp } }).then(function (r) {
+    carregando(false);
+    abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:#fff;width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Profissional cadastrado</h2><p>' + esc(r.profissional.nome) + ' · ' + esc(esp) + '</p></div>' +
+      '<div style="font-size:12px;color:var(--tx3);margin:6px 2px 10px;line-height:1.45">Agora monte a agenda dele: dias, horários e duração de cada atendimento.</div>' +
+      '<button class="btn pr" data-a="instProfAgenda" data-v="' + esc(r.profissional.id + '|' + esp + '|' + r.profissional.nome) + '">Configurar a agenda agora</button><div class="gap"></div><button class="btn gh" data-a="fechar">Depois</button>');
+    carregarInst(true);
+  }).catch(function (e) { carregando(false); toast(e.message, 5500); });
+}
 function instProfForm() {
+  if (cfg.token === 'supabase-v39') return instProfFormV39();
   var h = '<h2>Novo profissional</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:2px 0 4px">Cria o acesso do profissional (ele vê só a própria agenda e os próprios pacientes) e, em seguida, a agenda dele. ' +
     'Para pastor(a), use <b>Perfil → Usuários</b> (nível Pastor) e depois crie a agenda pastoral.</div>' +
     '<label>Nome completo *</label><input id="pf-nome" placeholder="Ex.: Dra. Maria Souza" autocomplete="off">' +
@@ -5267,6 +7257,7 @@ function instProfForm() {
   abrirModal(h);
 }
 function instProfSalvar() {
+  if (cfg.token === 'supabase-v39') return instProfSalvarV39();
   var v = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
   if (v('pf-nome').length < 3) return toast('Informe o nome completo.');
   if (!v('pf-user')) return toast('Informe o usuário de acesso.');
@@ -5349,6 +7340,8 @@ function lerAgendaForm() {
 function instAgendaSalvar(excluir) {
   var d = lerAgendaForm(); if (excluir === true) d.deleted = true;
   if (instHoraErr) return toast('Horário inválido: “' + instHoraErr + '”. Use o formato 08:30.', 4500);
+  if (d.nome !== undefined && excluir !== true && !d.profissionalId) return toast('Escolha o profissional responsável pela agenda.', 4500);
+  if (d.nome !== undefined && excluir !== true && String(d.nome).length < 2) return toast('Informe o nome da agenda.', 4000);
   for (var i = 0; i < d.horarios.length; i++) if (!d.horarios[i].ini || !d.horarios[i].fim) return toast('Preencha o início e o fim de cada período.');
   carregando(true, 'Salvando...');
   chamar('instSalvarAgenda', { agenda: d }).then(function () { fechar(); toast(excluir === true ? 'Agenda excluída' : 'Agenda salva ✓'); if (excluir === true && cfg.aba === 'instagenda') irAba('instituto'); return carregarInst(true); })
@@ -5443,11 +7436,31 @@ function lerAcessos() {
 }
 
 /* ═══════════════════ SEGURANÇA E LGPD ═══════════════════ */
-var consentAberto = false;
+var consentAberto = false, politicaLida = '';
+/* LGPD-1: texto da política. v39: logado -> v39_privacy_policy_current; deslogado -> Edge auth {acao:'politica'}
+   (app_v39_lgpd.js). Sem a fonte nova (RPC/Edge ainda não publicadas ou nenhuma versão publicada): Apps Script, como antes. */
+function politicaTexto() {
+  var L = window.G2_LGPD;
+  var nova = (L && typeof L.politica === 'function') ? L.politica().catch(function (e) { console.warn('[2Gather][lgpd] política', e); return null; }) : Promise.resolve(null);
+  return nova.then(function (r) { return r || chamarBruto({ acao: 'politica' }); });
+}
+/* LGPD-1: situação do aceite do usuário logado (v39_privacy_my_status). null = manter o valor atual. */
+function lgpdAtualizarConsent() {
+  var L = window.G2_LGPD;
+  if (cfg.token !== 'supabase-v39' || !cfg.usuario || !L || typeof L.status !== 'function') return Promise.resolve();
+  return L.status().then(function (s) {
+    if (!s || !cfg.usuario) return;
+    cfg.usuario.consent = s.consent === null || s.consent === undefined ? null : !!s.consent;
+    if (s.consentEm) cfg.usuario.consentEm = s.consentEm;
+    if (s.politicaV) cfg.usuario.politicaV = s.politicaV;
+    salvarCfg();
+  }).catch(function (e) { console.warn('[2Gather][lgpd] situação do aceite', e); });
+}
 function verPolitica(paraAceite) {
   carregando(true, 'Carregando...');
-  chamarBruto({ acao: 'politica' }).then(function (r) {
+  politicaTexto().then(function (r) {
     carregando(false);
+    politicaLida = (r && r.versao) || '';
     if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível carregar a política.');
     abrirModal('<h2>Política de privacidade</h2>' +
       (paraAceite ? '<div class="aviso" style="margin-top:8px"><b>' + esc(eu().nome || '') + '</b>, para continuar usando o app, leia e aceite a política de privacidade' + (eu().consentEm ? ' (o texto foi atualizado)' : '') + '. O aceite vale só para o seu usuário.</div>' : '') +
@@ -5465,15 +7478,19 @@ function verificarConsentimento() {
 }
 function aceitarPolitica() {
   carregando(true, 'Registrando...');
-  chamar('aceitarPolitica', {}).then(function (r) {
+  chamar('aceitarPolitica', { versao: politicaLida }).then(function (r) {
     consentAberto = false; cfg.usuario.consent = true; cfg.usuario.consentEm = r.consentEm || agora(); cfg.usuario.politicaV = r.politicaV;
     salvarCfg(); fechar(); toast('Obrigado! Seu aceite foi registrado ✓');
-  }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
+  }).catch(function (e) {
+    toast(e.message, 4500);
+    if (e && e.code === 'PRIVACY_VERSION_NOT_CURRENT') { fechar(); consentAberto = true; setTimeout(function () { verPolitica(true); }, 300); }   // LGPD-1: texto mudou: recarrega
+    else if (e && e.code === 'V39_LGPD_SEM_VERSAO') { fechar(); consentAberto = false; }   // QA63-04: sem versão no cliente: não reabre em laço
+  }).then(function () { carregando(false); });
 }
 function sairTodos() {
   if (!confirm('Sair de TODOS os aparelhos onde você entrou (inclusive este)?')) return;
   carregando(true, 'Encerrando sessões...');
-  chamar('sairTodos', {}).catch(function () {}).then(function () {
+  (cfg.token === 'supabase-v39' ? v39SignOut('global') : chamar('sairTodos', {})).catch(function (e) { console.warn('[2Gather] sair de todos', e); }).then(function () {
     carregando(false); limparSessao(); mostrarTela('s-login'); erroEm('l-erro', 'Você saiu de todos os aparelhos. Entre novamente.');
   });
 }
@@ -5486,14 +7503,39 @@ function encerrarSessoes(id) {
 }
 function anonimizar(id) {
   var p = pessoaPor(id); if (!p) return;
+  var v39a = cfg.token === 'supabase-v39';
   if (!confirm('Anonimizar os dados de ' + p.nome + '?\n\nNome, telefone, endereço, nascimento e observações serão apagados de forma definitiva. ' +
-    'Ficam só os números (presenças e totais). Use apenas quando a pessoa pedir a exclusão dos dados.')) return;
+    (v39a ? 'Também saem apelido, CPF, sexo e foto; do endereço ficam só cidade e UF. O acesso dela ao app é desligado. ' : '') +
+    'Ficam só os números (presenças e totais' + (v39a ? ', lançamentos financeiros' : '') + '). ' +
+    (v39a ? 'Prontuário e receitas não são apagados: se existirem, o app oferece restringir o cadastro. ' : '') +
+    'Use apenas quando a pessoa pedir a exclusão dos dados.')) return;
   if (prompt('Para confirmar, digite ANONIMIZAR') !== 'ANONIMIZAR') return toast('Anonimização cancelada.');
   carregando(true, 'Anonimizando...');
-  chamar('anonimizarPessoa', { id: id }).then(function (r) {
-    db.pessoas = db.pessoas.filter(function (x) { return x.id !== id; }).concat([r.pessoa]); salvarDB();
-    fechar(); render(); toast('Dados anonimizados ✓');
-  }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
+  var fim = function (r) {
+    if (r && r.resultado === 'restringido') { p.restritoLgpd = true; restrLgpd.estado = ''; salvarDB(); fechar(); render(); toast('Cadastro restringido ✓ — prontuário/receita ficam sob guarda legal; o acesso ao app foi desligado.', 6000); }
+    else { db.pessoas = db.pessoas.filter(function (x) { return x.id !== id; }).concat([r.pessoa]); salvarDB(); fechar(); render(); toast('Dados anonimizados ✓'); }
+    if (r && r.avisoConta) lgpdRepetirConta(r.pedidoId, r.avisoConta);
+  };
+  chamar('anonimizarPessoa', { id: id, confirmacao: 'ANONIMIZAR' }).then(fim).catch(function (e) {
+    if (!(e && e.code === 'ANONYMIZATION_BLOCKED_HEALTH_RETENTION')) throw e;
+    carregando(false);
+    if (!confirm(p.nome + ' tem prontuário ou receita: a guarda legal (20 anos) impede anonimizar.\n\nRestringir em vez de anonimizar? ' +
+      'O cadastro some das listas, o acesso ao app é desligado e o pedido fica concluído como "restringido". Nenhum dado é apagado. ' +
+      'Depois é possível retirar a restrição em Configurações > Privacidade e LGPD > Pessoas restringidas.')) { toast('Nada foi alterado.'); return; }
+    carregando(true, 'Restringindo...');
+    return chamar('anonimizarPessoa', { id: id, confirmacao: 'ANONIMIZAR', modoSaude: 'restrict', pedidoId: e.pedidoId }).then(fim);
+  }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
+}
+/* LGPD-1: a parte da conta (Edge auth anonimizarConta) é idempotente; se falhou, oferece repetir só ela. */
+function lgpdRepetirConta(pedidoId, aviso) {
+  setTimeout(function () {
+    if (!pedidoId || !window.G2_LGPD || !confirm(aviso + '\n\nTentar desligar o acesso e a foto de novo agora?')) { toast(aviso, 8000); return; }
+    carregando(true, 'Desligando acesso...');
+    G2_LGPD.desligarConta(pedidoId).then(function (z) {
+      carregando(false);
+      if (z.ok) toast('Acesso ao app e foto desligados ✓'); else lgpdRepetirConta(pedidoId, z.aviso);
+    });
+  }, 400);
 }
 function abrirAuditoria(filtro) {
   carregando(true, 'Carregando auditoria...');
@@ -5548,9 +7590,13 @@ function aplicarConsent(o, valor, resp) {
 /* ═══════════════════ PWA: instalação, atualização, novo endereço ═══════════════════ */
 var pwaPrompt = null, pwaNovoSW = null;
 function pwaOrigemOk() {
-  if (!MODO_PWA) return false;
-  var ok = APP.origens || [];
-  return ok.indexOf(location.origin) >= 0 || /\.pages\.dev$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  var ok = (APP && APP.origens) || [];
+  var hosted = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (!hosted) return false;
+  if (ok.indexOf(location.origin) >= 0) return true;
+  if (/\.pages\.dev$/i.test(location.hostname)) return true;
+  try { return !!(APP.appUrl && new URL(APP.appUrl, location.href).origin === location.origin); }
+  catch (_) { return false; }
 }
 function pwaPodeInstalar() { return !!pwaPrompt; }
 function pwaInstalar() {
@@ -5574,7 +7620,7 @@ function pwaIniciar() {
   if (!MODO_PWA || !('serviceWorker' in navigator)) return;
   var recarregando = false;
   navigator.serviceWorker.addEventListener('controllerchange', function () { if (!recarregando) { recarregando = true; location.reload(); } });
-  navigator.serviceWorker.register('sw.js').then(function (reg) {
+  navigator.serviceWorker.register('./sw.js').then(function (reg) {
     if (reg.waiting && navigator.serviceWorker.controller) pwaAvisoNovaVersao(reg.waiting);
     reg.addEventListener('updatefound', function () {
       var nw = reg.installing; if (!nw) return;
@@ -5594,6 +7640,95 @@ function avisoNovoEndereco() {
   document.body.appendChild(el);
 }
 
+/* ═══════════════════ v39: MENU DO USUÁRIO (canto superior direito) ═══════════════════
+   Um único botão com as iniciais. Ao tocar: dados do usuário, sincronizar, trocar senha,
+   política de privacidade, sair deste aparelho e sair de todos os aparelhos. */
+var IC_CONFIG = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
+function umEstilo() {
+  if ($('g2-um-css')) return;
+  var st = document.createElement('style'); st.id = 'g2-um-css';
+  st.textContent =
+    '#g2-ubtn{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:var(--pri,#2F5BEA);color:#fff;font-weight:800;font-size:13.5px;' +
+      'display:inline-flex;align-items:center;justify-content:center;cursor:pointer;margin-left:8px;position:relative;box-shadow:0 2px 6px rgba(0,0,0,.18);padding:0;background-size:cover;background-position:center}' +
+    '#g2-ubtn:focus-visible{outline:3px solid var(--pri-m,#9db3f5);outline-offset:2px}' +
+    '#g2-ubtn i{position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;background:#E5484D;border:2px solid #fff}' +
+    '#g2-umenu{position:fixed;z-index:10050;width:min(300px,calc(100vw - 20px));background:var(--card,#fff);color:var(--tx,#14161A);border-radius:16px;' +
+      'box-shadow:0 12px 32px rgba(0,0,0,.22);padding:6px;animation:g2um .14s ease-out}' +
+    '@keyframes g2um{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}' +
+    '#g2-umenu .uh{display:flex;gap:10px;align-items:center;padding:10px 10px 12px;border-bottom:1px solid rgba(0,0,0,.07);margin-bottom:4px}' +
+    '#g2-umenu .uh .av{width:42px;height:42px;font-size:15px}' +
+    '#g2-umenu .uh b{display:block;font-size:14.5px;line-height:1.25}#g2-umenu .uh small{display:block;font-size:12px;color:var(--tx2,#5E6470);margin-top:2px}' +
+    '#g2-umenu button{display:flex;width:100%;align-items:center;gap:11px;border:0;background:none;padding:11px 10px;border-radius:10px;font:inherit;font-size:14px;font-weight:600;color:inherit;text-align:left;cursor:pointer}' +
+    '#g2-umenu button:hover,#g2-umenu button:focus-visible{background:var(--bg,#F0F1F4);outline:none}' +
+    '#g2-umenu button svg{width:19px;height:19px;flex:0 0 19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.8}' +
+    '#g2-umenu button.dg{color:#C2262B}#g2-umenu hr{border:0;border-top:1px solid rgba(0,0,0,.07);margin:4px 6px}' +
+    '#g2-umenu .us{font-size:11.5px;color:var(--tx2,#5E6470);padding:2px 10px 8px;line-height:1.4}' +
+    '@media (prefers-color-scheme:dark){#g2-umenu{background:#1d2026;color:#eceef1}#g2-umenu button:hover{background:#2a2e36}}';
+  document.head.appendChild(st);
+}
+function umPendentes() { var p = pendentesLocais(); return p.pessoas.length + p.encontros.length; }
+function garantirBotaoUsuario() {
+  umEstilo();
+  var b = $('g2-ubtn'), u = eu();
+  if (!cfg.token) { if (b) b.style.display = 'none'; fecharMenuUsuario(); return; }
+  if (!b) {
+    var ancora = $('h-papel') || $('h-tit');
+    if (!ancora || !ancora.parentNode) return;
+    b = document.createElement('button'); b.id = 'g2-ubtn'; b.type = 'button';
+    b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
+    ancora.parentNode.insertBefore(b, ancora.nextSibling);
+    b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); if ($('g2-umenu')) fecharMenuUsuario(); else abrirMenuUsuario(); });
+  }
+  b.style.display = '';
+  var foto = u.pessoaId && fotoP(u.pessoaId);
+  b.style.backgroundImage = foto ? "url('" + foto + "')" : '';
+  b.innerHTML = (foto ? '' : esc(ini(u.nome || u.usuario || '?'))) + (umPendentes() ? '<i></i>' : '');
+  b.setAttribute('aria-label', 'Menu do usuário' + (u.nome ? ': ' + u.nome : ''));
+  b.title = u.nome || 'Minha conta';
+}
+function itemMenu(acao, ic, rot, cls) {
+  return '<button type="button" data-a="' + acao + '"' + (cls ? ' class="' + cls + '"' : '') + '><svg viewBox="0 0 24 24">' + ic + '</svg>' + rot + '</button>';
+}
+function abrirMenuUsuario() {
+  fecharMenuUsuario();
+  var u = eu(), b = $('g2-ubtn'); if (!b) return;
+  var np = umPendentes();
+  var m = document.createElement('div'); m.id = 'g2-umenu'; m.setAttribute('role', 'menu');
+  m.innerHTML = '<div class="uh">' + avatarU(u) + '<div style="min-width:0"><b>' + esc(u.nome || u.usuario || '') + '</b>' +
+      '<small>' + esc([PAPEL_NOME[papel()], igrNome()].filter(Boolean).join(' · ')) + (u.usuario ? ' · @' + esc(u.usuario) : '') + '</small></div></div>' +
+    '<div class="us">' + (np ? '<b style="color:#C2262B">' + np + (np === 1 ? ' alteração aguardando envio' : ' alterações aguardando envio') + '</b>'
+      : (cfg.ultima ? 'Sincronizado às ' + horaLocal(cfg.ultima) : 'Ainda não sincronizado')) + '</div>' +
+    itemMenu('sincronizar', '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>', 'Sincronizar agora') +
+    (cfg.token === 'supabase-v39' && u.papel === 'master' ? itemMenu('trocarIgreja', '<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/>', 'Trocar de igreja / filial') : '') +   // FIL-2: só master
+    itemMenu('trocarSenha', '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 'Trocar minha senha') +
+    itemMenu('nav', IC_CONFIG, 'Configurações').replace('data-a="nav"', 'data-a="nav" data-v="' + (cfg.modo === 'gc' ? 'mais' : 'conta') + '"') +
+    itemMenu('verPolitica', '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', 'Política de privacidade') +
+    '<hr>' +
+    itemMenu('sair', '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5M5 12h12"/>', 'Sair deste aparelho', 'dg') +
+    itemMenu('sairTodos', '<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 18h5M17 8h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6"/>', 'Sair de todos os aparelhos', 'dg');
+  document.body.appendChild(m);
+  var r = b.getBoundingClientRect();
+  m.style.top = Math.round(r.bottom + 8) + 'px';
+  m.style.right = Math.max(10, Math.round(window.innerWidth - r.right)) + 'px';
+  b.setAttribute('aria-expanded', 'true');
+  m.addEventListener('click', function () { setTimeout(fecharMenuUsuario, 0); });     // a ação roda pelo ACOES; o menu fecha
+  setTimeout(function () { var p = m.querySelector('button'); if (p) p.focus(); }, 30);
+}
+function fecharMenuUsuario() {
+  var m = $('g2-umenu'); if (m) m.remove();
+  var b = $('g2-ubtn'); if (b) b.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('click', function (ev) { var m = $('g2-umenu'); if (m && !m.contains(ev.target) && ev.target.id !== 'g2-ubtn') fecharMenuUsuario(); }, true);
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && $('g2-umenu')) { fecharMenuUsuario(); var b = $('g2-ubtn'); if (b) b.focus(); } });
+window.addEventListener('resize', fecharMenuUsuario);
+window.addEventListener('scroll', fecharMenuUsuario, { passive: true });
+/** Supabase: encerra a sessão neste aparelho (local) ou em todos (global). */
+function v39SignOut(escopo) {
+  var V = window.G2_V39 || {};
+  if (!V.client || !V.client.auth) return Promise.resolve();
+  return Promise.resolve(V.client.auth.signOut({ scope: escopo })).then(function (r) { if (r && r.error) throw r.error; });
+}
+
 /* ───────── modal ───────── */
 function abrirModal(html) {
   var jaAberto = $('modal').classList.contains('on');
@@ -5608,11 +7743,22 @@ function fechar() {
 
 /* ───────── eventos ───────── */
 var ACOES = {
+  abrirPedidosAcesso: function () { if (window.G2_USUARIOS) G2_USUARIOS.abrir(); else toast('Atualize a página para abrir os pedidos de acesso.'); },
+  cfCadIgreja: function (v) {   // CAD-IGREJA-1
+    var novo = v === 'sim', ig = cfg.usuario && cfg.usuario.igrejaId;
+    if (!confirm(novo ? 'Liberar esta igreja no campo "Igreja" da tela Solicitar acesso?' : 'Tirar esta igreja da tela Solicitar acesso? Pedidos já enviados continuam na lista para liberar.')) return;
+    v39RpcApp('v39_signup_church_set', { p_church_id: ig, p_aceita: novo })
+      .then(function () { toast(novo ? 'Igreja liberada no cadastro ✓' : 'Igreja retirada do cadastro.'); })
+      .catch(function (e) { toast(/SIGNUP_POLICY_REQUIRED/.test(String(e && (e.message || e.details))) ? 'Publique a Política de Privacidade antes de liberar o cadastro.' : 'Não foi possível salvar. Tente de novo.', 5000); })
+      .then(function () { cadIgr.dados = null; render(); });
+  },
+  cfPerfisMin: function () { if (window.G2_USUARIOS && G2_USUARIOS.perfis) G2_USUARIOS.perfis(); else toast('Atualize a página para abrir os perfis.'); },   // PERFIS-1
   aba: function (v) { irAba(v); }, nav: function (v) { irRaiz(v); }, voltar: voltar, abrirGC: function (v) { abrirGC(v); }, editarGC: function (v) { editarGC(v); },
   excluirGC: function (v) { excluirGC(v); }, salvarGC: function () { salvarGC(false); }, salvarGCmodal: function () { salvarGC(true); },
   escolherFoto: function () { $('foto-input').click(); },
   removerFoto: function () { fotoNova = '__remover__'; var p = $('g-fotoprev'); if (p) { p.style.backgroundImage = ''; p.style.border = ''; p.style.color = ''; } },
-  filtroGC: function (v) { filtroGC = v; render(); }, filtroP: function (v) { filtroP = v; render(); },
+  filtroGC: function (v) { filtroGC = v; render(); }, filtroSetorGC: function (v) { filtroSetorGC = v || ''; render(); }, filtroLvFila: function (v) { filtroLvFila = v === 'meus' ? 'meus' : 'todos'; render(); },   // GCS-2
+  filtroP: function (v) { filtroP = v; render(); },
   aprovar: aprovar, recusar: recusar, corrigirUsuario: corrigirUsuario, excluirUsuario: excluirUsuario, salvarCorrecao: salvarCorrecao, editarUsuario: editarUsuario, salvarUsuario: salvarUsuario, redefinirSenha: redefinirSenha,
   recarregarUsuarios: function () { usuariosCache = null; render(); carregarUsuarios(true); },
   trocarSenha: trocarSenha, confirmarSenha: confirmarSenha, sair: function () { sair(true); },
@@ -5635,17 +7781,21 @@ var ACOES = {
     estEntradaForm: function (v) { estEntradaForm(v || ''); }, estEntradaSalvar: estEntradaSalvar,
     estBaixaForm: estBaixaForm, estBaixaSalvar: estBaixaSalvar, estExportar: estExportar,
     instProfAgenda: function (v) { var p = v.split('|'); instAgendaDe(p[0], p[1], p[2]); },
-    instAgendaProf: function (v) { var pr = profissionaisDe(instD.agendas).filter(function (x) { return x.id === v; })[0]; instAgendaForm('', { profissionalId: v, nome: pr ? pr.nome + ' — ' : '' }); },
+    instAgendaProf: function (v) { var pr = profissionaisDe(instD.agendas).filter(function (x) { return x.id === v; })[0] || (instD.profissionais || []).filter(function (x) { return x.id === v; })[0]; instAgendaForm('', { profissionalId: v, especialidade: (pr && pr.especialidade) || '', nome: pr ? pr.nome + ' — ' + ((pr && pr.especialidade) || '') : '' }); },
     instFiltroEsp: function (v) { instFiltroEsp = v || ''; render(); },
     instFlEsp: function (v) { instFl.esp = v; instFl.agenda = ''; instFluxo(); },
-    instAbrirAgenda: function (v) { instSel.agenda = v; instSel.data = hoje(); if (cfg.aba === 'instagenda') render(); else irAba('instagenda'); },
+    instSemana: function (v) { instIrSemana(v); },
+    instAbrirAgenda: function (v) { instSel.agenda = v; instSel.data = hoje(); instSel.ini = inicioSemana(hoje()); if (cfg.aba === 'instagenda') render(); else irAba('instagenda'); },
     instNovoAg: function (v) { instNovoAg(); }, instAgendarSlot: function (v) { var p = v.split('|'); instNovoAg(p[0], p[1], p[2]); },
     instDia: function (v) { instSel.data = v; render(); },
     instFlAgenda: function (v) { instFl.agenda = v; var a0 = agendaPor(v); if (a0) instFl.esp = espChave(a0); instFluxo(); }, instFlDia: function (v) { instFl.data = v; instFluxo(); }, instFlHora: function (v) { instFl.hora = v; instFluxo(); },
     instFlPessoa: instFlPessoa, instFlConfirmar: instFlConfirmar, instCompartilhar: instCompartilhar,
     instFlVoltar: function (v) { var f = instFl; if (v === 'esp') { f.esp = ''; f.agenda = ''; f.data = ''; f.hora = ''; f.pessoa = null; } else if (v === 'agenda') { f.agenda = ''; var gx = gruposEsp(instD.agendas.filter(function (a) { return a.ativa && podeAgendarNa(a); })).filter(function (g) { return g.chave === f.esp; })[0]; if (gx && gx.agendas.length === 1) f.esp = ''; f.data = ''; f.hora = ''; f.pessoa = null; } else if (v === 'data') { f.data = ''; f.hora = ''; f.pessoa = null; } else if (v === 'hora') { f.hora = ''; f.pessoa = null; } else f.pessoa = null; instFluxo(); },
     instStatusAt: instStatusAt, instRemarcar: instRemarcarAbrir, instRemDia: function (v) { instFl.data = v; instRemFluxo(); }, instRemHora: instRemConfirmar,
-    instAtender: instAtender, instRegSalvar: instRegSalvar,
+    instAtender: instAtender, instRegSalvar: instRegSalvar, instPrTab: instPrTab, instPrImprimir: instPrImprimir,
+    instPacAbrir: function () { irAba('instpac'); }, instPacVer: instPacVer, instIdentForm: instIdentForm, instIdentSalvar: instIdentSalvar, instIdentLogo: instIdentLogo,
+    instIdentLogoIgreja: function () { var l = (igr && (igr.logo || igr.icone)) || ''; if (/^data:image/.test(l)) { instIdent.logo = l; instIdentPintarLogo(); } else toast('A igreja não tem logo cadastrada.'); },
+    instIdentLogoRem: function () { instIdent.logo = ''; instIdentPintarLogo(); }, instIdentIgreja: instIdentIgreja, instRegProfForm: instRegProfForm, instRegProfSalvar: instRegProfSalvar,
     instNovoAtendido: function (v) { instNovoAtendido(v); },
     instCdIgreja: function (v) { instCd.igreja = v === '1'; instCdTela(); if (instCd.igreja) setTimeout(function () { try { $('cd-busca').focus(); } catch (e) {} }, 250); },
     instCdEscolher: function (v) { var x = (instCd.res || []).filter(function (r) { return r.id === v; })[0]; if (x) instCdConcluir({ id: x.id, nome: x.nome, codigo: x.codigo, autorizou: x.autorizou }); },
@@ -5662,13 +7812,15 @@ var ACOES = {
     muralApagar: function (v) { if (confirm('Apagar esta mensagem do mural?')) muralAcao('muralApagar', { id: v }, 'Mensagem apagada'); },
     muralOrar: function (v) { muralAcao('muralOrar', { id: v }); }, notifAtivar: notifAtivar,
     filtroCh: function (v) { filtroCh = v; render(); }, chTodosP: chTodosP,
-    lvIrForm: function () { var t = $('lv-tabs'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { if ($('v-nome')) $('v-nome').focus(); }, 350); },
+    lvIrForm: function () { var t = $('lv-tabs'); if (!t) { lvModoCad = 'visitante'; irAba('lvnovo'); t = $('lv-tabs'); }   // INICIO-1: do Início, abre o cadastro
+      if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { if ($('v-nome')) $('v-nome').focus(); }, 350); },
     encSel: function (v) { chDraft = null; cfg.dataChamada = v; cfg.dataChamadaGC = gcA(); salvarCfg(); render(); },
     avisarEscala: function (v) { avisarEscalaModal(v); }, recEnviar: recEnviar, salvarSenhaNova: salvarSenhaNova,
     sairSenhaTemp: function () { senhaObrig = false; fechar(); sair(false); },
     evEscolherImg: function () { $('msg-input').click(); }, evRemImg: function () { msgImgNova = '__remover__'; pintarImgMsg(''); },
     evMensagem: evMensagem, msgApi: msgApi, msgCompartilhar: msgCompartilhar, msgIndividual: msgIndividual, msgFeito: msgFeito, excluirPessoa: excluirPessoa,
   salvarChamada: salvarChamada, remChamada: remChamada, addChamada: abrirAddChamada,
+  trvEncerrar: trvEncerrar, trvReabrir: trvReabrir, trvReabrirOk: trvReabrirOk,
   incluirChamada: function (v) { incluirNaChamada(v, false); fechar(); render(); var p = db.pessoas.filter(function (x) { return x.id === v; })[0]; toast((p ? nomeChamado(p) : 'Pessoa') + ' incluído(a) na chamada'); },
   novoVisitanteChamada: function () { fechar(); abrirPessoa(null, { addChamada: true, tipo: 'Visitante', prim: ($('ch-data') && $('ch-data').value) || dataChamada() }); }, trocarGC: function (v) { cfg.gcAtual = v; cfg.aba = 'painel'; salvarCfg(); window.scrollTo(0, 0); render(); }, csv: exportarCSV, fechar: fechar,
     lvSalvarNovo: function () { lvSalvarForm(null); }, lvEditar: function (v) { lvAbrirForm(v); }, lvSalvarEd: function (v) { lvSalvarForm(v); },
@@ -5689,6 +7841,7 @@ var ACOES = {
     escolherIconeGC: function () { $('iconegc-input').click(); },
     removerIconeGC: function () { iconeGCNovo = '__remover__'; pintarIconeGC(''); },
     cfAddCulto: function () { cfgDraft = lerCfgForm(); cfgDraft.cultos.push({ dia: '0', horario: '19:00', nome: '' }); render(); },
+    cfBairrosCorreios: function () { cfBairrosCorreios(); },   // BAI-1
     cfRemBairro: function (v) { cfgDraft = lerCfgForm(); cfgDraft.bairros.splice(+v, 1); render(); },
     cfAddBairros: cfAddBairros,
     cfCor: function (v) { $('cf-cor').value = v; aplicarCor(v); var sp = document.querySelectorAll('.cores span'); for (var i = 0; i < sp.length; i++) sp[i].classList.toggle('on', sp[i].getAttribute('data-v') === v); }, cfImportBairros: cfImportBairros,
@@ -5700,11 +7853,37 @@ var ACOES = {
     filtroM: function (v) { filtroM = v; render(); }, fichaPessoa: fichaPessoa,
     perfilEditar: function (v) { var p = pessoaPor(v); if (!p) return; if (p.gcId && cfg.modo === 'gc' && p.gcId === gcA()) abrirPessoa(v); else if (p.gcId) abrirPessoa(v); else lvEditar(v); }, csvConsulta: csvConsulta,
     cfRemCulto: function (v) { cfgDraft = lerCfgForm(); cfgDraft.cultos.splice(+v, 1); render(); }, cfSalvar: cfSalvar,
+    cfJorAdd: function () { jorLer(); cfgDraft = lerCfgForm(); jorDraft.etapas.push({ nome: '', orig: '' }); render(); },
+    cfJorRem: function (v) {
+      jorLer(); cfgDraft = lerCfgForm(); var i = +v, d = jorDraft;
+      if (d.etapas.length <= 1) return toast('Mantenha ao menos uma etapa.');
+      d.etapas.splice(i, 1);
+      ['visitante', 'promovido', 'membro'].forEach(function (k) { if (d[k] === i) d[k] = 0; else if (d[k] > i) d[k]--; });
+      render();
+    },
+    cfJorMover: function (v) {
+      jorLer(); cfgDraft = lerCfgForm(); var q = String(v).split('|'), i = +q[0], j = i + (+q[1]), d = jorDraft;
+      if (j < 0 || j >= d.etapas.length) return;
+      var t = d.etapas[i]; d.etapas[i] = d.etapas[j]; d.etapas[j] = t;
+      ['visitante', 'promovido', 'membro'].forEach(function (k) { if (d[k] === i) d[k] = j; else if (d[k] === j) d[k] = i; });
+      render();
+    },
+    cfJorSalvar: cfJorSalvar,
     encEditar: encEditar, encSalvar: encSalvar, encChamada: function (v) { cfg.dataChamada = v; cfg.dataChamadaGC = gcA(); if (cfg.aba === 'chamada') render(); else irAba('chamada'); },
     permPadrao: marcarPadraoPerms,
     sairTodos: sairTodos, encerrarSessoes: encerrarSessoes, auditoria: function () { abrirAuditoria(''); }, audBuscar: function () { abrirAuditoria($('aud-q').value); },
     anonimizar: anonimizar, verPolitica: function () { verPolitica(false); }, aceitarPolitica: aceitarPolitica, recusarPolitica: function () { consentAberto = false; sair(false); },
     cfModeloPolitica: function () { cfgDraft = lerCfgForm(); cfgDraft.politica = cfgDraft.politicaModelo || ''; render(); },
+    cfInstEditar: function (v) { cfgInstAbrir(v); },   // CAD-1
+    filNova: function () { filNova(); },   // FIL-1
+    filSalvar: function () { filSalvar(); },
+    filStatus: function (v) { filStatus(v); },
+    filStatusOk: function (v) { filStatusOk(v); },
+    filEntrar: function (v) { v39TrocarIgreja(v); },
+    trocarIgreja: function () { abrirTrocaIgreja(); },   // FIL-2
+    cfInstNovo: function () { cfgInstAbrir(''); },
+    cfPoliticaAnterior: function () { cfgDraft = lerCfgForm(); cfgDraft.politica = cfgDraft.politicaAnterior || ''; render(); },   // CONFIG-1b
+    lgpdPublicar: lgpdPublicar, lgpdRetirarRestricao: lgpdRetirarRestricao,
     perModo: function (v) { perBI.modo = v; if (v === 'per' && !perBI.de) { var P0 = periodoBI(); perBI.de = hoje().slice(0, 7) + '-01'; perBI.ate = hoje(); } render(); }, lvModo: function (v) { lvModoCad = v; lvGCManual = false; render(); }, encAgendar: encAgendar, encSalvarAgenda: encSalvarAgenda, encCancelar: encCancelar,
     togFiltrosM: function () { fMAberto = !fMAberto; render(); },
     limparFiltrosM: function () { for (var k in fM) fM[k] = k === 'ordem' ? 'nome' : ''; render(); },
@@ -5729,12 +7908,13 @@ document.addEventListener('click', function (ev) {
 document.addEventListener('input', function (ev) {
   if (ev.target.id === 'busca-m' && false) {}
   if (ev.target.id === 'busca-p') { buscaP = ev.target.value; var pos = ev.target.selectionStart; render(); var el = $('busca-p'); el.focus(); el.setSelectionRange(pos, pos); }
-  if (ev.target.id === 'cf-cnpj') ev.target.value = mascaraCnpj(ev.target.value);
-  if (['f-cep', 'g-cep', 'v-cep', 'cf-cep'].indexOf(ev.target.id) >= 0) {
+  if (ev.target.id === 'cf-cnpj' || ev.target.id === 'ii-cnpj' || ev.target.id === 'fl-cnpj') ev.target.value = mascaraCnpj(ev.target.value);
+    if (ev.target.id === 'ip-busca') { instPac.q = ev.target.value; clearTimeout(instPacT); instPacT = setTimeout(function () { carregarInstPac(instPac.q); }, 350); }
+  if (['f-cep', 'g-cep', 'v-cep', 'cf-cep', 'ii-cep', 'fl-cep'].indexOf(ev.target.id) >= 0) {
     var pxc = ev.target.id.replace('-cep', '');
     ev.target.value = mascaraCep(ev.target.value);
     if (soDigitos(ev.target.value).length === 8) aplicarCep(pxc);
-    else { var inf = $(pxc + '-cepinfo'); if (inf) inf.textContent = ''; }
+    else { var inf = $(pxc + '-cepinfo'); if (inf) inf.textContent = ''; bairroTravar(pxc, false); }
   }
   if (ev.target.id === 'busca-m') { buscaM = ev.target.value; var pm = ev.target.selectionStart; render(); var em = $('busca-m'); em.focus(); em.setSelectionRange(pm, pm); }
   if (ev.target.id === 'busca-part') { buscaPart = ev.target.value; pintarPart(); }
@@ -5746,16 +7926,36 @@ document.addEventListener('input', function (ev) {
   if (ev.target.id === 'est-fl-busca' && estFl) instBuscar(ev.target.value, function (l) { if (estFl) { estFl.res = l; if ($('est-fl-res')) $('est-fl-res').innerHTML = resultadosBuscaEst(l); } });
   if (ev.target.id === 'busca-partinst' && partInstCtx) instBuscar(ev.target.value, function (l) { if (partInstCtx) { partInstCtx.res = l; if ($('pi-res')) $('pi-res').innerHTML = partInstResultados(); } });
   if (ev.target.id === 'busca-add') { buscaAdd = ev.target.value.toLowerCase(); pintarAdd(); }
-  if (ev.target.id === 'busca-gc') { buscaGC = ev.target.value.toLowerCase(); var pos2 = ev.target.selectionStart; render(); var el2 = $('busca-gc'); el2.focus(); el2.setSelectionRange(pos2, pos2); }
+  if (ev.target.id === 'busca-gc') {
+    var modalAberto = $('modal') && $('modal').classList.contains('on');
+    if (modalAberto) return;
+    buscaGC = ev.target.value.toLowerCase();
+    var pos2 = ev.target.selectionStart;
+    render();
+    var el2 = $('busca-gc');
+    if (el2) { el2.focus(); el2.setSelectionRange(pos2, pos2); }
+  }
 });
 document.addEventListener('change', function (ev) {
   var id = ev.target.id;
+  if (id === 'gcx-ordem') { ordemGC = ev.target.value; render(); return; }   // GCS-2
   if (id === 'ch-outra' && ev.target.value) { chDraft = null; cfg.dataChamada = ev.target.value; cfg.dataChamadaGC = gcA(); salvarCfg(); render(); }
   if (id === 'ch-data') { chDraft = null; cfg.dataChamada = ev.target.value; cfg.dataChamadaGC = gcA(); salvarCfg(); render(); }
   if (id === 'g-lider') { var u = (db.equipe || []).filter(function (x) { return x.id === ev.target.value; })[0]; $('g-lidernome').value = u ? u.nome : ''; }
   if (id === 'f-freqig' || id === 'v-freqig') { var qi = $(id.charAt(0) + '-igrejawrap'); if (qi) qi.classList.toggle('hide', ev.target.value !== 'Sim'); }
   if (id === 'v-real') { var ew = $('lv-estavawrap'); if (ew) ew.classList.toggle('hide', ev.target.value !== 'Sim'); }
-  if (id === 'f-tipo' && !editP && $('f-status')) $('f-status').value = ev.target.value === 'Visitante' ? 'Em visita' : 'Ativo';
+  if (id === 'f-tipo' && $('f-status')) {
+    var tv = ev.target.value, fj = $('f-jornada');
+    if (tv === 'Instituto') { $('f-status').value = 'Instituto'; if (fj) fj.value = 'Instituto'; }
+    else {
+      if (!editP || $('f-status').value === 'Instituto') $('f-status').value = tv === 'Visitante' ? 'Em visita' : 'Ativo';
+      if (fj && fj.value === 'Instituto') fj.value = tv === 'Visitante' ? JV() : JM();
+    }
+  }
+  if (id === 'f-status' && ev.target.value === 'Instituto' && $('f-tipo')) { $('f-tipo').value = 'Instituto'; if ($('f-jornada')) $('f-jornada').value = 'Instituto'; }
+  if (id === 'en-origem' && ev.target.value === 'Compra' && window.G2_INST && typeof G2_INST.abrirCompra === 'function') {
+    var prodC = $('en-prod') ? $('en-prod').value : ''; fechar(); G2_INST.abrirCompra(modEst(), prodC);
+  }
   if (id === 'fp-cam' || id === 'fp-gal') { processarFotoPessoa(ev.target.files[0], fotoEscolhida); ev.target.value = ''; }
   if (id === 'foto-input') { processarFoto(ev.target.files[0]); ev.target.value = ''; }
   if (id === 'icone-input') { processarIcone(ev.target.files[0], 256, function (u) { cfgDraft = lerCfgForm(); iconeNovo = u; render(); }); ev.target.value = ''; }
@@ -5818,24 +8018,6 @@ setInterval(function () { if (cfg.token && (document.visibilityState === 'visibl
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && cfg.token) sincronizar(false); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.tipo === 'ABRIR' && cfg.token) irRaiz(cfg.modo === 'gc' ? 'alertas' : 'avisos'); });
 
-/* ───────── início ───────── */
-pwaIniciar();
-if (EXIGE_HOSPEDADO && !MODO_SCRIPT && !pwaOrigemOk()) {
-  // aberto como arquivo ou por outro endereço: não acessa dados
-  limparSessao(); mostrarTela('s-login');
-  var box = document.querySelector('#s-login .box');
-  if (box) box.innerHTML = '<h2>Abra pelo endereço oficial</h2><p class="sub" style="line-height:1.55">Por segurança, este app só funciona pelo link oficial da igreja. ' +
-    'Peça o link à liderança ou toque abaixo.</p><div style="height:12px"></div><a class="btn pr" style="text-align:center;text-decoration:none" href="' + esc(APP.appUrl || URL_PADRAO) + '" target="_top">Abrir o app oficial</a>';
-  ['b-ir-cadastro', 'b-politica'].forEach(function (x) { if ($(x)) $(x).classList.add('hide'); });
-  return;
-}
-aplicarLogo();
-chamarBruto({ acao: 'ping' }).then(function (r) { if (r && r.ok) { servidorV = +r.versao || 0; if (cfg.token && servidorV < SERVIDOR_ESPERADO) render(); } }).catch(function () {});
-chamarBruto({ acao: 'configPublica' }).then(function (r) { if (r && r.ok) return atualizarConfig(r.config); }).then(function (m) { avisoNovoEndereco(); if (m && cfg.token) render(); }).catch(function () {});
-if (cfg.token && cfg.usuario) { iniciarApp(); sincronizar(false); setTimeout(verificarSenhaTemp, 400); }
-else mostrarTela('s-login');
-
-window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais };
 
 
 /* ═══════════════════ v37: TREINAMENTOS/REUNIÕES × CURSOS DO INSTITUTO ═══════════════════
@@ -5997,6 +8179,10 @@ function estUn(tipo, id) { var p = estProd(tipo, id); return p ? p.unidade : 'un
 function carregarEst(tipo, forcar) {
   var s = estD[tipo];
   if (s.carregando || (!forcar && s.t && Date.now() - s.t < 30000)) return Promise.resolve();
+  // SYNC-V39-16: no v39, o Mercado/Farmácia são atendidos pelo app_v39_instituto.js; se ele ainda não carregou, espera em vez de dar erro
+  if (cfg.token === 'supabase-v39' && window.G2_V39 && G2_V39.p1 && typeof G2_V39.p1.isRead === 'function' && !G2_V39.p1.isRead('estDados')) {
+    s.erro = 'Carregando o módulo do Instituto… Se esta mensagem continuar, atualize a página.'; s.t = Date.now(); return Promise.resolve();
+  }
   s.carregando = true;
   return chamar('estDados', { tipo: tipo }).then(function (r) { s.d = r; s.t = Date.now(); s.erro = ''; })
     .catch(function (e) { s.erro = e.message; s.t = Date.now(); toast(e.message, 5000); })
@@ -6486,6 +8672,339 @@ function estExportar(modo) {
   toast('Arquivo gerado ✓');
 }
 
+/* SYNC-V39-16: o início do app roda aqui, no fim, depois de TODAS as variáveis do arquivo existirem.
+   Antes, ele rodava antes de estD/estUI/EST_NOME (Mercado e Farmácia): quem reabria o app na tela do Mercado
+   via "Cannot read properties of undefined (reading 'mercado')" e o app parava. */
+/* ───────── início ───────── */
+pwaIniciar();
+if (EXIGE_HOSPEDADO && !MODO_SCRIPT && !pwaOrigemOk()) {
+  // aberto como arquivo ou por outro endereço: não acessa dados
+  limparSessao(); mostrarTela('s-login');
+  var box = document.querySelector('#s-login .box');
+  if (box) box.innerHTML = '<h2>Abra pelo endereço oficial</h2><p class="sub" style="line-height:1.55">Por segurança, este app só funciona pelo link oficial da igreja. ' +
+    'Peça o link à liderança ou toque abaixo.</p><div style="height:12px"></div><a class="btn pr" style="text-align:center;text-decoration:none" href="' + esc(APP.appUrl || URL_PADRAO) + '" target="_top">Abrir o app oficial</a>';
+  ['b-ir-cadastro', 'b-politica'].forEach(function (x) { if ($(x)) $(x).classList.add('hide'); });
+  return;
+}
+aplicarLogo();
+if (!(window.APP_CONFIG && APP_CONFIG.build === 'P1.2')) {
+  chamarBruto({ acao: 'ping' }).then(function (r) { if (r && r.ok) { servidorV = +r.versao || 0; if (cfg.token && servidorV < SERVIDOR_ESPERADO) render(); } }).catch(function () {});
+  v39ConfigPublica().then(function (aplicou) {   // CONFIG-1: Edge auth 'configPublica'; sem ela (ou sem configuração salva no Supabase), Apps Script como antes
+    if (aplicou) { avisoNovoEndereco(); if (cfg.token) render(); return; }
+    return chamarBruto({ acao: 'configPublica' }).then(function (r) { if (r && r.ok) return atualizarConfig(r.config); }).then(function (m) { avisoNovoEndereco(); if (m && cfg.token) render(); });
+  }).catch(function () {});
+} else {
+  // AUD-1: na v39 o Apps Script não é chamado; nome, cor e imagens da tela de login vêm da Edge auth ('configPublica').
+  // Sem a Edge nova (ou sem configuração salva), fica o que já estava guardado no aparelho.
+  v39ConfigPublica().then(function (aplicou) { if (aplicou) { avisoNovoEndereco(); if (cfg.token) render(); } }).catch(function () {});
+}
+if (cfg.token && cfg.usuario) {
+  if (cfg.token === 'supabase-v39') v39AplicarContextoIgreja(cfg.usuario, window.G2_V39 && G2_V39.runtime && G2_V39.runtime.state ? G2_V39.runtime.state.context : null);
+  iniciarApp(); sincronizar(false); setTimeout(verificarSenhaTemp, 400);
+  if (cfg.token === 'supabase-v39') setTimeout(function () { lgpdAtualizarConsent().then(verificarConsentimento); }, 900);
+}
+else mostrarTela('s-login');
+
+window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); },   // MIN-1: modal e navegação para módulos
+  estRecarregar: function () { estD = { mercado: estNovo(), farmacia: estNovo() }; if (cfg.token && /^inst(mercado|farmacia)$/.test(cfg.aba || '')) render(); },
+  instRecarregar: function () { instD.t = 0; instD.carregando = false; if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '')) render(); },
+    instFoto: function (pid, url) { if (instD.pac && instD.pac[pid]) instD.pac[pid].foto = url; },
+    instFotoRender: function () { if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '') && !$('modal').classList.contains('on')) render(); } };
 } catch (err) { mostrarErro((err && err.message) || String(err), 'inicialização'); }
 })();
 
+/* ═══════════════════════════════════════════════════════════════
+   2Gather v39 · SYNC-V39-15 · integrado ao app.js
+   1) Ficha do culto/evento (valores, presentes, tema, recados, pregador…) → Supabase
+   2) Receitas e anfitrião do encontro de GC → Supabase
+   3) Mensagens do sistema em linguagem clara
+   4) Versão visível no canto da tela e no Perfil
+   Requer no Supabase: v39_ficha_recados_receitas.sql
+   ═══════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.G2_BUILD) return;                       // evita carregar duas vezes
+  var BUILD = 'RAIZ-2';   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  window.G2_BUILD = BUILD;
+  console.info('[2Gather] versão ' + BUILD);
+
+  var CAMPOS_EV = ['dizimo', 'oferta', 'outras', 'presentes', 'tema', 'recados', 'pregador', 'tituloPalavra', 'antes', 'depois'];
+  var cacheEv = {}, cacheGc = {};
+
+  function G() { return window.__gc || null; }
+  function db() { var g = G(); return g ? g.db() : null; }
+  function cfg() { var g = G(); return (g && g.cfg()) || {}; }
+  function igrejaId() { var c = cfg(); return c.usuario && c.usuario.igrejaId; }
+  function v39() { return cfg().token === 'supabase-v39'; }
+  function uuid(x) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x || '')); }
+  function lista(x) { return Array.isArray(x) ? x : (x && Array.isArray(x.items) ? x.items : []); }
+
+  function rpc(nome, args) {
+    var V = window.G2_V39 || {};
+    var pronto = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
+    return pronto.then(function () {
+      if (!V.client) throw new Error('Cliente Supabase indisponível.');
+      var b = V.client.schema('app');
+      return (b.__rpcOriginal || b.rpc).call(b, nome, args || {});
+    }).then(function (r) { if (r.error) throw r.error; return r.data; });
+  }
+
+  function redesenhar() {
+    var a = document.activeElement, m = document.getElementById('main');
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && m && m.contains(a)) { setTimeout(redesenhar, 1500); return; }
+    var g = G(); if (g && typeof g.render === 'function') g.render();
+  }
+
+  /* ── 1. cultos e eventos ── */
+  function chaveEv(src, id) { return (src || 'church_events') + '|' + id; }
+  function resumo(ev) { var o = {}; CAMPOS_EV.forEach(function (k) { if (ev && ev[k] !== undefined && ev[k] !== null) o[k] = String(ev[k]); }); return o; }
+
+  function salvarResumoEvento(ev) {
+    if (!v39() || !ev || ev.deleted || !uuid(ev.id) || !uuid(igrejaId())) return Promise.resolve(null);
+    var d = db(), local = (d && (d.eventos || []).filter(function (x) { return x.id === ev.id; })[0]) || {};
+    var junto = Object.assign({}, local, ev);
+    var src = junto._source === 'worship_services' ? 'worship_services' : 'church_events';
+    var p = resumo(junto);
+    return rpc('v39_save_event_summary', { p_church_id: igrejaId(), p_source: src, p_record_id: ev.id, p_payload: p })
+      .then(function () { cacheEv[chaveEv(src, ev.id)] = p; return p; })
+      .catch(function (e) { console.warn('[2Gather][ficha] não salvou no servidor', e); throw traduzErro(e); });
+  }
+  function carregarResumosEventos() {
+    return rpc('v39_list_event_summaries', { p_church_id: igrejaId() }).then(function (l) {
+      var n = {}; lista(l).forEach(function (s) { var o = {}; CAMPOS_EV.forEach(function (k) { if (s[k] != null) o[k] = s[k]; }); n[chaveEv(s.source, s.id)] = o; });
+      cacheEv = n;
+    }).catch(function (e) { console.warn('[2Gather][ficha] leitura falhou', e); });
+  }
+  function mesclarEventos(lst) {
+    var mudou = false;
+    (lst || []).forEach(function (e) {
+      if (!e || e._pend) return;
+      var s = cacheEv[chaveEv(e._source, e.id)] || cacheEv[chaveEv('church_events', e.id)] || cacheEv[chaveEv('worship_services', e.id)];
+      if (!s) return;
+      CAMPOS_EV.forEach(function (k) { if (s[k] != null && s[k] !== '' && (e[k] == null || e[k] === '')) { e[k] = s[k]; mudou = true; } });
+    });
+    return mudou;
+  }
+
+  /* ── 2. encontros de GC ── */
+  function salvarResumoGC(meetingId, gcId, data) {
+    var d = db(); if (!d || !uuid(meetingId)) return Promise.resolve();
+    var e = (d.encontros || []).filter(function (x) { return x.gcId === gcId && x.data === data && !x.deleted; })[0];
+    if (!e) return Promise.resolve();
+    var p = { dizimo: e.dizimo || '', oferta: e.oferta || '', anfitriao: e.anfitriao || '' };
+    return rpc('v39_save_gc_meeting_summary', { p_meeting_id: meetingId, p_payload: p })
+      .then(function () { cacheGc[meetingId] = p; })
+      .catch(function (err) { console.warn('[2Gather][GC] receitas não salvas', err); });
+  }
+  function carregarResumosGC() {
+    return rpc('v39_list_gc_meeting_summaries', { p_church_id: igrejaId() }).then(function (l) {
+      var n = {}; lista(l).forEach(function (s) { n[s.meetingId] = { dizimo: s.dizimo || '', oferta: s.oferta || '', anfitriao: s.anfitriao || '' }; });
+      cacheGc = n;
+    }).catch(function (e) { console.warn('[2Gather][GC] leitura das receitas falhou', e); });
+  }
+  function mesclarEncontros(lst) {
+    var mudou = false;
+    (lst || []).forEach(function (e) {
+      if (!e || e._pend) return;
+      var s = cacheGc[e.meetingId] || cacheGc[e.id]; if (!s) return;
+      ['dizimo', 'oferta', 'anfitriao'].forEach(function (k) { if (s[k] && (e[k] == null || e[k] === '')) { e[k] = s[k]; mudou = true; } });
+    });
+    return mudou;
+  }
+
+  /* carga ao abrir/atualizar a página, ao trocar de login e a cada 2 min */
+  var igrejaCarregada = null, carregando = false;
+  function carregarTudo() {
+    if (carregando || !v39() || !uuid(igrejaId())) return;
+    carregando = true;
+    var ig = igrejaId();
+    Promise.all([carregarResumosEventos(), carregarResumosGC()]).then(function () {
+      igrejaCarregada = ig;
+      var d = db(); if (d && (mesclarEventos(d.eventos) | mesclarEncontros(d.encontros))) redesenhar();
+    }).catch(function () {}).then(function () { carregando = false; });
+  }
+  setInterval(function () { if (window.G2_V39 && igrejaCarregada !== igrejaId()) carregarTudo(); }, 700);
+  setInterval(carregarTudo, 120000);
+  setInterval(function () {                                  // reaplica depois de cada sincronização do app
+    var d = db(); if (!d || !v39()) return;
+    if (mesclarEventos(d.eventos) | mesclarEncontros(d.encontros)) redesenhar();
+  }, 1500);
+
+  /* ganchos nas gravações */
+  function instalar() {
+    var V = window.G2_V39; if (!V) return false;
+    var ok = true;
+    if (V.p13 && typeof V.p13.hydrate === 'function') {
+      if (!V.p13.__g2wrap) {
+        var h = V.p13.hydrate;
+        V.p13.hydrate = function () {
+          var a = arguments;
+          return Promise.all([carregarResumosEventos(), carregarResumosGC()]).catch(function () {})
+            .then(function () { return h.apply(V.p13, a); })
+            .then(function (r) { if (r && r.eventos) mesclarEventos(r.eventos); return r; });
+        };
+        V.p13.__g2wrap = true;
+      }
+    } else ok = false;
+    if (V.p1 && typeof V.p1.execute === 'function') {
+      if (!V.p1.__g2wrap) {
+        var x = V.p1.execute;
+        V.p1.execute = function (acao, dados, prog) {
+          return Promise.resolve(x.call(V.p1, acao, dados, prog)).then(function (r) {
+            if (acao !== 'salvarEvento') return r;
+            var ev = (dados && dados.evento) || {}, id = ev.id || (r && r.evento && r.evento.id);
+            if (!id || ev.deleted) return r;
+            return salvarResumoEvento(Object.assign({}, ev, { id: id, _source: ev._source || (r && r.evento && r.evento._source) }))
+              .then(function (s) { if (r && r.evento && s) Object.keys(s).forEach(function (k) { r.evento[k] = s[k]; }); return r; });
+          });
+        };
+        V.p1.__g2wrap = true;
+      }
+      var H = V.p1.handlers;
+      if (H && typeof H.salvarCulto === 'function' && !H.__g2wrap) {
+        var c = H.salvarCulto;
+        H.salvarCulto = function (input) {
+          return Promise.resolve(c.call(H, input)).then(function (r) {
+            var ev = (input && (input.culto || input.evento)) || {}, ret = r && (r.evento || r.culto), id = ev.id || (ret && ret.id);
+            if (!id || ev.deleted) return r;
+            return salvarResumoEvento(Object.assign({}, ev, { id: id, _source: 'worship_services' })).then(function () { return r; });
+          });
+        };
+        H.__g2wrap = true;
+      }
+    } else ok = false;
+    if (V.client && typeof V.client.schema === 'function') {
+      if (!V.client.__g2wrap) {
+        var sch = V.client.schema.bind(V.client);
+        V.client.schema = function (nome) {
+          var b = sch(nome);
+          if (nome !== 'app' || !b || typeof b.rpc !== 'function' || b.__rpcOriginal) return b;
+          var ro = b.rpc; b.__rpcOriginal = ro;
+          b.rpc = function (fn, args, opts) {
+            var q = ro.call(b, fn, args, opts);
+            if (fn !== 'v39_save_gc_meeting' && fn !== 'save_gc_meeting') return q;
+            return Promise.resolve(q).then(function (res) {
+              if (res && !res.error && res.data && res.data.id && args && args.p_payload)
+                return salvarResumoGC(res.data.id, args.p_growth_group_id, args.p_payload.meeting_date).then(function () { return res; });
+              return res;
+            });
+          };
+          return b;
+        };
+        V.client.__g2wrap = true;
+      }
+    } else ok = false;
+    return ok;
+  }
+  var tent = 0, tm = setInterval(function () { if (instalar() || ++tent > 240) clearInterval(tm); }, 250);
+
+  /* ── 3. mensagens claras ── */
+  var COD = {
+    GC_MEETING_CONFLICT: 'Já existe um encontro deste GC nesta data. Abra o encontro da lista para editar.',
+    GC_MEETING_DATE_REQUIRED: 'Informe a data do encontro.',
+    GC_MEETING_TIME_INVALID: 'O horário de término precisa ser depois do início.',
+    GC_MEETING_NOT_FOUND: 'Encontro não encontrado. Atualize a página e tente de novo.',
+    GC_MEETING_CLOSED: 'Este encontro foi cancelado e não pode ser reaberto.',
+    REGISTRO_TRAVADO: 'Encerrado há mais de 24 horas: a edição está travada. Peça ao pastor para reabrir.',
+    CONFIG_NOME_INVALIDO: 'Informe o nome da igreja (até 120 caracteres).',   // CONFIG-1
+    CONFIG_COR_INVALIDA: 'Cor inválida: use o formato #RRGGBB.',
+    CONFIG_EMAIL_INVALIDO: 'E-mail do encarregado inválido.',
+    CONFIG_DATA_INVALIDA: 'Data de fundação inválida.',
+    CONFIG_ARQUIVO_INVALIDO: 'Arquivo de imagem inválido. Escolha a imagem de novo.',
+    CONFIG_INVALIDA: 'Configuração inválida: revise os campos.',
+    CONFIG_CNPJ_INVALIDO: 'CNPJ da igreja deve ter 14 números.',   // CAD-1
+    REGISTRO_CANCELADO: 'Registro cancelado não pode ser encerrado nem reaberto.',
+    REGISTRO_FUTURO: 'Ainda não aconteceu: só dá para encerrar a partir do dia (culto: depois do início).',
+    GC_MEETING_INVALID: 'Algum dado do encontro está em formato inválido. Confira data e horários.',
+    GC_MEETING_STATUS_INVALID: 'Situação do encontro inválida.',
+    GC_NOT_FOUND: 'GC não encontrado. Atualize a página.',
+    GC_FIELD_NOT_ALLOWED: 'Esse dado do GC não pode ser alterado por esta tela.',
+    GC_NAME_REQUIRED: 'Informe o nome do GC.',
+    GC_VALUES_INVALID: 'Valores inválidos. Use números, por exemplo 150,00.',
+    EVENT_NOT_FOUND: 'Culto ou evento não encontrado. Atualize a agenda.',
+    EVENT_VALUES_INVALID: 'Valores inválidos. Use números, por exemplo 150,00.',
+    PERSON_NAME_REQUIRED: 'Informe o nome da pessoa.',
+    PERSON_NOT_FOUND: 'Pessoa não encontrada nesta igreja. Atualize a página.',
+    PERSON_DUPLICATE: 'Esta pessoa já está cadastrada na igreja. Use o cadastro existente.',
+    MEMBER_CPF_REQUIRED: 'Para cadastrar como membro é preciso informar um CPF válido.',
+    PERSON_CPF_INVALID: 'CPF inválido. Confira os números.',
+    PERSON_CREATE_CONFLICT: 'Não foi possível concluir o cadastro. Confira se a pessoa já existe.',
+    PERSON_REQUIRED_FIELD: 'Preencha os campos obrigatórios do cadastro.',
+    PERSON_INVALID_FIELD: 'Algum campo do cadastro está com valor inválido. Confira data de nascimento e telefone.',
+    PERSON_NOT_IN_CHURCH: 'Esta pessoa não está vinculada à igreja.',
+    RECORD_VERSION_CONFLICT: 'Este cadastro foi alterado por outra pessoa. Atualize a página e tente de novo.',
+    CHURCH_PERSON_STATUS_INVALID: 'Situação da pessoa inválida.',
+    GC_MEMBERSHIP_INVALID: 'Vínculo com o GC inválido.',
+    GC_MEMBERSHIP_CONFLICT: 'Não foi possível alterar o GC desta pessoa. Atualize a página e tente de novo.',
+    GC_MEMBERSHIP_NOT_FOUND: 'Esta pessoa não está mais neste GC. Atualize a página.',
+    GC_STATUS_INVALID: 'Situação do GC inválida.',
+    PERSON_EDIT_DENIED: 'Somente secretaria, pastor ou master alteram este cadastro. Quem cadastrou pode corrigir nas primeiras 48 horas.',
+    PERSON_NOT_LINKED: 'O usuário escolhido não tem cadastro de pessoa ligado. Procure o master.',
+    LIFE_HOME_CONFLICT: 'Não foi possível salvar o Lar de Vida: o discípulo pode já estar no limite de casas.',
+    LIFE_HOME_INVALID: 'Algum dado do Lar de Vida está inválido. Confira a data da visita.',
+    LIFE_HOME_NOT_FOUND: 'Acompanhamento do Lar de Vida não encontrado. Atualize a página.',
+    PERSON_NOT_IN_CHURCH: 'Esta pessoa não está vinculada à igreja. Salve o cadastro e tente de novo.',
+    PERMISSION_DENIED: 'Você não tem permissão para esta ação. Fale com a liderança.',
+    REASON_REQUIRED: 'Informe o motivo para continuar.',
+    CHURCH_REQUIRED: 'Não foi possível identificar a igreja. Saia e entre novamente.',
+    V39_ACTION_NOT_MAPPED: 'Esta função ainda está sendo migrada e não está disponível no momento.',
+    V39_CLIENT_UNAVAILABLE: 'Não foi possível conectar ao servidor. Atualize a página.'
+  };
+  function traduzTexto(t) {
+    t = String(t || '');
+    for (var c in COD) if (t.indexOf(c) >= 0) return COD[c];
+    if (/a[cç][aã]o v39 n[aã]o mapeada/i.test(t)) return COD.V39_ACTION_NOT_MAPPED;
+    if (/failed to fetch|networkerror|load failed|sem conex[aã]o|network request failed/i.test(t)) return 'Sem conexão com a internet. O que você fez fica guardado e será enviado quando a conexão voltar.';
+    if (/jwt|token.*expir|sess[aã]o expir|not authenticated|invalid refresh/i.test(t)) return 'Sua sessão expirou. Saia e entre novamente.';
+    if (/sem permiss|permission denied|row-level security|42501/i.test(t)) return COD.PERMISSION_DENIED;
+    if (/duplicate key|unique constraint|23505/i.test(t)) return 'Este registro já existe.';
+    if (/invalid input syntax|violates check|22P02|23514/i.test(t)) return 'Algum dado está em formato inválido. Confira os campos.';
+    if (/could not find the function|PGRST202/i.test(t)) return 'O servidor ainda não tem esta função. Avise o administrador do sistema.';
+    if (/cliente supabase indispon/i.test(t)) return COD.V39_CLIENT_UNAVAILABLE;
+    return '';
+  }
+  function traduzErro(e) { var m = traduzTexto((e && (e.message || e.details || e.code)) || e); return new Error(m || (e && e.message) || 'Não foi possível concluir. Tente novamente.'); }
+  function amigavel(t) {
+    var o = String(t || ''), m;
+    if ((m = o.match(/^Chamada guardada no aparelho, mas N[ÃA]O enviada: (.*)$/i))) return 'A chamada foi guardada neste aparelho, mas ainda não chegou ao servidor. ' + (traduzTexto(m[1]) || 'Tente salvar novamente.');
+    if ((m = o.match(/^N[ãa]o foi poss[íi]vel salvar a chamada: (.*)$/i))) return 'Não foi possível salvar a chamada. ' + (traduzTexto(m[1]) || 'Tente novamente.');
+    if (/Atualizado com avisos/.test(o)) return 'Dados atualizados, mas parte das informações não carregou. Tente sincronizar de novo.';
+    if (/salva no Supabase/.test(o)) return o.replace(' no Supabase', '');
+    if (/[A-Z]{3,}_[A-Z_]{3,}/.test(o) || /supabase|v39|rpc|PGRST|Apps Script/i.test(o)) {
+      var tr = traduzTexto(o); if (tr) return tr;
+      if (/supabase|v39|rpc|PGRST/i.test(o)) return 'Não foi possível concluir agora. Tente novamente em instantes.';
+    }
+    return o;
+  }
+  function statusAmigavel(t) {
+    var o = String(t || ''), m;
+    if ((m = o.match(/^(.*?)(\d+) altera[cç][aã]o\(?[õo]?e?s?\)? N[ÃA]O enviada\(s\) ao Supabase$/i))) return m[1] + m[2] + (m[2] === '1' ? ' alteração aguardando envio' : ' alterações aguardando envio');
+    if (/leitura parcial/i.test(o)) return 'Alguns dados não carregaram · toque em Sincronizar';
+    if (/falha de leitura/i.test(o)) return 'Não foi possível atualizar · verifique a internet';
+    if (/Enviando altera[cç][oõ]es ao Supabase/i.test(o)) return 'Enviando alterações…';
+    if (/Atualizando do Supabase/i.test(o)) return 'Atualizando…';
+    if (/Supabase conectado$/i.test(o)) return o.replace(/Supabase conectado$/i, 'Conectado');
+    return o;
+  }
+  function vigiar(id, fn) {
+    var el = document.getElementById(id); if (!el) return false;
+    var trocando = false;
+    function ap() { if (trocando) return; var a = el.textContent, b = fn(a); if (b !== a) { trocando = true; el.textContent = b; trocando = false; } }
+    new MutationObserver(ap).observe(el, { childList: true, characterData: true, subtree: true });
+    ap(); return true;
+  }
+  ['toast', 'h-sub', 'l-erro', 'c-erro'].forEach(function (id) {
+    var n = 0, t = setInterval(function () { if (vigiar(id, id === 'h-sub' ? statusAmigavel : amigavel) || ++n > 100) clearInterval(t); }, 300);
+  });
+
+  /* ── 4. versão visível ── */
+  function marcarVersao() {
+    var tag = document.getElementById('g2-build');
+    if (!tag && document.body) {
+      tag = document.createElement('div'); tag.id = 'g2-build';
+      tag.style.cssText = 'position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 6px);z-index:9999;font-size:11px;color:#8a919c;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:6px;pointer-events:none';
+      tag.textContent = 'v39 · ' + BUILD; document.body.appendChild(tag);
+    }
+  }
+  marcarVersao(); setTimeout(marcarVersao, 1000);
+})();
