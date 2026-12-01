@@ -7,7 +7,7 @@ window.V39_CONFIG=Object.freeze({
   publicPrivacyPolicyRpc:'v39_get_public_privacy_policy'
 });
 window.APP_CONFIG=Object.assign(window.APP_CONFIG||{}, {
-  appUrl:'https://2gather.app.br/',   // RAIZ-2: v39 na raiz do repositório e do domínio (01/12/2026). www redireciona para cá
+  appUrl:'https://2gather.app.br/app/',   // LANDING-1: app em /app/; a raiz do domínio é a página de apresentação. www redireciona para a raiz
   origens:['https://2gather.app.br','https://www.2gather.app.br','https://2gather-e1f.pages.dev'],
   supabaseUrl:window.V39_CONFIG.supabaseUrl,
   supabaseAnonKey:window.V39_CONFIG.supabaseAnonKey,
