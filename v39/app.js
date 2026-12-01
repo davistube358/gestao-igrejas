@@ -187,7 +187,28 @@ function postar(json) {
     .catch(function (e) { throw new Error(e && e.name === 'AbortError' ? 'Tempo esgotado. Verifique a internet.' : (e && e.message && /Servidor|Resposta/.test(e.message) ? e.message : 'Sem conexão com o servidor. Verifique a internet.')); })
     .then(function (x) { clearTimeout(tm); return x; }, function (e) { clearTimeout(tm); throw e; });
 }
+/* APPS-SCRIPT-0: na v39 (config Supabase) o Apps Script foi cortado. As ações públicas que existiam lá vão à Edge auth;
+   qualquer outra é recusada com código claro (antes caía no JSONP, que a CSP da v39 bloqueia, e travava até o tempo esgotar). */
+var V39_SEM_APPS_SCRIPT = !!window.V39_CONFIG;
+var V39_EDGE_PUBLICAS = { recuperar: 1, gcsPublico: 1, politica: 1, configPublica: 1, perfisCadastro: 1, igrejasCadastro: 1 };
+function v39EdgePublica(req) {
+  var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), anon = C.supabaseAnonKey || '';
+  if (!base || !anon) return Promise.reject(new Error('Configuração do Supabase indisponível.'));
+  var corpo = {}; for (var k in req) if (k !== 'token') corpo[k] = req[k];
+  return fetch(base + '/functions/v1/auth', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
+    headers: { 'Content-Type': 'application/json', 'apikey': anon, 'Authorization': 'Bearer ' + anon }, body: JSON.stringify(corpo) })
+    .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (_) {}
+      if (!j) throw new Error('Resposta inválida do servidor.');
+      if (!r.ok && j.ok !== false) j.ok = false;
+      if (j.ok === false && !j.erro) j.erro = j.mensagem || j.message || 'Falha no servidor.';
+      return j; }); })
+    .catch(function (e) { if (e && /Resposta inválida/.test(e.message)) throw e; throw new Error('Sem conexão com o servidor. Verifique a internet.'); });
+}
 function chamarBruto(req, progresso) {
+  if (V39_SEM_APPS_SCRIPT) {
+    if (req && V39_EDGE_PUBLICAS[req.acao]) return v39EdgePublica(req);
+    return Promise.reject(Object.assign(new Error('Ação indisponível nesta versão (' + ((req && req.acao) || '?') + '). O servidor antigo foi desligado.'), { code: 'V39_APPS_SCRIPT_CORTADO', action: req && req.acao }));
+  }
   var json = JSON.stringify(req);
   if (MODO_SCRIPT) {
     return new Promise(function (res, rej) {
@@ -5781,18 +5802,36 @@ function blocoMinhasEscalas() {
 /* ── recuperar acesso ── */
 function abrirRecuperar() {
   abrirModal('<h2>Esqueci a senha ou o usuário</h2><div style="font-size:12.5px;color:#666;line-height:1.5;margin:4px 0 6px">Informe o <b>e-mail</b> do seu cadastro (ou o seu usuário). ' +
-    'Vamos enviar seu usuário e uma <b>senha temporária</b>, válida por 24 horas. Ao entrar, o app pede para você criar uma senha nova.</div>' +
+    (V39_SEM_APPS_SCRIPT ? 'Pelo <b>e-mail</b>, enviamos um link para você criar uma senha nova. Pelo <b>usuário</b>, o pedido vai à liderança, que informa uma senha temporária.</div>' :
+    'Vamos enviar seu usuário e uma <b>senha temporária</b>, válida por 24 horas. Ao entrar, o app pede para você criar uma senha nova.</div>') +
     '<label>E-mail ou usuário</label><input id="rc-chave" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="nome@email.com">' +
     '<div style="height:14px"></div><button class="btn pr" data-a="recEnviar">Enviar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Voltar</button>' +
     '<div style="font-size:11px;color:#999;margin-top:10px;line-height:1.45">Sem e-mail no cadastro? Peça à liderança para corrigir seus dados ou redefinir sua senha.</div>');
+}
+/* APPS-SCRIPT-0: na v39, e-mail -> link de nova senha pelo Supabase Auth (tratado no app_v39_password_recovery.js);
+   e-mail ou usuário -> pedido à liderança pela Edge auth 'recuperar' (como antes). As duas respostas são sempre iguais,
+   para não revelar se o cadastro existe. */
+function v39LinkSenhaPorEmail(email) {
+  var V = window.G2_V39 || {};
+  if (!V39_SEM_APPS_SCRIPT || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return Promise.resolve(false);
+  var pronto = (V.client && V.client.auth) ? Promise.resolve() : Promise.resolve(typeof V.init === 'function' ? V.init() : null);
+  return pronto.then(function () {
+    if (!V.client || !V.client.auth) return false;
+    return V.client.auth.resetPasswordForEmail(email, { redirectTo: new URL('./', location.href).href }).then(function (r) {
+      if (r && r.error) console.warn('[2Gather][senha] link por e-mail', r.error.message || r.error);
+      return !(r && r.error);
+    });
+  }).catch(function (e) { console.warn('[2Gather][senha] link por e-mail', e); return false; });
 }
 function recEnviar() {
   var c = ($('rc-chave').value || '').trim();
   if (c.length < 3) return toast('Informe o e-mail ou o usuário.');
   carregando(true, 'Enviando...');
-  chamarBruto({ acao: 'recuperar', chave: c }).then(function (r) {
+  Promise.all([v39LinkSenhaPorEmail(c), chamarBruto({ acao: 'recuperar', chave: c })]).then(function (x) {
+    var link = x[0], r = x[1];
     if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível enviar agora.');
-    abrirModal('<h2>Verifique seu e-mail</h2><div class="ok-box">' + esc(r.msg) + '</div><div class="gap"></div><button class="btn pr" data-a="fechar">Entendi</button>');
+    var msg = link ? 'Se houver cadastro com esse e-mail, enviamos um link para você criar uma senha nova. Confira também a caixa de spam. O link vale por pouco tempo.' : r.msg;
+    abrirModal('<h2>Verifique seu e-mail</h2><div class="ok-box">' + esc(msg) + '</div><div class="gap"></div><button class="btn pr" data-a="fechar">Entendi</button>');
   }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
 }
 var senhaObrig = false;
@@ -8685,7 +8724,7 @@ window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }
 (function () {
   'use strict';
   if (window.G2_BUILD) return;                       // evita carregar duas vezes
-  var BUILD = 'INICIO-1';   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  var BUILD = 'DOMINIO-1';   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
   window.G2_BUILD = BUILD;
   console.info('[2Gather] versão ' + BUILD);
 

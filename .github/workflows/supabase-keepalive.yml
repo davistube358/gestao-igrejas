@@ -1,0 +1,46 @@
+# KEEPALIVE-1: mantém o projeto Supabase (plano Free) ativo.
+# O plano Free pausa o projeto depois de 7 dias sem uso. Esta rotina faz, uma vez por dia, uma leitura pública
+# (Edge auth, ação "configPublica", que consulta o banco por app.edge_config_public). Não grava nada.
+# Usa só a chave publishable, que já é pública por desenho (v39/config.js). Nenhum segredo aqui.
+# Se falhar, o GitHub manda e-mail ao dono do repositório: serve também de alerta de que o Supabase caiu.
+# Atenção: o GitHub desliga rotinas agendadas em repositório público sem commits por 60 dias. Se isso acontecer,
+# reative em Actions > Supabase keep-alive > Enable workflow (ou rode manualmente em "Run workflow").
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "17 9 * * *"   # todo dia, 09:17 UTC (06:17 em Brasília)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: v39/config.js
+          sparse-checkout-cone-mode: false
+
+      - name: Ler URL e chave publishable do config da v39
+        run: |
+          URL=$(grep -oE "supabaseUrl:'[^']+'" v39/config.js | head -1 | cut -d"'" -f2)
+          KEY=$(grep -oE "supabaseAnonKey:'[^']+'" v39/config.js | head -1 | cut -d"'" -f2)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Config do Supabase não encontrada em v39/config.js"; exit 1; fi
+          echo "SB_URL=$URL" >> "$GITHUB_ENV"
+          echo "SB_KEY=$KEY" >> "$GITHUB_ENV"
+
+      - name: Consultar o banco (leitura pública pela Edge auth)
+        run: |
+          for t in 1 2 3; do
+            CODE=$(curl -s -o resp.json -w "%{http_code}" -m 30 -X POST "$SB_URL/functions/v1/auth" \
+              -H "Content-Type: application/json" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+              -d '{"acao":"configPublica"}')
+            if [ "$CODE" = "200" ] && grep -q '"ok":true' resp.json; then echo "Supabase ativo (tentativa $t)."; exit 0; fi
+            echo "Tentativa $t: HTTP $CODE"; sleep 20
+          done
+          echo "Supabase não respondeu. Confira se o projeto foi pausado no painel do Supabase."
+          exit 1
