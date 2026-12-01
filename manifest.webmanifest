@@ -1,18 +1,14 @@
 {
   "name": "2Gather",
   "short_name": "2Gather",
-  "description": "Gestão de GCs, cultos, Lar de Vida e pessoas da igreja.",
-  "id": "/",
-  "start_url": "./?origem=app",
+  "description": "2Gather - Viver Church",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "lang": "pt-BR",
-  "background_color": "#031A42",
-  "theme_color": "#111111",
+  "background_color": "#f4f6f9",
+  "theme_color": "#2f5bea",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {"src":"./icons/favicon-32.png","sizes":"32x32","type":"image/png"},
+    {"src":"./icons/apple-touch-icon.png","sizes":"180x180","type":"image/png"}
   ]
 }

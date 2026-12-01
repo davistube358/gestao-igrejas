@@ -12,7 +12,7 @@ Garantir que cada entrega do 2Gather chegue pronta para publicar, sem regressão
 
 ## Antes de começar
 1. Leia `CLAUDE.md`, `AGENTS.md` e, se existir, `docs/privado/HANDOVER_2Gather_ClaudeCode.md` (estado atual, pendências, itens **[CONFIRMAR]**).
-2. Identifique o módulo, o build atual (Build 69D, baseline 68D.3) e os arquivos publicados envolvidos (`/v39/index.html` mostra as versões com `?v=`).
+2. Identifique o módulo, o build atual (Build 69D, baseline 68D.3) e os arquivos publicados envolvidos (`index.html` mostra as versões com `?v=`).
 
 ## Fluxo obrigatório
 1. **Plano.** Quebre a tarefa em etapas no task list. Marque o que é banco, front e teste.

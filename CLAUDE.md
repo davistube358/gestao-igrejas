@@ -7,8 +7,8 @@ Projeto: plataforma de gestão para igrejas e GCs (PWA + Supabase/PostgreSQL). D
 **Leia antes de qualquer tarefa:** este arquivo, o `AGENTS.md` (acima) e, se existir na sua cópia local, `docs/privado/HANDOVER_2Gather_ClaudeCode.md` (estado, pendências e mapa de documentos; fica fora do Git porque o repositório é público).
 
 ## Estrutura do repositório
-- Raiz: **v38** (PWA + Apps Script + Sheets), referência funcional. `app.js` = `app_v38.js`.
-- `/v39`: **v39** (PWA + Supabase). `app.js` (SYNC-V39-22) + módulos `app_v39_*.js` carregados depois dele. Versões publicadas: ver os `?v=` em `v39/index.html`.
+- Raiz: **v39** (PWA + Supabase), publicada em `https://2gather.app.br` (Cloudflare Pages, saída = raiz). `app.js` + módulos `app_v39_*.js` carregados depois dele. Versões publicadas: ver os `?v=` em `index.html`.
+- **v38** (PWA + Apps Script + Sheets): saiu do repositório em 01/12/2026 (RAIZ-2). Referência funcional na tag **`v38-final`** (`git show v38-final:app_v38.js`).
 - `.claude/agents/`: time de agentes (orquestrador, data, dev, qa).
 - `sql/`: scripts de banco, sempre em par `*_teste_rollback.sql` / `*_aplicar.sql`.
 - `docs/privado/`: handovers e documentos internos (ignorado pelo Git).
@@ -40,9 +40,9 @@ Projeto: plataforma de gestão para igrejas e GCs (PWA + Supabase/PostgreSQL). D
 - A cada release: troque o `?v=` no `index.html` e a `VERSAO` no `sw.js`; confirme a versão no Console (ex.: `[2Gather] financeiro FIN-ALL-21`).
 
 ## Estado em 21/11/2026
-- **FIN-ALL-21 já está publicado** (`v39/index.html` carrega `app_v39_financeiro.js?v=FIN-ALL-21`). Falta validar no navegador: cartão sem fatura no mês; fatura anterior em aberto (linha vermelha); mais de 4 meses futuros ("+N mês(es)").
+- **FIN-ALL-21 já está publicado** (`index.html` carrega `app_v39_financeiro.js?v=FIN-ALL-21`). Falta validar no navegador: cartão sem fatura no mês; fatura anterior em aberto (linha vermelha); mais de 4 meses futuros ("+N mês(es)").
 - **[CONFIRMAR]** se `FIN_S18_convenios_totais.sql` foi aplicado (Handoff 47) e se `COMPRA-1` está no ar.
-- **[CONFIRMAR]** `v39/app.js` ainda tem referências a `chamarBruto`/`jsonp` (item P0 "cortar Apps Script").
+- **[CONFIRMAR]** ~~`app.js` ainda chama o Apps Script~~ resolvido no APPS-SCRIPT-0 (PR #59): na v39 o `chamarBruto` vai à Edge.
 - Próximo bloco do backlog: **LGPD e Auditoria (Build 63)** → Administração de Identidade → Comunicação outbound.
 
 ## LGPD — bloqueador de produção

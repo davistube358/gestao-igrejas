@@ -1,9 +1,16 @@
-/* 2Gather — configuração do app instalado (PWA).
-   apiUrl: endereço do App da Web do Apps Script (termina em /exec).
-   appUrl: endereço oficial deste app (Cloudflare Pages ou domínio próprio).
-   origens: endereços autorizados a abrir o app. */
-window.APP_CONFIG = {
-  apiUrl: 'https://script.google.com/macros/s/AKfycbxKyZ1pzhXbWCK-6vtO2av2ip08yxSY8QbyYWfrTyvpRzoU52Rqj1z9jZ1o3o4xKaJYPA/exec',
-  appUrl: 'https://2gather-e1f.pages.dev',
-  origens: ['https://2gather-e1f.pages.dev']
-};
+/* 2Gather v39 P1.2 - configuracao publica Supabase-only */
+window.V39_CONFIG=Object.freeze({
+  supabaseUrl:'https://kybrwsxvdbwjtwakczyj.supabase.co',
+  supabaseAnonKey:'sb_publishable_eYAiKCusJIf-mBLiXflj1w_lQw6ALW1',
+  churchId:'51ee3c29-8b22-4492-a2ee-b3d7969f5426',
+  publicGrowthGroupsRpc:'v39_public_growth_groups',
+  publicPrivacyPolicyRpc:'v39_get_public_privacy_policy'
+});
+window.APP_CONFIG=Object.assign(window.APP_CONFIG||{}, {
+  appUrl:'https://2gather.app.br/',   // RAIZ-2: v39 na raiz do repositório e do domínio (01/12/2026). www redireciona para cá
+  origens:['https://2gather.app.br','https://www.2gather.app.br','https://2gather-e1f.pages.dev'],
+  supabaseUrl:window.V39_CONFIG.supabaseUrl,
+  supabaseAnonKey:window.V39_CONFIG.supabaseAnonKey,
+  version:39,
+  build:'P1.2'
+});
