@@ -9,7 +9,7 @@ model: inherit
 
 ## Contexto v39 (prevalece sobre os trechos abaixo que tratam Google Sheets/Apps Script como sistema atual)
 
-- O sistema principal em construção é a **v39**: PWA (raiz do repositório; até 01/12/2026 ficava em `/v39`; v38 na tag `v38-final`) + **Supabase/PostgreSQL** (schema `app`, RPCs, RLS, Edge Functions, Storage privado) + Supabase Auth. A v38 (raiz: Apps Script + Sheets) é **referência funcional** para não regressão.
+- O sistema principal em construção é a **v39**: PWA (pasta `app/`, em `https://2gather.app.br/app/`; antes `/v39`; v38 na tag `v38-final`) + **Supabase/PostgreSQL** (schema `app`, RPCs, RLS, Edge Functions, Storage privado) + Supabase Auth. A v38 (raiz: Apps Script + Sheets) é **referência funcional** para não regressão.
 - Onde o texto abaixo fala em "abas" ou "planilhas", leia também "tabelas, colunas, RPCs, policies e buckets" do Supabase. Onde fala em "preparação futura para Supabase", a v39 **já é** Supabase.
 - Leia `AGENTS.md` (bloco de atualização v39 no topo) e `CLAUDE.md` antes de agir. O handover completo, quando presente, fica em `docs/privado/` (fora do Git).
 - Banco real é a autoridade; escrita só por RPC; `church_id` do navegador não autoriza nada; todo SQL novo tem teste com rollback antes do script de aplicar; nada é apagado (inativar, cancelar, estornar com motivo).

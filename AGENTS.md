@@ -4,11 +4,11 @@
 >
 > **Arquitetura vigente**
 > - **v38:** PWA + Google Apps Script + Google Sheets. Saiu do repositório em 01/12/2026 (RAIZ-2); **referência funcional** na tag `v38-final`. Nenhuma funcionalidade nova.
-> - **v39 (raiz do repositório, `https://2gather.app.br`):** PWA + Supabase/PostgreSQL + Supabase Auth. Em construção e homologação (Build 69D). Módulos `app_v39_*.js` carregam **depois** do `app.js`.
+> - **v39 (pasta `app/`, `https://2gather.app.br/app/`; a raiz do domínio é a página de apresentação):** PWA + Supabase/PostgreSQL + Supabase Auth. Em construção e homologação (Build 69D). Módulos `app_v39_*.js` carregam **depois** do `app.js`.
 > - **Escrita só por RPC** no schema `app`. `church_id` nunca vem do navegador como prova de autorização. Toda função que um usuário comum possa chamar confere conta ativa e acesso ativo à igreja (`app.has_permission(...)`, `private.v39_fin_need(...)`). Permissões vêm do backend; não fazer hardcode por nome de perfil.
 > - **Banco real é a autoridade.** Antes de assumir tabela, coluna ou função, consultar o banco (somente leitura). O editor do Supabase corta resultados em 100 linhas: filtrar.
 > - **Todo SQL novo tem teste com rollback** (`do $t$ ... raise exception 'TESTE X CONCLUIDO (nada foi gravado): ...'`) antes do script de aplicar. Arquivos em `sql/`, um par `*_teste_rollback.sql` / `*_aplicar.sql` por etapa. Nenhuma migration é aplicada sem aprovação explícita do Diogo.
-> - **Segredos:** nunca escrever senha, token, chave service-role/secret ou connection string em arquivo, chat ou commit. A chave *publishable* do Supabase é pública por desenho (`config.js`). **O repositório é público.**
+> - **Segredos:** nunca escrever senha, token, chave service-role/secret ou connection string em arquivo, chat ou commit. A chave *publishable* do Supabase é pública por desenho (`app/config.js`). **O repositório é público.**
 > - **Publicação:** a cada release, trocar o `?v=` no `index.html` e a `VERSAO` no `sw.js`; confirmar a versão no Console (ex.: `[2Gather] financeiro FIN-ALL-21`).
 > - **Fluxo de agentes:** `2gather-orquestrador` → `2gather-data` (diagnóstico) → aprovação do Diogo → `2gather-dev` → `2gather-qa`. Definições em `.claude/agents/`.
 
