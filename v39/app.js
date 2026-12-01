@@ -15,7 +15,7 @@ try {
 
 var APP = window.APP_CONFIG || {};
 var URL_PADRAO = APP.apiUrl || 'https://script.google.com/macros/s/AKfycbxKyZ1pzhXbWCK-6vtO2av2ip08yxSY8QbyYWfrTyvpRzoU52Rqj1z9jZ1o3o4xKaJYPA/exec';
-var MODO_PWA = !!APP.apiUrl;      // app instalado (Cloudflare Pages): fala com o Apps Script por POST
+var MODO_PWA = !!APP.apiUrl || !!window.V39_CONFIG;   // app instalado (Cloudflare Pages). RAIZ-1: a v39 é sempre PWA hospedado (nunca roda dentro do Apps Script); antes dependia do apiUrl da v38 e por isso o service worker, o ícone padrão e as notificações pelo service worker não ligavam na v39. A comunicação com o servidor não muda: na v39 o chamarBruto vai à Edge (APPS-SCRIPT-0).
 var ICONE_2G = 'icons/icon-192.png';
 // padrão antes da 1ª configuração: no app instalado (PWA) é o 2Gather; na página antiga, o logo embutido
 var LOGO_PADRAO = (window.APP_CONFIG && window.APP_CONFIG.apiUrl) ? ICONE_2G : document.getElementById('h-img').getAttribute('src');
