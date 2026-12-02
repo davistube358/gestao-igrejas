@@ -2014,11 +2014,14 @@ function gcA() { return cfg.gcAtual; }
 function rPainel() {
   var id = gcA(), m = metricas(id), g = gcPor(id), h = '';
   if (!g) return '<div class="empty">GC não encontrado.</div>';
-  if (!pode('gcEvento') && !pode('lvLiberar')) return inicioDiscipulo(g) + blocoCursosHoje();     // discípulo: início enxuto
-  h += inicioLider(g) + blocoCursosHoje();
+  var lidera = pode('gcEvento') || pode('lvLiberar');
+  // GC_PERM_1: o participante do GC vê o mesmo painel do líder (o início dele continua o do discípulo: escalas e casas do Lar de Vida)
+  if (!lidera && !podeGC(id, 'encontros')) return inicioDiscipulo(g) + blocoCursosHoje();     // sem vínculo com o GC: início enxuto
+  h += (lidera ? inicioLider(g) : inicioDiscipulo(g)) + blocoCursosHoje();
   h += '<div class="sec">Indicadores do GC</div>';
   if (pode('lvLiberar')) h += blocoOrganograma();
-  if (podeEditarGC(g)) h += '<button class="btn gh" data-a="editarGC" data-v="' + esc(id) + '" style="margin-bottom:12px">Editar dados do GC</button>';
+  if (podeGC(id, 'dadosGC')) h += '<button class="btn gh" data-a="editarGC" data-v="' + esc(id) + '" style="margin-bottom:12px">Editar dados do GC</button>';
+  if (podeGC(id, 'situacao') && cfg.token === 'supabase-v39') h += '<button class="btn gh" data-gca="abrir" data-v="' + esc(id) + '" style="margin-bottom:12px">Acessos dos participantes</button>';   // GC_PERM_1
   var prox = proximoEncontro(g);
   if (prox) h += '<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px"><div style="width:6px;align-self:stretch;background:var(--dourado);border-radius:4px"></div><div style="flex:1"><div style="font-size:11px;color:#888;font-weight:700">PRÓXIMO ENCONTRO</div><div style="font-weight:800">' +
     DIAS[parseData(prox).getDay()] + ', ' + br(prox) + (g.horario ? ' às ' + esc(g.horario) : '') + '</div>' + (g.endereco ? '<div style="font-size:11.5px;color:#888">' + esc(g.endereco) + '</div>' : '') + '</div></div>';
@@ -2028,7 +2031,7 @@ function rPainel() {
   h += graficoGCEncontros(id);
   h += blocoLVResumo([id], true);
   h += blocoMapa([id], 'Onde estão os frequentadores');
-  if (pode('gcEvento') || pode('relFin')) h += blocoFinanceiro([id], 'Dízimos e ofertas');
+  if (podeGC(id, 'valores') || pode('relFin')) h += blocoFinanceiro([id], 'Dízimos e ofertas');
   var pes = PES(id), t = pes.length || 1;
   h += '<div class="sec">Jornada do Membro</div><div class="card">' + ETAPAS.map(function (e) { return barra(e, pes.filter(function (p) { return p.jornada === e; }).length, t); }).join('') + '</div>';
   var encs = encOrd(id);
@@ -2081,6 +2084,8 @@ function abrirPessoa(id, ctx) {
   var p = id ? db.pessoas.filter(function (x) { return x.id === id; })[0] : null;
   editP = id || null; ctx = ctx || {}; ctxPessoa = ctx;
   var ro = p ? !podeAlterarPessoa(p) : !editaPessoas(), dis = ro ? ' disabled' : '';
+  // GC_PERM_1: situação de quem é do GC só muda com "Mudar a situação das pessoas" (liderança do GC ou quem ela liberou), secretaria, pastor ou master
+  var semSit = !ro && !!p && !!p.gcId && !ehDecisor() && papel() !== 'secretaria' && !podeGC(p.gcId, 'situacao'), disS = semSit ? ' disabled' : dis;
   var g = function (k, d) { return esc(p ? (p[k] || '') : (d || '')); };
   var end = separarBairroCidade(p ? p.bairro : '', p ? p.cidade : '');
   fotoNovaP = null; fpAlvo = { pid: id || '', direto: false };
@@ -2090,7 +2095,7 @@ function abrirPessoa(id, ctx) {
     '<label>Nome completo *</label><input id="f-nome" value="' + g('nome') + '"' + dis + '>' +
     '<label>Como gostaria de ser chamado(a) / apelido</label><input id="f-apelido" value="' + g('apelido') + '" placeholder="Ex.: Juninho, Dona Cida"' + dis + '>' +
     '<div class="g2"><div><label>Tipo</label><select id="f-tipo"' + dis + '>' + opts([['Membro', 'Membro'], ['Visitante', 'Visitante'], ['Criança/Adolescente', 'Criança/Adolescente'], ['Instituto', 'Instituto']], p ? p.tipo : 'Visitante') + '</select></div>' +
-    '<div><label>Status</label><select id="f-status"' + dis + '>' + opts([['Em visita', 'Em visita'], ['Ativo', 'Ativo'], ['Inativo', 'Inativo'], ['Mudou de GC', 'Mudou de GC'], ['Afastado', 'Afastado'], ['Instituto', 'Instituto']], p ? p.status : (ctx.tipo === 'Membro' ? 'Ativo' : 'Em visita')) + '</select></div></div>' +
+    '<div><label>Status</label><select id="f-status"' + disS + (semSit ? ' title="Só a liderança do GC muda a situação"' : '') + '>' + opts([['Em visita', 'Em visita'], ['Ativo', 'Ativo'], ['Inativo', 'Inativo'], ['Mudou de GC', 'Mudou de GC'], ['Afastado', 'Afastado'], ['Instituto', 'Instituto']], p ? p.status : (ctx.tipo === 'Membro' ? 'Ativo' : 'Em visita')) + '</select></div></div>' +
     '<div class="g2"><div><label>WhatsApp</label><input id="f-fone" type="tel" inputmode="numeric" value="' + g('fone') + '"' + dis + '></div>' +
     '<div><label>Nascimento</label><input id="f-nasc" type="date" value="' + g('nasc') + '"' + dis + '></div></div>' +
     campoSexo('f', p, dis, false) +
@@ -2102,7 +2107,7 @@ function abrirPessoa(id, ctx) {
     '<div><label>Cidade</label><input id="f-cidade" value="' + esc(end.cidade || (p ? '' : cidadePadrao(ctx.gcId))) + '" placeholder="Ex.: Matão/SP"' + dis + '></div></div>' +
     '<div style="font-size:11px;color:#999;margin-top:4px">Bairro e cidade definem a posição no mapa de calor.</div>' +
     (p && p.status === 'Em visita' ? '<div style="font-size:11.5px;color:#8a5b00;margin-top:6px">' + visitasDe(p) + ' de ' + VISITAS_PARA_ATIVO + ' visitas — passa para Ativo automaticamente na ' + VISITAS_PARA_ATIVO + 'ª presença.</div>' : '') +
-    '<label>Etapa da jornada</label><select id="f-jornada"' + dis + '>' + opts(ETAPAS.map(function (e) { return [e, e]; }), p ? (p.jornada || (p.status === 'Instituto' ? 'Instituto' : '')) : JV()) + '</select>' +
+    '<label>Etapa da jornada</label><select id="f-jornada"' + disS + '>' + opts(ETAPAS.map(function (e) { return [e, e]; }), p ? (p.jornada || (p.status === 'Instituto' ? 'Instituto' : '')) : JV()) + '</select>' +
     campoCanal('f', p, dis) +
     camposIgrejaVisita('f', p, dis) +
     '<div class="g2"><div><label>Convidado por</label><input id="f-conv" value="' + g('conv') + '"' + dis + '></div>' +
@@ -2194,7 +2199,7 @@ function rChamada() {
   if (!e) {
     return topo + '<div class="card"><h3>' + (d === hoje() ? 'Nenhum encontro criado para hoje' : 'Nenhum encontro em ' + brCompleto(d)) + '</h3>' +
       '<div style="font-size:13px;color:#666;line-height:1.55">A chamada fica vinculada ao encontro criado pelo líder do GC e abre só no dia e no horário do encontro.</div>' +
-      (pode('gcEvento') ? '<div class="gap"></div><button class="btn pr" data-a="encEditar" data-v="' + esc(d) + '">Criar encontro em ' + br(d) + '</button>' : '') +
+      (podeGC(id, 'abrir') ? '<div class="gap"></div><button class="btn pr" data-a="encEditar" data-v="' + esc(d) + '">Criar encontro em ' + br(d) + '</button>' : '') +
       '<input type="hidden" id="ch-data" value="' + d + '"></div>';
   }
   topo += cartaoEncontro(e);
@@ -2232,7 +2237,7 @@ function corpoChamada(id, d, e) {
   var tema = dr ? dr.tema : (e ? e.tema : ''), preg = dr ? dr.preg : (e ? e.anfitriao : '');
   var diz = dr ? dr.diz : campoMoeda(e && e.dizimo), ofe = dr ? dr.ofe : campoMoeda(e && e.oferta);
   var rec = dr ? dr.rec : (e ? e.recados || '' : '');
-  var roE = pode('gcEvento') ? '' : ' disabled';
+  var edE = podeEditarEnc(e), roE = edE ? '' : ' disabled', verV = podeGC(id, 'valores');   // GC_PERM_1
   var l = listaChamada(id, d, e);
   var tot = l.length, marc = l.filter(function (p) { return e && e.presencas[p.id]; }).length, pres = l.filter(function (p) { return e && e.presencas[p.id] === 'P'; }).length;
   var visit = l.filter(function (p) { return p.status === 'Em visita' || p.tipo === 'Visitante'; }).length;
@@ -2241,18 +2246,18 @@ function corpoChamada(id, d, e) {
     : filtroCh === 'sem' ? l.filter(function (p) { return !(e && e.presencas[p.id]); }) : l;
   var prog = '<div class="card ch-prog"><div class="ch-l"><span id="ch-marc">' + marc + ' de ' + tot + ' marcados</span><span id="ch-pres" style="color:var(--verde)">' + pres + ' presente(s)</span></div>' +
     '<div class="prog"><i id="ch-bar" style="width:' + (tot ? Math.round(marc / tot * 100) : 0) + '%"></i></div>' +
-    (pode('gc') && tot && marc < tot ? '<button class="btn gh sm" data-a="chTodosP" style="margin-top:10px;width:100%">Marcar todos sem registro como presentes</button>' : '') + '</div>' +
+    (podeGC(id, 'chamada') && tot && marc < tot ? '<button class="btn gh sm" data-a="chTodosP" style="margin-top:10px;width:100%">Marcar todos sem registro como presentes</button>' : '') + '</div>' +
     '<div class="chips">' + [['todos', 'Todos', tot], ['membros', 'Membros', tot - visit], ['visitantes', 'Visitantes', visit], ['sem', 'Sem marcar', tot - marc]].map(function (x) {
       return '<button data-a="filtroCh" data-v="' + x[0] + '" class="' + (filtroCh === x[0] ? 'on' : '') + '">' + x[1] + ' <span>' + x[2] + '</span></button>'; }).join('') + '</div>';
   var dadosEnc = '<div class="sec">Dados do encontro · ' + br(d) + '</div><div class="card"><input type="hidden" id="ch-data" value="' + d + '">' +
     '<label>Tema / estudo</label><input id="ch-tema" value="' + esc(tema) + '" placeholder="Ex.: Mateus 5"' + roE + '>' +
     '<label>Pregador</label><input id="ch-preg" value="' + esc(preg) + '" placeholder="Quem ministrou a palavra"' + roE + '>' +
-    (pode('gcEvento')
+    (verV && edE
       ? '<div class="g2"><div><label>Dízimos (R$)</label><input id="ch-diz" inputmode="decimal" value="' + esc(diz) + '" placeholder="0,00"></div>' +
         '<div><label>Ofertas (R$)</label><input id="ch-ofe" inputmode="decimal" value="' + esc(ofe) + '" placeholder="0,00"></div></div>'
       : '<input type="hidden" id="ch-diz" value="' + esc(diz) + '"><input type="hidden" id="ch-ofe" value="' + esc(ofe) + '">' +
-        '<div style="font-size:11px;color:#999;margin-top:6px">Tema, pregador, recados e valores do encontro são preenchidos pelo líder.</div>') +
-    (pode('gcEvento')
+        '<div style="font-size:11px;color:#999;margin-top:6px">' + (edE ? 'Dízimos e ofertas são lançados pelo líder.' : 'Tema, pregador, recados e valores do encontro são preenchidos pelo líder.') + '</div>') +
+    (edE
       ? '<label>Recados</label><textarea id="ch-rec" rows="3" placeholder="Avisos para o GC: próximos encontros, eventos, pedidos de oração...">' + esc(rec) + '</textarea>'
       : (rec ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:10px;white-space:pre-line"><b>Recados:</b> ' + esc(rec) + '</div>' : '')) +
     '</div>';
@@ -2272,7 +2277,7 @@ function corpoChamada(id, d, e) {
 }
 function encontroAtual(criar) {
   var id = gcA(), d = $('ch-data') ? $('ch-data').value || hoje() : dataChamada(), e = achaEnc(id, d);
-  if (!e && criar && pode('gcEvento')) { e = { data: d, gcId: id, tema: '', anfitriao: '', presencas: {}, lista: { add: [], rem: [] }, deleted: false }; db.encontros.push(e); }
+  if (!e && criar && podeGC(id, 'abrir')) { e = { data: d, gcId: id, tema: '', anfitriao: '', presencas: {}, lista: { add: [], rem: [] }, deleted: false }; db.encontros.push(e); }
   return e;
 }
 function marcar(pid, m, btn) {
@@ -2381,7 +2386,9 @@ async function v39PersistirEncontro(e) {
   var gcId = e.gcId || gcA();
   if (!v39Uuid(gcId)) throw new Error('GC inválido para persistência no Supabase.');
   var meetingId = v39Uuid(e.meetingId) ? e.meetingId : (v39Uuid(e.id) ? e.id : null);
-  var meeting = await v39RpcApp('v39_save_gc_meeting', {
+  // GC_PERM_1: quem só faz a chamada (sem editar o encontro agora) grava só as presenças; o encontro não é regravado
+  var soChamada = !!meetingId && !e.deleted && !podeEditarEnc(e) && podeGC(gcId, 'chamada');
+  var meeting = soChamada ? { id: meetingId } : await v39RpcApp('v39_save_gc_meeting', {
     p_growth_group_id: gcId, p_meeting_id: meetingId,
     p_payload: { meeting_date: e.data, starts_at: e.horario || null, ends_at: e.fim || null, theme: e.tema || null, host_person_id: null,
                  location_text: e.local || null, announcements: e.recados || null, notes: e.obs || null, status: e.deleted ? 'cancelled' : 'planned' },
@@ -2704,7 +2711,7 @@ async function v39EnviarPendentes() {
         res.travadosLgpd.push({ nome: pe.nome || 'Pessoa', codigo: travaSrv[0] });
         continue;
       }
-      if (/PERMISSION_DENIED|PERSON_EDIT_DENIED/.test(tx)) {
+      if (/PERMISSION_DENIED|PERSON_EDIT_DENIED|PERSON_STATUS_DENIED/.test(tx)) {
         // O servidor recusou por falta de permissão: não adianta tentar de novo. Descarta do aparelho e avisa.
         if (v39Uuid(pe.id)) {
           if (pe.lvStatus !== undefined) {              // a liberação do Lar de Vida não depende da permissão de editar o cadastro
@@ -2736,10 +2743,12 @@ async function v39EnviarPendentes() {
 }
 async function salvarChamada() {
   var e = encontroAtual(true);
-  e.tema = $('ch-tema').value.trim(); e.anfitriao = $('ch-preg').value.trim();
-  e.dizimo = valor($('ch-diz').value) ? String(valor($('ch-diz').value)) : '';
-  e.oferta = valor($('ch-ofe').value) ? String(valor($('ch-ofe').value)) : '';
-  if ($('ch-rec')) e.recados = $('ch-rec').value.trim();
+  if (!e) return toast('Só o líder abre encontro novo.');
+  if (podeEditarEnc(e)) { e.tema = $('ch-tema').value.trim(); e.anfitriao = $('ch-preg').value.trim(); if ($('ch-rec')) e.recados = $('ch-rec').value.trim(); }   // GC_PERM_1
+  if (podeGC(e.gcId || gcA(), 'valores')) {
+    e.dizimo = valor($('ch-diz').value) ? String(valor($('ch-diz').value)) : '';
+    e.oferta = valor($('ch-ofe').value) ? String(valor($('ch-ofe').value)) : '';
+  }
   e.updatedAt = agora(); e._pend = true; chDraft = null; promoverVisitantes(gcA());
   if (cfg.token !== 'supabase-v39') { salvarDB(); toast('Chamada de ' + br(e.data) + ' salva · ' + presentes(e) + ' presente(s)'); render(); sincronizar(false); return; }
   carregando(true, 'Salvando encontro e chamada...');
@@ -4501,7 +4510,7 @@ function garantirEncontroHoje(g) { return g ? achaEnc(g.id, hoje()) : null; }
 function blocoEncontroHoje(g) {
   var e = garantirEncontroHoje(g);
   if (!e) {
-    if (g && pode('gcEvento') && hojeEhEncontro(g))
+    if (g && podeGC(g.id, 'abrir') && hojeEhEncontro(g))
       return '<div class="card" style="border-left:5px solid var(--amarelo)"><b>Hoje é dia de encontro.</b><div style="font-size:12.5px;color:#666;margin-top:4px;line-height:1.5">Crie o encontro (tema, escala) para liberar a chamada aos discípulos.</div>' +
         '<div class="gap"></div><button class="btn pr sm" data-a="encEditar" data-v="' + esc(hoje()) + '">Criar encontro de hoje</button></div>';
     return '';
@@ -4515,23 +4524,27 @@ function blocoEncontroHoje(g) {
     '<span class="pill ' + (falta.length ? 'p-amarelo' : 'p-verde') + '">' + (falta.length ? 'falta ' + falta.join(' e ') : 'dados completos') + '</span></div>' +
     (e.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line"><b>Recados:</b> ' + esc(e.recados) + '</div>' : '') +
     '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap">' +
-    (pode('gcEvento') ? '<button class="btn pr sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' : '') +
+    (podeEditarEnc(e) ? '<button class="btn pr sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' : '') +
     (podeChamada(e) ? '<button class="btn gh sm" data-a="encChamada" data-v="' + esc(e.data) + '">Fazer chamada</button>'
       : '<span class="pill p-cinza">chamada ' + textoJanelaGC(e) + '</span>') + '</div></div>';
 }
 function encEditar(data) {
   var g = gcPor(gcA()), e = achaEnc(gcA(), data);
+  if (e ? !podeEditarEnc(e) : !podeGC(gcA(), 'abrir')) {   // GC_PERM_1
+    return toast(e ? 'Você pode editar este encontro só no horário dele (' + textoJanelaGC(e) + ').' : 'Só o líder abre encontro novo.', 4000);
+  }
+  var verV = podeGC(gcA(), 'valores'), abre = podeGC(gcA(), 'abrir');
   if (!e) { e = { data: data, gcId: gcA(), tema: '', anfitriao: '', presencas: {}, lista: { add: [], rem: [] }, horario: (g && g.horario) || '', recados: '', deleted: false }; db.encontros.push(e); }
   abrirModal('<h2>Dados do encontro</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(gcNome(gcA())) + ' · ' + brCompleto(data) + '</div>' +
     '<div class="g2"><div><label>Horário</label><input id="en-hora" type="time" value="' + esc(e.horario) + '"></div>' +
     '<div><label>Pregador</label><input id="en-preg" value="' + esc(e.anfitriao) + '"></div></div>' +
     '<label>Tema / estudo</label><input id="en-tema" value="' + esc(e.tema) + '">' +
     '<label>Recados</label><textarea id="en-rec" rows="3">' + esc(e.recados) + '</textarea>' + escalaCampos(e, gcA()) +
-    (data > hoje() ? '<input type="hidden" id="en-diz" value=""><input type="hidden" id="en-ofe" value="">'
+    (data > hoje() || !verV ? '<input type="hidden" id="en-diz" value=""><input type="hidden" id="en-ofe" value="">'
       : '<div class="g2"><div><label>Dízimos (R$)</label><input id="en-diz" inputmode="decimal" value="' + esc(campoMoeda(e.dizimo)) + '" placeholder="0,00"></div>' +
         '<div><label>Ofertas (R$)</label><input id="en-ofe" inputmode="decimal" value="' + esc(campoMoeda(e.oferta)) + '" placeholder="0,00"></div></div>') +
     '<div style="height:16px"></div><button class="btn pr" data-a="encSalvar" data-v="' + esc(data) + '">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>' +
-    (data > hoje() ? '<div class="gap"></div><button class="btn dg" data-a="encCancelar" data-v="' + esc(data) + '">Cancelar este encontro</button>' : ''));
+    (data > hoje() && abre ? '<div class="gap"></div><button class="btn dg" data-a="encCancelar" data-v="' + esc(data) + '">Cancelar este encontro</button>' : ''));
 }
 function encSalvar(data) {
   var e = achaEnc(gcA(), data); if (!e) return;
@@ -4539,7 +4552,7 @@ function encSalvar(data) {
   e.escala = escNova;
   e.horario = $('en-hora').value; e.anfitriao = $('en-preg').value.trim(); e.tema = $('en-tema').value.trim(); e.recados = $('en-rec').value.trim();
   if (!e.anfitriao && escNova.pregador) e.anfitriao = nomeEquipe(gcA(), escNova.pregador);
-  e.dizimo = valor($('en-diz').value) ? String(valor($('en-diz').value)) : ''; e.oferta = valor($('en-ofe').value) ? String(valor($('en-ofe').value)) : '';
+  if (podeGC(gcA(), 'valores')) { e.dizimo = valor($('en-diz').value) ? String(valor($('en-diz').value)) : ''; e.oferta = valor($('en-ofe').value) ? String(valor($('en-ofe').value)) : ''; }   // GC_PERM_1: sem "Dízimos e ofertas" não mexe nos valores
   e.updatedAt = agora(); e._pend = true; chDraft = null;
   cfg.dataChamada = data; cfg.dataChamadaGC = gcA(); salvarCfg();
   salvarDB(); fechar(); render(); sincronizar(false); toast('Encontro salvo ✓');
@@ -5665,8 +5678,43 @@ function textoJanelaGC(e) {
 /** Quem cuida do encontro (líder) lança em qualquer data até hoje; os demais só dentro da janela do encontro. */
 function podeChamada(e) {
   if (!e || e.deleted) return false;
-  if (pode('gcEvento')) return e.data <= hoje();
+  var g = e.gcId || gcA();
+  if (!podeGC(g, 'chamada')) return false;              // GC_PERM_1: "Fazer a chamada" (padrão do GC ou liberação do líder)
+  if (podeGC(g, 'abrir')) return e.data <= hoje();      // quem abre encontro lança em qualquer data até hoje
   return encAbertoGC(e);
+}
+/* ── GC_PERM_1: permissões do GC por vínculo (o banco decide em app.v39_gc_my_access; aqui só mostra/esconde) ──
+   ver · encontros · chamada · editarEnc · abrir · situacao · valores · dadosGC.
+   Enquanto o banco não respondeu (ou sem Supabase), usa a regra anterior do app. */
+var GC_PERM_COD = { ver: 'gcs.view', encontros: 'gcs.meetings.view', chamada: 'gcs.attendance.manage', editarEnc: 'gcs.meetings.update',
+  abrir: 'gcs.meetings.create', situacao: 'gcs.manage_memberships', valores: 'gcs.financial.report', dadosGC: 'gcs.update' };
+var ACESSO_GC = {}, acessoGCBusca = {};
+function carregarAcessoGC(gcId, forcar) {
+  if (cfg.token !== 'supabase-v39' || !v39Uuid(gcId)) return;
+  var t = Date.now(); if (!forcar && acessoGCBusca[gcId] && t - acessoGCBusca[gcId] < 120000) return;
+  acessoGCBusca[gcId] = t;
+  v39RpcApp('v39_gc_my_access', { p_growth_group_id: gcId }).then(function (r) {
+    var antes = JSON.stringify(ACESSO_GC[gcId] || null);
+    ACESSO_GC[gcId] = r && r.permissoes ? r : { papel: null, permissoes: {} };
+    if (JSON.stringify(ACESSO_GC[gcId]) !== antes) render();
+  }).catch(function (e) {
+    if (/PGRST202|does not exist|schema cache/i.test(String((e && (e.message || e.code)) || ''))) return;   // banco sem GC_PERM_1: segue a regra anterior
+    console.warn('[2Gather][GC] acesso do GC', e);
+  });
+}
+function papelGC(gcId) { var a = ACESSO_GC[gcId]; return a ? a.papel || null : undefined; }
+function podeGC(gcId, k) {
+  var a = ACESSO_GC[gcId]; carregarAcessoGC(gcId);
+  if (a && a.permissoes) return !!a.permissoes[GC_PERM_COD[k]];
+  if (k === 'ver' || k === 'encontros' || k === 'chamada' || k === 'situacao') return pode('gc') || pode('gcEvento');
+  if (k === 'dadosGC') return podeEditarGC(gcPor(gcId));
+  return pode('gcEvento');                               // abrir · editarEnc · valores
+}
+/** Editar o encontro (tema, recados, escala): quem abre encontro, ou quem edita o encontro no horário dele. */
+function podeEditarEnc(e) {
+  if (!e || e.deleted) return false;
+  var g = e.gcId || gcA();
+  return podeGC(g, 'abrir') || (podeGC(g, 'editarEnc') && !!(v39Uuid(e.meetingId) || v39Uuid(e.id)) && encAbertoGC(e));
 }
 /* ── TRAVA-1: encerrar encontro do GC / culto e travar a edição 24h depois (v39_registro_travas/encerrar/reabrir).
    O banco é quem trava (gatilhos); aqui só mostra o estado, os botões e deixa a tela em leitura. ── */
@@ -5819,9 +5867,9 @@ function listaEncontros(id, sel) {
       '<span class="pill ' + st[0] + '">' + st[1] + '</span></div>';
   };
   var h = '<div class="sec" style="margin-top:0">Encontros</div><div class="card">' +
-    (prox.length ? prox.map(linha).join('') : '<div class="empty" style="padding:10px">Nenhum encontro de hoje em diante.' + (pode('gcEvento') ? '' : ' O líder cria os encontros.') + '</div>') +
+    (prox.length ? prox.map(linha).join('') : '<div class="empty" style="padding:10px">Nenhum encontro de hoje em diante.' + (podeGC(id, 'abrir') ? '' : ' O líder cria os encontros.') + '</div>') +
     (pass.length ? '<div style="font-size:10.5px;color:#999;font-weight:800;letter-spacing:.6px;margin:10px 0 2px">ANTERIORES</div>' + pass.map(linha).join('') : '') +
-    (pode('gcEvento') ? '<div class="g2" style="margin-top:10px"><button class="btn gh" data-a="encAgendar">+ Novo encontro</button>' +
+    (podeGC(id, 'abrir') ? '<div class="g2" style="margin-top:10px"><button class="btn gh" data-a="encAgendar">+ Novo encontro</button>' +
       '<div><input type="date" id="ch-outra" max="' + hj + '" title="Encontro de outra data"></div></div>' +
       '<div style="font-size:10.5px;color:#999;margin-top:4px">Use a data para abrir ou lançar um encontro passado.</div>' : '') + '</div>';
   return h;
@@ -5836,7 +5884,7 @@ function cartaoEncontro(e) {
       return '<span style="background:' + (meu ? '#fff1c7' : 'var(--cc)') + ';border-radius:8px;padding:4px 8px;font-size:11.5px"><b>' + f[1] + ':</b> ' + esc(nomeEquipe(e.gcId, es[f[0]]) || '—') + '</span>';
     }).join('') + '</div>' : '<div style="font-size:11.5px;color:#999;margin-top:6px">Escala ainda não definida.</div>') +
     (e.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line"><b>Recados:</b> ' + esc(e.recados) + '</div>' : '') +
-    (pode('gcEvento') && !travado('gc', e.id) ? '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap"><button class="btn pr sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' +
+    (podeEditarEnc(e) && !travado('gc', e.id) ? '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap"><button class="btn pr sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' +
       (temEsc ? '<button class="btn gh sm" data-a="avisarEscala" data-v="' + esc(e.data) + '">Avisar escala no WhatsApp</button>' : '') + '</div>' : '') + '</div>';
 }
 function blocoMinhasEscalas() {
@@ -6032,13 +6080,13 @@ function inicioLider(g) {
   if (e) {
     var bts = [];
     if (podeChamada(e)) bts.push(['Fazer chamada', 'encChamada', e.data, true]);
-    bts.push(['Editar encontro e escala', 'encEditar', e.data, !podeChamada(e)]);
+    if (podeEditarEnc(e)) bts.push(['Editar encontro e escala', 'encEditar', e.data, !podeChamada(e)]);
     h += heroCard(quandoTxt(e.data, e.horario).toUpperCase(), esc(e.tema || 'Encontro do ' + g.nome),
       ((e.anfitriao || (e.escala && e.escala.pregador && nomeEquipe(id, e.escala.pregador))) ? 'Pregador: ' + esc(e.anfitriao || nomeEquipe(id, e.escala.pregador)) : 'pregador a definir') + (podeChamada(e) ? ' · chamada aberta' : ''), bts);
     h += '<div class="sec sec-l"><span>Escala do encontro</span>' + (FUNCOES_GC.some(function (f) { return e.escala && e.escala[f[0]]; }) ? '<a data-a="avisarEscala" data-v="' + esc(e.data) + '">Avisar no WhatsApp</a>' : '') + '</div>' +
       '<div class="card">' + gradeEscala(e) + '</div>';
   } else {
-    h += heroCard('ENCONTROS', 'Nenhum encontro criado', 'Crie o próximo encontro para liberar a chamada e montar a escala.', [['Criar encontro', 'encAgendar', null, true]]);
+    h += heroCard('ENCONTROS', 'Nenhum encontro criado', podeGC(id, 'abrir') ? 'Crie o próximo encontro para liberar a chamada e montar a escala.' : 'O líder cria os encontros.', podeGC(id, 'abrir') ? [['Criar encontro', 'encAgendar', null, true]] : []);
   }
   var m = metricas(id);
   h += '<div class="stats">' + statCard('Pessoas ativas', m.ativos, m.novos ? '▲ ' + m.novos + ' no mês' : '', 'up') +
@@ -7412,7 +7460,7 @@ function agendados(gcId) {
   return ENC(gcId).filter(function (e) { return e.data > hj; }).sort(function (a, b) { return a.data < b.data ? -1 : 1; });
 }
 function blocoAgendados(gcId, naChamada) {
-  var l = agendados(gcId), gere = pode('gcEvento');
+  var l = agendados(gcId), gere = podeGC(gcId, 'abrir');
   if (!l.length && !(naChamada && gere)) return '';
   var h = '<div class="sec"' + (naChamada ? ' style="margin-top:0"' : '') + '>Próximos encontros agendados</div><div class="card">';
   h += l.length ? l.slice(0, naChamada ? 10 : 3).map(function (e) {
@@ -7429,6 +7477,7 @@ function blocoAgendados(gcId, naChamada) {
   return h + '</div>';
 }
 function encAgendar() {
+  if (!podeGC(gcA(), 'abrir')) return toast('Só o líder abre encontro novo.');   // GC_PERM_1
   var g = gcPor(gcA()), prox = proximoEncontro(g), d = prox && prox >= hoje() && !achaEnc(gcA(), prox) ? prox : '';
   if (!d) { var x = parseData(hoje()); x.setDate(x.getDate() + 7); d = isoData(x); }
   while (achaEnc(gcA(), d)) { var y = parseData(d); y.setDate(y.getDate() + 7); d = isoData(y); }
@@ -7456,6 +7505,7 @@ function encSalvarAgenda() {
 }
 function encCancelar(data) {
   var e = achaEnc(gcA(), data); if (!e) return;
+  if (!podeGC(gcA(), 'abrir')) return toast('Só o líder cancela encontro.');   // GC_PERM_1
   if (marcados(e)) return toast('Este encontro já tem chamada lançada e não pode ser cancelado.');
   if (!confirm('Cancelar o encontro de ' + brCompleto(data) + '?')) return;
   e.deleted = true; e.updatedAt = agora(); e._pend = true;
@@ -8070,7 +8120,7 @@ document.addEventListener('change', function (ev) {
   if (id === 'g-lider') { var u = (db.equipe || []).filter(function (x) { return x.id === ev.target.value; })[0]; $('g-lidernome').value = u ? u.nome : ''; }
   if (id === 'f-freqig' || id === 'v-freqig') { var qi = $(id.charAt(0) + '-igrejawrap'); if (qi) qi.classList.toggle('hide', ev.target.value !== 'Sim'); }
   if (id === 'v-real') { var ew = $('lv-estavawrap'); if (ew) ew.classList.toggle('hide', ev.target.value !== 'Sim'); }
-  if (id === 'f-tipo' && $('f-status')) {
+  if (id === 'f-tipo' && $('f-status') && !$('f-status').disabled) {   // GC_PERM_1: situação travada não muda pelo tipo
     var tv = ev.target.value, fj = $('f-jornada');
     if (tv === 'Instituto') { $('f-status').value = 'Instituto'; if (fj) fj.value = 'Instituto'; }
     else {
@@ -8852,7 +8902,7 @@ window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }
 (function () {
   'use strict';
   if (window.G2_BUILD) return;                       // evita carregar duas vezes
-  var BUILD = 'INSTALAR-1';   // INSTALAR-1: botão Instalar o app (tela de entrada, Conta e link ?instalar=1 da página inicial) com o passo a passo de cada aparelho. Antes: CAD-MIN-2   // CAD-MIN-2: no cadastro o nível define se é líder ou participante dos ministérios (sem 'Sou líder' em cada um). Antes: CAD-MIN-1   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  var BUILD = 'GC-PERM-1';   // GC-PERM-1: permissões do GC por vínculo (app.v39_gc_my_access): participante vê o painel do GC, faz a chamada e edita o encontro no horário; abrir encontro, dízimos, situação das pessoas e dados do GC seguem o banco; Acessos dos participantes (líder) e Padrão do módulo GC (Perfis). Antes: INSTALAR-1   // INSTALAR-1: botão Instalar o app (tela de entrada, Conta e link ?instalar=1 da página inicial) com o passo a passo de cada aparelho. Antes: CAD-MIN-2   // CAD-MIN-2: no cadastro o nível define se é líder ou participante dos ministérios (sem 'Sou líder' em cada um). Antes: CAD-MIN-1   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
   window.G2_BUILD = BUILD;
   console.info('[2Gather] versão ' + BUILD);
 
@@ -8919,6 +8969,7 @@ window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }
     var d = db(); if (!d || !uuid(meetingId)) return Promise.resolve();
     var e = (d.encontros || []).filter(function (x) { return x.gcId === gcId && x.data === data && !x.deleted; })[0];
     if (!e) return Promise.resolve();
+    if (typeof podeGC === 'function' && !podeGC(gcId, 'valores')) return Promise.resolve();   // GC_PERM_1: sem "Dízimos e ofertas" não grava valores
     var p = { dizimo: e.dizimo || '', oferta: e.oferta || '', anfitriao: e.anfitriao || '' };
     return rpc('v39_save_gc_meeting_summary', { p_meeting_id: meetingId, p_payload: p })
       .then(function () { cacheGc[meetingId] = p; })
@@ -9066,6 +9117,7 @@ window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }
     GC_MEMBERSHIP_CONFLICT: 'Não foi possível alterar o GC desta pessoa. Atualize a página e tente de novo.',
     GC_MEMBERSHIP_NOT_FOUND: 'Esta pessoa não está mais neste GC. Atualize a página.',
     GC_STATUS_INVALID: 'Situação do GC inválida.',
+    PERSON_STATUS_DENIED: 'Somente a liderança do GC (ou quem ela liberou), secretaria, pastor ou master mudam a situação desta pessoa.',   // GC_PERM_1
     PERSON_EDIT_DENIED: 'Somente secretaria, pastor ou master alteram este cadastro. Quem cadastrou pode corrigir nas primeiras 48 horas.',
     PERSON_NOT_LINKED: 'O usuário escolhido não tem cadastro de pessoa ligado. Procure o master.',
     LIFE_HOME_CONFLICT: 'Não foi possível salvar o Lar de Vida: o discípulo pode já estar no limite de casas.',
