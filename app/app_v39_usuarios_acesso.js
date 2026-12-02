@@ -39,7 +39,8 @@
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
-  var emailOk = null;   // EMAIL-1: {pedido: e-mail confirmado?} (null = banco sem EMAIL_CADASTRO_1)   // USUARIOS-9: perfis pedidos no cadastro (PERFIS_2)
+  var emailOk = null;
+  var minPedidos = {};   // CAD-MIN-1: {pedido: [{ministerioId, nome, lider, perfis:[{code,name,ministerioId}]}]}   // EMAIL-1: {pedido: e-mail confirmado?} (null = banco sem EMAIL_CADASTRO_1)   // USUARIOS-9: perfis pedidos no cadastro (PERFIS_2)
   var ESCOPO_TXT = { church: 'igreja toda', ministry: 'por ministério', both: 'igreja ou ministério', gc: 'pelo GC que lidera ou supervisiona' };
   function semFuncao(e) { return /PGRST202|find the function|does not exist|Could not find/i.test(String(e && (e.message || e.details || e.code))); }
 
@@ -151,7 +152,9 @@
           .catch(function (e) { perfisPedidos = {}; temP2 = !semFuncao(e); });
         var p4 = rpc('v39_access_requests_email_status', { p_church_id: igrejaId() })   // EMAIL-1
           .then(function (m) { emailOk = m || {}; }).catch(function () { emailOk = null; });
-        return Promise.all([p1, p2, p3, p4]);
+        var p5 = rpc('v39_access_request_ministries', { p_church_id: igrejaId() })   // CAD-MIN-1
+          .then(function (m) { minPedidos = m || {}; }).catch(function () { minPedidos = {}; });
+        return Promise.all([p1, p2, p3, p4, p5]);
       })
       .catch(function (e) { if (/autoriza|permiss|PERMISSION/i.test(String(e && (e.message || e.details)))) podeAprovar = false; else console.warn('[2Gather][acessos]', e); })
       .then(function () { carregando = false; ultimaCarga = Date.now(); pintar(); });
@@ -209,6 +212,7 @@
           ((perfisPedidos[r.id] || []).length ? '<br>Perfis pedidos: <b>' + (perfisPedidos[r.id] || []).map(function (x) { return esc(nomeItem(x)); }).join(', ') + '</b>' : '')
           : 'Função pedida: ' + esc(nomePerfil(p) || '—')) +
         (r.requested_extra_profile_name ? '<br>Serve em: <b>' + esc(r.requested_extra_profile_name) + '</b>' : '') +
+        ((minPedidos[r.id] || []).length ? '<br>Ministérios: <b>' + (minPedidos[r.id] || []).map(function (m) { return esc(m.nome) + (m.lider ? ' (líder)' : ''); }).join(', ') + '</b>' : '') +
         (r.requested_gc_id ? '<br>GC: ' + esc(gcNome(r.requested_gc_id) || '—') : '') +
         (r.request_notes ? '<br>Observação: ' + esc(r.request_notes) : '') +
         '<br>Enviado em ' + esc(dataBr(r.requested_at || r.created_at)) +
@@ -236,6 +240,15 @@
   function abrirLiberarP2(r) {
     var gcs = ((G() && G().db().gcs) || []).filter(function (g) { return !g.deleted && g.status !== 'Inativo'; });
     var itens = (perfisPedidos[r.id] || []).slice();
+    var mins = (minPedidos[r.id] || []).slice();   // CAD-MIN-1: perfis padrão dos ministérios pedidos, já marcados
+    if (mins.length) {
+      var vistos = {}; itens.forEach(function (x) { vistos[x.code + '|' + (x.ministerioId || '')] = 1; });
+      var nomeMin = {}; mins.forEach(function (m) { nomeMin[m.ministerioId] = m.nome; });
+      mins.forEach(function (m) { (m.perfis || []).forEach(function (p) {
+        var k = p.code + '|' + (p.ministerioId || ''); if (vistos[k]) return; vistos[k] = 1;
+        itens.push({ code: p.code, name: p.name, ministerioId: p.ministerioId || null, ministerioNome: p.ministerioId ? nomeMin[p.ministerioId] : '' });
+      }); });
+    }
     var pedido = perfilPorId(r.requested_profile_id);   // nível pedido (pedido antigo com perfil no lugar do nível: vem em itens, comoPrincipal)
     var ini = pedido ? pedido.id : '';
     if (!ini) { var pv = perfis.filter(function (p) { return p.code === 'volunteer_level'; })[0] || perfis.filter(function (p) { return p.code === 'disciple'; })[0]; ini = pv ? pv.id : ''; }
@@ -249,8 +262,15 @@
       '<div style="font-size:11.5px;color:#999;margin:4px 0 2px">' + (pedido ? 'Pedido no cadastro: <b>' + esc(nomePerfil(pedido)) + '</b>. Mantenha ou troque.' : 'O cadastro não trouxe um nível: confira.') + '</div>' +
       '<label>GC</label><select id="g2a-gc">' + optsGc + '</select>' +
       '<div style="font-size:11.5px;color:#999;margin:4px 0 2px">' + (semGcIni ? '<b style="color:#8A5A00">Pediu um perfil que não entra em GC:</b> o GC pedido foi deixado de fora (' + esc(gcNome(r.requested_gc_id) || 'nenhum') + ').' : 'Se o nível for Líder e o GC estiver sem líder, a pessoa já entra como líder do GC.') + '</div>' +
+      (mins.length ? '<div style="font-weight:700;margin:14px 0 4px">Ministérios</div>' +
+        '<div style="font-size:12px;color:#888;margin-bottom:6px">Informados no cadastro. A pessoa entra na equipe de cada ministério marcado (líder entra como coordenador).</div>' +
+        mins.map(function (m, i) {
+          return '<div style="padding:8px 0;border-top:1px solid rgba(0,0,0,.06)"><label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin:0">' +
+            '<input type="checkbox" data-min="' + i + '" checked style="width:20px;height:20px;flex:0 0 20px;margin:0"><span style="flex:1;font-size:14px">' + esc(m.nome) + '</span></label>' +
+            '<label style="display:flex;gap:8px;align-items:center;margin:6px 0 0 30px;font-weight:500;font-size:13px;cursor:pointer;color:#555"><input type="checkbox" data-minlider="' + i + '"' + (m.lider ? ' checked' : '') + ' style="width:18px;height:18px;margin:0">Líder deste ministério</label></div>';
+        }).join('') : '') +
       '<div style="font-weight:700;margin:14px 0 4px">Perfis</div>' +
-      (itens.length ? '<div style="font-size:12px;color:#888;margin-bottom:6px">Pedidos no cadastro. Desmarque o que não vale. Perfil com ministério coloca a pessoa na equipe do ministério.</div>' +
+      (itens.length ? '<div style="font-size:12px;color:#888;margin-bottom:6px">' + (mins.length ? 'Perfis padrão dos ministérios marcados no cadastro. ' : 'Pedidos no cadastro. ') + 'Desmarque o que não vale. Perfil com ministério coloca a pessoa na equipe do ministério.</div>' +
         itens.map(function (x, i) {
           return '<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(0,0,0,.06);font-weight:600;cursor:pointer">' +
             '<input type="checkbox" data-it="' + i + '" checked style="width:20px;height:20px;flex:0 0 20px;margin:1px 0 0"><span style="flex:1;font-size:14px">' + esc(nomeItem(x)) +
@@ -273,9 +293,14 @@
       var nivel = o.querySelector('#g2a-perfil').value; if (!nivel) return falha('Escolha o nível da pessoa.');
       var escolhidos = [];
       o.querySelectorAll('input[data-it]').forEach(function (c) { if (c.checked) { var x = itens[+c.getAttribute('data-it')]; escolhidos.push({ codigo: x.code, ministerioId: x.ministerioId || null }); } });
+      var minsEsc = [];   // CAD-MIN-1
+      o.querySelectorAll('input[data-min]').forEach(function (c) { if (!c.checked) return; var i = +c.getAttribute('data-min'), ld = o.querySelector('input[data-minlider="' + i + '"]');
+        minsEsc.push({ ministerioId: mins[i].ministerioId, lider: !!(ld && ld.checked) }); });
       var btn = this; btn.disabled = true; btn.textContent = 'Liberando...';
-      rpc('v39_access_approve_v2', { p_request_id: r.id, p_confirmed_person_id: r.person_id, p_cpf: soDig(cpf.value), p_profile_id: nivel,
-          p_gc_id: o.querySelector('#g2a-gc').value || null, p_church_person_status: 'member', p_reason: 'Liberado pelo app', p_perfis: escolhidos })
+      var argsV2 = { p_request_id: r.id, p_confirmed_person_id: r.person_id, p_cpf: soDig(cpf.value), p_profile_id: nivel,
+          p_gc_id: o.querySelector('#g2a-gc').value || null, p_church_person_status: 'member', p_reason: 'Liberado pelo app', p_perfis: escolhidos };
+      (mins.length ? rpc('v39_access_approve_v3', Object.assign({ p_ministerios: minsEsc }, argsV2)).catch(function (e) {
+        if (semFuncao(e)) return rpc('v39_access_approve_v2', argsV2); throw e; }) : rpc('v39_access_approve_v2', argsV2))
         .then(function () {
           fecharJanela(); toast('Acesso liberado ✓ ' + (nomes[r.person_id] || r.requested_username) + ' já pode entrar com o usuário ' + r.requested_username + '.' +
             (escolhidos.length ? ' Perfis: ' + escolhidos.length + '.' : ''), 6000);

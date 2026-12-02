@@ -16,6 +16,7 @@
 //   "reenviarConfirmacao" (usuario + senha) e "despacharEmails" (envia a fila app.outbound_messages pela API do Resend:
 //   segredos RESEND_API_KEY e MAIL_FROM); "recuperar" tambem manda o link de nova senha (e-mail ou usuario).
 //   APP_URL (opcional): endereco do app nos links (padrao https://2gather.app.br/app/).
+// CAD_MIN_1: perfisCadastro devolve porMinisterio; cadastro aceita ministerios[] ({ministerioId, lider}) e grava pela _v4.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -251,8 +252,16 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
   const perfis = (Array.isArray(b.perfis) ? b.perfis : []).slice(0, 20)
     .map((p: any) => ({ codigo: String(p?.codigo ?? "").trim().toLowerCase(), ministerioId: RE_UUID.test(String(p?.ministerioId ?? "")) ? String(p.ministerioId) : null }))
     .filter((p: { codigo: string }) => RE_CODIGO.test(p.codigo));
+  // CAD_MIN_1: ministerios em que a pessoa serve ({ministerioId, lider}). O banco confere cada um (ativo, da igreja).
+  //   Com eles, a gravacao vai pela _v4 (perfis + ministerios). Sem a _v4 no banco, segue como antes.
+  const ministerios = (Array.isArray(b.ministerios) ? b.ministerios : []).slice(0, 20)
+    .filter((m: any) => RE_UUID.test(String(m?.ministerioId ?? "")))
+    .map((m: any) => ({ ministerioId: String(m.ministerioId), lider: m?.lider === true }));
   let r: { data: any; code: string | null } = { data: null, code: "RPC_MISSING" };
-  if (perfis.length && !args.p_requested_extra_profile_code) {
+  if (ministerios.length && !args.p_requested_extra_profile_code) {
+    r = await rpc(c.admin, "edge_create_access_request_with_consent_v4", { ...args, p_perfis: perfis, p_ministerios: ministerios });
+  }
+  if (r.code === "RPC_MISSING" && perfis.length && !args.p_requested_extra_profile_code) {
     r = await rpc(c.admin, "edge_create_access_request_with_consent_v3", { ...args, p_perfis: perfis });
   }
   if (r.code === "RPC_MISSING") {
@@ -285,7 +294,7 @@ function appUrl(): string {
 
 // EMAIL-1: sugestoes de usuario livre a partir do pedido e do nome (no maximo 12 consultas, ate 3 sugestoes)
 async function sugerirUsuarios(c: Clients, usuario: string, nome: string): Promise<string[]> {
-  const limpa = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const limpa = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const partes = limpa(nome).split(" ").filter((p) => p.length > 1 && !["de", "da", "do", "das", "dos", "e"].includes(p));
   const base = usuario.replace(/[^a-z0-9._-]/g, "").slice(0, 26) || (partes[0] ?? "");
   const cands: string[] = [];
@@ -436,7 +445,9 @@ async function aSignupProfiles(c: Clients, b: Json, origin: string | null) {
   const listaMinisterios = arr(r.data?.listaMinisterios)
     .filter((m: any) => RE_UUID.test(String(m?.id ?? ""))).map((m: any) => ({ id: String(m.id), nome: lim(m.nome, 80) }));
   const extra = niveis.length ? { niveis, perfis, listaMinisterios } : {};
-  return out(200, { ok: true, principais, ministerios, ...extra }, origin);
+  // CAD_MIN_1: cadastro por ministerio (a pessoa marca onde serve e se e lider; os perfis vem do ministerio)
+  const porMinisterio = r.data?.porMinisterio === true && listaMinisterios.length > 0 ? { porMinisterio: true } : {};
+  return out(200, { ok: true, principais, ministerios, ...extra, ...porMinisterio }, origin);
 }
 
 // CAD_IGREJA_1: igrejas que aceitam cadastro (id e nome). "padrao" marca a igreja configurada na Edge.

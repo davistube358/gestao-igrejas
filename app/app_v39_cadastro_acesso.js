@@ -129,7 +129,7 @@
     var pap = $('c-papel'), l = pap && pap.previousElementSibling;
     if (l && l.tagName === 'LABEL') { if (!l.dataset.orig) l.dataset.orig = l.textContent; l.textContent = txt || l.dataset.orig; }
   }
-  function sairP2() { modoP2 = false; perfisDb = []; minsDb = []; if ($('c-perfis-box')) $('c-perfis-box').remove(); rotuloPapel(''); }
+  function sairP2() { modoP2 = false; porMin = false; perfisDb = []; minsDb = []; if ($('c-perfis-box')) $('c-perfis-box').remove(); rotuloPapel(''); }
   var ESC_TXT = { ministry: 'escolha o ministério', both: 'na igreja toda ou num ministério' };
   function montarPerfis() {
     var box = $('c-perfis-box'), pap = $('c-papel');
@@ -159,6 +159,41 @@
     var c = ev.target; if (!c || !c.getAttribute || !c.getAttribute('data-perf')) return;
     var s = c.closest('.c-perf').querySelector('select[data-min]'); if (s) s.style.display = c.checked ? '' : 'none';
   });
+  /* CAD-MIN-1: cadastro por ministério. A pessoa marca onde serve e se lidera; os perfis vêm dos "perfis padrão"
+     de cada ministério (configurados na tela do ministério) e a liderança confirma na liberação. */
+  var porMin = false;
+  function montarMinisterios() {
+    var box = $('c-perfis-box'), pap = $('c-papel');
+    if (!minsDb.length) { if (box) box.remove(); return; }
+    if (!box) {
+      box = document.createElement('div'); box.id = 'c-perfis-box';
+      var ref = $('c-papel-dica') || pap; ref.parentNode.insertBefore(box, ref.nextSibling);
+    }
+    box.innerHTML = '<label>Em quais ministérios você serve? <span style="font-weight:500;color:#aaa">(marque um ou mais)</span></label>' +
+      '<div style="font-size:11.5px;color:#666;margin:0 2px 6px;line-height:1.4">Os acessos vêm de cada ministério. Se você lidera, marque também "Sou líder". A liderança confirma na liberação.</div>' +
+      minsDb.map(function (m) {
+        return '<div class="c-min-item" style="border:1px solid rgba(0,0,0,.1);border-radius:10px;padding:9px 11px;margin-bottom:6px">' +
+          '<label style="display:flex;gap:10px;align-items:center;margin:0;font-weight:600;cursor:pointer;min-height:24px">' +
+          '<input type="checkbox" data-min-id="' + esc(m.id) + '" data-nome="' + esc(m.nome) + '" style="width:20px;height:20px;flex:0 0 20px;margin:0">' +
+          '<span style="flex:1;font-size:14px">' + esc(m.nome) + '</span></label>' +
+          '<label class="c-min-lider" style="display:none;gap:10px;align-items:center;margin:8px 0 0 30px;font-weight:500;font-size:13px;cursor:pointer;color:#555">' +
+          '<input type="checkbox" data-lider-id="' + esc(m.id) + '" style="width:18px;height:18px;flex:0 0 18px;margin:0">Sou líder deste ministério</label></div>';
+      }).join('');
+  }
+  document.addEventListener('change', function (ev) {
+    var c = ev.target; if (!c || !c.getAttribute || !c.getAttribute('data-min-id')) return;
+    var it = c.closest('.c-min-item'), l = it && it.querySelector('.c-min-lider');
+    if (l) { l.style.display = c.checked ? 'flex' : 'none'; if (!c.checked) l.querySelector('input').checked = false; }
+  });
+  function ministeriosEscolhidos() {
+    var l = [];
+    document.querySelectorAll('#c-perfis-box input[data-min-id]').forEach(function (c) {
+      if (!c.checked) return;
+      var id = c.getAttribute('data-min-id'), ld = document.querySelector('#c-perfis-box input[data-lider-id="' + id + '"]');
+      l.push({ ministerioId: id, lider: !!(ld && ld.checked) });
+    });
+    return l;
+  }
   function perfisEscolhidos() {
     var l = [], falta = '';
     document.querySelectorAll('#c-perfis-box input[data-perf]').forEach(function (c) {
@@ -177,11 +212,15 @@
         pedeGcDb[p.codigo] = p.pedeGc !== false; explicaDb[p.codigo] = p.explicacao || '';
         return '<option value="' + esc(p.codigo) + '">' + esc(p.nome) + '</option>';
       }).join('');
-      pap.value = pedeGcDb.hasOwnProperty(antesN) ? antesN : (pedeGcDb.hasOwnProperty('disciple') ? 'disciple' : r.niveis[0].codigo);
+      porMin = r.porMinisterio === true;   // CAD-MIN-1
+      // CAD-MIN-1: o nível básico de todos é o Voluntário; antes o padrão era Discípulo
+      var nivelPadrao = porMin && pedeGcDb.hasOwnProperty('volunteer_level') ? 'volunteer_level' : (pedeGcDb.hasOwnProperty('disciple') ? 'disciple' : r.niveis[0].codigo);
+      pap.value = pedeGcDb.hasOwnProperty(antesN) ? antesN : nivelPadrao;
       rotuloPapel('Nível na igreja');
       if ($('c-min-box')) $('c-min-box').remove();
       perfisDb = Array.isArray(r.perfis) ? r.perfis : []; minsDb = Array.isArray(r.listaMinisterios) ? r.listaMinisterios : [];
-      montarPerfis(); dicaFuncao(); ajustarGcPorFuncao();
+      if (porMin) montarMinisterios(); else montarPerfis();
+      dicaFuncao(); ajustarGcPorFuncao();
       return;
     }
     sairP2();
@@ -291,7 +330,9 @@
               perfil: listaDb ? v('c-papel') : perfil(v('c-papel')), aceite: true, obs: v('c-obs') };
     if (v('c-gc') && !semGc(listaDb ? d.perfil : v('c-papel'))) d.gcId = v('c-gc');
     if (listaDb && !modoP2 && v('c-min')) d.perfilExtra = v('c-min');
-    if (modoP2) {   // ACESSO-6
+    if (modoP2 && porMin) {   // CAD-MIN-1: ministérios em que serve (os perfis vêm do ministério)
+      var ms = ministeriosEscolhidos(); if (ms.length) d.ministerios = ms;
+    } else if (modoP2) {   // ACESSO-6
       var pe = perfisEscolhidos(); if (pe.falta) return erroEm('c-erro', 'Escolha o ministério em "' + pe.falta + '".');
       if (pe.lista.length) d.perfis = pe.lista;
     }
@@ -313,7 +354,7 @@
       dicaUsuario(''); ultUser = '';
       if ($('c-aceite')) $('c-aceite').checked = false;
       ['c-nome', 'c-usuario', 'c-fone', 'c-email', 'c-senha', 'c-senha2', 'c-obs', 'c-min'].forEach(function (id) { if ($(id)) $(id).value = ''; });
-      if (modoP2) montarPerfis();   // ACESSO-6: desmarca os perfis
+      if (modoP2) { if (porMin) montarMinisterios(); else montarPerfis(); }   // ACESSO-6 / CAD-MIN-1: desmarca
       if ($('l-usuario')) $('l-usuario').value = u;
     }).catch(function (e) {
       if (L && typeof L.esquecerVersaoPublica === 'function') L.esquecerVersaoPublica();   // política pode ter mudado: busca de novo no próximo envio
@@ -335,5 +376,5 @@
   }
   function instalar() { var a = religar('b-ir-cadastro', abrirCadastro), b = religar('b-cadastrar', cadastrar); return a && b; }
   if (!instalar()) { var n = 0, t = setInterval(function () { if (instalar() || ++n > 40) clearInterval(t); }, 250); }
-  window.G2_ACESSO = { versao: 'ACESSO-7', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
+  window.G2_ACESSO = { versao: 'ACESSO-8', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
 })();

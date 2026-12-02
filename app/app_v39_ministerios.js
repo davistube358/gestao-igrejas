@@ -31,7 +31,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-12';
+  var VERSAO = 'MIN-13';   // MIN-13 (CAD-MIN-1): quadro Perfis padrão do ministério na aba Equipe
   if (window.G2_MIN) return;
   var M = window.G2_MIN = { versao: VERSAO };
   console.info('[2Gather] ministerios ' + VERSAO);
@@ -426,9 +426,58 @@
       .then(pintar);
   }
   function perfisDe(m, pid) { var pe = S.perfisEq[m.id]; return pe && typeof pe === 'object' && pe.pessoas ? pe.pessoas[pid] || null : null; }
+  /* CAD-MIN-1: perfis padrão do ministério (o que a pessoa recebe ao ser liberada pelo cadastro: membro / líder).
+     Master marca qualquer perfil; o líder, só os perfis de ministério (os da igreja toda aparecem travados). */
+  S.padroes = S.padroes || {};
+  function carregarPadroes(id, forcar) {
+    if (!id || (!forcar && S.padroes[id] !== undefined)) return;
+    S.padroes[id] = 'carregando';
+    rpc('v39_ministry_default_profiles_get', { p_church_id: S.igreja, p_ministry_id: id })
+      .then(function (r) { S.padroes[id] = r || null; })
+      .catch(function () { S.padroes[id] = null; })   // banco sem CAD_MIN_1 ou sem permissão: o quadro não aparece
+      .then(pintar);
+  }
+  function nomesPadrao(r, codes) {
+    var nm = {}; (r.disponiveis || []).forEach(function (p) { nm[p.code] = p.name; });
+    return (codes || []).map(function (c) { return esc(nm[c] || c); }).join(', ');
+  }
+  function cardPadroes(m) {
+    var r = S.padroes[m.id];
+    if (!r || typeof r !== 'object') return '';
+    var mem = r.membros || [], lid = (r.lideres || []).filter(function (c) { return mem.indexOf(c) < 0; });
+    return '<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">' +
+      '<div style="min-width:0"><div style="font-weight:800">Perfis padrão do ministério</div>' +
+      '<div class="sb" style="margin-top:2px">Quem se cadastra dizendo que serve aqui já recebe, na liberação:</div>' +
+      '<div class="sb" style="margin-top:4px">Membros: <b>' + (mem.length ? nomesPadrao(r, mem) : 'nenhum perfil') + '</b></div>' +
+      '<div class="sb">Líderes, além desses: <b>' + (lid.length ? nomesPadrao(r, lid) : 'nenhum') + '</b></div></div>' +
+      '<button class="btn gh sm" data-m="padroesMin">Configurar</button></div></div>';
+  }
+  function formPadroes() {
+    var m = minAtual(), r = m && S.padroes[m.id]; if (!m || !r || typeof r !== 'object') return;
+    var disp = r.disponiveis || [];
+    var grupo = function (lado, marcados) {
+      return disp.map(function (p) {
+        var on = (marcados || []).indexOf(p.code) >= 0, trava = !p.editavel;
+        return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(0,0,0,.06);font-weight:600;cursor:' + (trava ? 'default' : 'pointer') + ';margin:0;' + (trava ? 'opacity:.6' : '') + '">' +
+          '<input type="checkbox" data-pad="' + lado + '" value="' + esc(p.code) + '"' + (on ? ' checked' : '') + (trava ? ' disabled' : '') + ' style="width:20px;height:20px;flex:0 0 20px;margin:1px 0 0">' +
+          '<span style="flex:1;font-size:14px">' + esc(p.name) + (p.escopo === 'church' || p.escopo === 'gc' ? '<br><span style="font-size:11.5px;color:#8A5A00;font-weight:500">vale na igreja toda' + (trava ? ' · só o master muda' : '') + '</span>' : '') + '</span></label>';
+      }).join('');
+    };
+    modal('<h2>Perfis padrão · ' + esc(m.nome) + '</h2><div class="ini-sub">Valem para os próximos cadastros liberados. Quem já está na equipe não muda. Acessos extras você dá pelo botão "Perfis" de cada pessoa.</div>' +
+      '<div style="font-weight:700;margin:12px 0 4px">Para membros</div>' + grupo('m', r.membros) +
+      '<div style="font-weight:700;margin:14px 0 4px">Para líderes <span style="font-weight:500;color:#888">(somam aos de membro)</span></div>' + grupo('l', r.lideres) +
+      '<div class="gap"></div><button class="btn pr" data-m="salvarPadroes">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+  }
+  function salvarPadroes() {
+    var m = minAtual(); if (!m) return;
+    var pega = function (lado) { var l = []; document.querySelectorAll('#modal input[data-pad="' + lado + '"]').forEach(function (c) { if (c.checked && !c.disabled) l.push(c.value); }); return l; };
+    rpc('v39_ministry_default_profiles_set', { p_church_id: S.igreja, p_ministry_id: m.id, p_membros: pega('m'), p_lideres: pega('l') })
+      .then(function (r) { S.padroes[m.id] = r || null; fecharModal(); toast('Perfis padrão salvos ✓'); pintar(); })
+      .catch(function (e) { toast(traduz(e), true); });
+  }
   function telaEquipe(m, lid) {
     var mb = S.membros[m.id], h = '';
-    if ((lid || ehAdmin()) && m.status !== 'closed') carregarPerfisEq(m.id);
+    if ((lid || ehAdmin()) && m.status !== 'closed') { carregarPerfisEq(m.id); carregarPadroes(m.id); h += cardPadroes(m); }   // CAD-MIN-1
     if (lid && m.status !== 'closed') h += '<button class="btn gh" data-m="novoMembro">+ Incluir pessoa na equipe</button><div class="gap"></div>';
     if (!mb) return h + '<div class="empty">Carregando equipe…</div>';
     if (mb.erro) return h + '<div class="aviso r">' + esc(mb.erro) + '</div>';
@@ -757,6 +806,8 @@
     retirarMembro: function (v) { var l = S.membros[S.atual]; var p = Array.isArray(l) && l.filter(function (x) { return x.pessoaId === v; })[0]; if (p) formRetirar(p); },
     confirmarRetirar: confirmarRetirar,
     perfisMembro: function (v) { formPerfis(v); },   // MIN-11
+    padroesMin: function () { formPadroes(); },   // CAD-MIN-1
+    salvarPadroes: salvarPadroes,
     darPerfil: function (v) { var s = $('mp-perfil'); if (!s || !s.value) return toast('Escolha o perfil.', true); mudarPerfil(v, s.value, true, s.options[s.selectedIndex].textContent); },
     tirarPerfil: function (v, t) { mudarPerfil(t.getAttribute('data-pessoa'), v, false, t.getAttribute('data-nome')); },
     novoEv: function () { formEvento(null); },
