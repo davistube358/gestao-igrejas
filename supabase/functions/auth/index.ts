@@ -17,6 +17,8 @@
 //   segredos RESEND_API_KEY e MAIL_FROM); "recuperar" tambem manda o link de nova senha (e-mail ou usuario).
 //   APP_URL (opcional): endereco do app nos links (padrao https://2gather.app.br/app/).
 // CAD_MIN_1: perfisCadastro devolve porMinisterio; cadastro aceita ministerios[] ({ministerioId, lider}) e grava pela _v4.
+// CAD-EMAIL-1: cadastro com e-mail que ja tem conta de login devolve EMAIL_IN_USE com mensagem clara.
+// CAD_RECUSA_1: se essa conta e de um pedido recusado/cancelado (sem conta no app), e reaproveitada (edge_signup_reuse_auth).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -53,6 +55,7 @@ const M = {
   masterCorrigir: "Somente o master corrige o cadastro de outro master.",
   loginCorrecao: "Usuário de acesso: 3 a 30 caracteres, sem espaços ou acentos.",
   emailEmUso: "Este e-mail já está em uso por outra conta.",
+  emailJaCadastrado: "Este e-mail já tem um cadastro no 2Gather. Use outro e-mail ou, se o cadastro for seu, entre com seu usuário ou toque em “Esqueci a senha ou o usuário”.",
   senhaAtual: "Senha atual incorreta.",
   senhaNova: "Nova senha inválida. Use pelo menos 6 caracteres.",
   esqueci: "Se houver cadastro com esse e-mail ou usuário, enviamos um link para o e-mail cadastrado criar uma senha nova (confira também o spam). O pedido também foi registrado para a liderança.",
@@ -233,8 +236,19 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
 
   // EMAIL-1: conta com e-mail NAO confirmado; o e-mail de confirmacao sai depois que o pedido estiver gravado
   const created = await c.admin.auth.admin.createUser({ email, password: senha, email_confirm: false });
-  if (created.error || !created.data?.user) return fail(409, M.cadastroGenerico, origin);
-  const uid = created.data.user.id;
+  let uid = "", reaproveitada = false;
+  if (created.error && emailJaExiste(created.error)) {
+    // CAD_RECUSA_1: conta de login de pedido recusado/cancelado (sem conta no app) e reaproveitada: senha nova e o
+    //   e-mail volta a "nao confirmado" (o banco faz). Qualquer outro caso: CAD-EMAIL-1, mensagem clara.
+    const re = await rpc(c.admin, "edge_signup_reuse_auth", { p_email: email });
+    if (re.code || !RE_UUID.test(String(re.data ?? ""))) return fail(409, M.emailJaCadastrado, origin, { codigo: "EMAIL_IN_USE" });
+    const up = await c.admin.auth.admin.updateUserById(String(re.data), { password: senha });
+    if (up.error) return fail(500, M.cadastroGenerico, origin);
+    uid = String(re.data); reaproveitada = true;
+  } else {
+    if (created.error || !created.data?.user) return fail(409, M.cadastroGenerico, origin);
+    uid = created.data.user.id;
+  }
 
   // pedido de acesso + aceite da politica numa transacao so (se o aceite falhar, o pedido e desfeito no banco)
   // PERFIS_1: ministerio/funcao informado no cadastro (opcional). So com ele a Edge usa a funcao _v2 (o banco confere a lista do master).
@@ -268,7 +282,7 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
     r = await rpc(c.admin, args.p_requested_extra_profile_code ? "edge_create_access_request_with_consent_v2" : "edge_create_access_request_with_consent", args);
   }
   if (r.code) {
-    await c.admin.auth.admin.deleteUser(uid).catch(() => {}); // nao deixa conta Auth orfa
+    if (!reaproveitada) await c.admin.auth.admin.deleteUser(uid).catch(() => {}); // nao deixa conta Auth orfa (a reaproveitada ja existia: fica)
     if (r.code === "USERNAME_UNAVAILABLE") return fail(409, M.usuarioExiste, origin);
     if (r.code === "TOO_MANY_PENDING_REQUESTS") return fail(429, M.muitosPendentes, origin);
     if (r.code === "USERNAME_INVALID") return fail(400, M.usuarioFormato, origin);
@@ -283,6 +297,9 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
   return out(200, { ok: true, confirmarEmail: true, emailEnviado: !(env as any)?.error }, origin);
 }
 
+function emailJaExiste(error: any): boolean {
+  return ["email_exists", "user_already_exists"].includes(String(error?.code ?? "")) || /already (been )?registered|already exists/i.test(String(error?.message ?? ""));
+}
 // EMAIL-1: o Auth informa "email not confirmed" so quando a senha confere
 function emailNaoConfirmado(error: any): boolean {
   return String(error?.code ?? "") === "email_not_confirmed" || /email not confirmed/i.test(String(error?.message ?? ""));
