@@ -38,7 +38,8 @@
   var VERSAO = 'USUARIOS-10';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
-  var perfisPedidos = {}, temP2 = false;   // USUARIOS-9: perfis pedidos no cadastro (PERFIS_2)
+  var perfisPedidos = {}, temP2 = false;
+  var emailOk = null;   // EMAIL-1: {pedido: e-mail confirmado?} (null = banco sem EMAIL_CADASTRO_1)   // USUARIOS-9: perfis pedidos no cadastro (PERFIS_2)
   var ESCOPO_TXT = { church: 'igreja toda', ministry: 'por ministério', both: 'igreja ou ministério', gc: 'pelo GC que lidera ou supervisiona' };
   function semFuncao(e) { return /PGRST202|find the function|does not exist|Could not find/i.test(String(e && (e.message || e.details || e.code))); }
 
@@ -62,6 +63,7 @@
     ACCESS_ACCOUNT_CPF_REQUIRED: 'Informe um CPF válido para liberar o acesso.',
     PERSON_CPF_MISMATCH: 'Esta pessoa já tem outro CPF cadastrado. Confira o número.',
     ACCESS_REQUEST_NOT_PENDING: 'Este pedido já foi decidido por outra pessoa. A lista foi atualizada.',
+    EMAIL_NOT_CONFIRMED: 'A pessoa ainda não confirmou o e-mail do cadastro. Peça para ela abrir o e-mail que o 2Gather enviou e tocar no link; depois libere.',
     ACCESS_REQUEST_INCOMPLETE: 'Este pedido está incompleto (sem usuário de acesso). Peça para a pessoa se cadastrar de novo.',
     PROFILE_NOT_AVAILABLE: 'O perfil escolhido não está disponível.',
     PROFILE_LOCKED: 'O perfil Master não pode ser alterado.',
@@ -147,7 +149,9 @@
         var p3 = rpc('v39_access_request_profiles', { p_church_id: igrejaId() })   // USUARIOS-9 (PERFIS_2)
           .then(function (m) { perfisPedidos = m || {}; temP2 = true; })
           .catch(function (e) { perfisPedidos = {}; temP2 = !semFuncao(e); });
-        return Promise.all([p1, p2, p3]);
+        var p4 = rpc('v39_access_requests_email_status', { p_church_id: igrejaId() })   // EMAIL-1
+          .then(function (m) { emailOk = m || {}; }).catch(function () { emailOk = null; });
+        return Promise.all([p1, p2, p3, p4]);
       })
       .catch(function (e) { if (/autoriza|permiss|PERMISSION/i.test(String(e && (e.message || e.details)))) podeAprovar = false; else console.warn('[2Gather][acessos]', e); })
       .then(function () { carregando = false; ultimaCarga = Date.now(); pintar(); });
@@ -184,6 +188,15 @@
   }
   function fecharJanela() { var o = $('g2-acessos-modal'); if (o) o.remove(); }
 
+  /* EMAIL-1: pede à Edge para enviar a fila de e-mails (ex.: acesso liberado). Não bloqueia nada; falha só vai ao console. */
+  function despacharEmails() {
+    var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), key = C.supabaseAnonKey || '';
+    if (!base || !key) return;
+    fetch(base + '/functions/v1/auth', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
+      headers: { 'Content-Type': 'application/json', apikey: key, Authorization: 'Bearer ' + key }, body: JSON.stringify({ acao: 'despacharEmails' }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (j && j.configurado === false) console.info('[2Gather][e-mail] envio de e-mails não configurado na Edge (RESEND_API_KEY/MAIL_FROM)'); })
+      .catch(function (e) { console.warn('[2Gather][e-mail]', e); });
+  }
   function abrirLista() {
     var h = '<h2 style="margin:0 0 4px">Cadastros aguardando liberação</h2>' +
       '<div style="font-size:12.5px;color:#888;margin-bottom:12px">Confira os dados antes de liberar. Para liberar é preciso informar o CPF da pessoa.</div>';
@@ -199,9 +212,11 @@
         (r.requested_gc_id ? '<br>GC: ' + esc(gcNome(r.requested_gc_id) || '—') : '') +
         (r.request_notes ? '<br>Observação: ' + esc(r.request_notes) : '') +
         '<br>Enviado em ' + esc(dataBr(r.requested_at || r.created_at)) +
+        (emailOk && emailOk[r.id] === false ? '<br><b style="color:#8A5A00">Aguardando a pessoa confirmar o e-mail.</b> Só dá para liberar depois disso.' :
+          (emailOk && emailOk[r.id] === true ? '<br><span style="color:#067647">E-mail confirmado ✓</span>' : '')) +
         (r.status === 'correction_requested' ? '<br><b style="color:#b7791f">Correção pedida:</b> ' + esc(r.decision_reason || '') : '') + '</div>' +
         '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
-        '<button class="btn pr sm" data-g2acao="liberar" data-i="' + i + '">Liberar acesso</button>' +
+        '<button class="btn pr sm" data-g2acao="liberar" data-i="' + i + '"' + (emailOk && emailOk[r.id] === false ? ' disabled title="Aguardando a confirmação do e-mail"' : '') + '>Liberar acesso</button>' +
         (r.status !== 'correction_requested' ? '<button class="btn gh sm" data-g2acao="corrigir" data-i="' + i + '">Pedir correção</button>' : '') +
         '<button class="btn dg sm" data-g2acao="recusar" data-i="' + i + '">Recusar</button></div></div>';
     });
@@ -265,6 +280,7 @@
           fecharJanela(); toast('Acesso liberado ✓ ' + (nomes[r.person_id] || r.requested_username) + ' já pode entrar com o usuário ' + r.requested_username + '.' +
             (escolhidos.length ? ' Perfis: ' + escolhidos.length + '.' : ''), 6000);
           carregar(true); var g = G(); if (g && g.sincronizar) g.sincronizar(false);
+          despacharEmails();   // EMAIL-1: e-mail de acesso liberado
         })
         .catch(function (e) { console.warn('[2Gather][acessos] aprovar', e); falha(traduz(e)); if (/NOT_PENDING/.test(String(e && (e.details || e.message)))) carregar(true); })
         .then(function () { btn.disabled = false; btn.textContent = 'Liberar acesso'; });
@@ -321,6 +337,7 @@
           fecharJanela(); toast('Acesso liberado ✓ ' + (nomes[r.person_id] || r.requested_username) + ' já pode entrar com o usuário ' + r.requested_username + '.' +
             (comEquipe ? ' Entrou na equipe: ' + (r.requested_extra_profile_name || 'ministério') + '.' : ''), 6000);
           carregar(true); var g = G(); if (g && g.sincronizar) g.sincronizar(false);
+          despacharEmails();   // EMAIL-1: e-mail de acesso liberado
         })
         .catch(function (e) { console.warn('[2Gather][acessos] aprovar', e); falha(traduz(e)); if (/NOT_PENDING/.test(String(e && (e.details || e.message)))) carregar(true); })
         .then(function () { btn.disabled = false; btn.textContent = 'Liberar acesso'; });

@@ -63,7 +63,7 @@
     }).then(function (r) {
       return r.text().then(function (t) {
         var j = {}; try { j = t ? JSON.parse(t) : {}; } catch (e) {}
-        if (!r.ok || j.ok === false) throw Object.assign(new Error(traduz(j.erro || j.message || j.mensagem || j.code || ('Erro ' + r.status))), { status: r.status, codigo: j.codigo || '' });
+        if (!r.ok || j.ok === false) throw Object.assign(new Error(traduz(j.erro || j.message || j.mensagem || j.code || ('Erro ' + r.status))), { status: r.status, codigo: j.codigo || '', sugestoes: Array.isArray(j.sugestoes) ? j.sugestoes : [] });
         return j;
       });
     }, function () { throw new Error('Sem conexão com o servidor. Verifique a internet.'); });
@@ -89,14 +89,16 @@
   function carregarIgrejas() {
     return edge('igrejasCadastro', {}).then(function (r) {
       var l = (r && Array.isArray(r.igrejas)) ? r.igrejas : [], box = $('c-igreja-box'), form = $('cad-form');
-      if (l.length < 2 || !form) { if (box) box.remove(); igrejaSel = ''; return false; }
+      var link = String(window.G2_IGREJA_LINK || '');   // MULTI-1: igreja do link (?igreja=<slug>), conferida pela Edge
+      var noLink = !!link && l.some(function (x) { return x.id === link; });
+      if (l.length < 2 || !form) { if (box) box.remove(); igrejaSel = noLink ? link : ''; return false; }
       if (!box) {
         box = document.createElement('div'); box.id = 'c-igreja-box';
         box.innerHTML = '<label for="c-igreja">Igreja *</label><select id="c-igreja"></select>' +
           '<div style="font-size:11.5px;color:#666;margin:4px 2px 0;line-height:1.4">Escolha a igreja (ou filial) onde você participa. A liberação é feita pela liderança dela.</div>';
         form.insertBefore(box, form.firstChild);
       }
-      var sel = $('c-igreja'), atual = igrejaSel || ((l.filter(function (x) { return x.padrao; })[0] || l[0]).id);
+      var sel = $('c-igreja'), atual = igrejaSel || (noLink ? link : '') || ((l.filter(function (x) { return x.padrao; })[0] || l[0]).id);
       sel.innerHTML = l.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.nome) + '</option>'; }).join('');
       if (l.some(function (x) { return x.id === atual; })) sel.value = atual;
       igrejaSel = sel.value; return true;
@@ -235,6 +237,46 @@
     }).catch(function () { sel.innerHTML = '<option value="">Ainda não participo / não sei</option>'; });
   }
 
+  /* EMAIL-1: o usuário pedido já existe? Confere enquanto a pessoa digita (Edge usuarioDisponivel) e mostra até 3
+     sugestões livres para tocar. Edge antiga (sem a ação): não mostra nada; o envio continua conferindo. */
+  var tUser = null, ultUser = '';
+  function dicaUsuario(html, cor) {
+    var inp = $('c-usuario'); if (!inp) return;
+    var d = $('c-usuario-dica');
+    if (!d) { d = document.createElement('div'); d.id = 'c-usuario-dica'; d.setAttribute('aria-live', 'polite'); d.style.cssText = 'font-size:12.5px;margin:5px 2px 0;line-height:1.5'; inp.parentNode.insertBefore(d, inp.nextSibling); }
+    d.style.color = cor || '#666'; d.innerHTML = html || '';
+  }
+  function botoesSugestao(l) {
+    return (l || []).map(function (s) {
+      return '<button type="button" class="g2-sug" data-u="' + esc(s) + '" style="display:inline-block;margin:4px 6px 0 0;padding:5px 11px;border-radius:999px;border:1px solid #c9d3e3;background:#fff;color:#1f3b73;font-weight:700;font-size:12.5px;cursor:pointer">' + esc(s) + '</button>';
+    }).join('');
+  }
+  function avisoOcupado(l) {
+    dicaUsuario('Este usuário já está em uso.' + ((l && l.length) ? ' Toque em uma sugestão livre:<br>' + botoesSugestao(l) : ' Escolha outro.'), '#a12424');
+  }
+  function conferirUsuario() {
+    var inp = $('c-usuario'); if (!inp) return;
+    var u = String(inp.value || '').trim().toLowerCase();
+    if (u === ultUser) return; ultUser = u;
+    if (!u) return dicaUsuario('');
+    if (!/^[a-z0-9._-]{3,30}$/.test(u)) return dicaUsuario('Use de 3 a 30 letras minúsculas, números, ponto, hífen ou _ (sem espaço e sem acento).', '#8A5A00');
+    dicaUsuario('Conferindo...', '#888');
+    edge('usuarioDisponivel', { usuario: u, nome: $('c-nome') ? $('c-nome').value : '' }).then(function (r) {
+      if (String(inp.value || '').trim().toLowerCase() !== u) return;
+      if (r && r.disponivel === true) dicaUsuario('✓ Usuário disponível', '#067647');
+      else if (r && r.disponivel === false) avisoOcupado(r.sugestoes);
+      else dicaUsuario('');
+    }).catch(function () { dicaUsuario(''); });
+  }
+  document.addEventListener('input', function (ev) {
+    if (ev.target && ev.target.id === 'c-usuario') { clearTimeout(tUser); tUser = setTimeout(conferirUsuario, 600); }
+  });
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('.g2-sug') : null; if (!b) return;
+    ev.preventDefault(); var inp = $('c-usuario'); if (!inp) return;
+    inp.value = b.getAttribute('data-u'); ultUser = ''; conferirUsuario();
+  });
+
   function cadastrar() {
     var v = function (id) { var el = $(id); return el ? String(el.value || '').trim() : ''; };
     var u = v('c-usuario').toLowerCase(), senha = $('c-senha') ? $('c-senha').value : '';
@@ -259,9 +301,16 @@
     (L && typeof L.versaoPublica === 'function' ? L.versaoPublica().catch(function () { return null; }) : Promise.resolve(null)).then(function (ver) {
       if (ver) d.politicaV = ver;
       return edge('cadastro', d);
-    }).then(function () {
+    }).then(function (res) {
       if ($('cad-form')) $('cad-form').classList.add('hide');
       if ($('cad-ok')) $('cad-ok').classList.remove('hide');
+      // EMAIL-1: com a confirmação de e-mail, o aviso explica o passo do e-mail antes da aprovação
+      var okBox = document.querySelector('#cad-ok .ok-box');
+      if (okBox && res && res.confirmarEmail) {
+        okBox.innerHTML = 'Enviamos um e-mail para <b>' + esc(d.email) + '</b>. Abra a mensagem e toque no link para <b>confirmar o seu e-mail</b> (confira também o spam).<br><br>' +
+          'Depois disso a liderança analisa o seu cadastro. Quando o acesso for liberado, você recebe outro e-mail e já pode entrar com o usuário <b>' + esc(u) + '</b> e a senha que criou.';
+      }
+      dicaUsuario(''); ultUser = '';
       if ($('c-aceite')) $('c-aceite').checked = false;
       ['c-nome', 'c-usuario', 'c-fone', 'c-email', 'c-senha', 'c-senha2', 'c-obs', 'c-min'].forEach(function (id) { if ($(id)) $(id).value = ''; });
       if (modoP2) montarPerfis();   // ACESSO-6: desmarca os perfis
@@ -271,6 +320,7 @@
       var mudou = !!(e && e.codigo === 'PRIVACY_VERSION_NOT_CURRENT');
       if (mudou && $('c-aceite')) $('c-aceite').checked = false;   // QA63-03: não reenvia aceite de versão que a pessoa não viu
       erroEm('c-erro', ((e && e.message) || 'Não foi possível enviar o cadastro.') + (mudou ? ' Abra a Política de Privacidade, leia a versão atual e marque o aceite de novo.' : ''));
+      if (e && e.codigo === 'USERNAME_TAKEN') { ultUser = u; avisoOcupado(e.sugestoes); }   // EMAIL-1
     })
       .then(function () { if (b) b.disabled = false; carregando(false); });
   }
@@ -285,5 +335,5 @@
   }
   function instalar() { var a = religar('b-ir-cadastro', abrirCadastro), b = religar('b-cadastrar', cadastrar); return a && b; }
   if (!instalar()) { var n = 0, t = setInterval(function () { if (instalar() || ++n > 40) clearInterval(t); }, 250); }
-  window.G2_ACESSO = { versao: 'ACESSO-6', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
+  window.G2_ACESSO = { versao: 'ACESSO-7', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
 })();
