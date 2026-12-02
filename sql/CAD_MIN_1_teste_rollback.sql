@@ -319,6 +319,9 @@ begin
     select string_agg(ap.code, ',' order by ap.code) from app.ministry_default_profiles d join app.access_profiles ap on ap.id = d.profile_id
      where d.church_id = p_ch and d.ministry_id = p_min and d.is_active and d.for_leader = p_leader $x$;
 
+  -- as funções de apoio rodam também como 'authenticated' (o Supabase não libera função nova para todos)
+  execute 'grant execute on function pg_temp.c1_as(uuid) to authenticated';
+  execute 'grant execute on function pg_temp.c1_err(text) to authenticated';
   select ua.auth_user_id into v_m_au from app.user_accounts ua join app.church_user_access cua on cua.user_account_id = ua.id and cua.church_id = v_ch and cua.status = 'active'
     join app.user_profile_assignments upa on upa.church_user_access_id = cua.id and upa.is_primary and upa.valid_until is null
     join app.access_profiles ap on ap.id = upa.profile_id and ap.code = 'master' where ua.status = 'active' limit 1;
