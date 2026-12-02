@@ -159,9 +159,17 @@
     var c = ev.target; if (!c || !c.getAttribute || !c.getAttribute('data-perf')) return;
     var s = c.closest('.c-perf').querySelector('select[data-min]'); if (s) s.style.display = c.checked ? '' : 'none';
   });
-  /* CAD-MIN-1: cadastro por ministério. A pessoa marca onde serve e se lidera; os perfis vêm dos "perfis padrão"
-     de cada ministério (configurados na tela do ministério) e a liderança confirma na liberação. */
+  /* CAD-MIN-1: cadastro por ministério. A pessoa marca onde serve; os perfis vêm dos "perfis padrão" de cada
+     ministério (configurados na tela do ministério) e a liderança confirma na liberação.
+     CAD-MIN-2: o nível define se é líder ou participante dos ministérios marcados (Líder, Supervisor e Pastor = líder;
+     Voluntário e Discípulo = participante). Sem a pergunta "Sou líder" em cada ministério. */
   var porMin = false;
+  var NIVEL_LIDER = { leader: 1, supervisor: 1, pastor: 1 };
+  function nivelEhLider() { var p = $('c-papel'); return !!(p && NIVEL_LIDER[p.value]); }
+  function dicaMinisterios() {
+    var d = $('c-min-nivel'); if (!d) return;
+    d.textContent = nivelEhLider() ? 'Com este nível, você entra como líder dos ministérios marcados.' : 'Com este nível, você entra como participante dos ministérios marcados.';
+  }
   function montarMinisterios() {
     var box = $('c-perfis-box'), pap = $('c-papel');
     if (!minsDb.length) { if (box) box.remove(); return; }
@@ -170,27 +178,21 @@
       var ref = $('c-papel-dica') || pap; ref.parentNode.insertBefore(box, ref.nextSibling);
     }
     box.innerHTML = '<label>Em quais ministérios você serve? <span style="font-weight:500;color:#aaa">(marque um ou mais)</span></label>' +
-      '<div style="font-size:11.5px;color:#666;margin:0 2px 6px;line-height:1.4">Os acessos vêm de cada ministério. Se você lidera, marque também "Sou líder". A liderança confirma na liberação.</div>' +
+      '<div style="font-size:11.5px;color:#666;margin:0 2px 2px;line-height:1.4">Os acessos vêm de cada ministério. A liderança confirma na liberação.</div>' +
+      '<div id="c-min-nivel" style="font-size:11.5px;color:#a87700;margin:0 2px 6px;line-height:1.4"></div>' +
       minsDb.map(function (m) {
         return '<div class="c-min-item" style="border:1px solid rgba(0,0,0,.1);border-radius:10px;padding:9px 11px;margin-bottom:6px">' +
           '<label style="display:flex;gap:10px;align-items:center;margin:0;font-weight:600;cursor:pointer;min-height:24px">' +
           '<input type="checkbox" data-min-id="' + esc(m.id) + '" data-nome="' + esc(m.nome) + '" style="width:20px;height:20px;flex:0 0 20px;margin:0">' +
-          '<span style="flex:1;font-size:14px">' + esc(m.nome) + '</span></label>' +
-          '<label class="c-min-lider" style="display:none;gap:10px;align-items:center;margin:8px 0 0 30px;font-weight:500;font-size:13px;cursor:pointer;color:#555">' +
-          '<input type="checkbox" data-lider-id="' + esc(m.id) + '" style="width:18px;height:18px;flex:0 0 18px;margin:0">Sou líder deste ministério</label></div>';
+          '<span style="flex:1;font-size:14px">' + esc(m.nome) + '</span></label></div>';
       }).join('');
+    dicaMinisterios();
   }
-  document.addEventListener('change', function (ev) {
-    var c = ev.target; if (!c || !c.getAttribute || !c.getAttribute('data-min-id')) return;
-    var it = c.closest('.c-min-item'), l = it && it.querySelector('.c-min-lider');
-    if (l) { l.style.display = c.checked ? 'flex' : 'none'; if (!c.checked) l.querySelector('input').checked = false; }
-  });
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'c-papel' && porMin) dicaMinisterios(); });
   function ministeriosEscolhidos() {
-    var l = [];
+    var l = [], lider = nivelEhLider();
     document.querySelectorAll('#c-perfis-box input[data-min-id]').forEach(function (c) {
-      if (!c.checked) return;
-      var id = c.getAttribute('data-min-id'), ld = document.querySelector('#c-perfis-box input[data-lider-id="' + id + '"]');
-      l.push({ ministerioId: id, lider: !!(ld && ld.checked) });
+      if (c.checked) l.push({ ministerioId: c.getAttribute('data-min-id'), lider: lider });
     });
     return l;
   }
@@ -376,5 +378,5 @@
   }
   function instalar() { var a = religar('b-ir-cadastro', abrirCadastro), b = religar('b-cadastrar', cadastrar); return a && b; }
   if (!instalar()) { var n = 0, t = setInterval(function () { if (instalar() || ++n > 40) clearInterval(t); }, 250); }
-  window.G2_ACESSO = { versao: 'ACESSO-8', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
+  window.G2_ACESSO = { versao: 'ACESSO-9', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
 })();
