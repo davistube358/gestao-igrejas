@@ -10,6 +10,12 @@
 //   se o banco confirmar (edge_signup_church_ok: ativa, marcada pelo master e com politica publicada).
 // PERFIS_2: perfisCadastro devolve tambem niveis, perfis (com escopo) e listaMinisterios; cadastro aceita perfis[]
 //   ({codigo, ministerioId}) e grava por edge_create_access_request_with_consent_v3. Sem o PERFIS_2 no banco, como antes.
+// MULTI-1: configPublica aceita "igreja" (slug do link da igreja) e devolve igrejaId. Sem slug, como antes.
+// EMAIL-1: cadastro cria a conta com e-mail NAO confirmado e envia o e-mail de confirmacao (Supabase Auth); login de quem
+//   nao confirmou devolve EMAIL_NAO_CONFIRMADO; acoes publicas "usuarioDisponivel" (com sugestoes livres),
+//   "reenviarConfirmacao" (usuario + senha) e "despacharEmails" (envia a fila app.outbound_messages pela API do Resend:
+//   segredos RESEND_API_KEY e MAIL_FROM); "recuperar" tambem manda o link de nova senha (e-mail ou usuario).
+//   APP_URL (opcional): endereco do app nos links (padrao https://2gather.app.br/app/).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -48,7 +54,8 @@ const M = {
   emailEmUso: "Este e-mail já está em uso por outra conta.",
   senhaAtual: "Senha atual incorreta.",
   senhaNova: "Nova senha inválida. Use pelo menos 6 caracteres.",
-  esqueci: "Se houver cadastro com esse e-mail ou usuário, o pedido foi enviado à liderança, que vai informar sua senha temporária.",
+  esqueci: "Se houver cadastro com esse e-mail ou usuário, enviamos um link para o e-mail cadastrado criar uma senha nova (confira também o spam). O pedido também foi registrado para a liderança.",
+  emailNaoConfirmado: "Confirme seu e-mail para entrar: abra a mensagem que enviamos no cadastro e toque no link. Não encontrou? Use o botão para reenviar.",
   identificador: "Informe o e-mail ou o usuário.",
   erroGeral: "Não foi possível concluir agora. Tente novamente.",
   config: "Serviço indisponível no momento.",
@@ -63,6 +70,7 @@ const RE_USER = /^[a-z0-9._-]{3,30}$/;
 const RE_MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RE_CODIGO = /^[a-z][a-z0-9_]{0,39}$/; // PERFIS_1: codigo de perfil (access_profiles.code)
+const RE_SLUG = /^[a-z0-9][a-z0-9-]{1,79}$/; // MULTI-1: slug da igreja (app.churches.slug)
 const RE_VERSAO = /^\S[\s\S]{0,39}$/; // mesma faixa da coluna version (1 a 40 caracteres)
 const BUCKET_FOTOS = "person-photos";
 const BUCKET_MEDIA = "2gather-media"; // CONFIG_1: logo, ícone e favicon da igreja em <igreja>/branding/
@@ -170,6 +178,8 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
   if (st === "unknown" || !pre.data?.login_email) return fail(401, M.invalido, origin);
 
   const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
+  // EMAIL-1: senha certa, mas e-mail ainda nao confirmado (o Auth so diz isso com a senha correta)
+  if (error && emailNaoConfirmado(error)) return fail(403, M.emailNaoConfirmado, origin, { codigo: "EMAIL_NAO_CONFIRMADO" });
   if (error || !data?.session) {
     if (pre.data.user_account_id) {
       await rpc(c.admin, "edge_login_register_failure", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
@@ -218,9 +228,10 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
 
   const av = await rpc(c.admin, "edge_username_available", { p_username: usuario });
   if (av.code) return fail(500, M.erroGeral, origin);
-  if (av.data !== true) return fail(409, M.usuarioExiste, origin);
+  if (av.data !== true) return fail(409, M.usuarioExiste, origin, { codigo: "USERNAME_TAKEN", sugestoes: await sugerirUsuarios(c, usuario, nome) });
 
-  const created = await c.admin.auth.admin.createUser({ email, password: senha, email_confirm: true });
+  // EMAIL-1: conta com e-mail NAO confirmado; o e-mail de confirmacao sai depois que o pedido estiver gravado
+  const created = await c.admin.auth.admin.createUser({ email, password: senha, email_confirm: false });
   if (created.error || !created.data?.user) return fail(409, M.cadastroGenerico, origin);
   const uid = created.data.user.id;
 
@@ -259,7 +270,70 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
     if (r.code === "RPC_MISSING") return fail(503, M.config, origin); // banco sem B63_1: nao cria conta sem aceite
     return fail(500, M.cadastroGenerico, origin);
   }
-  return out(200, { ok: true }, origin);
+  const env = await c.anon().auth.resend({ type: "signup", email, options: { emailRedirectTo: appUrl() } }).catch((e: unknown) => ({ error: e }));
+  return out(200, { ok: true, confirmarEmail: true, emailEnviado: !(env as any)?.error }, origin);
+}
+
+// EMAIL-1: o Auth informa "email not confirmed" so quando a senha confere
+function emailNaoConfirmado(error: any): boolean {
+  return String(error?.code ?? "") === "email_not_confirmed" || /email not confirmed/i.test(String(error?.message ?? ""));
+}
+function appUrl(): string {
+  const u = first("APP_URL") || "https://2gather.app.br/app/";
+  return /^https:\/\/[^\s]+$/.test(u) ? u : "https://2gather.app.br/app/";
+}
+
+// EMAIL-1: sugestoes de usuario livre a partir do pedido e do nome (no maximo 12 consultas, ate 3 sugestoes)
+async function sugerirUsuarios(c: Clients, usuario: string, nome: string): Promise<string[]> {
+  const limpa = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const partes = limpa(nome).split(" ").filter((p) => p.length > 1 && !["de", "da", "do", "das", "dos", "e"].includes(p));
+  const base = usuario.replace(/[^a-z0-9._-]/g, "").slice(0, 26) || (partes[0] ?? "");
+  const cands: string[] = [];
+  const add = (x: string) => { const s = x.slice(0, 30); if (RE_USER.test(s) && s !== usuario && !cands.includes(s)) cands.push(s); };
+  if (partes.length >= 2) {
+    const [p1, ult] = [partes[0], partes[partes.length - 1]];
+    add(`${p1}.${ult}`); add(`${p1}${ult}`); add(`${p1}.${partes[1]}`); add(`${p1}_${ult}`); add(`${p1[0]}${ult}`);
+  }
+  for (let i = 2; i <= 9; i++) add(`${base}${i}`);
+  add(`${base}.${new Date().getFullYear() % 100}`);
+  const livres: string[] = [];
+  for (const s of cands.slice(0, 12)) {
+    if (livres.length >= 3) break;
+    const r = await rpc(c.admin, "edge_username_available", { p_username: s });
+    if (!r.code && r.data === true) livres.push(s);
+  }
+  return livres;
+}
+
+async function aUsernameCheck(c: Clients, b: Json, origin: string | null) {
+  const usuario = norm(b.usuario), nome = String(b.nome ?? "").slice(0, 80);
+  if (!RE_USER.test(usuario)) return out(200, { ok: true, valido: false }, origin);
+  const av = await rpc(c.admin, "edge_username_available", { p_username: usuario });
+  if (av.code) return fail(500, M.erroGeral, origin);
+  if (av.data === true) return out(200, { ok: true, valido: true, disponivel: true }, origin);
+  return out(200, { ok: true, valido: true, disponivel: false, sugestoes: await sugerirUsuarios(c, usuario, nome) }, origin);
+}
+
+// EMAIL-1: reenviar o e-mail de confirmacao. Exige usuario e senha (nao confirma nada para quem nao tem a senha).
+async function aResendConfirm(c: Clients, b: Json, req: Request, origin: string | null) {
+  const usuario = norm(b.usuario), senha = String(b.senha ?? "");
+  if (!usuario || !senha) return fail(400, M.informe, origin);
+  const pre = await rpc(c.admin, "edge_login_precheck", { p_username: usuario });
+  if (pre.code) return fail(500, M.erroGeral, origin);
+  if (pre.data?.state === "locked") return fail(429, M.bloqueio, origin);
+  if (!pre.data?.login_email) return fail(401, M.invalido, origin);
+  const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
+  if (!error && data?.session) {
+    await c.admin.auth.admin.signOut(data.session.access_token).catch(() => {});
+    return out(200, { ok: true, jaConfirmado: true }, origin);
+  }
+  if (error && emailNaoConfirmado(error)) {
+    const env = await c.anon().auth.resend({ type: "signup", email: pre.data.login_email, options: { emailRedirectTo: appUrl() } }).catch((e: unknown) => ({ error: e }));
+    if ((env as any)?.error) return fail(429, "Aguarde um minuto e tente reenviar de novo.", origin);
+    return out(200, { ok: true, enviado: true }, origin);
+  }
+  if (pre.data.user_account_id) await rpc(c.admin, "edge_login_register_failure", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: await fingerprint(req) });
+  return fail(401, M.invalido, origin);
 }
 
 async function aForgot(c: Clients, b: Json, req: Request, origin: string | null) {
@@ -267,7 +341,55 @@ async function aForgot(c: Clients, b: Json, req: Request, origin: string | null)
   if (chave.length < 3) return fail(400, M.identificador, origin);
   const r = await rpc(c.admin, "edge_request_password_reset", { p_identifier: chave, p_fingerprint: await fingerprint(req) });
   if (r.code && r.code !== "IDENTIFIER_REQUIRED") return fail(500, M.erroGeral, origin);
-  return out(200, { ok: true, msg: M.esqueci }, origin); // resposta sempre igual
+  // EMAIL-1: link de nova senha pelo Supabase Auth. Por usuario, o e-mail vem do banco (so conta ativa).
+  //   Nenhum erro sai daqui: a resposta e sempre igual, para nao revelar se o cadastro existe.
+  let email = RE_MAIL.test(chave) ? chave : "";
+  if (!email && RE_USER.test(chave)) {
+    const pre = await rpc(c.admin, "edge_login_precheck", { p_username: chave });
+    if (!pre.code && pre.data?.state === "active" && RE_MAIL.test(String(pre.data?.login_email ?? ""))) email = String(pre.data.login_email);
+  }
+  if (email) await c.anon().auth.resetPasswordForEmail(email, { redirectTo: appUrl() }).catch(() => {});
+  return out(200, { ok: true, msg: M.esqueci, link: true }, origin); // resposta sempre igual
+}
+
+// EMAIL-1: envia os e-mails da fila (app.outbound_messages) pela API do Resend. Sem RESEND_API_KEY/MAIL_FROM nao pega nada.
+//   Publica de proposito: so envia o que o banco ja colocou na fila (ex.: acesso liberado); nao recebe destinatario nem texto.
+async function aDispatch(c: Clients, origin: string | null) {
+  const key = first("RESEND_API_KEY"), from = first("MAIL_FROM");
+  if (!key || !from) return out(200, { ok: true, enviados: 0, configurado: false }, origin);
+  const cl = await rpc(c.admin, "edge_outbound_claim", { p_limit: 10 });
+  if (cl.code === "RPC_MISSING") return out(200, { ok: true, enviados: 0, em_preparacao: true }, origin);
+  if (cl.code) return fail(500, M.erroGeral, origin);
+  const lista = Array.isArray(cl.data) ? cl.data : [];
+  let enviados = 0, falhas = 0;
+  for (const m of lista) {
+    const id = String(m?.id ?? ""), para = String(m?.para ?? "");
+    if (!RE_UUID.test(id)) continue;
+    if (!RE_MAIL.test(para)) { await rpc(c.admin, "edge_outbound_mark", { p_id: id, p_status: "failed", p_error: "destinatario invalido" }); falhas++; continue; }
+    try {
+      const r = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [para], subject: String(m?.assunto ?? "2Gather"), text: String(m?.texto ?? ""), html: emailHtml(String(m?.texto ?? "")) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { await rpc(c.admin, "edge_outbound_mark", { p_id: id, p_status: "sent", p_provider_id: String((j as any)?.id ?? "") }); enviados++; }
+      else if (r.status === 429 || r.status >= 500) { await rpc(c.admin, "edge_outbound_mark", { p_id: id, p_status: "queued", p_error: `HTTP ${r.status}` }); falhas++; }
+      else { await rpc(c.admin, "edge_outbound_mark", { p_id: id, p_status: "failed", p_error: `HTTP ${r.status}: ${String((j as any)?.message ?? "").slice(0, 200)}` }); falhas++; }
+    } catch {
+      await rpc(c.admin, "edge_outbound_mark", { p_id: id, p_status: "queued", p_error: "falha de rede" }); falhas++;
+    }
+  }
+  return out(200, { ok: true, enviados, falhas }, origin);
+}
+function emailHtml(texto: string): string {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const url = appUrl();
+  const corpo = esc(texto).replace(new RegExp(esc(url).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), `<a href="${url}">${esc(url)}</a>`).replace(/\n/g, "<br>");
+  return `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;line-height:1.6;color:#14213d;max-width:560px">` +
+    `<div style="font-weight:800;font-size:18px;color:#0b2a5b;margin-bottom:12px">2Gather</div>${corpo}` +
+    `<div style="margin:22px 0"><a href="${url}" style="background:#12a3a3;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:999px;display:inline-block">Entrar no app</a></div>` +
+    `<div style="font-size:12px;color:#6b778c">Mensagem automática do 2Gather. Não responda a este e-mail.</div></div>`;
 }
 
 async function aGcs(c: Clients, b: Json, origin: string | null) {
@@ -332,14 +454,33 @@ async function aSignupChurches(c: Clients, origin: string | null) {
 // CONFIG_1: nome, cor e imagens da igreja para a tela de login (antes de entrar). Sempre da igreja configurada.
 //   Imagens saem como links assinados de 1 hora (o bucket é privado). Sem configuração salva pelo Supabase,
 //   devolve config null e o front segue com a fonte antiga.
+// MULTI-1: link da igreja (?igreja=<slug> no app). Slug -> id da igreja ativa. Depois passa pelo igrejaDe, que so aceita
+//   a igreja configurada ou uma que o banco confirme (edge_signup_church_ok). Leitura com a chave secreta, so do id.
+async function igrejaPorSlug(c: Clients, slug: unknown): Promise<string | null> {
+  const s = String(slug ?? "").trim().toLowerCase();
+  if (!RE_SLUG.test(s)) return null;
+  const { data, error } = await c.admin.from("churches").select("id").eq("slug", s).eq("status", "active").maybeSingle();
+  if (error || !data?.id || !RE_UUID.test(String(data.id))) return null;
+  return String(data.id);
+}
+
 async function aConfigPublic(c: Clients, b: Json, origin: string | null) {
+  // MULTI-1: com "igreja" (slug), a resposta traz igrejaId para o front marcar a igreja no Solicitar acesso.
+  //   Slug desconhecido ou igreja sem cadastro liberado: igrejaIndisponivel (o front fica com a tela neutra do 2Gather).
+  const temSlug = String(b.igreja ?? "").trim() !== "";
+  if (temSlug) {
+    const id = await igrejaPorSlug(c, b.igreja);
+    if (!id) return out(200, { ok: true, config: null, igrejaIndisponivel: true }, origin);
+    b = { ...b, igrejaId: id };
+  }
   const church = await igrejaDe(c, b);
-  if (!church) return out(200, { ok: true, config: null, em_preparacao: true }, origin);
+  if (!church) return out(200, { ok: true, config: null, ...(temSlug ? { igrejaIndisponivel: true } : { em_preparacao: true }) }, origin);
+  const idOut = temSlug ? { igrejaId: church } : {};
   const r = await rpc(c.admin, "edge_config_public", { p_church_id: church });
-  if (r.code === "RPC_MISSING") return out(200, { ok: true, config: null, em_preparacao: true }, origin);
+  if (r.code === "RPC_MISSING") return out(200, { ok: true, config: null, em_preparacao: true, ...idOut }, origin);
   if (r.code) return fail(500, M.erroGeral, origin);
   const d = r.data ?? {};
-  if (!d.salvoEm) return out(200, { ok: true, config: null, semConfig: true }, origin);
+  if (!d.salvoEm) return out(200, { ok: true, config: null, semConfig: true, ...idOut }, origin);
   const pref = church + "/branding/";
   const assinar = async (p: unknown) => {
     const s = String(p ?? "");
@@ -351,6 +492,7 @@ async function aConfigPublic(c: Clients, b: Json, origin: string | null) {
     ok: true,
     config: { nome: String(d.nome ?? ""), cor: String(d.cor ?? ""), logoV: String(d.logoPath ?? ""), iconeV: String(d.iconePath ?? ""), faviconV: String(d.faviconPath ?? "") },
     logo: await assinar(d.logoPath), icone: await assinar(d.iconePath), favicon: await assinar(d.faviconPath),
+    ...idOut,
   }, origin);
 }
 
@@ -523,6 +665,9 @@ export async function handle(req: Request): Promise<Response> {
       case "configPublica": return await aConfigPublic(c, b, origin);
       case "perfisCadastro": return await aSignupProfiles(c, b, origin);
       case "igrejasCadastro": return await aSignupChurches(c, origin);
+      case "usuarioDisponivel": return await aUsernameCheck(c, b, origin);
+      case "reenviarConfirmacao": return await aResendConfirm(c, b, req, origin);
+      case "despacharEmails": return await aDispatch(c, origin);
     }
     if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta"].includes(acao)) {
       const user = await callerOf(c.admin, req);

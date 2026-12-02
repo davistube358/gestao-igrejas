@@ -18,7 +18,7 @@ var URL_PADRAO = APP.apiUrl || 'https://script.google.com/macros/s/AKfycbxKyZ1pz
 var MODO_PWA = !!APP.apiUrl || !!window.V39_CONFIG;   // app instalado (Cloudflare Pages). RAIZ-1: a v39 é sempre PWA hospedado (nunca roda dentro do Apps Script); antes dependia do apiUrl da v38 e por isso o service worker, o ícone padrão e as notificações pelo service worker não ligavam na v39. A comunicação com o servidor não muda: na v39 o chamarBruto vai à Edge (APPS-SCRIPT-0).
 var ICONE_2G = 'icons/icon-192.png';
 // padrão antes da 1ª configuração: no app instalado (PWA) é o 2Gather; na página antiga, o logo embutido
-var LOGO_PADRAO = (window.APP_CONFIG && window.APP_CONFIG.apiUrl) ? ICONE_2G : document.getElementById('h-img').getAttribute('src');
+var LOGO_PADRAO = (window.APP_CONFIG && (window.APP_CONFIG.apiUrl || window.V39_CONFIG)) ? ICONE_2G : document.getElementById('h-img').getAttribute('src');   // MULTI-1: na v39 o padrão é o 2Gather (antes caía no logo embutido)
 var LOGO = LOGO_PADRAO;        // ícone usado na barra superior e nas telas internas
 var VERSAO_APP = 38;
 var SERVIDOR_ESPERADO = 33;      // versão do Código.gs que acompanha este app
@@ -190,7 +190,8 @@ function postar(json) {
 /* APPS-SCRIPT-0: na v39 (config Supabase) o Apps Script foi cortado. As ações públicas que existiam lá vão à Edge auth;
    qualquer outra é recusada com código claro (antes caía no JSONP, que a CSP da v39 bloqueia, e travava até o tempo esgotar). */
 var V39_SEM_APPS_SCRIPT = !!window.V39_CONFIG;
-var V39_EDGE_PUBLICAS = { recuperar: 1, gcsPublico: 1, politica: 1, configPublica: 1, perfisCadastro: 1, igrejasCadastro: 1 };
+var V39_EDGE_PUBLICAS = { recuperar: 1, gcsPublico: 1, politica: 1, configPublica: 1, perfisCadastro: 1, igrejasCadastro: 1,
+  usuarioDisponivel: 1, reenviarConfirmacao: 1, despacharEmails: 1 };   // EMAIL-1
 function v39EdgePublica(req) {
   var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), anon = C.supabaseAnonKey || '';
   if (!base || !anon) return Promise.reject(new Error('Configuração do Supabase indisponível.'));
@@ -962,7 +963,7 @@ function v39AuthLogin(usuario, senha) {
       try { data = text ? JSON.parse(text) : {}; }
       catch (_) { throw new Error('Resposta inválida do serviço de autenticação.'); }
       if (!res.ok || data.ok === false) {
-        var msg = data.message || data.mensagem || data.error_description || data.error || 'Usuário ou senha inválidos.';
+        var msg = data.erro || data.message || data.mensagem || data.error_description || data.error || 'Usuário ou senha inválidos.';   // EMAIL-1: a Edge responde em "erro" (antes caía sempre na mensagem padrão)
         var e = new Error(msg); e.status = res.status; e.code = data.code || data.codigo || 'AUTH_LOGIN_FAILED'; throw e;
       }
       return data;
@@ -1081,8 +1082,28 @@ function entrar() {
     .catch(function (e) {
       var msg = e && e.message ? e.message : 'Não foi possível entrar.';
       erroEm('l-erro', msg);
+      if (e && e.code === 'EMAIL_NAO_CONFIRMADO') v39BotaoReenviar(u, s);   // EMAIL-1
     })
     .then(function () { $('b-entrar').disabled = false; carregando(false); });
+}
+/* EMAIL-1: login de quem ainda não confirmou o e-mail do cadastro: botão para reenviar a confirmação
+   (a Edge confere usuário e senha de novo antes de reenviar). */
+function v39BotaoReenviar(u, s) {
+  var err = $('l-erro'); if (!err || $('l-reenviar')) return;
+  var b = document.createElement('button'); b.id = 'l-reenviar'; b.type = 'button'; b.className = 'btn gh';
+  b.style.cssText = 'width:100%;margin-top:8px'; b.textContent = 'Reenviar e-mail de confirmação';
+  err.parentNode.insertBefore(b, err.nextSibling);
+  var limpar = function () { if (b.parentNode) b.remove(); };
+  $('l-usuario').addEventListener('input', limpar, { once: true });
+  b.addEventListener('click', function () {
+    b.disabled = true; b.textContent = 'Enviando...';
+    v39EdgePublica({ acao: 'reenviarConfirmacao', usuario: u, senha: s }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível reenviar agora.');
+      erroEm('l-erro', '');
+      toast(r.jaConfirmado ? 'Seu e-mail já está confirmado. Tente entrar de novo.' : 'Enviamos de novo o e-mail de confirmação. Confira a caixa de entrada e o spam.', 6000);
+      limpar();
+    }).catch(function (x) { toast((x && x.message) || 'Não foi possível reenviar agora.', 5000); b.disabled = false; b.textContent = 'Reenviar e-mail de confirmação'; });
+  });
 }
 function abrirCadastro() {
   mostrarTela('s-cadastro'); $('cad-form').classList.remove('hide'); $('cad-ok').classList.add('hide'); erroEm('c-erro', '');
@@ -1129,6 +1150,7 @@ function sair(confirmar) {
   fecharMenuUsuario();
   limparSessao();
   mostrarTela('s-login');
+  if (V39_SEM_APPS_SCRIPT) v39ConfigPublica();   // MULTI-1: ao sair, tela neutra (ou a da igreja do link)
 }
 function limparSessao() {
   chDraft = null; usuariosCache = null; cfgDraft = null; lvPendente = null; consentAberto = false; if (typeof instLimpar === 'function') instLimpar();
@@ -1140,6 +1162,7 @@ function limparSessao() {
 }
 function sessaoExpirada() {
   limparSessao(); mostrarTela('s-login');
+  if (V39_SEM_APPS_SCRIPT) v39ConfigPublica();   // MULTI-1
   erroEm('l-erro', 'Sua sessão expirou ou seu acesso foi alterado. Entre novamente.');
 }
 
@@ -3598,25 +3621,56 @@ function v39CarregarConfig() {
   if (!cfgV39Ativo()) return Promise.resolve(false);
   return v39RpcApp('v39_config_get', { p_church_id: cfg.usuario.igrejaId }).then(function (r) {
     cfgInstitutos = (r && r.institutos) || [];   // CAD-1: cadastro legal do(s) Instituto(s) (base única: Financeiro › Entidades)
-    var o = r && r.config; if (!o || !o.salvoEm) { if (cfg.aba === 'config') render(); return false; }
+    var o = r && r.config;
+    if (!o || !o.salvoEm) {
+      // MULTI-1: igreja do usuário sem configuração salva: não fica a marca da tela de login (link de outra igreja)
+      if (igr.config && igr.config.salvoSupabase === 'edge') v39MarcaNeutra();
+      if (cfg.aba === 'config') render(); return false;
+    }
     return aplicarConfigV39(cfgDoBanco(o));
   }).then(function (m) { if (m) render(); return m; }).catch(function (e) {
     if (!/PGRST202|does not exist|schema cache/i.test(String((e && (e.message || e.code)) || ''))) console.warn('[2Gather][config]', e);
     return false;
   });
 }
-/** Antes de entrar (tela de login): Edge auth 'configPublica'. Devolve true se aplicou; false = usar a fonte antiga. */
+/* MULTI-1: tela de login multi-igreja.
+   - Sem login: tela do 2Gather (neutra). Não se descobre a igreja pelo usuário antes da senha (a igreja de uma pessoa
+     é dado sensível na LGPD e revelaria quais usuários existem).
+   - Link da igreja (?igreja=<slug>, guardado no aparelho; ?igreja= vazio apaga): nome, cores e logo daquela igreja
+     pela Edge auth ('configPublica' com o slug) e a igreja já marcada no Solicitar acesso (window.G2_IGREJA_LINK).
+   - Depois do login: a marca da igreja do usuário (v39CarregarConfig, na sincronização).
+   - Ao sair: volta à neutra (ou à do link). */
+var K_IGREJA_LINK = 'gcbv5_igreja_link';
+function v39SlugIgreja() {
+  var q = null;
+  try { q = new URLSearchParams(location.search).get('igreja'); } catch (e) { q = null; }
+  if (q !== null) {
+    q = String(q).trim().toLowerCase();
+    if (/^[a-z0-9][a-z0-9-]{1,79}$/.test(q)) lsSet(K_IGREJA_LINK, q); else lsDel(K_IGREJA_LINK);
+  }
+  return lsGet(K_IGREJA_LINK) || '';
+}
+function v39MarcaNeutra() {
+  window.G2_IGREJA_LINK = '';
+  igr = { config: {}, logo: '', logoV: '', icone: '', iconeV: '' }; salvarIgr(); aplicarLogo();
+}
+/** Antes de entrar (tela de login). Devolve true se aplicou a marca de uma igreja (link); false = tela neutra. */
 function v39ConfigPublica() {
+  var slug = v39SlugIgreja();
+  if (!slug) { v39MarcaNeutra(); return Promise.resolve(false); }
   var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), anon = C.supabaseAnonKey || '';
-  if (!base || !anon) return Promise.resolve(false);
+  if (!base || !anon) { v39MarcaNeutra(); return Promise.resolve(false); }
   return fetch(base + '/functions/v1/auth', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
-    headers: { 'Content-Type': 'application/json', 'apikey': anon, 'Authorization': 'Bearer ' + anon }, body: JSON.stringify({ acao: 'configPublica' }) })
+    headers: { 'Content-Type': 'application/json', 'apikey': anon, 'Authorization': 'Bearer ' + anon }, body: JSON.stringify({ acao: 'configPublica', igreja: slug }) })
     .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j || !j.ok || !j.config) return false;
-      var c = Object.assign({}, igr.config || {}, { nome: j.config.nome || '', cor: j.config.cor || '', logoV: j.config.logoV || '', iconeV: j.config.iconeV || '',
-        faviconV: j.config.faviconV || '', salvoSupabase: (igr.config && igr.config.salvoSupabase) || 'edge' });
+      // Edge sem MULTI-1 (não devolve igrejaId), slug desconhecido ou igreja sem cadastro liberado: neutra
+      if (!j || !j.ok || !j.igrejaId) { v39MarcaNeutra(); return false; }
+      v39MarcaNeutra(); window.G2_IGREJA_LINK = String(j.igrejaId);
+      if (!j.config) return false;   // igreja sem configuração salva: neutra, mas já marcada no Solicitar acesso
+      var c = { nome: j.config.nome || '', cor: j.config.cor || '', logoV: j.config.logoV || '', iconeV: j.config.iconeV || '',
+        faviconV: j.config.faviconV || '', salvoSupabase: 'edge' };
       return aplicarConfigV39(c, { logo: j.logo || '', icone: j.icone || '' }).then(function () { return true; });
-    }).catch(function () { return false; });
+    }).catch(function () { v39MarcaNeutra(); return false; });
 }
 /** Salvar no Supabase: sobe as imagens novas (ou, na 1ª vez, as que vieram da v38) e grava pela RPC. */
 function salvarConfigV39(c) {
@@ -5802,15 +5856,16 @@ function blocoMinhasEscalas() {
 /* ── recuperar acesso ── */
 function abrirRecuperar() {
   abrirModal('<h2>Esqueci a senha ou o usuário</h2><div style="font-size:12.5px;color:#666;line-height:1.5;margin:4px 0 6px">Informe o <b>e-mail</b> do seu cadastro (ou o seu usuário). ' +
-    (V39_SEM_APPS_SCRIPT ? 'Pelo <b>e-mail</b>, enviamos um link para você criar uma senha nova. Pelo <b>usuário</b>, o pedido vai à liderança, que informa uma senha temporária.</div>' :
+    (V39_SEM_APPS_SCRIPT ? 'Enviamos um <b>link para o e-mail cadastrado</b> criar uma senha nova. O pedido também fica registrado para a liderança.</div>' :
     'Vamos enviar seu usuário e uma <b>senha temporária</b>, válida por 24 horas. Ao entrar, o app pede para você criar uma senha nova.</div>') +
     '<label>E-mail ou usuário</label><input id="rc-chave" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="nome@email.com">' +
     '<div style="height:14px"></div><button class="btn pr" data-a="recEnviar">Enviar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Voltar</button>' +
     '<div style="font-size:11px;color:#999;margin-top:10px;line-height:1.45">Sem e-mail no cadastro? Peça à liderança para corrigir seus dados ou redefinir sua senha.</div>');
 }
-/* APPS-SCRIPT-0: na v39, e-mail -> link de nova senha pelo Supabase Auth (tratado no app_v39_password_recovery.js);
-   e-mail ou usuário -> pedido à liderança pela Edge auth 'recuperar' (como antes). As duas respostas são sempre iguais,
-   para não revelar se o cadastro existe. */
+/* APPS-SCRIPT-0 / EMAIL-1: a Edge auth 'recuperar' registra o pedido à liderança e manda o link de nova senha
+   (por e-mail ou por usuário; resposta sempre igual, sem revelar se o cadastro existe). O link abre a tela
+   "Definir nova senha" (app_v39_password_recovery.js). Edge antiga (sem o campo "link"): o próprio app manda o link
+   quando foi digitado um e-mail. */
 function v39LinkSenhaPorEmail(email) {
   var V = window.G2_V39 || {};
   if (!V39_SEM_APPS_SCRIPT || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return Promise.resolve(false);
@@ -5827,10 +5882,13 @@ function recEnviar() {
   var c = ($('rc-chave').value || '').trim();
   if (c.length < 3) return toast('Informe o e-mail ou o usuário.');
   carregando(true, 'Enviando...');
-  Promise.all([v39LinkSenhaPorEmail(c), chamarBruto({ acao: 'recuperar', chave: c })]).then(function (x) {
-    var link = x[0], r = x[1];
+  chamarBruto({ acao: 'recuperar', chave: c }).then(function (r) {
     if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível enviar agora.');
-    var msg = link ? 'Se houver cadastro com esse e-mail, enviamos um link para você criar uma senha nova. Confira também a caixa de spam. O link vale por pouco tempo.' : r.msg;
+    if (r.link) return r.msg;
+    return v39LinkSenhaPorEmail(c).then(function (link) {
+      return link ? 'Se houver cadastro com esse e-mail, enviamos um link para você criar uma senha nova. Confira também a caixa de spam. O link vale por pouco tempo.' : r.msg;
+    });
+  }).then(function (msg) {
     abrirModal('<h2>Verifique seu e-mail</h2><div class="ok-box">' + esc(msg) + '</div><div class="gap"></div><button class="btn pr" data-a="fechar">Entendi</button>');
   }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
 }
@@ -7492,6 +7550,7 @@ function sairTodos() {
   carregando(true, 'Encerrando sessões...');
   (cfg.token === 'supabase-v39' ? v39SignOut('global') : chamar('sairTodos', {})).catch(function (e) { console.warn('[2Gather] sair de todos', e); }).then(function () {
     carregando(false); limparSessao(); mostrarTela('s-login'); erroEm('l-erro', 'Você saiu de todos os aparelhos. Entre novamente.');
+    if (V39_SEM_APPS_SCRIPT) v39ConfigPublica();   // MULTI-1
   });
 }
 function encerrarSessoes(id) {
@@ -7619,7 +7678,10 @@ function pwaIniciar() {
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pwaPrompt = e; if (cfg.aba === 'conta' || cfg.aba === 'mais') render(); });
   if (!MODO_PWA || !('serviceWorker' in navigator)) return;
   var recarregando = false;
-  navigator.serviceWorker.addEventListener('controllerchange', function () { if (!recarregando) { recarregando = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (window.G2_LINK_EMAIL_ATIVO) return;   // EMAIL-1: tela de nova senha / confirmação de e-mail aberta: não recarrega (o token é de uso único)
+    if (!recarregando) { recarregando = true; location.reload(); }
+  });
   navigator.serviceWorker.register('./sw.js').then(function (reg) {
     if (reg.waiting && navigator.serviceWorker.controller) pwaAvisoNovaVersao(reg.waiting);
     reg.addEventListener('updatefound', function () {
@@ -8694,9 +8756,10 @@ if (!(window.APP_CONFIG && APP_CONFIG.build === 'P1.2')) {
     return chamarBruto({ acao: 'configPublica' }).then(function (r) { if (r && r.ok) return atualizarConfig(r.config); }).then(function (m) { avisoNovoEndereco(); if (m && cfg.token) render(); });
   }).catch(function () {});
 } else {
-  // AUD-1: na v39 o Apps Script não é chamado; nome, cor e imagens da tela de login vêm da Edge auth ('configPublica').
-  // Sem a Edge nova (ou sem configuração salva), fica o que já estava guardado no aparelho.
-  v39ConfigPublica().then(function (aplicou) { if (aplicou) { avisoNovoEndereco(); if (cfg.token) render(); } }).catch(function () {});
+  // AUD-1: na v39 o Apps Script não é chamado.
+  // MULTI-1: sem login, tela neutra do 2Gather ou a da igreja do link (?igreja=<slug>). Logado, a marca é a da igreja
+  // do usuário, carregada na sincronização (v39CarregarConfig); aqui não se mexe.
+  if (!(cfg.token && cfg.usuario)) v39ConfigPublica().then(function (aplicou) { if (aplicou) avisoNovoEndereco(); }).catch(function () {});
 }
 if (cfg.token && cfg.usuario) {
   if (cfg.token === 'supabase-v39') v39AplicarContextoIgreja(cfg.usuario, window.G2_V39 && G2_V39.runtime && G2_V39.runtime.state ? G2_V39.runtime.state.context : null);
@@ -8724,7 +8787,7 @@ window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }
 (function () {
   'use strict';
   if (window.G2_BUILD) return;                       // evita carregar duas vezes
-  var BUILD = 'LANDING-1';   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  var BUILD = 'EMAIL-1';   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
   window.G2_BUILD = BUILD;
   console.info('[2Gather] versão ' + BUILD);
 

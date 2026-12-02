@@ -44,3 +44,11 @@ jobs:
           done
           echo "Supabase não respondeu. Confira se o projeto foi pausado no painel do Supabase."
           exit 1
+
+      # EMAIL-1: tenta de novo os e-mails que ficaram na fila (ex.: acesso liberado). Não falha a rotina.
+      - name: Enviar e-mails pendentes da fila
+        run: |
+          curl -s -m 60 -X POST "$SB_URL/functions/v1/auth" \
+            -H "Content-Type: application/json" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+            -d '{"acao":"despacharEmails"}' || true
+          echo
