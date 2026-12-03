@@ -1,4 +1,5 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-19: cartão GC da ficha com ✓ quando o master liberou "Ver o GC" num GC; aba Níveis protegida (mostra o erro e recarrega).
    USUARIOS-18 (ACESSO-TELA-1): ficha do usuário por módulo (nível, vínculo e adicionais); tocando no módulo aparecem as funções (GC por função e por GC; demais pelas partes do módulo); dar ou tirar módulo adicional; partes sem módulo novo em "Outros".
    USUARIOS-17 (ACESSO-TELA-1): tela "Módulos e níveis" (Configuração › Perfis e acessos): aba Módulos (quem tem + funções do GC) e aba Níveis (módulos ligados por nível).
    USUARIOS-16: nomes e explicação curta de todos os módulos na ficha; no "No GC", quem está no nível Voluntário aparece como "não pode" até liberar "Ver o GC".
@@ -506,7 +507,7 @@
     function cartaoMod(code, nome, tem, origem, corpo) {
       var ab = abertoMod === code;
       return '<div class="card" style="margin-bottom:8px;padding:0;overflow:hidden">' +
-        '<div data-fm="' + esc(code) + '" style="display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer">' +
+        '<div data-fm="' + esc(code) + '" data-tem="' + (tem ? '1' : '0') + '" style="display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer">' +
           '<span style="width:30px;height:30px;border-radius:50%;flex:0 0 30px;display:flex;align-items:center;justify-content:center;font-weight:700;background:' + (tem ? 'var(--pr,#2f6fd6)' : '#E3E6EB') + ';color:' + (tem ? '#fff' : '#999') + '">' + (tem ? '✓' : '–') + '</span>' +
           '<div style="flex:1;min-width:0"><b style="font-size:14.5px">' + esc(nome) + '</b><div style="font-size:12px;color:' + (tem ? '#2E9E5B' : '#999') + '">' + esc(origem) + '</div></div>' +
           '<span style="color:#aaa;font-size:18px">' + (ab ? '⌄' : '›') + '</span></div>' +
@@ -566,7 +567,24 @@
           cartaoMod('_outros', 'Outras partes do sistema', resto.some(function (p) { return p.excecao === 'allow' || (p.excecao !== 'deny' && (p.doPerfil || p.doMinisterio)); }), resto.length + ' parte(s)', resto.map(linhaParte).join(''));
         box.innerHTML = h;
         if (abertoMod === 'gcs') blocoUsuarioGC(box.querySelector('#g2u-gcfm'), x.person_id);
+        marcarGCLiberado();
       }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(/does not exist|PGRST202|find the function/i.test(String(e && (e.message || e.details))) ? 'Rode o v39_usuarios_modulos.sql no Supabase.' : traduz(e)) + '</div>'; });
+    }
+    /* USUARIOS-19: sem o GC pelo nível, mas com "Ver o GC" liberado pelo master num GC: o cartão GC fica com ✓ e diz em qual GC */
+    function marcarGCLiberado() {
+      var hd = box.querySelector('[data-fm="gcs"]'); if (!hd || hd.getAttribute('data-tem') === '1' || !x.person_id) return;
+      var gcs = ((G() && G().db().gcs) || []).filter(function (g) { return g && !g.deleted && /^[0-9a-f-]{36}$/i.test(String(g.id || '')); });
+      Promise.all(gcs.map(function (g) {
+        return rpc('v39_gc_member_access_get', { p_growth_group_id: g.id }).then(function (r) { return { g: g, r: r || {} }; }, function () { return null; });
+      })).then(function (res) {
+        var lib = res.filter(Boolean).filter(function (z) { return (z.r.pessoas || []).some(function (p) { return p.pessoaId === x.person_id && (p.excecoes || {})['gcs.view'] === 'allow'; }); })
+          .map(function (z) { return z.g.nome || 'GC'; });
+        var h2 = box.querySelector('[data-fm="gcs"]'); if (!lib.length || !h2 || !h2.children[1]) return;
+        var bola = h2.children[0], sub = h2.children[1].children[1];
+        bola.style.background = 'var(--pr,#2f6fd6)'; bola.style.color = '#fff'; bola.textContent = '✓';
+        if (sub) { sub.style.color = '#2E9E5B'; sub.textContent = 'tem · liberado pelo master: ' + lib.join(', '); }
+        h2.setAttribute('data-tem', '1');
+      });
     }
     box.addEventListener('click', function (ev) {
       var a = ev.target.closest && ev.target.closest('[data-fm]');
@@ -1204,10 +1222,12 @@
   }
   function mnDesenhar(o) {
     var a = o.querySelector('#g2mn-abas'), c = o.querySelector('#g2mn-corpo'); if (!a || !c) return;
+    var folha = o.firstElementChild; if (folha) { folha.style.minHeight = '75vh'; folha.scrollTop = 0; }   // USUARIOS-19: a janela não encolhe nem pula ao trocar de aba
     a.innerHTML = mnAbas();
     var d = MN.dados || {}, podeAlt = !!d.podeAlterar;
     var aviso = podeAlt ? '' : '<div style="font-size:12px;color:#8a5a00;background:#FFF7E6;border-radius:10px;padding:8px 10px;margin-bottom:10px">Só o master altera. Você está vendo.</div>';
-    c.innerHTML = aviso + (MN.aba === 'niv' ? mnNiveis(d, podeAlt) : mnModulos(d, podeAlt));
+    try { c.innerHTML = aviso + (MN.aba === 'niv' ? mnNiveis(d, podeAlt) : mnModulos(d, podeAlt)); }
+    catch (e) { console.warn('[2Gather][módulos e níveis]', e); c.innerHTML = '<div class="empty">Não foi possível mostrar esta aba: ' + esc(e && e.message || e) + '</div>'; }
   }
   function mnNomeNivel(code) { var n = ((MN.dados || {}).niveis || []).filter(function (x) { return x.code === code; })[0]; return n ? n.nome : code; }
   /* ── aba Módulos: cada módulo com quem tem e as funções ── */
@@ -1292,7 +1312,7 @@
   function mnClique(ev) {
     var o = $('g2-acessos-modal'); if (!o) return;
     var t = ev.target.closest && ev.target.closest('[data-mn-aba],[data-mn-mod],[data-mn-niv],[data-mn-liga],[data-mn-gc],[data-mn-usu]'); if (!t) return;
-    if (t.hasAttribute('data-mn-aba')) { MN.aba = t.getAttribute('data-mn-aba'); return mnDesenhar(o); }
+    if (t.hasAttribute('data-mn-aba')) { MN.aba = t.getAttribute('data-mn-aba'); if (!MN.dados || !MN.dados.modulos) return mnCarregar(o); return mnDesenhar(o); }
     if (t.hasAttribute('data-mn-mod')) { var c = t.getAttribute('data-mn-mod'); MN.aberto = MN.aberto === c ? '' : c; return mnDesenhar(o); }
     if (t.hasAttribute('data-mn-niv')) { MN.nivel = t.getAttribute('data-mn-niv'); return mnDesenhar(o); }
     if (t.hasAttribute('data-mn-usu')) return abrirUsuarios();
