@@ -1,4 +1,6 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-25 (CPF-3): CPF opcional na própria tela Liberar acesso (em branco vai nulo; preenchido é conferido). Antes o CPF em branco
+     caía num atalho do app_v39_cpf_opcional.js que liberava por approve_access_request e pulava ministérios e perfis marcados.
    USUARIOS-24 (CADASTRO_2): "O que aparece na tela Solicitar acesso" sai da ficha do perfil em Níveis e perfis e vai para Cadastro de novos
      usuários, no modelo novo: a pessoa escolhe o NÍVEL (que puxa os módulos de Módulos e níveis) e marca os MINISTÉRIOS em que serve (a equipe
      puxa as funções do ministério). Por isso a tela nova mostra só os níveis (mostrar, nome, explicação, ordem, pede GC; v39_profile_signup_set).
@@ -61,7 +63,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-24';
+  var VERSAO = 'USUARIOS-25';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -290,7 +292,7 @@
     var optsGc = '<option value="">Sem GC</option>' + gcs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (!semGcIni && g.id === r.requested_gc_id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('');
     var o = janela('<h2 style="margin:0 0 4px">Liberar acesso</h2>' +
       '<div style="font-size:13px;color:#666;margin-bottom:10px">' + esc(nomes[r.person_id] || r.requested_username) + ' · usuário <b>' + esc(r.requested_username) + '</b></div>' +
-      '<label>CPF *</label><input id="g2a-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">' +
+      '<label>CPF (opcional)</label><input id="g2a-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">' +
       '<label>Nível na igreja *</label><select id="g2a-perfil">' + optsNivel + '</select>' +
       '<div style="font-size:11.5px;color:#999;margin:4px 0 2px">' + (pedido ? 'Pedido no cadastro: <b>' + esc(nomePerfil(pedido)) + '</b>. Mantenha ou troque.' : 'O cadastro não trouxe um nível: confira.') + '</div>' +
       '<label>GC</label><select id="g2a-gc">' + optsGc + '</select>' +
@@ -322,7 +324,7 @@
     o.querySelector('#g2a-ok').addEventListener('click', function () {
       var erro = o.querySelector('#g2a-erro');
       function falha(m) { erro.textContent = m; erro.style.display = 'block'; }
-      if (!cpfValido(cpf.value)) return falha('Informe um CPF válido.');
+      if (soDig(cpf.value) && !cpfValido(cpf.value)) return falha('CPF inválido. Confira os números ou deixe em branco.');   // CPF-3: opcional
       var nivel = o.querySelector('#g2a-perfil').value; if (!nivel) return falha('Escolha o nível da pessoa.');
       var escolhidos = [];
       o.querySelectorAll('input[data-it]').forEach(function (c) { if (c.checked) { var x = itens[+c.getAttribute('data-it')]; escolhidos.push({ codigo: x.code, ministerioId: x.ministerioId || null }); } });
@@ -330,7 +332,7 @@
       o.querySelectorAll('input[data-min]').forEach(function (c) { if (!c.checked) return; var i = +c.getAttribute('data-min'), ld = o.querySelector('input[data-minlider="' + i + '"]');
         minsEsc.push({ ministerioId: mins[i].ministerioId, lider: !!(ld && ld.checked) }); });
       var btn = this; btn.disabled = true; btn.textContent = 'Liberando...';
-      var argsV2 = { p_request_id: r.id, p_confirmed_person_id: r.person_id, p_cpf: soDig(cpf.value), p_profile_id: nivel,
+      var argsV2 = { p_request_id: r.id, p_confirmed_person_id: r.person_id, p_cpf: soDig(cpf.value) || null, p_profile_id: nivel,
           p_gc_id: o.querySelector('#g2a-gc').value || null, p_church_person_status: 'member', p_reason: 'Liberado pelo app', p_perfis: escolhidos };
       (mins.length ? rpc('v39_access_approve_v3', Object.assign({ p_ministerios: minsEsc }, argsV2)).catch(function (e) {
         if (semFuncao(e)) return rpc('v39_access_approve_v2', argsV2); throw e; }) : rpc('v39_access_approve_v2', argsV2))
@@ -355,7 +357,7 @@
     var optsGc = '<option value="">Sem GC</option>' + gcs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (!bloqIni && g.id === r.requested_gc_id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('');
     var o = janela('<h2 style="margin:0 0 4px">Liberar acesso</h2>' +
       '<div style="font-size:13px;color:#666;margin-bottom:10px">' + esc(nomes[r.person_id] || r.requested_username) + ' · usuário <b>' + esc(r.requested_username) + '</b></div>' +
-      '<label>CPF *</label><input id="g2a-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">' +
+      '<label>CPF (opcional)</label><input id="g2a-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">' +
       '<div style="background:var(--bg,#F0F1F4);border-radius:10px;padding:9px 11px;margin:10px 0 2px;font-size:13px">Função pedida no cadastro: <b>' +
         esc(nomePerfil(perfilPorId(r.requested_profile_id)) || 'não informada') + '</b><br><span style="color:#888;font-size:12px">Já vem selecionada abaixo. Mantenha ou escolha outro perfil.</span></div>' +
       '<label>Perfil de acesso *</label><select id="g2a-perfil">' + optsPerfil + '</select>' +
@@ -383,10 +385,10 @@
     o.querySelector('#g2a-ok').addEventListener('click', function () {
       var erro = o.querySelector('#g2a-erro');
       function falha(m) { erro.textContent = m; erro.style.display = 'block'; }
-      if (!cpfValido(cpf.value)) return falha('Informe um CPF válido.');
+      if (soDig(cpf.value) && !cpfValido(cpf.value)) return falha('CPF inválido. Confira os números ou deixe em branco.');   // CPF-3: opcional
       var perfil = o.querySelector('#g2a-perfil').value; if (!perfil) return falha('Escolha o perfil de acesso.');
       var btn = this; btn.disabled = true; btn.textContent = 'Liberando...';
-      var args = { p_request_id: r.id, p_confirmed_person_id: r.person_id, p_cpf: soDig(cpf.value),
+      var args = { p_request_id: r.id, p_confirmed_person_id: r.person_id, p_cpf: soDig(cpf.value) || null,
           p_profile_id: perfil, p_gc_id: (semGcPorCargo((perfilPorId(perfil) || {}).code) ? null : (o.querySelector('#g2a-gc').value || null)), p_church_person_status: 'member', p_reason: 'Liberado pelo app' };
       var ex = o.querySelector('#g2a-extra'), comEquipe = !!(ex && ex.checked && r.requested_extra_profile_id);
       if (comEquipe) args.p_extra_profile_id = r.requested_extra_profile_id;

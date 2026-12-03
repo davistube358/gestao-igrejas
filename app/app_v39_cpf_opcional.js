@@ -1,7 +1,10 @@
-/* 2Gather v39 · CPF opcional · CPF-2 (substitui o CPF-1). Carregar DEPOIS de app_v39_usuarios_acesso.js. */
+/* 2Gather v39 · CPF opcional · CPF-3 (substitui o CPF-2). Carregar DEPOIS de app_v39_usuarios_acesso.js.
+   CPF-3 (03/12/2026): a tela Liberar acesso já aceita o CPF em branco (app_v39_usuarios_acesso.js). Este arquivo deixou de
+   interceptar o botão Liberar acesso: o atalho antigo liberava por approve_access_request e pulava os ministérios e os perfis
+   marcados (v39_access_approve_v3). Ficam o rótulo "CPF (opcional)" e o CPF em Meus dados. */
 (function () {
   'use strict';
-  var VERSAO = 'CPF-2';
+  var VERSAO = 'CPF-3';
   function $(id) { return document.getElementById(id); }
   function soDig(s) { return String(s || '').replace(/\D/g, ''); }
   function fmt(d) { d = soDig(d).slice(0, 11); return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); }
@@ -48,31 +51,7 @@
     nota.textContent = 'Não é obrigatório. Se alguma validação precisar do CPF, a própria pessoa informa em Meus dados.';
     campo.parentNode.insertBefore(nota, campo.nextSibling);
   }
-  document.addEventListener('click', function (ev) {
-    var btn = ev.target && ev.target.closest && ev.target.closest('#g2a-ok'); if (!btn) return;
-    var m = $('g2-acessos-modal'), campo = $('g2a-cpf'); if (!m || !campo) return;
-    if (soDig(campo.value)) return;
-    ev.stopImmediatePropagation(); ev.preventDefault();
-    var erro = m.querySelector('#g2a-erro');
-    function falha(t) { if (erro) { erro.textContent = t; erro.style.display = 'block'; } else toast(t); }
-    var b = m.querySelector('h2 + div b'), usuario = b ? String(b.textContent || '').trim().toLowerCase() : '';
-    var perfil = $('g2a-perfil') && $('g2a-perfil').value, gc = $('g2a-gc') && $('g2a-gc').value;
-    if (!perfil) return falha('Escolha o perfil de acesso.');
-    if (erro) erro.style.display = 'none';
-    btn.disabled = true; btn.textContent = 'Liberando...';
-    rpc('list_access_requests', { p_church_id: igrejaId(), p_status: null, p_limit: 100, p_offset: 0 }).then(function (l) {
-      var lista = Array.isArray(l) ? l : (l && l.items) || [];
-      var r = lista.filter(function (x) { return String(x.requested_username || '').toLowerCase() === usuario && ['pending', 'under_review', 'correction_requested'].indexOf(x.status) >= 0; })[0];
-      if (!r) throw new Error('ACCESS_REQUEST_NOT_PENDING');
-      return rpc('approve_access_request', { p_request_id: r.id, p_confirmed_person_id: r.person_id, p_cpf: null, p_profile_id: perfil,
-        p_gc_id: gc || null, p_church_person_status: 'member', p_reason: 'Liberado pelo app' }).then(function () { return r; });
-    }).then(function (r) {
-      m.remove();
-      toast('Acesso liberado ✓ A pessoa já pode entrar com o usuário ' + (r.requested_username || usuario) + '.', 6000);
-      if (window.G2_USUARIOS && G2_USUARIOS.recarregar) G2_USUARIOS.recarregar();
-      var g = G(); if (g && g.sincronizar) g.sincronizar(false);
-    }).catch(function (e) { falha(traduz(e)); btn.disabled = false; btn.textContent = 'Liberar acesso'; });
-  }, true);
+  /* CPF-3: o atalho que interceptava o botão Liberar acesso (CPF em branco) saiu; a própria tela aceita o CPF vazio. */
 
   /* 2. Meus dados: CPF opcional da própria pessoa */
   function blocoCpf(f) {
