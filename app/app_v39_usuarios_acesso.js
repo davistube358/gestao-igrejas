@@ -1,4 +1,5 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-20: janelas de acesso com o conteúdo dois níveis abaixo da folha: o pop-up (app_v39_popups.js) reconhece a folha inteira como caixa; o X fica no topo e a aba Níveis volta a receber o clique (antes o cartão GC aberto, mais alto que a folha, virava a "caixa").
    USUARIOS-19: cartão GC da ficha com ✓ quando o master liberou "Ver o GC" num GC; aba Níveis protegida (mostra o erro e recarrega).
    USUARIOS-18 (ACESSO-TELA-1): ficha do usuário por módulo (nível, vínculo e adicionais); tocando no módulo aparecem as funções (GC por função e por GC; demais pelas partes do módulo); dar ou tirar módulo adicional; partes sem módulo novo em "Outros".
    USUARIOS-17 (ACESSO-TELA-1): tela "Módulos e níveis" (Configuração › Perfis e acessos): aba Módulos (quem tem + funções do GC) e aba Níveis (módulos ligados por nível).
@@ -199,7 +200,7 @@
     fecharJanela();
     var o = document.createElement('div'); o.id = 'g2-acessos-modal';
     o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:flex-end;justify-content:center';
-    o.innerHTML = '<div style="background:var(--bg,#fff);color:inherit;width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))">' + html + '</div>';
+    o.innerHTML = '<div style="background:var(--bg,#fff);color:inherit;width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))"><div><div>' + html + '</div></div></div>';   // USUARIOS-20: conteúdo 2 níveis abaixo; o app_v39_popups.js reconhece a janela inteira como caixa (X no topo, cliques liberados)
     o.addEventListener('click', function (ev) { if (ev.target === o) fecharJanela(); });
     document.body.appendChild(o);
     return o;
