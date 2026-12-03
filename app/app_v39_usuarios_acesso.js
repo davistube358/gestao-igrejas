@@ -1,4 +1,5 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-16: nomes e explicação curta de todos os módulos na ficha; no "No GC", quem está no nível Voluntário aparece como "não pode" até liberar "Ver o GC".
    USUARIOS-15 (ACESSO_MOD_1): no bloco "No GC" da ficha, o master libera "Ver o GC" para quem está no nível Voluntário (o GC não vem do nível).
    USUARIOS-14 (GC-ACESSOS-2 / GC_PERM_1C): acessos do GC só nas telas de Configurações (sem janelas próprias):
      - Perfis › Líder de GC e Perfis › Discípulo: bloco "No GC da pessoa" (padrão do módulo GC para a liderança e para o
@@ -398,7 +399,21 @@
     access: 'Usuários e acessos', users: 'Usuários e acessos', reports: 'Relatórios', relatorios: 'Relatórios', announcements: 'Avisos e mural',
     mural: 'Mural', messages: 'Mensagens', config: 'Configurações da igreja', church: 'Configurações da igreja', courses: 'Treinamentos/Reuniões',
     training: 'Treinamentos/Reuniões', market: 'Mercado solidário', pharmacy: 'Farmácia solidária', clinical: 'Prontuário', health: 'Saúde',
-    audit: 'Auditoria', lgpd: 'LGPD / Privacidade' };
+    audit: 'Auditoria', lgpd: 'LGPD / Privacidade',
+    // USUARIOS-16: nomes em português para todos os módulos do banco
+    auth: 'Login dos usuários', communication: 'Avisos, mural e oração', files: 'Arquivos e documentos', general_meetings: 'Treinamentos e reuniões',
+    privacy: 'LGPD / Privacidade', security: 'Perfis e permissões', solidarity_inventory: 'Estoque solidário', solidarity_market: 'Mercado solidário', ministries: 'Ministérios' };
+  var MOD_DESC = {   // USUARIOS-16: o que cada módulo libera, em uma frase
+    access: 'Liberar cadastros novos e ver a lista de usuários.', audit: 'Ver o registro de quem fez o quê e quem abriu dados sensíveis.',
+    auth: 'Corrigir usuário e e-mail de login e redefinir a senha de alguém.', communication: 'Ver e publicar avisos, mural e pedidos de oração; mensagens.',
+    events: 'Criar e editar eventos e cuidar dos participantes.', files: 'Ver, enviar, baixar e arquivar arquivos e documentos da igreja.',
+    financial: 'Lançamentos, despesas, contas e relatórios financeiros.', gcs: 'Ver a aba GCs. O que a pessoa faz no GC fica em "No GC", abaixo.',
+    general_meetings: 'Criar treinamentos e reuniões e fazer a chamada.', institute: 'Agendas, cursos e atendimentos do Instituto.',
+    life_home: 'Visitas do Lar de Vida.', ministries: 'Equipes, escalas e eventos dos ministérios.', people: 'Ver a lista e o cadastro das pessoas.',
+    pharmacy: 'Receitas e entregas da Farmácia solidária (dados de saúde).', privacy: 'Pedidos do titular e regras de privacidade (LGPD).',
+    reports: 'Gerar, exportar e compartilhar relatórios.', security: 'Ver o próprio acesso; alterar perfis e permissões de outros.',
+    solidarity_inventory: 'Produtos, lotes e movimentos do estoque solidário.', solidarity_market: 'Entregas e estoque do Mercado solidário.',
+    worship: 'Criar cultos, escala, presenças e valores do culto.' };
   function nomeModulo(c) { return MODULOS[c] || MODULOS[String(c).split('.')[0]] || String(c).replace(/_/g, ' ').replace(/^\w/, function (x) { return x.toUpperCase(); }); }
   var usuarios = [], podeGerir = null;
   function uId(x) { return x.user_account_id || x.id; }
@@ -478,7 +493,7 @@
           var origem = ex !== 'perfil' ? ' · exceção' : (!m.doPerfil && m.doMinisterio) ? ' · pela equipe' : ' · pelo perfil';
           return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
             '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (efetivo ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
-            '<div style="flex:1;font-size:14px">' + esc(nomeModulo(m.modulo)) + '<div style="font-size:11.5px;color:#999">' + (efetivo ? 'com acesso' : 'sem acesso') + origem + '</div>' +
+            '<div style="flex:1;font-size:14px">' + esc(nomeModulo(m.modulo)) + (MOD_DESC[m.modulo] ? '<div style="font-size:11.5px;color:#777">' + esc(MOD_DESC[m.modulo]) + '</div>' : '') + '<div style="font-size:11.5px;color:#999">' + (efetivo ? 'com acesso' : 'sem acesso') + origem + '</div>' +
             (m.modulo === 'gcs' ? '<div style="font-size:11.5px;color:#8a5a00">Liberado: só mostra a aba GCs. Bloqueado: tira todo o GC da pessoa. O que ela faz no GC está em "No GC", abaixo.</div>' : '') + '</div>' +   // USUARIOS-14
             '<select data-mod="' + esc(m.modulo) + '" data-atual="' + ex + '" style="width:auto;max-width:150px;margin:0">' +
             '<option value="perfil"' + (ex === 'perfil' ? ' selected' : '') + '>Padrão do perfil</option>' +
@@ -750,15 +765,18 @@
       alvo.innerHTML = cab + meus.map(function (z) {
         return '<div class="card" style="margin-bottom:8px;padding:10px 12px"><b>' + esc(z.g.nome || 'GC') + '</b>' +
           (!z.ps.temAcesso ? '<div style="font-size:12px;color:#999;margin-top:2px">Sem acesso ativo ao app nesta igreja.</div>' :
+          ((z.ps.gcPeloNivel === false && (z.ps.excecoes || {})['gcs.view'] !== 'allow') ? '<div style="font-size:12px;color:#8a5a00;margin-top:4px">O nível Voluntário não tem o GC: a pessoa não vê este GC. Para liberar, escolha "Liberado" em "Ver o GC".</div>' : '') +
           z.perms.map(function (p) {
             var ex = (z.ps.excecoes || {})[p.code], atual = ex === 'allow' ? 'liberar' : ex === 'deny' ? 'bloquear' : 'padrao';
-            var pode = atual === 'liberar' ? true : atual === 'bloquear' ? false : !!p.padrao;
+            var semGC = z.ps.gcPeloNivel === false && (z.ps.excecoes || {})['gcs.view'] !== 'allow';   // USUARIOS-16 (ACESSO_MOD_1)
+            var padraoPode = !!p.padrao && !(semGC && p.code !== 'gcs.view') && !(z.ps.gcPeloNivel === false && p.code === 'gcs.view');
+            var pode = atual === 'liberar' ? !(semGC && p.code !== 'gcs.view') : atual === 'bloquear' ? false : padraoPode;
             return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(0,0,0,.06)">' +
               '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (pode ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
               '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(p.nome) + '<div style="font-size:11.5px;color:#999">' + esc(p.descricao || '') + '</div>' +
-              '<div style="font-size:11.5px;color:' + (pode ? '#2E9E5B' : '#999') + '">' + (pode ? 'pode' : 'não pode') + (atual === 'padrao' ? ' · padrão do GC' : ' · só para esta pessoa') + '</div></div>' +
+              '<div style="font-size:11.5px;color:' + (pode ? '#2E9E5B' : '#999') + '">' + (pode ? 'pode' : 'não pode') + (atual === 'padrao' ? (z.ps.gcPeloNivel === false && !padraoPode && p.padrao ? ' · o nível Voluntário não tem o GC' : ' · padrão do GC') : ' · só para esta pessoa') + '</div></div>' +
               '<select data-gcu="' + esc(z.g.id) + '|' + esc(p.code) + '" data-atual="' + atual + '" style="width:auto;max-width:150px;margin:0">' +
-              Object.keys(OP_GC).map(function (k) { return '<option value="' + k + '"' + (k === atual ? ' selected' : '') + '>' + OP_GC[k] + (k === 'padrao' ? ' (' + (p.padrao ? 'pode' : 'não pode') + ')' : '') + '</option>'; }).join('') +
+              Object.keys(OP_GC).map(function (k) { return '<option value="' + k + '"' + (k === atual ? ' selected' : '') + '>' + OP_GC[k] + (k === 'padrao' ? ' (' + (padraoPode ? 'pode' : 'não pode') + ')' : '') + '</option>'; }).join('') +
               '</select></div>';
           }).join('')) + '</div>';
       }).join('');
