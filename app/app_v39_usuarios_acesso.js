@@ -1,4 +1,7 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-22 (ACESSO_MOD_2): Cultos e eventos, Pessoas, Agenda pastoral e Treinamentos prontos em Módulos e níveis: liga/desliga por nível e as
+     funções de cada módulo por nível (v39_level_functions_get/set); Usuários e Configurações aparecem travados (só o Pastor). A Secretaria
+     aparece só para leitura (módulo adicional; muda na ADIC_1). Na ficha, Agenda pastoral passa a ter a parte 'pastoral'.
    USUARIOS-21 (MIN_PERM_1): Ministérios e Kids prontos: em Módulos e níveis, as funções Voluntário × Líder de cada um (v39_min_role_defaults_get/set);
      na ficha, as exceções da pessoa em cada equipe (Padrão / Liberado / Bloqueado, só naquele ministério; v39_min_member_access_get/set).
    USUARIOS-20: janelas de acesso com o conteúdo dois níveis abaixo da folha: o pop-up (app_v39_popups.js) reconhece a folha inteira como caixa; o X fica no topo e a aba Níveis volta a receber o clique (antes o cartão GC aberto, mais alto que a folha, virava a "caixa").
@@ -49,7 +52,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-13';
+  var VERSAO = 'USUARIOS-22';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -493,7 +496,7 @@
        parte que não cabe em nenhum módulo novo aparece em "Outros". Sem o ACESSO_MOD_1 (ou sem permissão de leitura), a lista de antes. */
     var abertoMod = '', FICHA_PARTES = { avisos: ['communication'], cultos: ['worship', 'events'], pessoas: ['people'], gcs: ['gcs'], life_home: ['life_home'],
       ministries: ['ministries'], kids: [], institute: ['institute', 'solidarity_market', 'solidarity_inventory', 'pharmacy'], training: ['general_meetings'],
-      pastoral: [], financial: ['financial', 'reports'], access: ['access', 'security', 'auth', 'audit'], config: ['privacy', 'files'] };
+      pastoral: ['pastoral'], financial: ['financial', 'reports'], access: ['access', 'security', 'auth', 'audit'], config: ['privacy', 'files'] };
     function linhaParte(m) {
       var ex = m.excecao === 'allow' ? 'liberar' : m.excecao === 'deny' ? 'bloquear' : 'perfil';
       var efetivo = ex === 'liberar' || (ex === 'perfil' && (m.doPerfil || m.doMinisterio));
@@ -1239,7 +1242,7 @@
        Níveis:  cada nível com os módulos ligados.
      O banco decide (app.v39_access_modules_get / v39_level_module_set / v39_gc_role_defaults_get/set). Só o master altera, com motivo;
      o pastor vê. Módulo que ainda não está pronto aparece travado ("próxima etapa") e segue o perfil como hoje. */
-  var MN = { aba: 'mod', nivel: 'disciple', aberto: 'gcs', dados: null, gc: null, min: null };
+  var MN = { aba: 'mod', nivel: 'disciple', aberto: 'gcs', dados: null, gc: null, min: null, fn: null };
   /* USUARIOS-21: com o MIN_PERM_1 no banco (v39_min_role_defaults_get responde), Ministérios e Kids passam a seguir o nível e as funções */
   function mnPronto(m) { return !!(m && (m.pronto || ((m.code === 'ministries' || m.code === 'kids') && MN.min))); }
   var MN_COR = { on: 'var(--pr,#2f6fd6)', off: '#E3E6EB' };
@@ -1267,8 +1270,10 @@
   }
   function mnCarregar(o) {
     return Promise.all([rpc('v39_access_modules_get', { p_church_id: igrejaId() }), rpc('v39_gc_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; }),
-                        rpc('v39_min_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; })])   // USUARIOS-21
-      .then(function (x) { MN.dados = x[0] || {}; MN.gc = x[1] ? lista(x[1]).sort(ordemGC) : null; MN.min = x[2] && x[2].funcoes ? x[2] : null; mnDesenhar(o); })
+                        rpc('v39_min_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; }),   // USUARIOS-21
+                        rpc('v39_level_functions_get', { p_church_id: igrejaId() }).catch(function () { return null; })])   // USUARIOS-22 (ACESSO_MOD_2)
+      .then(function (x) { MN.dados = x[0] || {}; MN.gc = x[1] ? lista(x[1]).sort(ordemGC) : null; MN.min = x[2] && x[2].funcoes ? x[2] : null;
+        MN.fn = x[3] && Array.isArray(x[3].funcoes) ? x[3] : null; mnDesenhar(o); })
       .catch(function (e) {
         var c = o.querySelector('#g2mn-corpo'); if (!c) return;
         c.innerHTML = '<div class="empty">' + esc(/PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'Rode o ACESSO_MOD_1 no Supabase.' : traduz(e)) + '</div>';
@@ -1319,6 +1324,7 @@
     else if (!m.pronto) h += '<div style="font-size:12px;color:#888;margin-top:6px">Ligar ou desligar por nível entra numa próxima etapa. As funções abaixo já valem.</div>';
     if (m.code === 'gcs') h += mnFuncoesGC(podeAlt);
     if ((m.code === 'ministries' || m.code === 'kids') && MN.min) h += mnFuncoesMin(m.code, podeAlt);
+    if (MN.fn) h += mnFuncoesNivel(m, niv, podeAlt);   // USUARIOS-22
     return h;
   }
   /* funções do GC: o que o participante e a liderança fazem no GC (padrão de todos os GCs da igreja) */
@@ -1373,6 +1379,36 @@
         '<span style="text-align:center;font-size:11.5px;color:#999">🔒 só master e pastor</span></div>' : '') +
       '<div style="font-size:11.5px;color:#888;margin-top:6px">Master e pastor podem tudo em todos os ministérios. A função só vale na equipe em que a pessoa está.</div>';
   }
+  /* USUARIOS-22 (ACESSO_MOD_2): funções dos módulos do nível. Cada função mostra os níveis que a têm (toque liga/desliga; só o master,
+     com motivo). Vale só se o módulo também estiver ligado no nível (acima). Pastor sempre tem; críticas (Usuários, Configurações) travadas.
+     A Secretaria (módulo adicional) aparece só para leitura: muda na próxima etapa (ADIC_1). */
+  var FN_NOME = {
+    'worship.view': 'Ver os cultos e eventos', 'worship.attendance.manage': 'Cadastrar visitantes no culto',
+    'worship.create': 'Criar e liberar cultos e eventos', 'worship.update': 'Recados e tema do culto',
+    'people.view_restricted': 'Consultar o cadastro completo (telefone, endereço)', 'people.update': 'Editar o cadastro de qualquer pessoa',
+    'people.journey.manage': 'Editar as etapas da jornada', 'pastoral.schedule': 'Agendar atendimentos pastorais',
+    'general_meetings.create': 'Criar treinamentos e reuniões e fazer a chamada', 'access.request.approve': 'Aprovar usuários e acessos',
+    'access.view': 'Ver as configurações da igreja' };
+  var FN_OBS = { 'worship.update': 'Grava junto com o culto: precisa também de "Criar e liberar cultos e eventos".' };
+  function mnFuncoesNivel(m, niv, podeAlt) {
+    var fs = (MN.fn.funcoes || []).filter(function (f) { return f.modulo === m.code; });
+    if (!fs.length) return '';
+    var alt = podeAlt && MN.fn.podeAlterar;
+    return '<div style="font-size:12px;font-weight:700;color:#444;margin:14px 0 4px">Funções do módulo</div>' +
+      '<div style="font-size:11.5px;color:#888;margin-bottom:6px;line-height:1.45">Toque no nível para ligar ou desligar a função. Só vale para o nível que também tem o módulo ligado. Para uma pessoa só, use a ficha dela.</div>' +
+      fs.map(function (f) {
+        var trava = !alt || f.critica || !m.pronto, nv = f.niveis || {};
+        return '<div style="padding:8px 0;border-top:1px solid rgba(0,0,0,.06)">' +
+          '<div style="font-size:13px;font-weight:600;line-height:1.3">' + esc(FN_NOME[f.code] || f.nome || f.code) +
+            (f.critica ? ' <span style="font-size:11px;color:#999">🔒 só o Pastor</span>' : '') + (f.ajustado ? ' <span style="font-size:11px;color:#b7791f">· ajustado</span>' : '') + '</div>' +
+          (FN_OBS[f.code] ? '<div style="font-size:11px;color:#999">' + esc(FN_OBS[f.code]) + '</div>' : '') +
+          '<div>' + niv.map(function (n) {
+            var tv = trava || n.code === 'pastor';
+            return mnChip(n.nome, !!nv[n.code], 'data-mn-fn="' + esc(f.code) + '|' + esc(n.code) + '"' + (tv ? ' data-trava="1"' : ''), tv);
+          }).join('') + '</div>' +
+          '<div style="font-size:11px;color:#999">Secretaria (módulo adicional): ' + (nv.secretary ? 'tem' : 'não tem') + '</div></div>';
+      }).join('');
+  }
   /* ── aba Níveis: cada nível com os módulos ligados ── */
   function mnNiveis(d, podeAlt) {
     var niv = d.niveis || [], ms = (d.modulos || []).filter(function (m) { return m.tipo !== 'adicional'; });
@@ -1398,14 +1434,15 @@
   }
   function mnClique(ev) {
     var o = $('g2-acessos-modal'); if (!o) return;
-    var t = ev.target.closest && ev.target.closest('[data-mn-aba],[data-mn-mod],[data-mn-niv],[data-mn-liga],[data-mn-gc],[data-mn-min],[data-mn-usu]'); if (!t) return;
+    var t = ev.target.closest && ev.target.closest('[data-mn-aba],[data-mn-mod],[data-mn-niv],[data-mn-liga],[data-mn-gc],[data-mn-min],[data-mn-fn],[data-mn-usu]'); if (!t) return;
     if (t.hasAttribute('data-mn-aba')) { MN.aba = t.getAttribute('data-mn-aba'); if (!MN.dados || !MN.dados.modulos) return mnCarregar(o); return mnDesenhar(o); }
     if (t.hasAttribute('data-mn-mod')) { var c = t.getAttribute('data-mn-mod'); MN.aberto = MN.aberto === c ? '' : c; return mnDesenhar(o); }
     if (t.hasAttribute('data-mn-niv')) { MN.nivel = t.getAttribute('data-mn-niv'); return mnDesenhar(o); }
     if (t.hasAttribute('data-mn-usu')) return abrirUsuarios();
     if (t.getAttribute('data-trava')) {
       var d = MN.dados || {};
-      return toast(!d.podeAlterar ? 'Só o master altera.' : (t.getAttribute('data-mn-liga') || '').split('|')[1] === 'pastor' ? 'O Pastor tem todos os módulos.' : 'Este item entra numa próxima etapa ou não se libera por aqui.');
+      return toast(!d.podeAlterar ? 'Só o master altera.' : (t.getAttribute('data-mn-liga') || '').split('|')[1] === 'pastor' ? 'O Pastor tem todos os módulos.' :
+        (t.getAttribute('data-mn-fn') || '').split('|')[1] === 'pastor' ? 'O Pastor tem todas as funções.' : 'Este item entra numa próxima etapa ou não se libera por aqui.');
     }
     if (t.hasAttribute('data-mn-liga')) {
       var p = t.getAttribute('data-mn-liga').split('|'), m = (MN.dados.modulos || []).filter(function (x) { return x.code === p[0]; })[0] || {};
@@ -1425,6 +1462,16 @@
       t.disabled = true;
       return rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: q[1], p_permission_code: q[0], p_allowed: lig, p_reason: mo })
         .then(function () { toast('Função do GC atualizada ✓'); recarregarAcessoGC(); return mnCarregar(o); })
+        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+    }
+    if (t.hasAttribute('data-mn-fn')) {   // USUARIOS-22 (ACESSO_MOD_2)
+      var w = t.getAttribute('data-mn-fn').split('|'), ff = ((MN.fn || {}).funcoes || []).filter(function (x) { return x.code === w[0]; })[0] || {};
+      var on2 = !(ff.niveis || {})[w[1]];
+      var mf = pedirMotivo((on2 ? 'Ligar' : 'Desligar') + ' "' + (FN_NOME[ff.code] || ff.nome || w[0]) + '" para o nível ' + mnNomeNivel(w[1]) + '.');
+      if (!mf) return;
+      t.disabled = true;
+      return rpc('v39_level_function_set', { p_church_id: igrejaId(), p_level_code: w[1], p_permission_code: w[0], p_allowed: on2, p_reason: mf })
+        .then(function () { toast('Função ' + (on2 ? 'ligada' : 'desligada') + ' ✓. Vale no próximo acesso das pessoas.', 5000); return mnCarregar(o); })
         .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
     }
     if (t.hasAttribute('data-mn-min')) {   // USUARIOS-21 (MIN_PERM_1)
