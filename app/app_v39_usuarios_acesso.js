@@ -1,4 +1,6 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-21 (MIN_PERM_1): Ministérios e Kids prontos: em Módulos e níveis, as funções Voluntário × Líder de cada um (v39_min_role_defaults_get/set);
+     na ficha, as exceções da pessoa em cada equipe (Padrão / Liberado / Bloqueado, só naquele ministério; v39_min_member_access_get/set).
    USUARIOS-20: janelas de acesso com o conteúdo dois níveis abaixo da folha: o pop-up (app_v39_popups.js) reconhece a folha inteira como caixa; o X fica no topo e a aba Níveis volta a receber o clique (antes o cartão GC aberto, mais alto que a folha, virava a "caixa").
    USUARIOS-19: cartão GC da ficha com ✓ quando o master liberou "Ver o GC" num GC; aba Níveis protegida (mostra o erro e recarrega).
    USUARIOS-18 (ACESSO-TELA-1): ficha do usuário por módulo (nível, vínculo e adicionais); tocando no módulo aparecem as funções (GC por função e por GC; demais pelas partes do módulo); dar ou tirar módulo adicional; partes sem módulo novo em "Outros".
@@ -549,6 +551,7 @@
           if (m.code === 'ministries' || m.code === 'kids') { if (eqNomes.length && !tem) { tem = true; origem = 'tem · pela equipe'; } }
           var corpo = '<div style="font-size:12.5px;color:#666;margin:10px 0 6px;line-height:1.45">' + esc(m.descricao || '') + '</div>';
           if (m.code === 'gcs') corpo += '<div id="g2u-gcfm"></div>';
+          if (m.code === 'ministries' || m.code === 'kids') corpo += '<div id="g2u-minfm"></div>';   // USUARIOS-21
           if (partes.length) corpo += '<div style="font-size:12px;font-weight:700;color:#444;margin:8px 0 2px">' + (m.code === 'gcs' ? 'Aba GCs' : 'Funções') + '</div>' + partes.map(linhaParte).join('');
           else if (m.code !== 'gcs') corpo += '<div style="font-size:12px;color:#888">' + (m.code === 'kids' ? 'Vem da equipe do Kids (aba Ministérios › Kids › Equipe).' : 'As funções deste módulo entram numa próxima etapa. Hoje seguem o nível e os perfis.') + '</div>';
           if (m.code === 'ministries' && eqNomes.length) corpo += '<div style="font-size:12px;color:#666;margin-top:6px">Equipes: <b>' + esc(eqNomes.join(', ')) + '</b></div>';
@@ -568,6 +571,7 @@
           cartaoMod('_outros', 'Outras partes do sistema', resto.some(function (p) { return p.excecao === 'allow' || (p.excecao !== 'deny' && (p.doPerfil || p.doMinisterio)); }), resto.length + ' parte(s)', resto.map(linhaParte).join(''));
         box.innerHTML = h;
         if (abertoMod === 'gcs') blocoUsuarioGC(box.querySelector('#g2u-gcfm'), x.person_id);
+        if (abertoMod === 'ministries' || abertoMod === 'kids') blocoUsuarioMin(box.querySelector('#g2u-minfm'), x.person_id, abertoMod);
         marcarGCLiberado();
       }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(/does not exist|PGRST202|find the function/i.test(String(e && (e.message || e.details))) ? 'Rode o v39_usuarios_modulos.sql no Supabase.' : traduz(e)) + '</div>'; });
     }
@@ -885,6 +889,52 @@
       };
     });
   }
+  /* USUARIOS-21 (MIN_PERM_1): Usuários › ficha: o que a pessoa faz em cada equipe em que está (exceção só dela, só naquele ministério).
+     Sem o MIN_PERM_1 no banco, o bloco não aparece. */
+  var OP_MIN = { padrao: 'Padrão da equipe', liberar: 'Liberado', bloquear: 'Bloqueado' };
+  function blocoUsuarioMin(alvo, pessoaId, mod) {
+    if (!alvo || !pessoaId) return;
+    var cab = '<div style="font-weight:700;margin:12px 0 4px">' + (mod === 'kids' ? 'Na equipe do Kids' : 'Nas equipes dos ministérios') + '</div>' +
+      '<div style="font-size:12px;color:#888;margin-bottom:6px;line-height:1.5">"Padrão da equipe" segue Módulos e níveis › ' + (mod === 'kids' ? 'Kids' : 'Ministérios') + ' (voluntário ou líder). "Liberado" ou "Bloqueado" valem só para esta pessoa e só naquele ministério.</div>';
+    alvo.innerHTML = cab + '<div class="empty">Carregando...</div>';
+    rpc('v39_min_list', { p_church_id: igrejaId() }).then(function (l) {
+      var mins = lista(l).filter(function (m) { return m && m.id && m.status !== 'closed' && (mod !== 'kids' || m.tipo === 'kids'); });
+      return Promise.all(mins.map(function (m) {
+        return rpc('v39_min_member_access_get', { p_church_id: igrejaId(), p_ministry_id: m.id }).then(function (r) { return { m: m, r: r || {} }; }, function (e) { return { m: m, erro: e }; });
+      }));
+    }).then(function (res) {
+      if (res.length && res.every(function (z) { return z.erro && /PGRST202|find the function|does not exist/i.test(String(z.erro.message || z.erro.details || z.erro)); })) { alvo.innerHTML = ''; return; }
+      var meus = res.filter(function (z) { return !z.erro; }).map(function (z) {
+        return { m: z.m, ps: (z.r.pessoas || []).filter(function (p) { return p.pessoaId === pessoaId; })[0], fs: (z.r.funcoes || []).filter(function (f) { return f.modulo === mod; }) };
+      }).filter(function (z) { return z.ps; });
+      if (!meus.length) { alvo.innerHTML = cab + '<div class="empty" style="padding:8px">' + (mod === 'kids' ? 'Não está na equipe do Kids.' : 'Não está em nenhuma equipe de ministério.') + '</div>'; return; }
+      alvo.innerHTML = cab + meus.map(function (z) {
+        return '<div class="card" style="margin-bottom:8px;padding:10px 12px"><b>' + esc(z.m.nome || 'Ministério') + '</b> <span style="font-size:12px;color:#888">· ' + (z.ps.papel === 'lider' ? 'líder' : 'voluntário') + '</span>' +
+          (!z.ps.temAcesso ? '<div style="font-size:12px;color:#999;margin-top:2px">Sem acesso ativo ao app nesta igreja.</div>' :
+          z.fs.map(function (p) {
+            var ex = (z.ps.excecoes || {})[p.code], atual = ex === 'allow' ? 'liberar' : ex === 'deny' ? 'bloquear' : 'padrao';
+            var padraoPode = !!p[z.ps.papel], pode = atual === 'liberar' ? true : atual === 'bloquear' ? false : padraoPode;
+            return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(0,0,0,.06)">' +
+              '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (pode ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
+              '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(nomeMin(p)) + '<div style="font-size:11.5px;color:' + (pode ? '#2E9E5B' : '#999') + '">' + (pode ? 'pode' : 'não pode') + (atual === 'padrao' ? ' · padrão da equipe' : ' · só para esta pessoa') + '</div></div>' +
+              '<select data-minu="' + esc(z.m.id) + '|' + esc(p.code) + '" data-atual="' + atual + '" style="width:auto;max-width:150px;margin:0">' +
+              Object.keys(OP_MIN).map(function (k) { return '<option value="' + k + '"' + (k === atual ? ' selected' : '') + '>' + OP_MIN[k] + (k === 'padrao' ? ' (' + (padraoPode ? 'pode' : 'não pode') + ')' : '') + '</option>'; }).join('') +
+              '</select></div>';
+          }).join('')) + '</div>';
+      }).join('');
+      alvo.onchange = function (ev) {
+        var s = ev.target.closest && ev.target.closest('select[data-minu]'); if (!s) return;
+        var par = s.getAttribute('data-minu').split('|'), z = meus.filter(function (y) { return y.m.id === par[0]; })[0] || {};
+        var p = (z.fs || []).filter(function (y) { return y.code === par[1]; })[0] || {};
+        var mo = pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_MIN[s.value]) + ': "' + nomeMin(p) + '" no ministério ' + ((z.m && z.m.nome) || '') + '.');
+        if (!mo) { s.value = s.getAttribute('data-atual'); return; }
+        s.disabled = true;
+        rpc('v39_min_member_access_set', { p_church_id: igrejaId(), p_ministry_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: mo })
+          .then(function () { toast('Acesso no ministério atualizado ✓'); blocoUsuarioMin(alvo, pessoaId, mod); })
+          .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+      };
+    }).catch(function (e) { alvo.innerHTML = cab + '<div class="empty" style="padding:8px">' + esc(traduz(e)) + '</div>'; });
+  }
   function abrirPerfil(perf) {
     var equipe = ehVisao(perf), comAdm = !!admPerfis && perf.code !== 'master';
     var proprio = perf.tipo === 'church', ehPerfP2 = perf.grupo === 'funcao';   // USUARIOS-9 (PERFIS_2)
@@ -1189,7 +1239,9 @@
        Níveis:  cada nível com os módulos ligados.
      O banco decide (app.v39_access_modules_get / v39_level_module_set / v39_gc_role_defaults_get/set). Só o master altera, com motivo;
      o pastor vê. Módulo que ainda não está pronto aparece travado ("próxima etapa") e segue o perfil como hoje. */
-  var MN = { aba: 'mod', nivel: 'disciple', aberto: 'gcs', dados: null, gc: null };
+  var MN = { aba: 'mod', nivel: 'disciple', aberto: 'gcs', dados: null, gc: null, min: null };
+  /* USUARIOS-21: com o MIN_PERM_1 no banco (v39_min_role_defaults_get responde), Ministérios e Kids passam a seguir o nível e as funções */
+  function mnPronto(m) { return !!(m && (m.pronto || ((m.code === 'ministries' || m.code === 'kids') && MN.min))); }
   var MN_COR = { on: 'var(--pr,#2f6fd6)', off: '#E3E6EB' };
   var MN_TIPO = { nivel: 'Pelo nível', vinculo: 'Pelo vínculo (GC, casa, equipe)', adicional: 'Módulos adicionais' };
   var MN_NIVEL_TXT = { volunteer_level: 'Primeiro nível. Vê o que é da igreja toda e da equipe em que serve.', disciple: 'Participa de um GC.',
@@ -1214,8 +1266,9 @@
     return mnCarregar(o);
   }
   function mnCarregar(o) {
-    return Promise.all([rpc('v39_access_modules_get', { p_church_id: igrejaId() }), rpc('v39_gc_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; })])
-      .then(function (x) { MN.dados = x[0] || {}; MN.gc = x[1] ? lista(x[1]).sort(ordemGC) : null; mnDesenhar(o); })
+    return Promise.all([rpc('v39_access_modules_get', { p_church_id: igrejaId() }), rpc('v39_gc_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; }),
+                        rpc('v39_min_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; })])   // USUARIOS-21
+      .then(function (x) { MN.dados = x[0] || {}; MN.gc = x[1] ? lista(x[1]).sort(ordemGC) : null; MN.min = x[2] && x[2].funcoes ? x[2] : null; mnDesenhar(o); })
       .catch(function (e) {
         var c = o.querySelector('#g2mn-corpo'); if (!c) return;
         c.innerHTML = '<div class="empty">' + esc(/PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'Rode o ACESSO_MOD_1 no Supabase.' : traduz(e)) + '</div>';
@@ -1244,7 +1297,7 @@
       h += '<div class="card" style="margin-bottom:8px;padding:0;overflow:hidden">' +
         '<div data-mn-mod="' + esc(m.code) + '" style="display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer">' +
           '<div style="flex:1;min-width:0"><b style="font-size:15px">' + esc(m.nome) + '</b>' +
-          '<div style="font-size:12px;color:#888">' + esc(resumo) + (m.pronto || m.tipo === 'adicional' ? '' : ' · próxima etapa') + (m.ajustado ? ' · <span style="color:#b7791f">ajustado nesta igreja</span>' : '') + '</div></div>' +
+          '<div style="font-size:12px;color:#888">' + esc(resumo) + (mnPronto(m) || m.tipo === 'adicional' ? '' : ' · próxima etapa') + (m.ajustado ? ' · <span style="color:#b7791f">ajustado nesta igreja</span>' : '') + '</div></div>' +
           '<span style="color:#aaa;font-size:18px;transform:rotate(' + (aberto ? '90' : '0') + 'deg)">›</span></div>' +
         (aberto ? '<div style="padding:0 14px 12px;border-top:1px solid rgba(0,0,0,.06)">' + mnDetalheModulo(m, niv, podeAlt) + '</div>' : '') + '</div>';
     });
@@ -1256,14 +1309,16 @@
       return h + '<div style="font-size:13px"><b>' + (m.usuarios || 0) + '</b> pessoa(s) com este módulo.</div>' +
         '<button type="button" class="btn gh" data-mn-usu="1" style="width:100%;margin-top:8px">Dar ou tirar na ficha do usuário ›</button>';
     }
-    var edita = podeAlt && m.pronto;
+    var edita = podeAlt && m.pronto;   // ligar/desligar por nível: só módulo pronto no banco (v39_level_module_set)
     h += '<div style="font-size:12px;font-weight:700;color:#444;margin-bottom:2px">Quem tem</div><div>' +
       niv.map(function (n) {
         var on = !!(m.niveis || {})[n.code], trava = !edita || n.code === 'pastor';
         return mnChip(n.nome, on, 'data-mn-liga="' + esc(m.code) + '|' + esc(n.code) + '"' + (trava ? ' data-trava="1"' : ''), trava);
       }).join('') + '</div>';
-    if (!m.pronto) h += '<div style="font-size:12px;color:#888;margin-top:6px">Entra numa próxima etapa. Até lá, segue os perfis como hoje.</div>';
+    if (!mnPronto(m)) h += '<div style="font-size:12px;color:#888;margin-top:6px">Entra numa próxima etapa. Até lá, segue os perfis como hoje.</div>';
+    else if (!m.pronto) h += '<div style="font-size:12px;color:#888;margin-top:6px">Ligar ou desligar por nível entra numa próxima etapa. As funções abaixo já valem.</div>';
     if (m.code === 'gcs') h += mnFuncoesGC(podeAlt);
+    if ((m.code === 'ministries' || m.code === 'kids') && MN.min) h += mnFuncoesMin(m.code, podeAlt);
     return h;
   }
   /* funções do GC: o que o participante e a liderança fazem no GC (padrão de todos os GCs da igreja) */
@@ -1287,6 +1342,37 @@
       }).join('') +
       '<div style="font-size:11.5px;color:#888;margin-top:6px">Master pode tudo em todos os GCs. Pastor também, menos excluir o GC.</div>';
   }
+  /* USUARIOS-21 (MIN_PERM_1): funções de Ministérios / Kids: o que o voluntário e o líder da equipe fazem (padrão de todas as equipes da igreja) */
+  var MIN_NOME = {   // USUARIOS-21: textos da tabela aprovada (os nomes antigos do banco vêm sem acento)
+    'ministries.view': 'Ver a equipe e os eventos do ministério', 'ministries.schedules.respond': 'Ver a escala e responder à escala',
+    'ministries.schedules.manage': 'Montar a escala e as salas do evento', 'ministries.events.manage': 'Criar e editar eventos do ministério',
+    'ministries.members.manage': 'Incluir ou tirar pessoas da equipe', 'ministries.functions.manage': 'Criar e editar as funções da equipe',
+    'ministries.details.manage': 'Editar descrição, propósito e observações do ministério' };
+  function nomeMin(p) { return MIN_NOME[p.code] || p.nome || p.code; }
+  function mnFuncoesMin(mod, podeAlt) {
+    var fs = (MN.min.funcoes || []).filter(function (p) { return p.modulo === mod; });
+    var col = [['voluntario', 'Voluntário'], ['lider', 'Líder']];
+    return '<div style="font-size:12px;font-weight:700;color:#444;margin:14px 0 4px">' + (mod === 'kids' ? 'Funções no Kids' : 'Funções na equipe do ministério') + '</div>' +
+      '<div style="font-size:11.5px;color:#888;margin-bottom:6px;line-height:1.45">' + (mod === 'kids' ? 'Valem na equipe do Kids. Ver a equipe, a escala e montar as salas ficam em Ministérios.' :
+        'Valem em todas as equipes (inclusive o Kids). Voluntário: quem está na equipe. Líder: líder e auxiliar do ministério e quem é líder ou coordenador na equipe.') +
+        ' Para uma pessoa só, use a ficha dela.</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;font-size:11.5px;color:#888;font-weight:700;padding:4px 0">' +
+        '<span></span><span style="text-align:center">Voluntário</span><span style="text-align:center">Líder</span></div>' +
+      fs.map(function (p) {
+        var trava = !podeAlt || !MN.min.podeAlterar;
+        return '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;padding:7px 0;border-top:1px solid rgba(0,0,0,.06)">' +
+          '<span style="font-size:13px;line-height:1.3">' + esc(nomeMin(p)) + (p.ajustado ? ' <span style="font-size:11px;color:#b7791f">· ajustado</span>' : '') +
+            (p.descricao ? '<span style="display:block;font-size:11px;color:#999">' + esc(p.descricao) + '</span>' : '') + '</span>' +
+          col.map(function (c) {
+            var on = !!p[c[0]];
+            return '<span style="text-align:center"><button type="button" data-mn-min="' + esc(p.code) + '|' + c[0] + '"' + (trava ? ' data-trava="1"' : '') +
+              ' style="width:30px;height:30px;border-radius:50%;border:0;cursor:' + (trava ? 'default' : 'pointer') + ';font-size:15px;font-weight:700;background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? '#fff' : '#999') + (trava ? ';opacity:.6' : '') + '">' + (on ? '✓' : '–') + '</button></span>';
+          }).join('') + '</div>';
+      }).join('') +
+      (mod === 'ministries' ? '<div style="display:grid;grid-template-columns:1fr 152px;align-items:center;padding:7px 0;border-top:1px solid rgba(0,0,0,.06)"><span style="font-size:13px">' + esc((MN.min.critica || {}).nome || 'Criar, editar ou inativar o ministério') + '</span>' +
+        '<span style="text-align:center;font-size:11.5px;color:#999">🔒 só master e pastor</span></div>' : '') +
+      '<div style="font-size:11.5px;color:#888;margin-top:6px">Master e pastor podem tudo em todos os ministérios. A função só vale na equipe em que a pessoa está.</div>';
+  }
   /* ── aba Níveis: cada nível com os módulos ligados ── */
   function mnNiveis(d, podeAlt) {
     var niv = d.niveis || [], ms = (d.modulos || []).filter(function (m) { return m.tipo !== 'adicional'; });
@@ -1302,7 +1388,7 @@
       var on = !!(m.niveis || {})[MN.nivel], trava = !podeAlt || !m.pronto || MN.nivel === 'pastor';
       return '<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid rgba(0,0,0,.06)">' +
         '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + esc(m.nome) + '</div>' +
-        '<div style="font-size:11.5px;color:#999">' + esc(MN_TIPO[m.tipo] || '') + (m.pronto ? '' : ' · próxima etapa') + '</div></div>' +
+        '<div style="font-size:11.5px;color:#999">' + esc(MN_TIPO[m.tipo] || '') + (m.pronto ? '' : mnPronto(m) ? ' · funções em Módulos' : ' · próxima etapa') + '</div></div>' +
         '<button type="button" data-mn-liga="' + esc(m.code) + '|' + esc(MN.nivel) + '"' + (trava ? ' data-trava="1"' : '') + ' aria-label="' + esc(m.nome) + '" ' +
           'style="flex:0 0 auto;width:50px;height:28px;border-radius:999px;border:0;position:relative;cursor:' + (trava ? 'default' : 'pointer') + ';background:' + (on ? MN_COR.on : '#CDD2D9') + (trava ? ';opacity:.55' : '') + '">' +
           '<span style="position:absolute;top:3px;left:' + (on ? '25px' : '3px') + ';width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></button></div>';
@@ -1312,7 +1398,7 @@
   }
   function mnClique(ev) {
     var o = $('g2-acessos-modal'); if (!o) return;
-    var t = ev.target.closest && ev.target.closest('[data-mn-aba],[data-mn-mod],[data-mn-niv],[data-mn-liga],[data-mn-gc],[data-mn-usu]'); if (!t) return;
+    var t = ev.target.closest && ev.target.closest('[data-mn-aba],[data-mn-mod],[data-mn-niv],[data-mn-liga],[data-mn-gc],[data-mn-min],[data-mn-usu]'); if (!t) return;
     if (t.hasAttribute('data-mn-aba')) { MN.aba = t.getAttribute('data-mn-aba'); if (!MN.dados || !MN.dados.modulos) return mnCarregar(o); return mnDesenhar(o); }
     if (t.hasAttribute('data-mn-mod')) { var c = t.getAttribute('data-mn-mod'); MN.aberto = MN.aberto === c ? '' : c; return mnDesenhar(o); }
     if (t.hasAttribute('data-mn-niv')) { MN.nivel = t.getAttribute('data-mn-niv'); return mnDesenhar(o); }
@@ -1339,6 +1425,16 @@
       t.disabled = true;
       return rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: q[1], p_permission_code: q[0], p_allowed: lig, p_reason: mo })
         .then(function () { toast('Função do GC atualizada ✓'); recarregarAcessoGC(); return mnCarregar(o); })
+        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+    }
+    if (t.hasAttribute('data-mn-min')) {   // USUARIOS-21 (MIN_PERM_1)
+      var r = t.getAttribute('data-mn-min').split('|'), fm = ((MN.min || {}).funcoes || []).filter(function (x) { return x.code === r[0]; })[0] || {};
+      var lg = !fm[r[1]];
+      var mt = pedirMotivo((lg ? 'Ligar' : 'Desligar') + ' "' + nomeMin(fm) + '" para ' + (r[1] === 'lider' ? 'os líderes' : 'os voluntários') + ' de todas as equipes.');
+      if (!mt) return;
+      t.disabled = true;
+      return rpc('v39_min_role_defaults_set', { p_church_id: igrejaId(), p_role: r[1], p_permission_code: r[0], p_allowed: lg, p_reason: mt })
+        .then(function () { toast('Função do ministério atualizada ✓'); return mnCarregar(o); })
         .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
     }
   }
