@@ -1,4 +1,9 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-14 (GC-ACESSOS-2 / GC_PERM_1C): acessos do GC só nas telas de Configurações (sem janelas próprias):
+     - Perfis › Líder de GC e Perfis › Discípulo: bloco "No GC da pessoa" (padrão do módulo GC para a liderança e para o
+       participante; só o master altera, com motivo). RPCs v39_gc_role_defaults_get/set.
+     - Usuários › ficha: bloco "No GC" (por GC em que a pessoa participa: Padrão do GC / Liberado / Bloqueado, só naquele GC).
+       RPCs v39_gc_member_access_get/set. A janela "Acessos dos participantes" do GC e o cartão "Padrão do módulo GC" saíram.
    USUARIOS-13 (GC-PERM-1B): textos do "Acesso pelo vínculo" do Discípulo, do Voluntário e da área de GC seguem o GC_PERM_1 (padrão do módulo GC, Acessos dos participantes, perfil base Voluntário).
    USUARIOS-10: tela Perfis mostra "Acesso pelo vínculo" (o que nível e perfil liberam por liderar GC, setor ou equipe; só informação).
    USUARIOS-9 (PERFIS_2): nível + perfis com ministério. Tudo detectado pelo banco; sem o PERFIS_2, as telas ficam como no USUARIOS-8.
@@ -96,7 +101,11 @@
     MASTER_ONLY: 'Somente o Master altera os perfis de Master ou Pastor.',
     PROFILE_NAME_REQUIRED: 'Informe o nome do perfil.',
     PROFILE_CONFLICT: 'Já existe um perfil com este nome.',
-    USER_ACCESS_NOT_FOUND: 'Este usuário não tem acesso a esta igreja.'
+    USER_ACCESS_NOT_FOUND: 'Este usuário não tem acesso a esta igreja.',
+    PERMISSION_NOT_DELEGABLE: 'Esta função do GC não pode ser liberada por pessoa.',   // USUARIOS-14 (GC_PERM_1C)
+    PERSON_NOT_IN_GC: 'Esta pessoa não participa deste GC.',
+    PERSON_IS_LEADER: 'A liderança do GC segue o padrão da liderança (Perfis › Líder de GC).',
+    CRITICAL_PERMISSION: 'Criar, encerrar e excluir GC não se liberam por aqui.'
   };
   function traduz(e) {
     var t = String((e && (e.details || e.message || e.code)) || e || '');
@@ -438,6 +447,7 @@
       '<div id="g2u-fun"></div>' +   // USUARIOS-7 (JORNADA_1): funções e ministérios somados à jornada
       '<div style="font-weight:700;margin:16px 0 4px">Módulos</div><div style="font-size:12px;color:#888;margin-bottom:6px">"Padrão do perfil" segue o perfil. "Liberado" ou "Bloqueado" criam uma exceção só para esta pessoa.</div>' +
       '<div id="g2u-mods"><div class="empty">Carregando...</div></div>' +
+      '<div id="g2u-gc"></div>' +   // USUARIOS-14: exceções no GC (por GC em que a pessoa participa)
       '<div style="height:12px"></div><button class="btn ' + (susp ? 'pr' : 'dg') + '" id="g2u-susp" style="width:100%">' + (susp ? 'Reativar acesso' : 'Suspender acesso') + '</button>' +
       '<div class="gap"></div><button class="btn gh" id="g2u-voltar" style="width:100%">Voltar</button>');
     o.querySelector('#g2u-voltar').addEventListener('click', abrirUsuarios);
@@ -467,7 +477,8 @@
           var origem = ex !== 'perfil' ? ' · exceção' : (!m.doPerfil && m.doMinisterio) ? ' · pela equipe' : ' · pelo perfil';
           return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
             '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (efetivo ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
-            '<div style="flex:1;font-size:14px">' + esc(nomeModulo(m.modulo)) + '<div style="font-size:11.5px;color:#999">' + (efetivo ? 'com acesso' : 'sem acesso') + origem + '</div></div>' +
+            '<div style="flex:1;font-size:14px">' + esc(nomeModulo(m.modulo)) + '<div style="font-size:11.5px;color:#999">' + (efetivo ? 'com acesso' : 'sem acesso') + origem + '</div>' +
+            (m.modulo === 'gcs' ? '<div style="font-size:11.5px;color:#8a5a00">Liberado: só mostra a aba GCs. Bloqueado: tira todo o GC da pessoa. O que ela faz no GC está em "No GC", abaixo.</div>' : '') + '</div>' +   // USUARIOS-14
             '<select data-mod="' + esc(m.modulo) + '" data-atual="' + ex + '" style="width:auto;max-width:150px;margin:0">' +
             '<option value="perfil"' + (ex === 'perfil' ? ' selected' : '') + '>Padrão do perfil</option>' +
             '<option value="liberar"' + (ex === 'liberar' ? ' selected' : '') + '>Liberado</option>' +
@@ -575,6 +586,7 @@
     });
     carregarMods();
     carregarFun();
+    blocoUsuarioGC(o.querySelector('#g2u-gc'), x.person_id);   // USUARIOS-14
   }
 
   function ehMaster() { var u = cfg().usuario || {}; return String(u.papel || '').toLowerCase() === 'master'; }
@@ -605,11 +617,11 @@
   var MIN_EQ = 'É dado junto com o ministério e coloca a pessoa na equipe. O que ela vê no ministério vem da equipe: escala, eventos e o que o ministério libera.';
   var VINCULO = {
     volunteer_level: 'Todo usuário tem também o perfil base Voluntário. O resto vem dos perfis (Recepção, Músico, Professor...) e da equipe do ministério.',
-    disciple: 'No GC em que participa, segue o "Padrão do módulo GC" para participante: vê o GC e os encontros, faz a chamada e edita o encontro no horário dele. Não abre encontro, não muda a situação das pessoas, não altera nem exclui o GC e não vê dízimos, a não ser que o líder libere. Pelo nível: lista de pessoas da igreja.',
+    disciple: 'No GC em que participa, segue o bloco "No GC da pessoa" abaixo: por padrão vê o GC e os encontros, faz a chamada e edita o encontro no horário dele. Não abre encontro, não muda a situação das pessoas, não altera nem exclui o GC e não vê dízimos, a não ser que seja liberado para ele na ficha (Usuários › "No GC"). Pelo nível: lista de pessoas da igreja.',
     leader: 'Pelo nível: lista de pessoas da igreja. Quem lidera um GC recebe também o perfil Líder de GC (encontros, chamada, membros e Lar de Vida do GC dele).',
     supervisor: 'GCs do setor que supervisiona: vê e acompanha os GCs, coloca a pessoa no GC e cuida da fila do encaminhamento (liberar, devolver, reencaminhar). Pelo nível: lista de pessoas da igreja.',
     pastor: 'Além das permissões marcadas, o nível Pastor libera pelo nome as regras de liderança da igreja toda: GCs e setores, fila do encaminhamento, Lar de Vida e aprovação de acessos.',
-    gc_area: 'Entra sozinho para quem lidera ou supervisiona um GC. No GC segue o "Padrão do módulo GC" para a liderança: encontros, chamada, valores, situação das pessoas e dados do GC; libera ou bloqueia funções para os participantes em "Acessos dos participantes"; libera a casa no Lar de Vida das pessoas do GC. GCs do setor que supervisiona: o mesmo, mais a fila do encaminhamento. Criar GC: supervisor, pastor e master; encerrar: pastor e master; excluir: só o master.',
+    gc_area: 'Entra sozinho para quem lidera ou supervisiona um GC. No GC segue o bloco "No GC da pessoa" abaixo (liderança): encontros, chamada, valores, situação das pessoas e dados do GC; libera a casa no Lar de Vida das pessoas do GC. GCs do setor que supervisiona: o mesmo, mais a fila do encaminhamento e encerrar ou reativar o GC. Criar GC: supervisor, pastor e master; encerrar ou reativar: supervisor do setor, pastor e master; excluir: só o master.',
     ministry_leader: 'Líder do ministério na equipe: monta a equipe, as funções, os eventos e a escala, e dá os perfis da equipe. ' + MIN_EQ,
     musician: MIN_EQ, teacher: MIN_EQ, media: MIN_EQ, intercession: MIN_EQ,
     volunteer: 'Pelo nome: ver cultos, presença no culto e consentimento no cadastro. Na equipe de um ministério, o que vê vem do ministério.',
@@ -669,6 +681,97 @@
       alvo.addEventListener('click', function (ev) { var c = ev.target.closest('[data-p]'); if (c) abrirPerfil(ps[+c.getAttribute('data-p')]); });
     }).catch(function (e) { alvo.innerHTML = '<div class="empty">' + esc(traduz(e)) + '</div>'; });
   }
+  /* ── USUARIOS-14 (GC_PERM_1C): módulo GC dentro das telas de Configurações ──
+     O banco decide tudo (private.v39_gc_pode). Aqui só mostra e grava, sempre com motivo. */
+  var GC_PAPEL = { gc_area: 'lideranca', disciple: 'participante' };
+  var GC_ORDEM = ['gcs.view', 'gcs.meetings.view', 'gcs.attendance.manage', 'gcs.meetings.update', 'gcs.assignments.manage', 'gcs.meetings.create',
+    'gcs.manage_memberships', 'gcs.financial.report', 'gcs.update', 'gcs.create', 'gcs.status', 'gcs.delete'];
+  function ordemGC(a, b) { return GC_ORDEM.indexOf(a.code) - GC_ORDEM.indexOf(b.code); }
+  function pedirMotivo(txt) {
+    var m = prompt(txt + '\n\nMotivo (obrigatório):', ''); if (m === null) return null;
+    m = m.trim(); if (m.length < 3) { toast('Informe o motivo com pelo menos 3 caracteres.'); return null; }
+    return m;
+  }
+  function recarregarAcessoGC() {   // o app relê as permissões do GC (app.js: ACESSO_GC / carregarAcessoGC)
+    try { if (typeof ACESSO_GC === 'object' && typeof carregarAcessoGC === 'function') Object.keys(ACESSO_GC).forEach(function (k) { carregarAcessoGC(k, true); }); } catch (e) {}
+  }
+  /* Perfis › Líder de GC (liderança) e Perfis › Discípulo (participante): padrão do módulo GC, para todos os GCs da igreja. */
+  function blocoPadraoGC(alvo, papel, codePerfil) {
+    if (!alvo) return;
+    var lid = papel === 'lideranca';
+    alvo.innerHTML = '<div class="card" style="margin-bottom:10px"><div class="empty">Carregando o GC...</div></div>';
+    rpc('v39_gc_role_defaults_get', { p_church_id: igrejaId() }).then(function (l) {
+      l = lista(l).sort(ordemGC);
+      alvo.innerHTML = '<details class="card" open style="margin-bottom:10px;padding:10px 12px;border-left:4px solid #2E9E5B"><summary style="cursor:pointer;font-weight:700">No GC da pessoa</summary>' +
+        '<div style="font-size:12px;color:#666;margin:6px 0 4px;line-height:1.5">' +
+        (lid ? 'Vale para quem lidera um GC (líder e co-líder) e para o supervisor do setor, só nos GCs deles.'
+             : 'Vale para todo participante de GC (Discípulo ou Voluntário), só no GC em que participa.') +
+        ' A mudança vale para todos os GCs da igreja. Para uma pessoa só, use a ficha dela: Usuários › "No GC".</div>' +
+        l.map(function (p) {
+          var trava = p.critica || p.code === 'gcs.assignments.manage';
+          var obs = p.code === 'gcs.assignments.manage' ? 'Segue "Editar o encontro".' : p.critica ? 'Não se libera por aqui.' : '';
+          return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(0,0,0,.06);font-weight:500;cursor:' + (trava ? 'default' : 'pointer') + '">' +
+            '<input type="checkbox" data-gcd="' + esc(p.code) + '"' + (p[papel] ? ' checked' : '') + (trava ? ' disabled' : '') + ' style="width:auto;margin-top:3px">' +
+            '<span style="flex:1;font-size:13.5px">' + esc(p.nome) + (p.ajustado ? ' <span style="font-size:11px;color:#b7791f;font-weight:700">· ajustado nesta igreja</span>' : '') +
+            '<br><span style="font-size:12px;color:#888">' + esc(p.descricao || '') + (obs ? ' ' + obs : '') + '</span></span></label>';
+        }).join('') +
+        '<div style="font-size:11.5px;color:#888;margin-top:6px;line-height:1.5">Master pode tudo em todos os GCs. Pastor também, menos excluir o GC.</div></details>';
+      alvo.querySelector('details').addEventListener('change', function (ev) {
+        var c = ev.target.closest && ev.target.closest('input[data-gcd]'); if (!c) return;
+        var code = c.getAttribute('data-gcd'), p = l.filter(function (x) { return x.code === code; })[0] || {};
+        var m = pedirMotivo((c.checked ? 'Ligar' : 'Desligar') + ' "' + (p.nome || code) + '" para ' + (lid ? 'a liderança' : 'os participantes') + ' de todos os GCs.');
+        if (!m) { c.checked = !c.checked; return; }
+        c.disabled = true;
+        rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: papel, p_permission_code: code, p_allowed: c.checked, p_reason: m })
+          .then(function () { toast('Padrão do GC atualizado ✓'); recarregarAcessoGC(); blocoPadraoGC(alvo, papel, codePerfil); })
+          .catch(function (e) { c.checked = !c.checked; c.disabled = false; toast(traduz(e), 5000); });
+      });
+    }).catch(function (e) { alvo.innerHTML = '<div class="card" style="margin-bottom:10px;font-size:12.5px;color:#999">No GC da pessoa: ' + esc(traduz(e)) + '</div>'; });
+  }
+  /* Usuários › ficha: o que a pessoa faz em cada GC em que participa (exceção só dela, só naquele GC). */
+  var OP_GC = { padrao: 'Padrão do GC', liberar: 'Liberado', bloquear: 'Bloqueado' };
+  function blocoUsuarioGC(alvo, pessoaId) {
+    if (!alvo) return;
+    var cab = '<div style="font-weight:700;margin:16px 0 4px">No GC</div><div style="font-size:12px;color:#888;margin-bottom:6px;line-height:1.5">O que esta pessoa faz no GC em que participa. ' +
+      '"Padrão do GC" segue Perfis › Discípulo. "Liberado" ou "Bloqueado" valem só para ela e só naquele GC. A liderança do GC segue Perfis › Líder de GC.</div>';
+    var gcs = ((G() && G().db().gcs) || []).filter(function (g) { return g && !g.deleted && /^[0-9a-f-]{36}$/i.test(String(g.id || '')); });
+    if (!pessoaId || !gcs.length) { alvo.innerHTML = ''; return; }
+    alvo.innerHTML = cab + '<div class="empty">Carregando...</div>';
+    Promise.all(gcs.map(function (g) {
+      return rpc('v39_gc_member_access_get', { p_growth_group_id: g.id }).then(function (r) { return { g: g, r: r || {} }; }, function () { return null; });
+    })).then(function (res) {
+      var meus = res.filter(Boolean).map(function (z) {
+        return { g: z.g, perms: (z.r.permissoes || []).filter(function (p) { return p.delegavel; }), ps: (z.r.pessoas || []).filter(function (p) { return p.pessoaId === pessoaId; })[0] };
+      }).filter(function (z) { return z.ps; });
+      if (!meus.length) { alvo.innerHTML = cab + '<div class="empty" style="padding:8px">Não participa de GC como participante.</div>'; return; }
+      alvo.innerHTML = cab + meus.map(function (z) {
+        return '<div class="card" style="margin-bottom:8px;padding:10px 12px"><b>' + esc(z.g.nome || 'GC') + '</b>' +
+          (!z.ps.temAcesso ? '<div style="font-size:12px;color:#999;margin-top:2px">Sem acesso ativo ao app nesta igreja.</div>' :
+          z.perms.map(function (p) {
+            var ex = (z.ps.excecoes || {})[p.code], atual = ex === 'allow' ? 'liberar' : ex === 'deny' ? 'bloquear' : 'padrao';
+            var pode = atual === 'liberar' ? true : atual === 'bloquear' ? false : !!p.padrao;
+            return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(0,0,0,.06)">' +
+              '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (pode ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
+              '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(p.nome) + '<div style="font-size:11.5px;color:#999">' + esc(p.descricao || '') + '</div>' +
+              '<div style="font-size:11.5px;color:' + (pode ? '#2E9E5B' : '#999') + '">' + (pode ? 'pode' : 'não pode') + (atual === 'padrao' ? ' · padrão do GC' : ' · só para esta pessoa') + '</div></div>' +
+              '<select data-gcu="' + esc(z.g.id) + '|' + esc(p.code) + '" data-atual="' + atual + '" style="width:auto;max-width:150px;margin:0">' +
+              Object.keys(OP_GC).map(function (k) { return '<option value="' + k + '"' + (k === atual ? ' selected' : '') + '>' + OP_GC[k] + (k === 'padrao' ? ' (' + (p.padrao ? 'pode' : 'não pode') + ')' : '') + '</option>'; }).join('') +
+              '</select></div>';
+          }).join('')) + '</div>';
+      }).join('');
+      alvo.onchange = function (ev) {
+        var s = ev.target.closest && ev.target.closest('select[data-gcu]'); if (!s) return;
+        var par = s.getAttribute('data-gcu').split('|'), z = meus.filter(function (y) { return y.g.id === par[0]; })[0] || {};
+        var p = (z.perms || []).filter(function (y) { return y.code === par[1]; })[0] || {};
+        var m = pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_GC[s.value]) + ': "' + (p.nome || par[1]) + '" no GC ' + ((z.g && z.g.nome) || '') + '.');
+        if (!m) { s.value = s.getAttribute('data-atual'); return; }
+        s.disabled = true;
+        rpc('v39_gc_member_access_set', { p_growth_group_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: m })
+          .then(function () { toast('Acesso no GC atualizado ✓'); blocoUsuarioGC(alvo, pessoaId); })
+          .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+      };
+    });
+  }
   function abrirPerfil(perf) {
     var equipe = ehVisao(perf), comAdm = !!admPerfis && perf.code !== 'master';
     var proprio = perf.tipo === 'church', ehPerfP2 = perf.grupo === 'funcao';   // USUARIOS-9 (PERFIS_2)
@@ -701,6 +804,7 @@
         '<b>Acesso pelo vínculo</b><br>' + esc(VINCULO[perf.code]) +
         '<div style="color:#666;margin-top:4px">Isso já funciona sem marcar nada abaixo. As permissões marcadas abaixo valem para a igreja toda (todos os GCs e ministérios); por isso o acesso de liderança fica no vínculo.</div></div>' : '') +
       blocoEq + blocoCad +
+      '<div id="g2p-gc"></div>' +   // USUARIOS-14: padrão do módulo GC (Líder de GC e Discípulo)
       '<div id="g2p-mods"><div class="empty">Carregando...</div></div>' +
       '<div style="position:sticky;bottom:0;background:var(--bg,#fff);padding-top:8px"><button class="btn pr" id="g2p-salvar" style="width:100%;display:none">Salvar alterações</button>' +
       '<div class="gap"></div><button class="btn gh" id="g2p-voltar" style="width:100%">Voltar</button></div>');
@@ -724,6 +828,8 @@
           return '<details data-modbox class="card" style="margin-bottom:8px;padding:10px 12px"><summary style="display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none">' +
             '<b style="flex:1">' + esc(nomeModulo(m)) + '</b><span data-cont style="border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700"></span>' +
             (travado ? '' : '<button type="button" class="btn gh sm" data-tudo="' + esc(m) + '" style="width:auto">Tudo / nada</button>') + '</summary>' +
+            (m === 'gcs' && !travado ? '<div style="font-size:12px;color:#8a5a00;background:#fff8e6;border-radius:8px;padding:6px 8px;margin:6px 0">Marcar aqui só mostra a aba GCs no menu. ' +
+              'O que a pessoa faz dentro do GC dela vem de Perfis › Líder de GC e Perfis › Discípulo (bloco "No GC da pessoa").</div>' : '') +   // USUARIOS-14
             grupos[m].map(function (x) {
               return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(0,0,0,.06);font-weight:500;cursor:pointer">' +
                 '<input type="checkbox" data-perm="' + esc(x.code) + '"' + (x.liberada ? ' checked' : '') + (travado ? ' disabled' : '') + ' style="width:auto;margin-top:3px">' +
@@ -751,6 +857,7 @@
         .catch(function (e) { toast(traduz(e), 5000); }).then(function () { salvar.disabled = false; });
     });
     carregarPerfil();
+    if (GC_PAPEL[perf.code]) blocoPadraoGC(o.querySelector('#g2p-gc'), GC_PAPEL[perf.code], perf.code);
 
     /* USUARIOS-6: cadastro, nome e situação (só com o PERFIS_1 no banco) */
     function reabrir(code) {
