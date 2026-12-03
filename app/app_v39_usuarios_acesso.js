@@ -1,4 +1,10 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-24 (CADASTRO_2): "O que aparece na tela Solicitar acesso" sai da ficha do perfil em Níveis e perfis e vai para Cadastro de novos
+     usuários, no modelo novo: a pessoa escolhe o NÍVEL (que puxa os módulos de Módulos e níveis) e marca os MINISTÉRIOS em que serve (a equipe
+     puxa as funções do ministério). Por isso a tela nova mostra só os níveis (mostrar, nome, explicação, ordem, pede GC; v39_profile_signup_set).
+     Perfis de função e visões antigas não aparecem no Solicitar acesso de hoje (CAD_MIN_1) e não entram aqui. Na ficha do perfil fica só a
+     situação e o atalho (só nos níveis). Secretaria, Tesouraria e Profissional de saúde saem da lista de Níveis e perfis (estão em Módulos e níveis ›
+     Módulos adicionais e, para o cadastro, em Cadastro de novos usuários).
    USUARIOS-23 (ADIC_1): Módulos e níveis › Módulos adicionais (Secretaria, Tesouraria, Profissional de saúde): o que cada um libera NESTA igreja,
      função por função (v39_addon_functions_get/set; só o master altera, com motivo). Na tela antiga (Níveis e perfis) esses 3 ficam só para
      leitura, com o atalho para a tela nova (o banco recusa mudar por lá: ADDON_MOVED).
@@ -55,7 +61,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-23';
+  var VERSAO = 'USUARIOS-24';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -769,10 +775,13 @@
       var ps = admPerfis.perfis || [], sis = [], eq = [];
       if (ps.some(function (p) { return p.grupo; })) {   // USUARIOS-9: banco com PERFIS_2
         var niv = [], prf = [];
-        ps.forEach(function (p, i) { (ehVisao(p) ? eq : (p.grupo === 'jornada' || p.code === 'master') ? niv : prf).push(cartaoPerfil(p, i)); });
+        ps.forEach(function (p, i) {
+          if (!ehVisao(p) && p.tipo !== 'church' && ADIC_CODES.indexOf(p.code) >= 0) return;   // USUARIOS-24: estão em Módulos e níveis › Módulos adicionais
+          (ehVisao(p) ? eq : (p.grupo === 'jornada' || p.code === 'master') ? niv : prf).push(cartaoPerfil(p, i));
+        });
         alvo.innerHTML = '<div style="font-weight:700;margin:4px 0 2px">Níveis</div><div style="font-size:12px;color:#888;margin-bottom:6px">Um por pessoa: até onde ela enxerga na igreja (Voluntário → Discípulo → Líder → Supervisor → Pastor).</div>' +
           (niv.join('') || '<div class="empty">Nenhum nível.</div>') +
-          '<div style="font-weight:700;margin:14px 0 2px">Perfis</div><div style="font-size:12px;color:#888;margin-bottom:6px">O que a pessoa faz. Pode ter vários. Perfil de ministério (Músico, Professor...) é dado junto com o ministério, na ficha do usuário ou na liberação, e coloca a pessoa na equipe.</div>' +
+          '<div style="font-weight:700;margin:14px 0 2px">Perfis</div><div style="font-size:12px;color:#888;margin-bottom:6px">O que a pessoa faz. Pode ter vários. Perfil de ministério (Músico, Professor...) é dado junto com o ministério, na ficha do usuário ou na liberação, e coloca a pessoa na equipe. Secretaria, Tesouraria e Profissional de saúde ficam em Módulos e níveis › Módulos adicionais.</div>' +
           (prf.join('') || '<div class="empty">Nenhum perfil.</div>') +
           '<button class="btn pr" id="g2p-novop" style="width:100%;margin-top:4px">+ Novo perfil</button>' +
           (eq.length ? '<div style="font-weight:700;margin:16px 0 2px">Visões antigas por ministério</div><div style="font-size:12px;color:#888;margin-bottom:6px">Do modelo anterior (vale para a equipe do ministério). As sem permissão foram inativadas; use perfil + ministério.</div>' + eq.join('') : '');
@@ -948,16 +957,11 @@
     var equipe = ehVisao(perf), comAdm = !!admPerfis && perf.code !== 'master';
     var proprio = perf.tipo === 'church', ehPerfP2 = perf.grupo === 'funcao';   // USUARIOS-9 (PERFIS_2)
     var cad = perf.cadastro || {};
-    var blocoCad = !comAdm ? '' :
-      '<details class="card" style="margin-bottom:10px;padding:10px 12px"' + (equipe && !cad.mostrar ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">No cadastro ' +
-        '<span style="font-weight:500;font-size:12px;color:' + (cad.mostrar ? '#2E9E5B' : '#999') + '">· ' + (cad.mostrar ? 'aparece' : 'não aparece') + '</span></summary>' +
-        '<div style="font-size:12px;color:#888;margin:6px 0">' + (equipe ? 'Aparece no campo "Serve em algum ministério/função?" da tela Solicitar acesso.' : ehPerfP2 ? 'Aparece no bloco "Como você serve?" da tela Solicitar acesso' + (perf.escopo === 'ministry' || perf.escopo === 'both' ? ', com a escolha do ministério.' : '.') : perf.grupo === 'jornada' ? 'Aparece na lista "Nível na igreja" da tela Solicitar acesso.' : 'Aparece na lista "Função" da tela Solicitar acesso.') + '</div>' +
-        '<label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="g2c-mostrar"' + (cad.mostrar ? ' checked' : '') + ' style="width:auto"> Mostrar no cadastro</label>' +
-        '<label>Nome mostrado</label><input id="g2c-rotulo" maxlength="80" value="' + esc(cad.rotulo || nomePerfil(perf)) + '">' +
-        '<label>Explicação curta (opcional)</label><input id="g2c-exp" maxlength="200" value="' + esc(cad.explicacao || '') + '" placeholder="Ex.: ajuda nas salas do Kids">' +
-        '<label>Ordem na lista</label><input id="g2c-ordem" type="number" min="0" max="999" value="' + esc(cad.ordem == null ? 100 : cad.ordem) + '">' +
-        (equipe || ehPerfP2 ? '' : '<label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin-top:8px"><input type="checkbox" id="g2c-gc"' + (cad.pedeGc ? ' checked' : '') + ' style="width:auto"> Pede GC no cadastro</label>') +
-        '<button class="btn pr sm" id="g2c-salvar" style="width:100%;margin-top:10px">Salvar cadastro</button></details>';
+    var blocoCad = !comAdm || perf.grupo !== 'jornada' ? '' :   // USUARIOS-24 (CADASTRO_2): o ajuste mudou para Cadastro de novos usuários
+      '<div class="card" style="margin-bottom:10px;padding:10px 12px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>No cadastro</b> ' +
+        '<span style="font-size:12px;color:' + (cad.mostrar ? '#2E9E5B' : '#999') + '">· ' + (cad.mostrar ? 'aparece como "' + esc(cad.rotulo || nomePerfil(perf)) + '"' : 'não aparece') + '</span>' +
+        '<div style="font-size:11.5px;color:#888">Ajuste em Cadastro de novos usuários.</div></div>' +
+        '<button type="button" class="btn gh sm" id="g2c-ir" style="width:auto">Abrir ›</button></div>';
     var blocoEq = !(comAdm && (equipe || proprio)) ? '' :
       '<details class="card" style="margin-bottom:10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">' + (proprio ? 'Nome, alcance e situação' : 'Nome e situação') + '</summary>' +
         (proprio ? '<label>Alcance</label><select id="g2e-esc">' + ['church', 'ministry', 'both'].map(function (k) { return '<option value="' + k + '"' + (perf.escopo === k ? ' selected' : '') + '>' + ESCOPO_TXT[k] + '</option>'; }).join('') + '</select>' : '') +
@@ -1056,18 +1060,8 @@
         if (p) abrirPerfil(p); else abrirPerfis();
       });
     }
-    var bc = o.querySelector('#g2c-salvar');
-    if (bc) bc.addEventListener('click', function () {
-      var dados = { mostrar: o.querySelector('#g2c-mostrar').checked, rotulo: o.querySelector('#g2c-rotulo').value.trim(),
-                    explicacao: o.querySelector('#g2c-exp').value.trim(), ordem: parseInt(o.querySelector('#g2c-ordem').value, 10) };
-      if (isNaN(dados.ordem)) dados.ordem = 100;
-      var gc = o.querySelector('#g2c-gc'); if (gc) dados.pedeGc = gc.checked;
-      if (dados.mostrar && !dados.rotulo) return toast('Informe o nome mostrado no cadastro.');
-      bc.disabled = true;
-      rpc('v39_profile_signup_set', { p_church_id: igrejaId(), p_profile_code: perf.code, p: dados })
-        .then(function () { toast('Cadastro atualizado ✓ ' + (dados.mostrar ? '"' + dados.rotulo + '" aparece' : nomePerfil(perf) + ' não aparece') + ' na tela Solicitar acesso.', 5000); return reabrir(perf.code); })
-        .catch(function (e) { toast(traduz(e), 5000); }).then(function () { bc.disabled = false; });
-    });
+    var bi = o.querySelector('#g2c-ir');   // USUARIOS-24
+    if (bi) bi.addEventListener('click', function () { abrirCadIgreja(perf.code); });
     var be = o.querySelector('#g2e-salvar');
     if (be) be.addEventListener('click', function () {
       var nome = o.querySelector('#g2e-nome').value.trim(); if (!nome) return toast(proprio ? 'Informe o nome do perfil.' : 'Informe o nome da visão.');
@@ -1566,17 +1560,81 @@
         .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
     }
   }
-  function abrirCadIgreja() {
+  /* USUARIOS-24 (CADASTRO_2): o que aparece na tela Solicitar acesso (antes, na ficha de cada perfil em Níveis e perfis) */
+  var CAD_GRUPOS = [['jornada', 'Nível na igreja', 'Um por pessoa. O nível puxa os módulos de Módulos e níveis.']];
+  function cadGrupo(p) { return ehVisao(p) ? 'visao' : p.grupo === 'jornada' ? 'jornada' : 'funcao'; }
+  function cadPerfisDesenhar(box, ps, aberto) {
+    var h = '<div style="font-weight:700;margin:2px 0 2px">O que aparece na tela Solicitar acesso</div>' +
+      '<div style="font-size:12px;color:#888;margin-bottom:6px;line-height:1.45">A pessoa escolhe o nível e marca os ministérios em que serve. ' +
+        'Na liberação você confirma: o nível puxa os módulos (Módulos e níveis), a equipe do ministério puxa as funções do ministério, e os módulos adicionais (Secretaria, Tesouraria, Profissional de saúde) você dá na ficha do usuário.</div>';
+    CAD_GRUPOS.forEach(function (g) {
+      var l = ps.filter(function (p) { return cadGrupo(p) === g[0]; });
+      if (!l.length) return;
+      l.sort(function (a, b) { var ca = a.cadastro || {}, cb = b.cadastro || {};
+        return (cb.mostrar ? 1 : 0) - (ca.mostrar ? 1 : 0) || (ca.ordem == null ? 100 : ca.ordem) - (cb.ordem == null ? 100 : cb.ordem) || nomePerfil(a).localeCompare(nomePerfil(b), 'pt-BR'); });
+      h += '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px">' + esc(g[1]) + '</div>' +
+        '<div style="font-size:11.5px;color:#999;margin-bottom:4px">' + esc(g[2]) + '</div>';
+      l.forEach(function (p) {
+        var c = p.cadastro || {}, ab = aberto === p.code, equipe = g[0] === 'visao', ehP2 = g[0] === 'funcao';
+        h += '<div class="card" style="margin-bottom:6px;padding:0;overflow:hidden"><div data-cadp="' + esc(p.code) + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer">' +
+          '<span style="width:22px;height:22px;border-radius:50%;flex:0 0 22px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:' + (c.mostrar ? '#2E9E5B' : '#E3E6EB') + ';color:' + (c.mostrar ? '#fff' : '#888') + '">' + (c.mostrar ? '✓' : '') + '</span>' +
+          '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + esc(c.mostrar && c.rotulo ? c.rotulo : nomePerfil(p)) + '</div>' +
+          '<div style="font-size:11.5px;color:#999">' + (c.mostrar ? 'aparece · ordem ' + esc(c.ordem == null ? 100 : c.ordem) + (c.rotulo && c.rotulo !== nomePerfil(p) ? ' · perfil ' + esc(nomePerfil(p)) : '') + (c.pedeGc ? ' · pede GC' : '') : 'não aparece') +
+            (equipe && p.ministerio ? ' · ' + esc(p.ministerio) : '') + (p.ativo === false ? ' · <b style="color:#C2262B">inativo</b>' : '') + '</div></div>' +
+          '<span style="color:#aaa;font-size:18px;transform:rotate(' + (ab ? '90' : '0') + 'deg)">›</span></div>' +
+          (!ab ? '' : '<div style="padding:0 12px 12px;border-top:1px solid rgba(0,0,0,.06)">' +
+            '<label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin-top:10px"><input type="checkbox" id="g2cp-mostrar"' + (c.mostrar ? ' checked' : '') + ' style="width:auto"> Mostrar no cadastro</label>' +
+            '<label>Nome mostrado</label><input id="g2cp-rotulo" maxlength="80" value="' + esc(c.rotulo || nomePerfil(p)) + '">' +
+            '<label>Explicação curta (opcional)</label><input id="g2cp-exp" maxlength="200" value="' + esc(c.explicacao || '') + '" placeholder="Ex.: ajuda nas salas do Kids">' +
+            '<label>Ordem na lista</label><input id="g2cp-ordem" type="number" min="0" max="999" value="' + esc(c.ordem == null ? 100 : c.ordem) + '">' +
+            (equipe || ehP2 ? '' : '<label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin-top:8px"><input type="checkbox" id="g2cp-gc"' + (c.pedeGc ? ' checked' : '') + ' style="width:auto"> Pede GC no cadastro</label>') +
+            '<button type="button" class="btn pr sm" data-cadsalvar="' + esc(p.code) + '" style="width:100%;margin-top:10px">Salvar</button></div>') + '</div>';
+      });
+    });
+    box.innerHTML = h;
+  }
+  function blocoCadPerfis(box, abrirCode) {
+    var ps = [], aberto = abrirCode || '';
+    function carregarLista() {
+      return rpc('v39_profiles_admin', { p_church_id: igrejaId() }).then(function (adm) {
+        admPerfis = adm || admPerfis;
+        ps = ((adm && adm.perfis) || []).filter(function (p) { return p.grupo === 'jornada' && !ehVisao(p); });   // só os níveis (modelo novo)
+        if (!ps.length) { box.innerHTML = ''; return; }
+        cadPerfisDesenhar(box, ps, aberto);
+        if (aberto) { var a = box.querySelector('[data-cadp="' + aberto + '"]'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'center' }); }
+      }, function (e) { box.innerHTML = semFuncao(e) ? '' : '<div class="empty">' + esc(traduz(e)) + '</div>'; });
+    }
+    box.addEventListener('click', function (ev) {
+      var a = ev.target.closest('[data-cadp]');
+      if (a) { var c = a.getAttribute('data-cadp'); aberto = aberto === c ? '' : c; return cadPerfisDesenhar(box, ps, aberto); }
+      var b = ev.target.closest('[data-cadsalvar]'); if (!b) return;
+      var code = b.getAttribute('data-cadsalvar'), perf = ps.filter(function (p) { return p.code === code; })[0] || { code: code };
+      var dados = { mostrar: box.querySelector('#g2cp-mostrar').checked, rotulo: box.querySelector('#g2cp-rotulo').value.trim(),
+                    explicacao: box.querySelector('#g2cp-exp').value.trim(), ordem: parseInt(box.querySelector('#g2cp-ordem').value, 10) };
+      if (isNaN(dados.ordem)) dados.ordem = 100;
+      var gc = box.querySelector('#g2cp-gc'); if (gc) dados.pedeGc = gc.checked;
+      if (dados.mostrar && !dados.rotulo) return toast('Informe o nome mostrado no cadastro.');
+      b.disabled = true;
+      rpc('v39_profile_signup_set', { p_church_id: igrejaId(), p_profile_code: code, p: dados })
+        .then(function () { toast('Cadastro atualizado ✓ ' + (dados.mostrar ? '"' + dados.rotulo + '" aparece' : nomePerfil(perf) + ' não aparece') + ' na tela Solicitar acesso.', 5000); return carregarLista(); })
+        .catch(function (e) { b.disabled = false; toast(traduz(e), 5000); });
+    });
+    box.innerHTML = '<div class="empty">Carregando...</div>';
+    return carregarLista();
+  }
+  function abrirCadIgreja(abrirCode) {
     var d = cadIgr.dados || {};
     var o = janela('<h2 style="margin:0 0 6px">Cadastro de novos usuários</h2>' +
       '<div style="font-size:13.5px;font-weight:600">Aceita cadastro pela tela Solicitar acesso: <span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'sim' : 'não') + '</span></div>' +
       '<div style="font-size:12px;color:#888;line-height:1.5;margin-top:6px">' + (d.temPolitica
         ? (d.aparece ? 'Esta igreja <b>aparece</b> no campo "Igreja" do cadastro (Política de Privacidade versão ' + esc(d.versaoPolitica || '') + ').' : 'Esta igreja <b>não aparece</b> no cadastro.')
         : 'Publique a Política de Privacidade desta igreja (Configurações da igreja › Privacidade e LGPD) antes de aceitar cadastros.') +
-      ' Com uma igreja só liberada, o campo "Igreja" fica escondido. Para escolher quais perfis e funções aparecem no cadastro, use <b>Perfis e funções</b>.</div>' +
+      ' Com uma igreja só liberada, o campo "Igreja" fica escondido.</div>' +
       '<div style="height:12px"></div>' + (d.aceita || d.temPolitica ? '<button class="btn ' + (d.aceita ? 'gh' : 'pr') + '" id="g2c-mudar" style="width:100%">' + (d.aceita ? 'Tirar do cadastro' : 'Liberar no cadastro') + '</button><div class="gap"></div>' : '') +
-      '<button class="btn gh" id="g2c-x" style="width:100%">Fechar</button>');
+      '<div id="g2c-perfis" style="margin-top:8px"></div>' +   // USUARIOS-24 (CADASTRO_2)
+      '<button class="btn gh" id="g2c-x" style="width:100%;margin-top:8px">Fechar</button>');
     o.querySelector('#g2c-x').addEventListener('click', fecharJanela);
+    blocoCadPerfis(o.querySelector('#g2c-perfis'), typeof abrirCode === 'string' ? abrirCode : '');
     var b = o.querySelector('#g2c-mudar'); if (!b) return;
     b.addEventListener('click', function () {
       var novo = !d.aceita;
