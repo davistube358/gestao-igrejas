@@ -1,4 +1,5 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-18 (ACESSO-TELA-1): ficha do usuário por módulo (nível, vínculo e adicionais); tocando no módulo aparecem as funções (GC por função e por GC; demais pelas partes do módulo); dar ou tirar módulo adicional; partes sem módulo novo em "Outros".
    USUARIOS-17 (ACESSO-TELA-1): tela "Módulos e níveis" (Configuração › Perfis e acessos): aba Módulos (quem tem + funções do GC) e aba Níveis (módulos ligados por nível).
    USUARIOS-16: nomes e explicação curta de todos os módulos na ficha; no "No GC", quem está no nível Voluntário aparece como "não pode" até liberar "Ver o GC".
    USUARIOS-15 (ACESSO_MOD_1): no bloco "No GC" da ficha, o master libera "Ver o GC" para quem está no nível Voluntário (o GC não vem do nível).
@@ -462,7 +463,7 @@
     var o = janela('<h2 style="margin:0 0 2px">' + esc(uNome(x)) + '</h2><div style="font-size:12.5px;color:#666;margin-bottom:12px">@' + esc(x.username || '') + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
       '<label id="g2u-rot">Jornada (perfil principal)</label><div style="display:flex;gap:8px"><select id="g2u-perfil" style="flex:1">' + opts + '</select><button class="btn pr sm" id="g2u-salvarp">Salvar</button></div>' +
       '<div id="g2u-fun"></div>' +   // USUARIOS-7 (JORNADA_1): funções e ministérios somados à jornada
-      '<div style="font-weight:700;margin:16px 0 4px">Módulos</div><div style="font-size:12px;color:#888;margin-bottom:6px">"Padrão do perfil" segue o perfil. "Liberado" ou "Bloqueado" criam uma exceção só para esta pessoa.</div>' +
+      '<div style="font-weight:700;margin:16px 0 4px">Módulos da pessoa</div><div style="font-size:12px;color:#888;margin-bottom:6px">Toque no módulo para ver as funções. "Padrão" segue o nível e os perfis; "Liberado" ou "Bloqueado" valem só para esta pessoa.</div>' +
       '<div id="g2u-mods"><div class="empty">Carregando...</div></div>' +
       '<div id="g2u-gc"></div>' +   // USUARIOS-14: exceções no GC (por GC em que a pessoa participa)
       '<div style="height:12px"></div><button class="btn ' + (susp ? 'pr' : 'dg') + '" id="g2u-susp" style="width:100%">' + (susp ? 'Reativar acesso' : 'Suspender acesso') + '</button>' +
@@ -482,27 +483,97 @@
         .catch(function (e) { toast(traduz(e), 5000); });
     });
     var box = o.querySelector('#g2u-mods');
+    /* USUARIOS-18 (ACESSO-TELA-1): ficha por módulo. Mostra os módulos do novo modelo (nível, vínculo e adicionais) com o que a pessoa tem
+       e de onde vem; tocando no módulo aparecem as funções dele: no GC, cada função (Padrão do GC / Liberado / Bloqueado, por GC);
+       nos outros, as partes do módulo (Padrão do perfil / Liberado / Bloqueado), as mesmas de antes. Nenhuma opção de antes saiu:
+       parte que não cabe em nenhum módulo novo aparece em "Outros". Sem o ACESSO_MOD_1 (ou sem permissão de leitura), a lista de antes. */
+    var abertoMod = '', FICHA_PARTES = { avisos: ['communication'], cultos: ['worship', 'events'], pessoas: ['people'], gcs: ['gcs'], life_home: ['life_home'],
+      ministries: ['ministries'], kids: [], institute: ['institute', 'solidarity_market', 'solidarity_inventory', 'pharmacy'], training: ['general_meetings'],
+      pastoral: [], financial: ['financial', 'reports'], access: ['access', 'security', 'auth', 'audit'], config: ['privacy', 'files'] };
+    function linhaParte(m) {
+      var ex = m.excecao === 'allow' ? 'liberar' : m.excecao === 'deny' ? 'bloquear' : 'perfil';
+      var efetivo = ex === 'liberar' || (ex === 'perfil' && (m.doPerfil || m.doMinisterio));
+      var origem = ex === 'liberar' ? 'liberado só para esta pessoa' : ex === 'bloquear' ? 'bloqueado só para esta pessoa' : (!m.doPerfil && m.doMinisterio) ? 'pela equipe' : m.doPerfil ? 'pelo perfil' : 'não vem do perfil';
+      return '<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid rgba(0,0,0,.06)">' +
+        '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (efetivo ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
+        '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(nomeModulo(m.modulo)) + (MOD_DESC[m.modulo] ? '<div style="font-size:11.5px;color:#777">' + esc(MOD_DESC[m.modulo]) + '</div>' : '') +
+        '<div style="font-size:11.5px;color:' + (efetivo ? '#2E9E5B' : '#999') + '">' + (efetivo ? 'pode' : 'não pode') + ' · ' + origem + '</div></div>' +
+        '<select data-mod="' + esc(m.modulo) + '" data-atual="' + ex + '" style="width:auto;max-width:140px;margin:0">' +
+        '<option value="perfil"' + (ex === 'perfil' ? ' selected' : '') + '>Padrão</option>' +
+        '<option value="liberar"' + (ex === 'liberar' ? ' selected' : '') + '>Liberado</option>' +
+        '<option value="bloquear"' + (ex === 'bloquear' ? ' selected' : '') + '>Bloqueado</option></select></div>';
+    }
+    function cartaoMod(code, nome, tem, origem, corpo) {
+      var ab = abertoMod === code;
+      return '<div class="card" style="margin-bottom:8px;padding:0;overflow:hidden">' +
+        '<div data-fm="' + esc(code) + '" style="display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer">' +
+          '<span style="width:30px;height:30px;border-radius:50%;flex:0 0 30px;display:flex;align-items:center;justify-content:center;font-weight:700;background:' + (tem ? 'var(--pr,#2f6fd6)' : '#E3E6EB') + ';color:' + (tem ? '#fff' : '#999') + '">' + (tem ? '✓' : '–') + '</span>' +
+          '<div style="flex:1;min-width:0"><b style="font-size:14.5px">' + esc(nome) + '</b><div style="font-size:12px;color:' + (tem ? '#2E9E5B' : '#999') + '">' + esc(origem) + '</div></div>' +
+          '<span style="color:#aaa;font-size:18px">' + (ab ? '⌄' : '›') + '</span></div>' +
+        (ab ? '<div style="padding:0 14px 12px;border-top:1px solid rgba(0,0,0,.06)">' + corpo + '</div>' : '') + '</div>';
+    }
     function carregarMods() {
-      rpc('v39_user_module_access', { p_church_id: igrejaId(), p_user_account_id: id }).then(function (r) {
+      Promise.all([
+        rpc('v39_user_module_access', { p_church_id: igrejaId(), p_user_account_id: id }),
+        rpc('v39_access_modules_get', { p_church_id: igrejaId() }).catch(function () { return null; }),
+        rpc('v39_user_functions', { p_church_id: igrejaId(), p_user_account_id: id }).catch(function () { return null; })
+      ]).then(function (res) {
+        var r = res[0], novo = res[1], fun = res[2] || {};
         var ms = (r && r.modulos) || [], vis = (r && r.ministerios) || [];
         if (!ms.length) { box.innerHTML = '<div class="empty">Nenhum módulo cadastrado no banco.</div>'; return; }
-        box.innerHTML = (vis.length ? '<div style="background:var(--bg,#F0F1F4);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:12.5px">Visões pela equipe do ministério: <b>' +
-            vis.map(function (v) { return esc(v.name || v.code); }).join(', ') + '</b><br><span style="color:#888">Saem quando a pessoa sai da equipe ou da função.</span></div>' : '') +
-          ms.map(function (m) {
-          var ex = m.excecao === 'allow' ? 'liberar' : m.excecao === 'deny' ? 'bloquear' : 'perfil';
-          var efetivo = ex === 'liberar' || (ex === 'perfil' && (m.doPerfil || m.doMinisterio));   // USUARIOS-6: visão da equipe soma
-          var origem = ex !== 'perfil' ? ' · exceção' : (!m.doPerfil && m.doMinisterio) ? ' · pela equipe' : ' · pelo perfil';
-          return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
-            '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (efetivo ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
-            '<div style="flex:1;font-size:14px">' + esc(nomeModulo(m.modulo)) + (MOD_DESC[m.modulo] ? '<div style="font-size:11.5px;color:#777">' + esc(MOD_DESC[m.modulo]) + '</div>' : '') + '<div style="font-size:11.5px;color:#999">' + (efetivo ? 'com acesso' : 'sem acesso') + origem + '</div>' +
-            (m.modulo === 'gcs' ? '<div style="font-size:11.5px;color:#8a5a00">Liberado: só mostra a aba GCs. Bloqueado: tira todo o GC da pessoa. O que ela faz no GC está em "No GC", abaixo.</div>' : '') + '</div>' +   // USUARIOS-14
-            '<select data-mod="' + esc(m.modulo) + '" data-atual="' + ex + '" style="width:auto;max-width:150px;margin:0">' +
-            '<option value="perfil"' + (ex === 'perfil' ? ' selected' : '') + '>Padrão do perfil</option>' +
-            '<option value="liberar"' + (ex === 'liberar' ? ' selected' : '') + '>Liberado</option>' +
-            '<option value="bloquear"' + (ex === 'bloquear' ? ' selected' : '') + '>Bloqueado</option></select></div>';
-        }).join('');
+        var topo = vis.length ? '<div style="background:var(--bg,#F0F1F4);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12.5px">Visões pela equipe do ministério: <b>' +
+          vis.map(function (v) { return esc(v.name || v.code); }).join(', ') + '</b><br><span style="color:#888">Saem quando a pessoa sai da equipe ou da função.</span></div>' : '';
+        if (!novo || !novo.modulos) { box.innerHTML = topo + ms.map(linhaParte).join(''); return; }   // banco sem ACESSO_MOD_1: lista de antes
+        var porCod = {}; ms.forEach(function (m) { porCod[m.modulo] = m; });
+        var usadas = {}, nivel = perfilAtual, nomeNiv = ((novo.niveis || []).filter(function (n) { return n.code === nivel; })[0] || {}).nome || nomeCodigo(nivel);
+        var man = (fun.manuais || []).map(function (f) { return f.code; });
+        var eqNomes = (fun.equipe || []).map(function (v) { return v.name || v.code; });
+        var h = topo + '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:4px 0 6px">Módulos da igreja</div>';
+        (novo.modulos || []).forEach(function (m) {
+          if (m.tipo === 'adicional') return;
+          var partes = (FICHA_PARTES[m.code] || []).map(function (c) { usadas[c] = true; return porCod[c]; }).filter(Boolean);
+          var doNivel = nivel === 'master' || !!(m.niveis || {})[nivel];
+          var efet = partes.filter(function (p) { return p.excecao === 'allow' || (p.excecao !== 'deny' && (p.doPerfil || p.doMinisterio)); });
+          var bloq = partes.some(function (p) { return p.excecao === 'deny'; }), lib = partes.some(function (p) { return p.excecao === 'allow'; });
+          // o que o app faz hoje: módulo pronto segue o nível; os outros seguem as partes (perfil, equipe, exceção) até a etapa deles
+          var team = efet.some(function (p) { return !p.doPerfil && p.doMinisterio; }), tem, origem;
+          if (m.pronto || !partes.length) {
+            tem = doNivel;
+            origem = doNivel ? 'tem · pelo nível ' + nomeNiv : (m.code === 'gcs' ? 'não vem do nível · toque para liberar num GC' : 'não tem');
+          } else {
+            tem = efet.length > 0;
+            origem = bloq && !efet.length ? 'bloqueado para esta pessoa' : lib ? 'tem · liberado só para ela' : team ? 'tem · pela equipe' : tem ? 'tem · pelo perfil' : 'não tem';
+          }
+          if (m.code === 'ministries' || m.code === 'kids') { if (eqNomes.length && !tem) { tem = true; origem = 'tem · pela equipe'; } }
+          var corpo = '<div style="font-size:12.5px;color:#666;margin:10px 0 6px;line-height:1.45">' + esc(m.descricao || '') + '</div>';
+          if (m.code === 'gcs') corpo += '<div id="g2u-gcfm"></div>';
+          if (partes.length) corpo += '<div style="font-size:12px;font-weight:700;color:#444;margin:8px 0 2px">' + (m.code === 'gcs' ? 'Aba GCs' : 'Funções') + '</div>' + partes.map(linhaParte).join('');
+          else if (m.code !== 'gcs') corpo += '<div style="font-size:12px;color:#888">' + (m.code === 'kids' ? 'Vem da equipe do Kids (aba Ministérios › Kids › Equipe).' : 'As funções deste módulo entram numa próxima etapa. Hoje seguem o nível e os perfis.') + '</div>';
+          if (m.code === 'ministries' && eqNomes.length) corpo += '<div style="font-size:12px;color:#666;margin-top:6px">Equipes: <b>' + esc(eqNomes.join(', ')) + '</b></div>';
+          h += cartaoMod(m.code, m.nome, tem, origem, corpo);
+        });
+        h += '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px">Módulos adicionais</div>' +
+          '<div style="font-size:12px;color:#888;margin-bottom:6px">Só para esta pessoa, por necessidade.</div>';
+        (novo.modulos || []).forEach(function (m) {
+          if (m.tipo !== 'adicional') return;
+          var tem = man.indexOf(m.profile_code || m.code) >= 0 || man.indexOf(m.code) >= 0;
+          var corpo = '<div style="font-size:12.5px;color:#666;margin:10px 0 8px;line-height:1.45">' + esc(m.descricao || '') + '</div>' +
+            '<button type="button" class="btn ' + (tem ? 'dg' : 'pr') + '" data-fmadd="' + esc(m.code) + '" data-liga="' + (tem ? '0' : '1') + '" data-nome="' + esc(m.nome) + '" style="width:100%">' + (tem ? 'Tirar este módulo' : 'Dar este módulo') + '</button>';
+          h += cartaoMod('ad_' + m.code, m.nome, tem, tem ? 'tem · dado a esta pessoa' : 'não tem', corpo);
+        });
+        var resto = ms.filter(function (m) { return !usadas[m.modulo]; });
+        if (resto.length) h += '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px">Outros</div>' +
+          cartaoMod('_outros', 'Outras partes do sistema', resto.some(function (p) { return p.excecao === 'allow' || (p.excecao !== 'deny' && (p.doPerfil || p.doMinisterio)); }), resto.length + ' parte(s)', resto.map(linhaParte).join(''));
+        box.innerHTML = h;
+        if (abertoMod === 'gcs') blocoUsuarioGC(box.querySelector('#g2u-gcfm'), x.person_id);
       }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(/does not exist|PGRST202|find the function/i.test(String(e && (e.message || e.details))) ? 'Rode o v39_usuarios_modulos.sql no Supabase.' : traduz(e)) + '</div>'; });
     }
+    box.addEventListener('click', function (ev) {
+      var a = ev.target.closest && ev.target.closest('[data-fm]');
+      if (a) { var c = a.getAttribute('data-fm'); abertoMod = abertoMod === c ? '' : c; return carregarMods(); }
+      var b = ev.target.closest && ev.target.closest('[data-fmadd]'); if (!b) return;
+      mudarFun(b.getAttribute('data-fmadd'), b.getAttribute('data-liga') === '1', null, b.getAttribute('data-nome'));
+    });
     box.addEventListener('change', function (ev) {
       var sel = ev.target; if (!sel.getAttribute('data-mod')) return;
       var mod = sel.getAttribute('data-mod'), atual = sel.getAttribute('data-atual');
@@ -603,7 +674,7 @@
     });
     carregarMods();
     carregarFun();
-    blocoUsuarioGC(o.querySelector('#g2u-gc'), x.person_id);   // USUARIOS-14
+    // USUARIOS-18: o No GC fica dentro do módulo GC da ficha (carregarMods)
   }
 
   function ehMaster() { var u = cfg().usuario || {}; return String(u.papel || '').toLowerCase() === 'master'; }
