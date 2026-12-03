@@ -1,4 +1,5 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-13 (GC-PERM-1B): textos do "Acesso pelo vínculo" do Discípulo, do Voluntário e da área de GC seguem o GC_PERM_1 (padrão do módulo GC, Acessos dos participantes, perfil base Voluntário).
    USUARIOS-10: tela Perfis mostra "Acesso pelo vínculo" (o que nível e perfil liberam por liderar GC, setor ou equipe; só informação).
    USUARIOS-9 (PERFIS_2): nível + perfis com ministério. Tudo detectado pelo banco; sem o PERFIS_2, as telas ficam como no USUARIOS-8.
      - Ficha do usuário: "Nível" (Voluntário, Discípulo, Líder, Supervisor, Pastor) no lugar de "Jornada"; bloco "Perfis" com os perfis
@@ -35,7 +36,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-10';
+  var VERSAO = 'USUARIOS-13';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -603,12 +604,12 @@
      para o GC, setor ou ministério da pessoa. */
   var MIN_EQ = 'É dado junto com o ministério e coloca a pessoa na equipe. O que ela vê no ministério vem da equipe: escala, eventos e o que o ministério libera.';
   var VINCULO = {
-    volunteer_level: 'Sozinho não libera nada. O que a pessoa faz vem dos perfis (Recepção, Músico, Professor...) e da equipe do ministério.',
-    disciple: 'Participa do GC em que está. Pelo nível: lista de pessoas da igreja. Não coloca pessoa no GC nem libera a casa no Lar de Vida.',
+    volunteer_level: 'Todo usuário tem também o perfil base Voluntário. O resto vem dos perfis (Recepção, Músico, Professor...) e da equipe do ministério.',
+    disciple: 'No GC em que participa, segue o "Padrão do módulo GC" para participante: vê o GC e os encontros, faz a chamada e edita o encontro no horário dele. Não abre encontro, não muda a situação das pessoas, não altera nem exclui o GC e não vê dízimos, a não ser que o líder libere. Pelo nível: lista de pessoas da igreja.',
     leader: 'Pelo nível: lista de pessoas da igreja. Quem lidera um GC recebe também o perfil Líder de GC (encontros, chamada, membros e Lar de Vida do GC dele).',
     supervisor: 'GCs do setor que supervisiona: vê e acompanha os GCs, coloca a pessoa no GC e cuida da fila do encaminhamento (liberar, devolver, reencaminhar). Pelo nível: lista de pessoas da igreja.',
     pastor: 'Além das permissões marcadas, o nível Pastor libera pelo nome as regras de liderança da igreja toda: GCs e setores, fila do encaminhamento, Lar de Vida e aprovação de acessos.',
-    gc_area: 'Entra sozinho para quem lidera ou supervisiona um GC. GC que lidera: encontros, chamada, valores, membros e agenda; libera a casa no Lar de Vida das pessoas do GC. GCs do setor que supervisiona: o mesmo, mais a fila do encaminhamento.',
+    gc_area: 'Entra sozinho para quem lidera ou supervisiona um GC. No GC segue o "Padrão do módulo GC" para a liderança: encontros, chamada, valores, situação das pessoas e dados do GC; libera ou bloqueia funções para os participantes em "Acessos dos participantes"; libera a casa no Lar de Vida das pessoas do GC. GCs do setor que supervisiona: o mesmo, mais a fila do encaminhamento. Criar GC: supervisor, pastor e master; encerrar: pastor e master; excluir: só o master.',
     ministry_leader: 'Líder do ministério na equipe: monta a equipe, as funções, os eventos e a escala, e dá os perfis da equipe. ' + MIN_EQ,
     musician: MIN_EQ, teacher: MIN_EQ, media: MIN_EQ, intercession: MIN_EQ,
     volunteer: 'Pelo nome: ver cultos, presença no culto e consentimento no cadastro. Na equipe de um ministério, o que vê vem do ministério.',
