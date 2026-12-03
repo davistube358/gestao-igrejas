@@ -1,4 +1,5 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-15 (ACESSO_MOD_1): no bloco "No GC" da ficha, o master libera "Ver o GC" para quem está no nível Voluntário (o GC não vem do nível).
    USUARIOS-14 (GC-ACESSOS-2 / GC_PERM_1C): acessos do GC só nas telas de Configurações (sem janelas próprias):
      - Perfis › Líder de GC e Perfis › Discípulo: bloco "No GC da pessoa" (padrão do módulo GC para a liderança e para o
        participante; só o master altera, com motivo). RPCs v39_gc_role_defaults_get/set.
@@ -741,7 +742,9 @@
       return rpc('v39_gc_member_access_get', { p_growth_group_id: g.id }).then(function (r) { return { g: g, r: r || {} }; }, function () { return null; });
     })).then(function (res) {
       var meus = res.filter(Boolean).map(function (z) {
-        return { g: z.g, perms: (z.r.permissoes || []).filter(function (p) { return p.delegavel; }), ps: (z.r.pessoas || []).filter(function (p) { return p.pessoaId === pessoaId; })[0] };
+        var ps = (z.r.pessoas || []).filter(function (p) { return p.pessoaId === pessoaId; })[0];
+        // ACESSO_MOD_1: sem o GC no nivel (Voluntario), o master libera 'Ver o GC' por pessoa
+        return { g: z.g, perms: (z.r.permissoes || []).filter(function (p) { return p.delegavel || (p.code === 'gcs.view' && ps && ps.gcPeloNivel === false); }), ps: ps };
       }).filter(function (z) { return z.ps; });
       if (!meus.length) { alvo.innerHTML = cab + '<div class="empty" style="padding:8px">Não participa de GC como participante.</div>'; return; }
       alvo.innerHTML = cab + meus.map(function (z) {
