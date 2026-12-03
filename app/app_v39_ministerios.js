@@ -1,4 +1,9 @@
-/* 2Gather v39 · Ministérios · MIN-12
+/* 2Gather v39 · Ministérios · MIN-14
+   MIN-14 (MIN_PERM_2): o líder (quem tem "Editar detalhes do ministério" neste ministério, campo podeDetalhes da lista) edita
+          descrição, propósito, observações, "acompanha os cultos" e idade máxima (Kids) pelo "Editar ministério"
+          (v39_min_details_save). Nome, código, tipo, líder, auxiliar e situação continuam com pastor e master (v39_min_save).
+          O cadastro do pastor/master ganha Propósito e Observações (antes o salvar apagava esses dois campos sem mostrar).
+          Descrição e propósito aparecem no topo do ministério. Sem o MIN_PERM_2 no servidor, o líder segue só com logo e faixa.
    MIN-12 (PERFIS_2B): na janela "Incluir na equipe" / "Alterar", campo "Perfil neste ministério" (opcional): o líder escolhe tipo,
           perfil e funções de uma vez. Ao salvar, grava a equipe (v39_min_member_set) e depois dá o perfil (v39_user_profile_set,
           motivo automático). Sem conta no app, a pessoa entra na equipe e o perfil não é dado (avisa). "Funções" passa a se chamar
@@ -31,7 +36,8 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-13';   // MIN-13 (CAD-MIN-1): quadro Perfis padrão do ministério na aba Equipe
+  var VERSAO = 'MIN-14';   // MIN-14 (MIN_PERM_2): líder edita os detalhes do ministério
+  var VERSAO_ANT = 'MIN-13';   // MIN-13 (CAD-MIN-1): quadro Perfis padrão do ministério na aba Equipe
   if (window.G2_MIN) return;
   var M = window.G2_MIN = { versao: VERSAO };
   console.info('[2Gather] ministerios ' + VERSAO);
@@ -220,6 +226,7 @@
   function minAtual() { return (S.lista || []).filter(function (m) { return m.id === S.atual; })[0] || null; }
   function ehLider(m) { return m && (m.meuPapel === 'admin' || m.meuPapel === 'leader'); }
   function ehAdmin() { return S.podeCriar; }
+  function podeDetalhes(m) { return !!(m && m.podeDetalhes && m.status !== 'closed'); }   // MIN-14 (MIN_PERM_2)
 
   function resetSeTrocouIgreja() {
     var ig = igrejaId();
@@ -292,10 +299,12 @@
     h += '<div class="ini-ola" style="font-size:22px">' + esc(m.nome) + '</div>' +
       '<div class="ini-sub">' + (m.tipo === 'kids' ? 'Kids · até ' + esc(m.idadeMax || 12) + ' anos · ' : '') + st[0] +
       (m.acompanhaCultos ? ' · acompanha os cultos' : '') + (m.liderNome ? ' · líder: ' + esc(m.liderNome) : '') + (m.auxiliarNome ? ' · auxiliar: ' + esc(m.auxiliarNome) : '') + '</div>';
+    if (m.descricao) h += '<div class="ini-sub" style="margin-top:4px">' + esc(m.descricao) + '</div>';   // MIN-14
+    if (m.proposito) h += '<div class="ini-sub" style="margin-top:2px"><b>Propósito:</b> ' + esc(m.proposito) + '</div>';
     if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="aviso r">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
     var bts = '';
     // MIN-3: pastor/master editam tudo; líder/auxiliar abre o mesmo cadastro só para logo e faixa
-    if (ehAdmin() || (lid && temImagens(m) && m.status !== 'closed')) bts += '<button class="btn gh sm" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>';
+    if (ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed')) bts += '<button class="btn gh sm" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>';
     if (bts) h += '<div class="gap"></div>' + bts;
     var abas = [['agenda', 'Agenda']];
     if (m.tipo === 'kids' && m.status === 'active' && window.G2_KIDS) {
@@ -529,9 +538,11 @@
     m = m || { tipo: 'kids', status: 'active', acompanhaCultos: true, idadeMax: 12 };
     var novo = !m.id, img = servidorTemImagens() && m.status !== 'closed';
     S.imgNova = null;
-    if (!ehAdmin()) {   // MIN-3: líder/auxiliar troca só logo e faixa; o resto é do pastor/master
+    if (!ehAdmin()) {   // MIN-3: líder/auxiliar troca logo e faixa; MIN-14: com podeDetalhes, também os detalhes
+      var det = podeDetalhes(m);
       modal('<h2>Editar ministério · ' + esc(m.nome) + '</h2>' +
-        '<div class="ini-sub">Nome, líder, situação e demais dados são alterados pelo pastor ou master.</div>' + blocoImagens(m) +
+        '<div class="ini-sub">Nome, líder, auxiliar e situação são alterados pelo pastor ou master.</div>' +
+        (det ? camposDetalhes(m) : '') + (temImagens(m) && m.status !== 'closed' ? blocoImagens(m) : '') +
         '<div class="gap"></div><button class="btn pr" data-m="salvarMin" data-v="' + esc(m.id) + '">Salvar</button>' +
         '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
       return;
@@ -544,6 +555,8 @@
       campoPessoa('mn-lider', 'Líder', m.liderId, m.liderNome) +
       campoPessoa('mn-aux', 'Auxiliar (opcional)', m.auxiliarId, m.auxiliarNome) +
       '<label>Descrição</label><input id="mn-desc" value="' + esc(m.descricao) + '">' +
+      '<label>Propósito</label><input id="mn-prop" value="' + esc(m.proposito) + '" placeholder="Para que existe este ministério">' +   // MIN-14
+      '<label>Observações</label><textarea id="mn-obs" rows="2">' + esc(m.obs) + '</textarea>' +
       (novo ? '' : '<div class="g2"><div><label>Situação</label><select id="mn-status">' +
         [['active', 'Ativo'], ['inactive', 'Inativo'], ['closed', 'Encerrado']].map(function (o) { return '<option value="' + o[0] + '"' + (m.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
         '</select></div><div><label>Motivo (inativar/encerrar)</label><input id="mn-motivo"></div></div>' +
@@ -553,16 +566,43 @@
       '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
     S.busca = { q: '', res: [], sel: null, t: 0, ministerio: m.id || null };
   }
+  function camposDetalhes(m) {   // MIN-14: o que o líder edita (MIN_PERM_2)
+    return '<label>Descrição</label><input id="mn-desc" value="' + esc(m.descricao) + '">' +
+      '<label>Propósito</label><input id="mn-prop" value="' + esc(m.proposito) + '" placeholder="Para que existe este ministério">' +
+      '<label>Observações</label><textarea id="mn-obs" rows="2">' + esc(m.obs) + '</textarea>' +
+      (m.tipo === 'kids' ? '<label>Idade máxima (Kids)</label><input id="mn-idade" type="number" min="1" max="18" value="' + esc(m.idadeMax || '') + '">' : '') +
+      '<label><input type="checkbox" id="mn-cultos"' + (m.acompanhaCultos ? ' checked' : '') + ' style="width:auto;margin-right:6px">Acompanha os cultos (cada culto gera um evento deste ministério)</label>';
+  }
   function travarBotao(sim) { var bt = document.querySelector('[data-m="salvarMin"]'); if (bt) { bt.disabled = sim; bt.textContent = sim ? 'Salvando…' : 'Salvar'; } }
   function salvarMin(id) {
-    if (!ehAdmin()) {   // líder: só as imagens
+    if (!ehAdmin()) {   // líder: imagens; MIN-14: e os detalhes, se pode
+      var mm = (S.lista || []).filter(function (x) { return x.id === id; })[0];
+      var d = null;
+      if (podeDetalhes(mm) && $('mn-desc')) {
+        d = { descricao: $('mn-desc').value.trim(), proposito: $('mn-prop').value.trim(), obs: $('mn-obs').value.trim(), acompanhaCultos: $('mn-cultos').checked };
+        if ($('mn-idade')) {
+          d.idadeMax = $('mn-idade').value ? Number($('mn-idade').value) : null;
+          if (d.idadeMax != null && !(d.idadeMax >= 1 && d.idadeMax <= 18)) return toast('Idade máxima entre 1 e 18 anos.', true);
+        }
+      }
       travarBotao(true);
-      return enviarImagensPendentes(id).then(function (n) { fecharModal(); if (n) toast('Imagens salvas.'); return carregarLista(true); })
-        .catch(function (e) { travarBotao(false); toast(erroImg(e), true); });
+      var rd = null;
+      return (d ? rpc('v39_min_details_save', { p_ministry_id: id, p: d }) : Promise.resolve(null)).then(function (r) {
+        rd = r;
+        return (temImagens(mm) ? enviarImagensPendentes(id) : Promise.resolve(0)).catch(function (e) { toast((d ? 'Os detalhes foram salvos, mas a imagem não: ' : '') + erroImg(e), true); return 0; });
+      }).then(function (n) {
+        fecharModal();
+        var t = rd ? 'Ministério salvo.' : (n ? 'Imagens salvas.' : '');
+        if (rd && rd.eventosCriados) t += ' ' + rd.eventosCriados + ' evento(s) criado(s) a partir dos cultos.';
+        if (t) toast(t);
+        if (rd) delete S.eventos[id];
+        return carregarLista(true).then(function () { if (S.atual) carregarDetalhe(S.atual, true); });
+      }, function (e) { travarBotao(false); toast(traduz(e), true); });
     }
     var p = { id: id || null, nome: $('mn-nome').value.trim(), tipo: $('mn-tipo').value, acompanhaCultos: $('mn-cultos').checked,
               idadeMax: $('mn-idade').value || null, liderId: $('mn-lider').value || null, auxiliarId: $('mn-aux').value || null,
-              descricao: $('mn-desc').value.trim() || null };
+              descricao: $('mn-desc').value.trim() || null,
+              proposito: $('mn-prop').value.trim() || null, obs: $('mn-obs').value.trim() || null };   // MIN-14: não apaga mais propósito/observações
     if ($('mn-status')) { p.status = $('mn-status').value; p.motivo = $('mn-motivo').value.trim() || null; }
     if (!p.nome) return toast('Informe o nome do ministério.', true);
     if (p.tipo !== 'kids') p.idadeMax = p.idadeMax || null;
