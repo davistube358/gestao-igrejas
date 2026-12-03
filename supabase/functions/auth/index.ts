@@ -19,6 +19,10 @@
 // CAD_MIN_1: perfisCadastro devolve porMinisterio; cadastro aceita ministerios[] ({ministerioId, lider}) e grava pela _v4.
 // CAD-EMAIL-1: cadastro com e-mail que ja tem conta de login devolve EMAIL_IN_USE com mensagem clara.
 // CAD_RECUSA_1: se essa conta e de um pedido recusado/cancelado (sem conta no app), e reaproveitada (edge_signup_reuse_auth).
+// LV_VISITA_1: acao protegida "geoLV" (igrejaId, pessoaId): posicao da casa do Lar de Vida pelo OpenStreetMap (Nominatim, gratis,
+//   sem chave). O banco confere, com o JWT de quem chamou, se a pessoa pode registrar visitas da casa (v39_lv_endereco_geo) e
+//   devolve o endereco vigente; a coordenada e gravada so pela chave secreta (edge_lv_geo_salvar), uma vez por endereco.
+//   Vai ao OSM so o endereco (rua, numero, cidade, UF, CEP), nunca o nome. Politica do Nominatim: User-Agent proprio, 1 por vez.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -669,6 +673,58 @@ async function aChangePassword(c: Clients, b: Json, user: { id: string; email?: 
   return out(200, { ok: true }, origin);
 }
 
+// LV_VISITA_1: geocodificacao do endereco da casa (OpenStreetMap / Nominatim)
+const UF_NOME: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo",
+  GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná",
+  PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
+  SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
+async function nominatim(params: Record<string, string>): Promise<any | null> {
+  const qs = new URLSearchParams({ ...params, country: "Brasil", countrycodes: "br", format: "jsonv2", limit: "1", addressdetails: "0" });
+  const r = await fetch("https://nominatim.openstreetmap.org/search?" + qs.toString(), {
+    headers: { "User-Agent": "2Gather/1.0 (gestao de igrejas; https://2gather.app.br)", "Accept-Language": "pt-BR" },
+  }).catch(() => null);
+  if (!r || !r.ok) return null;
+  const j = await r.json().catch(() => null);
+  return Array.isArray(j) && j.length ? j[0] : null;
+}
+async function aGeoLV(c: Clients, b: Json, user: { id: string; jwt: string }, origin: string | null) {
+  const church = String(b.igrejaId ?? ""), pessoa = String(b.pessoaId ?? "");
+  if (!RE_UUID.test(church) || !RE_UUID.test(pessoa)) return fail(400, "Requisição inválida.", origin);
+  const e = await rpc(c.asUser(user.jwt), "v39_lv_endereco_geo", { p_church_id: church, p_person_id: pessoa });
+  if (e.code === "RPC_MISSING") return out(200, { ok: true, em_preparacao: true }, origin);
+  if (e.code === "PERMISSION_DENIED") return fail(403, M.semPermissao, origin);
+  if (e.code) return fail(500, M.erroGeral, origin);
+  const d = e.data ?? {};
+  if (d.semEndereco) return out(200, { ok: true, semEndereco: true }, origin);
+  if (d.temCoordenada) return out(200, { ok: true, temCoordenada: true, fonte: d.fonte }, origin);
+  if (!d.tentar || !RE_UUID.test(String(d.enderecoId ?? ""))) return out(200, { ok: true, naoEncontrado: true }, origin);
+  // cidade no cadastro vem como "Matão/SP": separa a UF
+  let cidade = String(d.cidade ?? "").trim(), uf = String(d.uf ?? "").trim().toUpperCase();
+  const m = /^(.*?)\s*[\/,-]\s*([A-Za-z]{2})$/.exec(cidade);
+  if (m) { cidade = m[1].trim(); uf = uf || m[2].toUpperCase(); }
+  const rua = String(d.rua ?? "").trim().slice(0, 120), num = String(d.numero ?? "").trim().slice(0, 12);
+  const cep = String(d.cep ?? "").replace(/\D/g, "");
+  if (!rua || !cidade) return out(200, { ok: true, naoEncontrado: true }, origin);
+  const base: Record<string, string> = { city: cidade.slice(0, 80) };
+  if (UF_NOME[uf]) base.state = UF_NOME[uf];
+  let fonte = "", achou: any = null;
+  if (num) {
+    achou = await nominatim({ ...base, street: `${num} ${rua}`, ...(cep.length === 8 ? { postalcode: `${cep.slice(0, 5)}-${cep.slice(5)}` } : {}) });
+    if (achou) fonte = ["house", "building", "residential", "place"].includes(String(achou.addresstype ?? achou.type ?? "")) ? "osm:endereco" : "osm:rua";
+  }
+  if (!achou) { achou = await nominatim({ ...base, street: rua }); if (achou) fonte = "osm:rua"; }
+  const lat = achou ? Number(achou.lat) : NaN, lng = achou ? Number(achou.lon) : NaN;
+  if (!achou || !isFinite(lat) || !isFinite(lng)) {
+    await rpc(c.admin, "edge_lv_geo_salvar", { p_address_id: d.enderecoId, p_lat: null, p_lng: null, p_fonte: "osm:nao_encontrado" });
+    return out(200, { ok: true, naoEncontrado: true }, origin);
+  }
+  const s = await rpc(c.admin, "edge_lv_geo_salvar", { p_address_id: d.enderecoId, p_lat: lat, p_lng: lng, p_fonte: fonte });
+  if (s.code) return fail(500, M.erroGeral, origin);
+  return out(200, { ok: true, temCoordenada: true, fonte }, origin);
+}
+
 // ---------- entrada ----------
 export async function handle(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
@@ -697,13 +753,14 @@ export async function handle(req: Request): Promise<Response> {
       case "reenviarConfirmacao": return await aResendConfirm(c, b, req, origin);
       case "despacharEmails": return await aDispatch(c, origin);
     }
-    if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta"].includes(acao)) {
+    if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta", "geoLV"].includes(acao)) {
       const user = await callerOf(c.admin, req);
       if (!user) return fail(401, "Sessão expirada. Entre novamente.", origin, { sessao: false });
       if (acao === "trocarSenha") return await aChangePassword(c, b, user, origin);
       if (acao === "redefinirSenha") return await aAdminReset(c, b, user, origin);
       if (acao === "encerrarSessoes") return await aAdminRevoke(c, b, user, origin);
       if (acao === "anonimizarConta") return await aAnonymizeAccount(c, b, user, origin);
+      if (acao === "geoLV") return await aGeoLV(c, b, user, origin);
       return await aAdminCorrect(c, b, user, origin);
     }
     return fail(400, "Ação desconhecida.", origin);
