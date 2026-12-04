@@ -14,15 +14,15 @@
    O app.js roda fechado numa função: as funções e dados que este módulo usa vêm da ponte window.__gcLV (app.js). */
 (function () {
   'use strict';
-  var VERSAO = 'LV-VISITA-1B';   // 1B: usa a ponte window.__gcLV (a 1 não instalava: o app.js roda fechado numa função)
+  var VERSAO = 'LV-VISITA-1C';   // 1C: opts pela ponte (Registrar visita quebrava). 1B: usa a ponte window.__gcLV (a 1 não instalava: o app.js roda fechado numa função)
   if (window.G2_LV_VISITA) return;
   /* o app.js roda fechado numa função: o que ele expõe para este módulo vem da ponte window.__gcLV */
   var A = window.__gcLV;
-  if (!A || typeof A.trocar !== 'function' || typeof A.ACOES !== 'object') { console.warn('[2Gather] lv-visita: app.js sem a ponte do Lar de Vida'); return; }
+  if (!A || typeof A.trocar !== 'function' || typeof A.ACOES !== 'object' || typeof A.opts !== 'function') { console.warn('[2Gather] lv-visita: app.js sem a ponte do Lar de Vida'); return; }
   console.info('[2Gather] lar de vida ' + VERSAO);
   var ACOES = A.ACOES, LV_CAMPOS = A.LV_CAMPOS, LV_SEMANAS = A.LV_SEMANAS, $ = A.$, abrirModal = A.abrirModal, br = A.br,
       diasEntre = A.diasEntre, esc = A.esc, fechar = A.fechar, gcA = A.gcA, hoje = A.hoje, isoData = A.isoData, kpi = A.kpi,
-      lvEncerrar = A.lvEncerrar, lvVis = A.lvVis, parseData = A.parseData, periodoBI = A.periodoBI, pessoaPor = A.pessoaPor,
+      lvEncerrar = A.lvEncerrar, lvVis = A.lvVis, opts = A.opts, parseData = A.parseData, periodoBI = A.periodoBI, pessoaPor = A.pessoaPor,
       pode = A.pode, render = A.render, salvarDB = A.salvarDB, separarBairroCidade = A.separarBairroCidade, toast = A.toast,
       v39RpcApp = A.v39RpcApp;
   function CFG() { return A.cfg() || {}; }
