@@ -1,4 +1,7 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-28 (PERFIS_FIM_B): a tela "Níveis e perfis" sai (o atalho leva a Módulos e níveis) e com ela o "+ Novo perfil".
+     Na liberação, os perfis deixam de ser marcados: o acesso vem do nível, da equipe dos ministérios e do GC; o que o cadastro
+     antigo pediu aparece só como informação. Na ficha, Líder de GC não é mais somado à mão (vem do vínculo com o GC).
    USUARIOS-27 (INST_PERM_1): Voluntário Instituto e Professor do Instituto entram como módulos adicionais (Módulos e níveis › Módulos adicionais e ficha);
      grupos Mercado solidário e Estoque solidário com nome.
    USUARIOS-26 (PERFIS_FIM_A): Financeiro, Pessoas, Eventos e Usuários em Módulos e níveis; o módulo do banco 'financial' aparece como Financeiro.
@@ -66,7 +69,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-27';
+  var VERSAO = 'USUARIOS-28';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -307,14 +310,13 @@
             '<input type="checkbox" data-min="' + i + '" checked style="width:20px;height:20px;flex:0 0 20px;margin:0"><span style="flex:1;font-size:14px">' + esc(m.nome) + '</span></label>' +
             '<label style="display:flex;gap:8px;align-items:center;margin:6px 0 0 30px;font-weight:500;font-size:13px;cursor:pointer;color:#555"><input type="checkbox" data-minlider="' + i + '"' + (m.lider ? ' checked' : '') + ' style="width:18px;height:18px;margin:0">Líder deste ministério</label></div>';
         }).join('') : '') +
-      '<div style="font-weight:700;margin:14px 0 4px">Perfis</div>' +
-      (itens.length ? '<div style="font-size:12px;color:#888;margin-bottom:6px">' + (mins.length ? 'Perfis padrão dos ministérios marcados no cadastro. ' : 'Pedidos no cadastro. ') + 'Desmarque o que não vale. Perfil com ministério coloca a pessoa na equipe do ministério.</div>' +
-        itens.map(function (x, i) {
-          return '<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(0,0,0,.06);font-weight:600;cursor:pointer">' +
-            '<input type="checkbox" data-it="' + i + '" checked style="width:20px;height:20px;flex:0 0 20px;margin:1px 0 0"><span style="flex:1;font-size:14px">' + esc(nomeItem(x)) +
-            (x.comoPrincipal ? '<br><span style="font-size:11.5px;color:#888;font-weight:500">pedido como função no cadastro antigo</span>' : '') + '</span></label>';
-        }).join('')
-        : '<div style="font-size:12.5px;color:#999">Nenhum perfil pedido. Depois de liberar, some perfis na ficha do usuário (Configurações › Perfis e acessos › Usuários).</div>') +
+      /* USUARIOS-28 (PERFIS_FIM_B): perfis não são mais somados na liberação; o pedido do cadastro antigo fica só como informação */
+      (itens.length ? '<div style="font-weight:700;margin:14px 0 4px">Pedido no cadastro</div><div style="font-size:12px;color:#888;margin-bottom:6px">Só informação: o acesso vem do nível, da equipe dos ministérios e do GC.</div>' +
+        itens.map(function (x) {
+          return '<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.06);font-size:13.5px">' + esc(nomeItem(x)) +
+            (x.comoPrincipal ? '<br><span style="font-size:11.5px;color:#888">pedido como função no cadastro antigo</span>' : '') + '</div>';
+        }).join('') : '') +
+      '<div style="font-size:12px;color:#888;margin-top:12px">Módulo adicional (Secretaria, Tesouraria, Profissional de saúde, Voluntário Instituto, Professor do Instituto) o master dá na ficha do usuário depois de liberar (Configurações › Perfis e acessos › Usuários).</div>' +
       '<div id="g2a-erro" style="display:none;color:#a12424;background:#fdecec;border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
       '<div style="height:12px"></div><button class="btn pr" id="g2a-ok" style="width:100%">Liberar acesso</button>' +
       '<div class="gap"></div><button class="btn gh" id="g2a-voltar" style="width:100%">Voltar</button>');
@@ -329,8 +331,7 @@
       function falha(m) { erro.textContent = m; erro.style.display = 'block'; }
       if (soDig(cpf.value) && !cpfValido(cpf.value)) return falha('CPF inválido. Confira os números ou deixe em branco.');   // CPF-3: opcional
       var nivel = o.querySelector('#g2a-perfil').value; if (!nivel) return falha('Escolha o nível da pessoa.');
-      var escolhidos = [];
-      o.querySelectorAll('input[data-it]').forEach(function (c) { if (c.checked) { var x = itens[+c.getAttribute('data-it')]; escolhidos.push({ codigo: x.code, ministerioId: x.ministerioId || null }); } });
+      var escolhidos = [];   // USUARIOS-28 (PERFIS_FIM_B): o banco não soma mais perfis na liberação
       var minsEsc = [];   // CAD-MIN-1
       o.querySelectorAll('input[data-min]').forEach(function (c) { if (!c.checked) return; var i = +c.getAttribute('data-min'), ld = o.querySelector('input[data-minlider="' + i + '"]');
         minsEsc.push({ ministerioId: mins[i].ministerioId, lider: !!(ld && ld.checked) }); });
@@ -640,7 +641,7 @@
         var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg,#F0F1F4);border-radius:14px;padding:4px 10px;margin:0 6px 6px 0;font-size:12.5px">' + txt + (extra || '') + '</span>'; };
         var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:#888">· pela equipe</span>'); });
         if (r.gcAuto) auto.unshift(chip('GC e Lar de Vida <span style="color:#888">· lidera ou supervisiona GC</span>'));
-        var disp = (r.disponiveis || []).filter(function (f) { return !tem[f.code]; });
+        var disp = (r.disponiveis || []).filter(function (f) { return !tem[f.code] && f.code !== 'gc_area'; });   // USUARIOS-28: Líder de GC só pelo vínculo
         funBox.innerHTML = '<div style="font-weight:700;margin:16px 0 4px">Funções e ministérios</div>' +
           '<div style="font-size:12px;color:#888;margin-bottom:6px">A jornada diz o nível (meu GC, meu setor, a igreja). As funções dizem os módulos. ' +
           'Ex.: Líder com "GC e Lar de Vida" lidera o GC dele; Líder só do Kids (pela equipe) não abre o GC.</div>' +
@@ -670,13 +671,14 @@
     /* USUARIOS-9 (PERFIS_2): nível em cima; perfis com ministério aqui. Automáticos: equipe do ministério e liderança de GC. */
     function pintarPerfisP2(r) {
       var rot = o.querySelector('#g2u-rot'); if (rot) rot.textContent = 'Nível na igreja';
-      var man = r.manuais || [], eq = r.equipe || [], disp = r.disponiveis || [], mins = r.ministerios || [];
+      var man = r.manuais || [], eq = r.equipe || [], mins = r.ministerios || [];
+      var disp = (r.disponiveis || []).filter(function (f) { return f.code !== 'gc_area'; });   // USUARIOS-28 (PERFIS_FIM_B): Líder de GC só pelo vínculo com o GC
       var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg,#F0F1F4);border-radius:14px;padding:5px 10px;margin:0 6px 6px 0;font-size:12.5px;max-width:100%">' + txt + (extra || '') + '</span>'; };
       var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:#888">· pela equipe</span>'); });
       if (r.gcAuto) auto.unshift(chip('Líder de GC <span style="color:#888">· lidera ou supervisiona GC</span>'));
       funBox.innerHTML = '<div style="font-weight:700;margin:16px 0 4px">Perfis</div>' +
         '<div style="font-size:12px;color:#888;margin-bottom:6px">O nível diz até onde a pessoa enxerga (meu GC, meu setor, a igreja). Os perfis dizem o que ela faz. ' +
-        'Perfil de ministério (Músico, Professor...) vale no ministério escolhido e coloca a pessoa na equipe.</div>' +
+        'O acesso de cada ministério vem da equipe (aba Ministérios); Líder de GC vem do vínculo com o GC.</div>' +
         man.map(function (f, i) {
           return chip(esc(f.name || f.code) + (f.ministerioNome ? ' <span style="color:#666">· ' + esc(f.ministerioNome) + '</span>' : ''),
             ' <a href="#" data-tirarp="' + i + '" style="color:#C2262B;text-decoration:none;font-weight:700;padding:0 2px" title="Tirar">×</a>');
@@ -730,7 +732,6 @@
       '<button class="btn ' + (pendentes.length ? 'pr' : 'gh') + '" data-h="ped" style="width:100%">Cadastros aguardando liberação' + (pendentes.length ? ' · ' + pendentes.length : '') + '</button><div class="gap"></div>' +
       '<button class="btn gh" data-h="mod" style="width:100%">Módulos e níveis</button><div class="gap"></div>' +
       '<button class="btn gh" data-h="usu" style="width:100%">Usuários · perfil, módulos, suspensão</button><div class="gap"></div>' +
-      '<button class="btn gh" data-h="per" style="width:100%">Perfis · liberação por função, ministério e módulo</button><div class="gap"></div>' +
       '<button class="btn gh" data-h="sair" style="width:100%">Fechar</button>');
     o.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-h]'); if (!b) return;
@@ -772,6 +773,9 @@
       '<div style="font-size:12px;color:#999">' + sub + '</div></div><div style="color:#aaa">›</div></div>';
   }
   function abrirPerfis() {
+    /* USUARIOS-28 (PERFIS_FIM_B): a tela Níveis e perfis saiu; o banco recusa alterar perfil por ela. Níveis e adicionais: Módulos e níveis */
+    toast('A tela Níveis e perfis saiu: níveis e módulos adicionais ficam em Módulos e níveis.', 4500);
+    return abrirModulosNiveis();
     var o = janela('<h2 style="margin:0 0 4px">Perfis</h2><div style="font-size:12.5px;color:#888;margin-bottom:10px">Escolha a função para ver e ajustar o que ela pode fazer em cada módulo. A alteração vale para todas as pessoas com esse perfil.</div>' +
       '<div id="g2p-lista"><div class="empty">Carregando...</div></div><button class="btn gh" id="g2p-voltar" style="width:100%;margin-top:8px">Voltar</button>');
     o.querySelector('#g2p-voltar').addEventListener('click', abrirHub);
@@ -789,9 +793,7 @@
           (niv.join('') || '<div class="empty">Nenhum nível.</div>') +
           '<div style="font-weight:700;margin:14px 0 2px">Perfis</div><div style="font-size:12px;color:#888;margin-bottom:6px">O que a pessoa faz. Pode ter vários. Perfil de ministério (Músico, Professor...) é dado junto com o ministério, na ficha do usuário ou na liberação, e coloca a pessoa na equipe. Secretaria, Tesouraria e Profissional de saúde ficam em Módulos e níveis › Módulos adicionais.</div>' +
           (prf.join('') || '<div class="empty">Nenhum perfil.</div>') +
-          '<button class="btn pr" id="g2p-novop" style="width:100%;margin-top:4px">+ Novo perfil</button>' +
           (eq.length ? '<div style="font-weight:700;margin:16px 0 2px">Visões antigas por ministério</div><div style="font-size:12px;color:#888;margin-bottom:6px">Do modelo anterior (vale para a equipe do ministério). As sem permissão foram inativadas; use perfil + ministério.</div>' + eq.join('') : '');
-        alvo.querySelector('#g2p-novop').addEventListener('click', function () { abrirNovoPerfil(null); });
         alvo.addEventListener('click', function (ev) { var c = ev.target.closest('[data-p]'); if (c) abrirPerfil(ps[+c.getAttribute('data-p')]); });
         return;
       }
@@ -1252,11 +1254,10 @@
     var n = pendentes.length, d = cadIgr.dados;
     var cad = !d ? 'carregando…' : d.erro ? (d.erro === 'ausente' ? 'indisponível neste banco' : 'não foi possível carregar') : d.aceita ? 'esta igreja aparece no Solicitar acesso' : 'esta igreja não aparece no Solicitar acesso';
     return '<div class="card" id="g2-perfis-acessos"><h3 style="margin:0 0 2px">Perfis e acessos</h3>' +
-      '<div style="font-size:11.5px;color:#888;line-height:1.45;margin-bottom:4px">Tudo de perfil e acesso fica aqui: quem entra, a jornada e as funções de cada pessoa, o que cada perfil libera e o cadastro de novos usuários.</div>' +
+      '<div style="font-size:11.5px;color:#888;line-height:1.45;margin-bottom:4px">Tudo de perfil e acesso fica aqui: quem entra, o nível e os módulos de cada pessoa, o que cada nível e módulo libera e o cadastro de novos usuários.</div>' +
       linhaPA('ped', 'Cadastros aguardando liberação', n ? n + ' aguardando' : 'nenhum aguardando', n ? '<span class="pill p-vermelho">' + n + '</span>' : '') +
       linhaPA('mod', 'Módulos e níveis', 'o que cada nível recebe e as funções de cada módulo', '<span class="pill p-verde">novo</span>') +
       linhaPA('usu', 'Usuários', temP2 ? 'nível, perfis com ministério, módulos, suspensão' : 'jornada, funções e ministérios, módulos, suspensão') +
-      linhaPA('per', temP2 ? 'Níveis e perfis' : 'Perfis e funções', temP2 ? 'o que cada nível e perfil libera; criar perfil; aparece no cadastro?' : 'o que cada perfil, função e visão de ministério libera; aparece no cadastro?') +
       (d && d.erro === 'ausente' ? '' : linhaPA('cad', 'Cadastro de novos usuários', cad, d && !d.erro ? '<span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'liberado' : 'fechado') + '</span>' : '')) +
       '</div>';
   }
