@@ -1,4 +1,6 @@
-/* 2Gather v39 · Instituto · INST-10
+/* 2Gather v39 · Instituto · INST-11
+   INST-11 (INST_PERM_1): na agenda, o responsável pode ser quem ainda não é profissional ("p:<pessoa>", vindo de quem tem a função de atender);
+     o banco confere a função e cria o vínculo ao salvar. A agenda carrega 12 meses para trás e para frente (padrão do banco).
    INST-10: esquecerFoto(pid) para a agenda buscar a foto nova trocada em Pessoas/Equipe.
    INST-9: instDados aceita período (de/ate) para a agenda navegar por semanas passadas e futuras.
    INST-8: FOTO DO ATENDIDO. O "Novo atendido" passa a guardar a foto (bucket privado person-photos, caminho <igreja>/people/<pessoa>/<uuid>.jpg, registro pela função v39_inst_register_photo)
@@ -27,7 +29,7 @@
    Diagnóstico no Console: G2_INST.versao · G2_INST.acoes() */
 (function () {
   'use strict';
-  var VERSAO = 'INST-10';
+  var VERSAO = 'INST-11';
   if (window.G2_INST) return;
   var M = window.G2_INST = { versao: VERSAO, ultimo: {} };
   console.info('[2Gather] instituto ' + VERSAO);
@@ -551,7 +553,7 @@
   }
   var okObj = function () { return { ok: true }; };
   LEITURA.instDados = 1; LEITURA.instProntuarioDe = 1;
-  ACOES.instDados = function (d) {   // INST-9: período opcional (de/ate) para a agenda navegar além do padrão do servidor (hoje-31 a hoje+120)
+  ACOES.instDados = function (d) {   // INST-9: período opcional (de/ate); INST-11: padrão do servidor = 12 meses para trás e para frente (INST_PERM_1)
     var a = {}; if (d && /^\d{4}-\d{2}-\d{2}$/.test(d.de || '')) a.p_de = d.de; if (d && /^\d{4}-\d{2}-\d{2}$/.test(d.ate || '')) a.p_ate = d.ate;
     return chamarRpc('v39_inst_dados', a).then(mapDados).then(function (o) { carregarFotosAgenda(o); return o; }); };
   ACOES.instAgendar = function (d) {
@@ -577,7 +579,8 @@
     var atual = rawAgenda(a.id), base = (atual && atual.config) || {};
     var config = Object.assign({}, base, { duracao: dur, horarios: horarios, bloqueios: bloq, local: a.local || '', especialidade: a.especialidade || '' });
     if (a.deleted) config.excluida = true;
-    return chamarRpc('v39_inst_save_agenda', { p: { id: a.id || null, titulo: a.nome, profissionalId: a.profissionalId || null, tipo: a.tipo === 'pastoral' ? 'pastoral' : 'saude', ativa: a.deleted ? false : a.ativa !== false, config: config } }).then(okObj);
+    var pf = String(a.profissionalId || ''), pes = /^p:/.test(pf) ? pf.slice(2) : null;   // INST-11: pessoa com a função, ainda sem vínculo de profissional
+    return chamarRpc('v39_inst_save_agenda', { p: { id: a.id || null, titulo: a.nome, profissionalId: pes ? null : (pf || null), pessoaId: pes, tipo: a.tipo === 'pastoral' ? 'pastoral' : 'saude', ativa: a.deleted ? false : a.ativa !== false, config: config } }).then(okObj);
   };
   ACOES.instCriarProfissional = function (d) {
     var x = (d && d.profissional) || {};

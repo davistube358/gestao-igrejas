@@ -1,4 +1,6 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-27 (INST_PERM_1): Voluntário Instituto e Professor do Instituto entram como módulos adicionais (Módulos e níveis › Módulos adicionais e ficha);
+     grupos Mercado solidário e Estoque solidário com nome.
    USUARIOS-26 (PERFIS_FIM_A): Financeiro, Pessoas, Eventos e Usuários em Módulos e níveis; o módulo do banco 'financial' aparece como Financeiro.
    USUARIOS-25 (CPF-3): CPF opcional na própria tela Liberar acesso (em branco vai nulo; preenchido é conferido). Antes o CPF em branco
      caía num atalho do app_v39_cpf_opcional.js que liberava por approve_access_request e pulava ministérios e perfis marcados.
@@ -64,7 +66,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-26';
+  var VERSAO = 'USUARIOS-27';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -155,11 +157,11 @@
   function nomePerfil(p) {
     var m = { master: 'Master', pastor: 'Pastor', supervisor: 'Supervisor', leader: 'Líder', disciple: 'Discípulo', secretary: 'Secretaria',
               treasury: 'Tesouraria', volunteer: 'Voluntário', life_home_volunteer: 'Voluntário Lar de Vida',
-              institute_volunteer: 'Voluntário Instituto', health_professional: 'Profissional de saúde', volunteer_level: 'Voluntário' };
+              institute_volunteer: 'Voluntário Instituto', institute_teacher: 'Professor do Instituto', health_professional: 'Profissional de saúde', volunteer_level: 'Voluntário' };
     return p ? (p.name || m[p.code] || p.code) : '';
   }
   /* cargos que não são de GC: a aprovação não atribui GC (a pessoa pode ser colocada num GC depois, à mão, se for membro). */
-  var SEM_GC = ['health_professional', 'institute_volunteer', 'life_home_volunteer', 'secretary', 'treasury'];
+  var SEM_GC = ['health_professional', 'institute_volunteer', 'institute_teacher', 'life_home_volunteer', 'secretary', 'treasury'];
   function semGcPorCargo(codigo) { return SEM_GC.indexOf(String(codigo || '')) >= 0; }
   /* USUARIOS-9: com o PERFIS_2 a lista vem na ordem dos níveis (ordem); sem ela, por nome, como antes */
   function ordemPerfil(a, b) { var x = +(a.ordem || 99), y = +(b.ordem || 99); return x - y || nomePerfil(a).localeCompare(nomePerfil(b), 'pt-BR'); }
@@ -423,7 +425,7 @@
     institute: 'Instituto', instituto: 'Instituto', life_home: 'Lar de Vida', lar: 'Lar de Vida',
     access: 'Usuários e acessos', users: 'Usuários e acessos', reports: 'Relatórios', relatorios: 'Relatórios', announcements: 'Avisos e mural',
     mural: 'Mural', messages: 'Mensagens', config: 'Configurações da igreja', church: 'Configurações da igreja', courses: 'Treinamentos/Reuniões',
-    training: 'Treinamentos/Reuniões', market: 'Mercado solidário', pharmacy: 'Farmácia solidária', clinical: 'Prontuário', health: 'Saúde',
+    training: 'Treinamentos/Reuniões', market: 'Mercado solidário', solidarity_market: 'Mercado solidário', solidarity_inventory: 'Estoque solidário', pharmacy: 'Farmácia solidária', clinical: 'Prontuário', health: 'Saúde',
     audit: 'Auditoria', lgpd: 'LGPD / Privacidade',
     // USUARIOS-16: nomes em português para todos os módulos do banco
     auth: 'Login dos usuários', communication: 'Avisos, mural e oração', files: 'Arquivos e documentos', general_meetings: 'Treinamentos e reuniões',
@@ -1265,7 +1267,7 @@
      O banco decide (app.v39_access_modules_get / v39_level_module_set / v39_gc_role_defaults_get/set). Só o master altera, com motivo;
      o pastor vê. Módulo que ainda não está pronto aparece travado ("próxima etapa") e segue o perfil como hoje. */
   var MN = { aba: 'mod', nivel: 'disciple', aberto: 'gcs', dados: null, gc: null, min: null, fn: null, adic: {}, adGrupo: '' };
-  var ADIC_CODES = ['secretary', 'treasury', 'health_professional'];   // USUARIOS-23 (ADIC_1)
+  var ADIC_CODES = ['secretary', 'treasury', 'health_professional', 'institute_volunteer', 'institute_teacher'];   // USUARIOS-23 (ADIC_1); USUARIOS-27 (INST_PERM_1)
   /* USUARIOS-21: com o MIN_PERM_1 no banco (v39_min_role_defaults_get responde), Ministérios e Kids passam a seguir o nível e as funções */
   function mnPronto(m) { return !!(m && (m.pronto || ((m.code === 'ministries' || m.code === 'kids') && MN.min))); }
   var MN_COR = { on: 'var(--pr,#2f6fd6)', off: '#E3E6EB' };
