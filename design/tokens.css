@@ -557,3 +557,27 @@ button.g-list__item { width: 100%; border: 0; font: inherit; text-align: left; c
 @media (min-width: 1100px) { .g-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 .g-photo--empty { display: grid; place-items: center; background: var(--g-lavender-soft); color: var(--g-lavender-ink); }
 .g-photo--empty svg { width: 26px; height: 26px; }
+
+/* ── v1.3 · Etapa 3 (formulários) ───────────────────────────── */
+.g-alert--info { background: var(--g-lavender-soft); color: var(--g-lavender-ink); }
+.g-card--ink .g-eyebrow, .g-card--ink .g-sm { color: var(--g-on-ink); }
+.g-card--ink .g-eyebrow { opacity: .8; }
+.g-hint { font-size: 12px; line-height: 16px; color: var(--g-muted); margin-top: var(--g-s1); }
+/* Formulário em passos: um .g-card por passo; lado a lado quando há espaço (no modal fica um embaixo do outro) */
+.g-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: var(--g-s4); align-items: start; margin-top: var(--g-s3); }
+.g-steps > .g-card + .g-card { margin-top: 0; }
+.g-step__t { display: flex; align-items: center; gap: var(--g-s2); margin: 0 0 var(--g-s2); }
+.g-step__n { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--g-ink); color: var(--g-on-ink); font: 700 14px/1 var(--g-font-ui); }
+.g-actions--form { justify-content: flex-end; }
+@media (max-width: 767px) {
+  .g-actions--form > .g-btn { flex: 1 1 auto; }
+  .g-actions--form > .g-btn--primary { order: -1; flex-basis: 100%; }
+}
+span.g-list__title, span.g-list__meta { display: block; }
+.g-list__item[data-a] { cursor: pointer; width: 100%; border: 0; text-align: left; font: inherit; }
+@media (max-width: 767px) { .g-grid--kpis.g-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.g-field-label { display: block; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--g-graphite); margin: var(--g-s3) 0 6px; }
+.g-btn--danger-text { color: var(--g-danger-ink); }
+.fp-prev svg { width: 28px; height: 28px; color: var(--g-muted); }
+.g-grid--kpis + .g-tabs, .g-grid--kpis + .g-alert { margin-top: var(--g-s4); }
+.g-checklist { border: var(--g-border); border-radius: var(--g-r-md); padding: 2px 10px; max-height: 230px; overflow-y: auto; background: var(--g-surface); }

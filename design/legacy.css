@@ -39,7 +39,7 @@
 .g-auth input:focus, .g-auth select:focus, .g-auth textarea:focus { outline: none; border-color: var(--g-ink); box-shadow: 0 0 0 3px var(--g-coral-soft); }
 #main input[disabled], .sheet input[disabled], .g-modal input[disabled], #main select[disabled], .sheet select[disabled], .g-modal select[disabled] { background: var(--g-cloud); color: var(--g-muted); }
 input[type=checkbox], input[type=radio] { accent-color: var(--g-ink); }
-.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--g-s3); }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--g-s3); align-items: end; }
 .gap { height: var(--g-s3); }
 
 /* ---------- botões ---------- */

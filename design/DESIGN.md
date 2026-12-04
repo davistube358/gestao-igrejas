@@ -193,6 +193,7 @@ Use `<html data-theme="dark">`. Implemente somente depois de homologar o tema cl
 | Tudo no padrão do app | Documentos impressos (receita, prontuário, etiqueta) em Arial preto e branco | Saem em papel/impressora térmica; marcados com `ds-exception` |
 | Ícone da página no celular | Oculto até 768px | Repetia o ícone da bottom nav; libera ~30px no topo |
 | Rótulo "Painel" | "Início" | Nome do menu já usado pelos usuários; mudar só com decisão do Diogo |
+| Cadastro do visitante "em 2 etapas" (telas separadas) | 2 passos numerados na mesma tela (lado a lado no computador, um embaixo do outro no celular e no modal) | Todos os campos e validações ficam como estão; nada fica escondido atrás de "Continuar" (o aviso de campo obrigatório sempre aponta para um campo visível) |
 
 ## 13. Adições da v1.3 (implantação no app)
 
@@ -209,6 +210,7 @@ Componentes novos em `tokens.css`, todos com tokens:
 - Etapa 2: `.g-chips`/`.g-chip` (filtros), `.g-listbar`, `.g-cards`, `.g-photo`, `.g-progress` (+ `is-good/is-mid/is-low`, `--lg`), `.g-meta-line`, `.g-stats`, `.g-attend` + `.g-seg` (P/F/J da chamada; P marcado usa `--g-success-ink` para contraste AA), `.g-split`, `.g-section-title`, `.g-btn--wrap`, `.g-hide-mobile` / `.g-show-mobile`.
 - DS-4 (aproveitamento de espaço): `.g-cards--wide`, `.g-attend-list` (2 colunas a partir de 1200px), `.g-duo` (gráficos lado a lado a partir de 1100px), `.g-grid--kpis` (faixa de 4 números no celular), tiles do Início em 3 colunas no celular, `.g-photo--empty`.
 - **Sem logo repetido:** o ícone padrão do 2Gather não aparece no cabeçalho da página nem como foto de GC (o logo já está na barra superior); no celular o ícone da página some (já está marcado na bottom nav) e, no Início, a saudação substitui o título.
+- Etapa 3 (formulários): `.g-steps` + `.g-step` (`__t`, `__n`: um `.g-card` por seção ou passo, em grade automática), `.g-actions--form` (rodapé à direita; no celular o principal ocupa a linha toda), `.g-hint`, `.g-field-label` (rótulo de bloco sem campo, ex.: foto), `.g-checklist`, `.g-alert--info`, `.g-btn--danger-text`, `.g-card--ink` com `.g-eyebrow`. Rótulos sem `for` são ligados ao campo seguinte por `gRotular()` (app.js), em todas as telas e modais.
 - Tokens: `--g-scrim`, `--g-hover`, `--g-line-strong`, `--g-on-ink`, `--g-on-coral`, `--g-neutral-soft`, `--g-warning-ink`, `--g-lavender-ink`, `--g-success-ink`, `--g-danger-ink`.
 - Badges e alertas de sucesso/perigo usam `--g-success-ink` / `--g-danger-ink` no texto (contraste AA ≥ 4,5:1).
 
