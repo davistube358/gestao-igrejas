@@ -270,7 +270,7 @@
   }
   function telaLista() {
     var h = '<div class="ini-ola" style="font-size:22px">Ministérios</div><div class="ini-sub">Equipes, funções e agenda de cada ministério da igreja.</div>';
-    if (S.erro) h += '<div class="aviso r" style="margin-top:10px">' + esc(S.erro) + '</div>';
+    if (S.erro) h += '<div class="g-alert g-alert--danger" style="margin-top:10px">' + esc(S.erro) + '</div>';
     if (ehAdmin() && !S.semServidor) h += '<div class="gap"></div><button class="g-btn g-btn--secondary" data-m="novoMin">+ Novo ministério</button>';
     var l = S.lista || [];
     if (!l.length && !S.erro) {
@@ -301,7 +301,7 @@
       (m.acompanhaCultos ? ' · acompanha os cultos' : '') + (m.liderNome ? ' · líder: ' + esc(m.liderNome) : '') + (m.auxiliarNome ? ' · auxiliar: ' + esc(m.auxiliarNome) : '') + '</div>';
     if (m.descricao) h += '<div class="ini-sub" style="margin-top:4px">' + esc(m.descricao) + '</div>';   // MIN-14
     if (m.proposito) h += '<div class="ini-sub" style="margin-top:2px"><b>Propósito:</b> ' + esc(m.proposito) + '</div>';
-    if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="aviso r">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
+    if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="g-alert g-alert--danger">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
     var bts = '';
     // MIN-3: pastor/master editam tudo; líder/auxiliar abre o mesmo cadastro só para logo e faixa
     if (ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed')) bts += '<button class="g-btn g-btn--outline g-btn--sm" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>';
@@ -408,7 +408,7 @@
     var ev = S.eventos[m.id], h = '';
     if (lid && m.status === 'active') h += '<button class="g-btn g-btn--outline" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
     if (!ev) return h + '<div class="g-empty">Carregando agenda…</div>';
-    if (ev.erro) return h + '<div class="aviso r">' + esc(ev.erro) + '</div>';
+    if (ev.erro) return h + '<div class="g-alert g-alert--danger">' + esc(ev.erro) + '</div>';
     carregarResumo(m);
     var hj = dia(new Date().toISOString());
     var prox = ev.filter(function (e) { return dia(e.inicio) >= hj; }), pass = ev.filter(function (e) { return dia(e.inicio) < hj; }).reverse();
@@ -489,7 +489,7 @@
     if ((lid || ehAdmin()) && m.status !== 'closed') { carregarPerfisEq(m.id); carregarPadroes(m.id); h += cardPadroes(m); }   // CAD-MIN-1
     if (lid && m.status !== 'closed') h += '<button class="g-btn g-btn--outline" data-m="novoMembro">+ Incluir pessoa na equipe</button><div class="gap"></div>';
     if (!mb) return h + '<div class="g-empty">Carregando equipe…</div>';
-    if (mb.erro) return h + '<div class="aviso r">' + esc(mb.erro) + '</div>';
+    if (mb.erro) return h + '<div class="g-alert g-alert--danger">' + esc(mb.erro) + '</div>';
     if (!mb.length) return h + '<div class="g-card"><div class="g-empty">Ninguém na equipe ainda.</div></div>';
     h += '<div class="g-card" style="padding:4px 16px">' + mb.map(function (p) {
       var fun = (p.funcoes || []).map(function (f) { return f.nome; }).join(', ');

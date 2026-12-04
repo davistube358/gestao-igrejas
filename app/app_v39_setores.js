@@ -94,20 +94,20 @@
   function quadro() {
     var gcs = ((db() && db().gcs) || []).filter(function (g) { return !g.deleted; });
     var semSetor = gcs.filter(function (g) { return !porGc[g.id]; }).length;
-    var h = '<div class="card" id="g2-setores" style="margin-bottom:12px">';
+    var h = '<div class="g-card" id="g2-setores" style="margin-bottom:12px">';
     if (gestor()) {
       h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Setores (' + setores.length + ')</h3>' +
-        '<button type="button" class="btn gh sm" data-g2s="novo" style="width:auto">+ Novo setor</button></div>';
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-g2s="novo" style="width:auto">+ Novo setor</button></div>';
       h += setores.length ? setores.map(function (s) {
         return '<div class="row cl" data-g2s="editar" data-id="' + esc(s.id) + '" style="cursor:pointer"><div class="info"><div class="nm">' + esc(s.nome) +
-          (s.status === 'inactive' ? ' <span class="pill p-cinza">inativo</span>' : '') + '</div><div class="sb">Supervisor: ' + esc(s.supervisorNome || 'não definido') +
+          (s.status === 'inactive' ? ' <span class="g-badge g-badge--neutral">inativo</span>' : '') + '</div><div class="sb">Supervisor: ' + esc(s.supervisorNome || 'não definido') +
           (s.pastorNome ? ' · Pastor: ' + esc(s.pastorNome) : '') + ' · ' + (s.gcs || []).length + ' GC(s)</div></div><span style="color:var(--g-muted)">›</span></div>';
-      }).join('') : '<div class="empty" style="padding:10px">Nenhum setor ainda. Crie o primeiro e escolha o supervisor.</div>';
-      if (semSetor) h += '<div class="aviso" style="margin-top:8px;font-size:12.5px">' + semSetor + ' GC(s) sem setor: nenhum supervisor acompanha. Inclua-os num setor.</div>';
+      }).join('') : '<div class="g-empty" style="padding:10px">Nenhum setor ainda. Crie o primeiro e escolha o supervisor.</div>';
+      if (semSetor) h += '<div class="g-alert g-alert--warning" style="margin-top:8px;font-size:12.5px">' + semSetor + ' GC(s) sem setor: nenhum supervisor acompanha. Inclua-os num setor.</div>';
     } else if (supervisor()) {
       var m = setores.filter(function (s) { return s.meu; });
       h += m.length ? '<h3 style="margin:0 0 4px">Meu setor</h3>' + m.map(function (s) { return '<div class="sb" style="font-size:13px"><b>' + esc(s.nome) + '</b> · ' + (s.gcs || []).length + ' GC(s)' + (s.pastorNome ? ' · Pastor: ' + esc(s.pastorNome) : '') + '</div>'; }).join('')
-        : '<div class="aviso" style="margin:0">Você ainda não está em um setor. Peça ao pastor para incluir você; até lá, nenhum GC aparece aqui.</div>';
+        : '<div class="g-alert g-alert--warning" style="margin:0">Você ainda não está em um setor. Peça ao pastor para incluir você; até lá, nenhum GC aparece aqui.</div>';
     }
     if (setores.length > 1 && !document.querySelector('#main .gcx, #main [data-gc-list]')) h += '<label style="margin-top:10px">Filtrar por setor</label><select id="g2-setor-filtro"><option value="">Todos os setores</option>' +
       setores.map(function (s) { return '<option value="' + esc(s.id) + '"' + (filtroSetor === s.id ? ' selected' : '') + '>' + esc(s.nome) + '</option>'; }).join('') +
@@ -176,12 +176,12 @@
         return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid var(--g-line);font-size:13.5px;font-weight:600">' +
           '<input type="checkbox" class="s-gc" value="' + esc(g.id) + '" style="width:20px;height:20px;flex:0 0 20px"' + ((s.gcs || []).indexOf(g.id) >= 0 ? ' checked' : '') + '>' +
           '<span style="flex:1">' + esc(g.nome) + (outro ? '<span style="color:var(--g-warning-ink);font-weight:500;font-size:11.5px"> · hoje em ' + esc(outro) + '</span>' : '') + '</span></label>';
-      }).join('') : '<div class="empty" style="padding:8px">Nenhum GC.</div>') + '</div>' +
+      }).join('') : '<div class="g-empty" style="padding:8px">Nenhum GC.</div>') + '</div>' +
       '<div style="font-size:11.5px;color:var(--g-muted);margin-top:4px">Marcar um GC que está em outro setor move o GC para este.</div>' +
       '<label>Observações</label><textarea id="s-obs" rows="2">' + esc(s.notas) + '</textarea>' +
       '<div id="s-erro" style="display:none;color:var(--g-danger);background:var(--g-cloud);border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
-      '<div style="height:12px"></div><button type="button" class="btn pr" id="s-ok" style="width:100%">Salvar setor</button><div class="gap"></div>' +
-      '<button type="button" class="btn gh" id="s-x" style="width:100%">Cancelar</button>');
+      '<div style="height:12px"></div><button type="button" class="g-btn g-btn--primary" id="s-ok" style="width:100%">Salvar setor</button><div class="gap"></div>' +
+      '<button type="button" class="g-btn g-btn--outline" id="s-x" style="width:100%">Cancelar</button>');
     o.querySelector('#s-x').addEventListener('click', fechar);
     o.querySelector('#s-ok').addEventListener('click', function () {
       var er = o.querySelector('#s-erro'), nome = o.querySelector('#s-nome').value.trim();

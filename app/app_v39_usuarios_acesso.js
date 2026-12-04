@@ -1253,8 +1253,8 @@
     var cad = !d ? 'carregando…' : d.erro ? (d.erro === 'ausente' ? 'indisponível neste banco' : 'não foi possível carregar') : d.aceita ? 'esta igreja aparece no Solicitar acesso' : 'esta igreja não aparece no Solicitar acesso';
     return '<div class="g-card" id="g2-perfis-acessos"><h3 style="margin:0 0 2px">Perfis e acessos</h3>' +
       '<div style="font-size:11.5px;color:var(--g-muted);line-height:1.45;margin-bottom:4px">Tudo de perfil e acesso fica aqui: quem entra, a jornada e as funções de cada pessoa, o que cada perfil libera e o cadastro de novos usuários.</div>' +
-      linhaPA('ped', 'Cadastros aguardando liberação', n ? n + ' aguardando' : 'nenhum aguardando', n ? '<span class="pill p-vermelho">' + n + '</span>' : '') +
-      linhaPA('mod', 'Módulos e níveis', 'o que cada nível recebe e as funções de cada módulo', '<span class="pill p-verde">novo</span>') +
+      linhaPA('ped', 'Cadastros aguardando liberação', n ? n + ' aguardando' : 'nenhum aguardando', n ? '<span class="g-badge g-badge--danger">' + n + '</span>' : '') +
+      linhaPA('mod', 'Módulos e níveis', 'o que cada nível recebe e as funções de cada módulo', '<span class="g-badge g-badge--success">novo</span>') +
       linhaPA('usu', 'Usuários', temP2 ? 'nível, perfis com ministério, módulos, suspensão' : 'jornada, funções e ministérios, módulos, suspensão') +
       linhaPA('per', temP2 ? 'Níveis e perfis' : 'Perfis e funções', temP2 ? 'o que cada nível e perfil libera; criar perfil; aparece no cadastro?' : 'o que cada perfil, função e visão de ministério libera; aparece no cadastro?') +
       (d && d.erro === 'ausente' ? '' : linhaPA('cad', 'Cadastro de novos usuários', cad, d && !d.erro ? '<span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'liberado' : 'fechado') + '</span>' : '')) +

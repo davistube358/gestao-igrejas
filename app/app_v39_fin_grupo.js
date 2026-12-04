@@ -73,19 +73,19 @@
   }
   function htmlRel(S) {
     var R = G.rel, tit = (S.relMes ? MESES[S.mes - 1] + '/' : 'Ano ') + S.ano;
-    var h = '<div class="card" id="g2g-relcard"><h3>Entidade (matriz + filiais) — consolidado ' + esc(tit) + '</h3>';
-    if (!R) return h + '<div class="empty">Carregando…</div></div>';
-    if (R.erro) return h + '<div class="aviso">' + esc(R.erro) + '</div></div>';
+    var h = '<div class="g-card" id="g2g-relcard"><h3>Entidade (matriz + filiais) — consolidado ' + esc(tit) + '</h3>';
+    if (!R) return h + '<div class="g-empty">Carregando…</div></div>';
+    if (R.erro) return h + '<div class="g-alert g-alert--warning">' + esc(R.erro) + '</div></div>';
     var E = R.estabelecimentos || [], C = R.consolidado || {}, inc = E.filter(function (e) { return e.incluido; });
     h += '<div class="g2f-mut">' + esc((R.entidade || {}).nome || '') + ((R.entidade || {}).raiz ? ' · CNPJ raiz ' + esc(cnpjFmt(R.entidade.raiz)) : '') +
       ' · ' + inc.length + ' estabelecimento(s)</div>';
-    if (R.parcial) h += '<div class="aviso">Consolidado parcial: você não tem acesso ao Financeiro de ' + E.filter(function (e) { return !e.incluido; }).map(function (e) { return esc(e.nome); }).join(', ') + '.</div>';
+    if (R.parcial) h += '<div class="g-alert g-alert--warning">Consolidado parcial: você não tem acesso ao Financeiro de ' + E.filter(function (e) { return !e.incluido; }).map(function (e) { return esc(e.nome); }).join(', ') + '.</div>';
     h += '<div style="overflow-x:auto"><table class="g2f-tab" style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr>' +
       '<th style="text-align:left">Estabelecimento</th><th style="text-align:left">CNPJ</th><th style="text-align:right">Receitas</th><th style="text-align:right">Despesas</th>' +
       '<th style="text-align:right">Superávit/Déficit</th><th style="text-align:right">Repasses (env./rec.)</th><th style="text-align:right">Caixa final</th></tr></thead><tbody>';
     inc.forEach(function (e) {
       h += '<tr><td>' + esc(e.nome) + ' <span class="pill p-' + (e.papel === 'matriz' ? 'dour' : 'verde') + '">' + (e.papel === 'matriz' ? 'Matriz' : 'Filial') + '</span>' +
-        (e.status !== 'active' ? ' <span class="pill p-cinza">inativa</span>' : '') + '</td><td>' + esc(e.cnpj ? cnpjFmt(e.cnpj) : '—') + '</td>' +
+        (e.status !== 'active' ? ' <span class="g-badge g-badge--neutral">inativa</span>' : '') + '</td><td>' + esc(e.cnpj ? cnpjFmt(e.cnpj) : '—') + '</td>' +
         '<td style="text-align:right">' + moeda(e.receitas) + '</td><td style="text-align:right">' + moeda(e.despesas) + '</td>' +
         '<td style="text-align:right">' + moeda(e.superavit) + '</td><td style="text-align:right">' + moeda(e.repassesEnviados) + ' / ' + moeda(e.repassesRecebidos) + '</td>' +
         '<td style="text-align:right">' + moeda(e.caixaFinal) + '</td></tr>';
@@ -121,15 +121,15 @@
   function eu() { var g = (G.info && G.info.grupo) || [], at = igrejaId(); return g.filter(function (x) { return x.id === at; })[0] || null; }
   function htmlRep(S) {
     var me = eu(), pode = !!(me && me.podeRepassar), outras = ((G.info && G.info.grupo) || []).filter(function (x) { return x.id !== igrejaId() && x.status === 'active' && x.podeRepassar; });
-    var h = '<div class="sec">Repasses entre igrejas (matriz e filiais)</div><div class="card lp" id="g2g-repcard">';
+    var h = '<h2 class="g-section-title">Repasses entre igrejas (matriz e filiais)</h2><div class="g-card lp" id="g2g-repcard">';
     var L = G.rep;
-    if (!L) h += '<div class="empty">Carregando…</div>';
-    else if (L.erro) h += '<div class="aviso">' + esc(L.erro) + '</div>';
-    else if (!L.length) h += '<div class="empty">Nenhum repasse em ' + esc(MESES[S.mes - 1]) + '/' + S.ano + '.</div>';
+    if (!L) h += '<div class="g-empty">Carregando…</div>';
+    else if (L.erro) h += '<div class="g-alert g-alert--warning">' + esc(L.erro) + '</div>';
+    else if (!L.length) h += '<div class="g-empty">Nenhum repasse em ' + esc(MESES[S.mes - 1]) + '/' + S.ano + '.</div>';
     else L.forEach(function (x) {
       var env = x.sentido === 'enviado', est = x.status === 'reversed';
       h += '<div class="row g2f-mv"><span class="g2f-ri ' + (env ? 'out' : 'in') + '">' + (env ? '↗' : '↙') + '</span><div class="info"><div class="nm">' + (env ? 'Para ' : 'De ') + esc(x.outraIgreja || '') +
-        (est ? ' <span class="pill p-cinza">estornado</span>' : '') + '</div><div class="sb">' + esc(String(x.data || '').split('-').reverse().join('/')) + ' · ' + esc(x.conta || '') + ' · ' + esc(x.descricao || '') + '</div></div>' +
+        (est ? ' <span class="g-badge g-badge--neutral">estornado</span>' : '') + '</div><div class="sb">' + esc(String(x.data || '').split('-').reverse().join('/')) + ' · ' + esc(x.conta || '') + ' · ' + esc(x.descricao || '') + '</div></div>' +
         '<div style="text-align:right"><b>' + (env ? '−' : '+') + moeda(x.valor) + '</b>' + (pode && !est ? '<div><button type="button" class="g2f-ib t" data-g="estornar" data-v="' + esc(x.id) + '"><span>Estornar</span></button></div>' : '') + '</div></div>';
     });
     h += '</div>';

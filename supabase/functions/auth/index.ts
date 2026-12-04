@@ -412,10 +412,12 @@ function emailHtml(texto: string): string {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const url = appUrl();
   const corpo = esc(texto).replace(new RegExp(esc(url).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), `<a href="${url}">${esc(url)}</a>`).replace(/\n/g, "<br>");
-  return `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;line-height:1.6;color:#14213d;max-width:560px">` +
-    `<div style="font-weight:800;font-size:18px;color:#0b2a5b;margin-bottom:12px">2Gather</div>${corpo}` +
-    `<div style="margin:22px 0"><a href="${url}" style="background:#12a3a3;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:999px;display:inline-block">Entrar no app</a></div>` +
-    `<div style="font-size:12px;color:#6b778c">Mensagem automática do 2Gather. Não responda a este e-mail.</div></div>`;
+  // DS-8 (Design Kit Ink + Coral): e-mail não lê variáveis CSS, então as cores vão escritas; cada linha leva ds-exception.
+  // Cores = valores de --g-ink, --g-coral (texto Ink sobre Coral), --g-graphite e --g-muted. Fonte: Inter, com reservas do sistema.
+  return `<div style="font-family:Inter,Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#2B2A33;max-width:560px">` + // ds-exception: HTML de e-mail não lê var(--g-*)
+    `<div style="font-family:Manrope,Inter,Arial,Helvetica,sans-serif;font-weight:800;font-size:20px;letter-spacing:-.02em;color:#1B1F3B;margin-bottom:12px">2Gather</div>${corpo}` + // ds-exception: HTML de e-mail não lê var(--g-*)
+    `<div style="margin:22px 0"><a href="${url}" style="background:#FF6B4A;color:#1B1F3B;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px;display:inline-block">Entrar no app</a></div>` + // ds-exception: HTML de e-mail não lê var(--g-*)
+    `<div style="font-size:12px;color:#6B6A75">Mensagem automática do 2Gather. Não responda a este e-mail.</div></div>`; // ds-exception: HTML de e-mail não lê var(--g-*)
 }
 
 async function aGcs(c: Clients, b: Json, origin: string | null) {

@@ -67,7 +67,7 @@
             '<div style="font-size:11.5px;color:var(--g-muted);margin-top:3px">CPF já informado. Para alterar, procure a liderança.</div>';
           return;
         }
-        b.innerHTML = '<label>CPF (opcional)</label><div style="display:flex;gap:8px"><input id="g2m-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" style="flex:1"><button type="button" class="btn gh sm" id="g2m-cpf-ok">Salvar CPF</button></div>' +
+        b.innerHTML = '<label>CPF (opcional)</label><div style="display:flex;gap:8px"><input id="g2m-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" style="flex:1"><button type="button" class="g-btn g-btn--outline g-btn--sm" id="g2m-cpf-ok">Salvar CPF</button></div>' +
           '<div style="font-size:11.5px;color:var(--g-muted);margin-top:3px">Informe só se a liderança pedir para alguma validação. Depois de salvo, só a liderança altera.</div>' +
           '<div id="g2m-cpf-erro" style="display:none;color:var(--g-danger);font-size:12.5px;margin-top:4px"></div>';
         var inp = b.querySelector('#g2m-cpf'), er = b.querySelector('#g2m-cpf-erro');
