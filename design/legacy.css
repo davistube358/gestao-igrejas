@@ -399,3 +399,21 @@ img.av { object-fit: cover; border-radius: 50%; background: var(--g-cloud); disp
 .g-card.lp { padding: 4px 20px; }
 .g-card.cl { cursor: pointer; }
 #main label.g-check, .sheet label.g-check, .g-modal label.g-check, .g-auth label.g-check { display: flex; gap: 10px; align-items: flex-start; }
+
+/* MEMBROS-FOTO-1: enquadrar a foto e ver a foto inteira (camadas próprias por cima do app) */
+.fp-prev{cursor:pointer}
+.fpc,.fpv{position:fixed;inset:0;z-index:10050;background:color-mix(in srgb,var(--g-ink) 86%,transparent);display:flex;align-items:center;justify-content:center;padding:var(--g-s4)}
+.fpc-box{background:var(--g-surface);border-radius:var(--g-r-xl);padding:var(--g-s4);max-width:380px;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:var(--g-shadow-lg)}
+.fpc-tt{font-family:var(--g-font-display);font-weight:800;font-size:16px;color:var(--g-ink)}
+.fpc-palco{position:relative;overflow:hidden;border-radius:var(--g-r-md);background:var(--g-ink);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.fpc-palco:active{cursor:grabbing}
+.fpc-palco img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none}
+.fpc-mask{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px color-mix(in srgb,var(--g-ink) 50%,transparent);border:2px solid var(--g-on-ink);pointer-events:none}
+.fpc-zoom{display:flex;align-items:center;gap:8px;width:100%;font-weight:800;color:var(--g-muted)}
+.fpc-zoom input{flex:1;accent-color:var(--g-coral);color:var(--g-ink)}
+.fpc-dica{font-size:12px;color:var(--g-muted);text-align:center;line-height:1.4}
+.fpc-bts,.fpv-bts{display:flex;gap:8px;width:100%}
+.fpc-bts .g-btn,.fpv-bts .g-btn{flex:1}
+.fpv-box{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:min(560px,100%);width:100%;background:var(--g-ink);border-radius:var(--g-r-xl);padding:12px}   /* fundo opaco: o app_v39_popups.js reconhece a caixa e libera os botões */
+.fpv-box img{width:100%;max-height:72vh;object-fit:contain;border-radius:var(--g-r-lg);background:var(--g-ink-700)}
+.fpv-nm{color:var(--g-on-ink);font-family:var(--g-font-display);font-weight:700;font-size:15px;text-align:center}

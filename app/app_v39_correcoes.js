@@ -252,14 +252,16 @@
     var ig = igrejaId();
     if (EQ.carregando || !v39() || !ig) return;
     if (EQ.ig === ig && EQ.ids && Date.now() - EQ.t < 300000) return;
+    if (EQ.falhaAte && Date.now() < EQ.falhaAte) return;   // MEMBROS-SESSAO-1: depois de uma falha espera 1 min (antes, sem lista carregada, repetia a cada 1,5 s)
     EQ.carregando = true;
     rpcApp('v39_staff_person_ids', { p_church_id: ig }).then(function (l) {
       var m = {}; (Array.isArray(l) ? l : []).forEach(function (id) { m[id] = 1; });
-      EQ.ids = m; EQ.ig = ig; EQ.t = Date.now();
+      EQ.ids = m; EQ.ig = ig; EQ.t = Date.now(); EQ.falhaAte = 0;
       // só pede redesenho se a marca realmente alterou algum cadastro (antes pedia SEMPRE, a cada 5 minutos)
       if (marcarEquipe(db().pessoas)) EQ.pend = true;
     }).catch(function (e) {
       EQ.t = Date.now() - 240000;                      // tenta de novo em ~1 min
+      EQ.falhaAte = Date.now() + 60000;
       console.warn('[2Gather][correções] equipe: rode o v39_campanhas_equipe_c2.sql no Supabase.', e && (e.message || e));
     }).then(function () { EQ.carregando = false; });
   }

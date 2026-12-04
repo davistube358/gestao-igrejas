@@ -42,7 +42,7 @@ Referências: `design/PROMPT_FINAL.md` (Prompt final v1.1) e `2Gather_Brand_Guid
 ## O que não foi testado
 
 - Login real e dados reais do Supabase. A QA usou sessão simulada, com o Supabase bloqueado no navegador de teste.
-- CSP de produção e cache do service worker no aparelho. A troca de versão está feita: `?v=…DS-9` e `VERSAO 2gather-v39-ds9-perfisfimb`. O Console deve mostrar a build `DS-9`.
+- CSP de produção e cache do service worker no aparelho. A troca de versão está feita: `?v=…DS-9` e `VERSAO 2gather-v39-ds9-perfisfimc`. O Console deve mostrar a build `DS-9`.
 - E-mail real: o modelo novo só vale depois de um deploy da Edge Function `auth`, que fica com o Diogo.
 
 ## Divergências intencionais (detalhe em `design/DESIGN.md` §12)
@@ -67,7 +67,7 @@ Saíram 30 regras que nenhum arquivo usa mais (40,1 KB → 37,2 KB). O arquivo c
 
 ## Pendências para o Diogo
 
-1. **Branch × `main`: resolvido.** A `main` foi trazida para este branch em dois merges locais, sem push.
+1. **Branch × `main`: resolvido.** A `main` foi trazida para este branch em três merges locais.
    - **1º merge (`8f75bd3`):** 10 commits (LV_VISITA_1, PERFIS_FIM_A, INST_PERM_1).
      - `app.js`: dica do profissional do INST-PERM-1 mantida, com badge do kit.
      - `index.html`: versões combinadas, com `app_v39_lv_visita.js`.
@@ -77,7 +77,12 @@ Saíram 30 regras que nenhum arquivo usa mais (40,1 KB → 37,2 KB). O arquivo c
      - **Ministérios:** o quadro "Perfis padrão" saiu.
      - Tudo isso segue a lógica da `main`, com as classes do kit.
      - Versões: `USUARIOS-28.DS-9`, `ACESSO-10.DS-9`, `MIN-15.DS-9`; `VERSAO 2gather-v39-ds9-perfisfimb`.
-   - **Auditoria depois dos dois merges:** FAIL 0 em tudo; check-tokens APROVADO.
+   - **3º merge:** PRs #89 a #95 (LV-VISITA-2, LV-VISITA-2B, MEMBROS-FOTO-1, MEMBROS-SESSAO-2, PERFIS_FIM_C, LV-DECISAO-1).
+     - `app_v39_lv_visita.js`: fiquei com a versão da `main` e converti de novo para o kit (combinar visita, histórico da casa unificado, painel do Lar de Vida).
+     - Janelas novas de foto ("Enquadre o rosto" e foto inteira): botões do kit, e o CSS delas foi para o `legacy.css` com tokens.
+     - Ministérios: o botão "Perfis" da equipe segue a regra nova da `main`.
+     - Versões: `app.js LV-DECISAO-1.DS-9`, `lv_visita LV-DECISAO-1.DS-9`, `MIN-16.DS-9`, `correcao-10.DS-9`, `legacy.css DS-10`; `VERSAO 2gather-v39-ds9-perfisfimc`; build `DS-9.LV-DECISAO-1`.
+   - **Auditoria depois dos três merges:** FAIL 0 em tudo, incluindo o histórico da casa do Lar de Vida e as duas janelas de foto; check-tokens APROVADO.
    - **Não regressão:** ações e ids iguais aos da `main`.
    - **Não testado:** a janela "Registrar visita" do Lar de Vida, com dados reais.
 2. **Deploy da Edge `auth`** com o e-mail novo (depois do merge).

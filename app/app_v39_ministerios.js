@@ -1,4 +1,8 @@
-/* 2Gather v39 · Ministérios · MIN-14
+/* 2Gather v39 · Ministérios · MIN-16
+   MIN-16 (PERFIS_FIM_C): "Líder de ministério" saiu e não sobra perfil de ministério para dar. O botão "Perfis" da Equipe só
+          aparece para quem ainda tem perfil neste ministério (para tirar, com motivo); a linha "Perfis: …" continua.
+          O campo "Perfil neste ministério" do Incluir/Alterar já some sozinho quando não há perfil para dar.
+   MIN-15 (PERFIS_FIM_B): sai o quadro Perfis padrão do ministério.
    MIN-14 (MIN_PERM_2): o líder (quem tem "Editar detalhes do ministério" neste ministério, campo podeDetalhes da lista) edita
           descrição, propósito, observações, "acompanha os cultos" e idade máxima (Kids) pelo "Editar ministério"
           (v39_min_details_save). Nome, código, tipo, líder, auxiliar e situação continuam com pastor e master (v39_min_save).
@@ -36,9 +40,9 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-15';   // MIN-15 (PERFIS_FIM_B): sai o quadro Perfis padrão do ministério (a equipe dá o acesso; adicional vai na ficha)
-  var VERSAO_ANT = 'MIN-14';   // MIN-14 (MIN_PERM_2): líder edita os detalhes do ministério
-  var VERSAO_ANT2 = 'MIN-13';   // MIN-13 (CAD-MIN-1): quadro Perfis padrão do ministério na aba Equipe
+  var VERSAO = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
+  var VERSAO_ANT = 'MIN-15';   // MIN-15 (PERFIS_FIM_B): sai o quadro Perfis padrão do ministério (a equipe dá o acesso; adicional vai na ficha)
+  var VERSAO_ANT2 = 'MIN-14';   // MIN-14 (MIN_PERM_2): líder edita os detalhes do ministério
   if (window.G2_MIN) return;
   var M = window.G2_MIN = { versao: VERSAO };
   console.info('[2Gather] ministerios ' + VERSAO);
@@ -500,7 +504,7 @@
         (function () { var x = perfisDe(m, p.pessoaId); return x && x.perfis.length ? '<div class="sb">Perfis: <b>' + x.perfis.map(function (f) { return esc(f.name); }).join(', ') + '</b></div>' : ''; })() +
         (pausa && p.motivoPausa ? '<div class="sb">Pausa: ' + esc(p.motivoPausa) + '</div>' : '') + '</div>' +
         (lid && m.status !== 'closed' ? '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="g-btn g-btn--outline g-btn--sm" data-m="editarMembro" data-v="' + esc(p.pessoaId) + '">Alterar</button>' +
-          (function () { var x = perfisDe(m, p.pessoaId); return x && !x.eu ? '<button class="g-btn g-btn--outline g-btn--sm" data-m="perfisMembro" data-v="' + esc(p.pessoaId) + '">Perfis</button>' : ''; })() +
+          (function () { var x = perfisDe(m, p.pessoaId); return x && !x.eu && x.perfis.length ? '<button class="g-btn g-btn--outline g-btn--sm" data-m="perfisMembro" data-v="' + esc(p.pessoaId) + '">Perfis</button>' : ''; })() +
           (p.pessoaId === m.liderId || p.pessoaId === m.auxiliarId ? '' : '<button class="g-btn g-btn--outline g-btn--sm" style="color:var(--g-danger)" data-m="retirarMembro" data-v="' + esc(p.pessoaId) + '">Retirar</button>') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
     return h;

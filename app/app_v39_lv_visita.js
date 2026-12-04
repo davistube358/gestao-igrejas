@@ -10,11 +10,24 @@
    - Histórico mostra a conferência de cada visita; relatório "Conferência das visitas" no Lar de Vida (líder e gestor) e em
      Relatórios: visitas, inconsistências e não executadas (o banco avisa o líder e, depois, o supervisor).
    - Sem o SQL no servidor, tudo continua como antes (fluxo antigo de registro).
+   LV-VISITA-2 (SQL LV_VISITA_2, 04/12/2026): o combinado fica editável até a visita; ao registrar, data, horário e observação do
+     combinado vão para o histórico da visita e o campo fica livre para o próximo (o "toda semana" continua). Depois de registrar,
+     a tela de Combinar abre para a próxima. Data combinada até 7 dias depois da última visita (lvPrevista.combinarAte).
+     Histórico (tocar na casa) mostra combinado x realizado: data, horário, local, diferenças, motivos e comentários.
+   LV-VISITA-2B: Combinar mais simples (dias para tocar até o limite, horário, observação; padrão semanal recolhido); a data
+     só vem preenchida se o combinado ainda vale (lvPrevista.fonte = combinado). Tocar na casa mostra foto e dados do cadastro
+     (telefone, endereço, idade, GC) e o botão Ver cadastro completo (a ficha de sempre, com as permissões de sempre).
+     WhatsApp para a família: "cheguei" (casa e Registrar visita) e o combinado da próxima visita (Combinar e casa).
+   LV-DECISAO-1 (SQL LV_DECISAO_1): o discípulo conclui as visitas (sugestão + observação) e o líder do GC decide o próximo
+     passo (Ficou → etapa da jornada, visitante passa a Ativo; Não ficou / Mudou-se / Desistiu com motivo). O banco conclui
+     sozinho no fim do prazo e avisa o líder. "Aguardando sua decisão" no topo do Lar de Vida. Histórico da casa unificado
+     (cada visita com conferência, diferenças e comentários juntos; não executadas; conclusão e decisão). No Lar de Vida, a
+     conferência vira painel (indicadores + casas com atenção); a lista completa continua em Relatórios.
    Carregar DEPOIS do app.js. Não altera rLar: só acrescenta blocos ao que ele devolve (PR #82 mexe no rLar).
    O app.js roda fechado numa função: as funções e dados que este módulo usa vêm da ponte window.__gcLV (app.js). */
 (function () {
   'use strict';
-  var VERSAO = 'LV-VISITA-1C';   // 1C: opts pela ponte (Registrar visita quebrava). 1B: usa a ponte window.__gcLV (a 1 não instalava: o app.js roda fechado numa função)
+  var VERSAO = 'LV-DECISAO-1';   // LV-DECISAO-1: fim do Lar de Vida com decisão do líder; histórico unificado; painel do Lar de Vida. 2B: 2B: Combinar com dias para tocar, combinado em branco depois da visita; casa com foto e cadastro; WhatsApp: cheguei / próxima visita. 2: 2: combinado até 7 dias, vai para o histórico e reabre após a visita. 1C: 1C: opts pela ponte (Registrar visita quebrava). 1B: usa a ponte window.__gcLV (a 1 não instalava: o app.js roda fechado numa função)
   if (window.G2_LV_VISITA) return;
   /* o app.js roda fechado numa função: o que ele expõe para este módulo vem da ponte window.__gcLV */
   var A = window.__gcLV;
@@ -26,13 +39,31 @@
       pode = A.pode, render = A.render, salvarDB = A.salvarDB, separarBairroCidade = A.separarBairroCidade, toast = A.toast,
       v39RpcApp = A.v39RpcApp;
   function CFG() { return A.cfg() || {}; }
+  /* LV-VISITA-2B: o app.js antigo (cache) não passa estas; sem elas a tela usa as iniciais e menos dados */
+  function opc(n) { return typeof A[n] === 'function' ? A[n] : null; }
+  var etapasDe = opc('etapas');
+  var avatarP = opc('avatarP'), enderecoTexto = opc('enderecoTexto'), idadeDe = opc('idadeDe'), gcNome = opc('gcNome'), foneDe = opc('fone'), brCompleto = opc('brCompleto');
+  (function () {
+    if (document.getElementById('lv2-css')) return;
+    var st = document.createElement('style'); st.id = 'lv2-css';
+    st.textContent = '.lv2-dias{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}' +
+      '.lv2-dia{border:1px solid var(--ln);background:var(--g-surface);border-radius:12px;padding:7px 10px;min-width:62px;text-align:center;font-size:12px;line-height:1.25;color:var(--tx);cursor:pointer}' +
+      '.lv2-dia b{display:block;font-size:14px}.lv2-dia.on{background:var(--pri);border-color:var(--pri);color:var(--g-on-ink)}' +
+      '.lv2-dia.sem{min-width:auto;font-weight:600}.lv2-ctx{background:var(--bg);border-radius:12px;padding:9px 12px;font-size:12.5px;color:var(--tx2);line-height:1.55;margin:10px 0 4px}' +
+      '.lv2-sec{font-size:13px;font-weight:700;margin:14px 0 2px;color:var(--tx)}.lv2-dica{font-size:11.5px;color:var(--tx3);margin-top:3px}' +
+      '.lv2-sem summary{cursor:pointer;font-size:12.5px;color:var(--tx2);margin-top:14px}' +
+      '.lv2-pes{display:flex;gap:12px;align-items:center;margin:2px 0 10px}.lv2-pes .av{width:64px;height:64px;border-radius:50%;flex:0 0 64px;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;object-fit:cover}' +
+      '.lv2-pes h2{margin:0;font-size:19px}.lv2-pes .sb{font-size:12.5px;color:var(--tx2)}' +
+      '.lv2-cad{border:1px solid var(--ln);border-radius:12px;padding:2px 12px;margin-bottom:10px}.lv2-cad .kv{padding:8px 0;font-size:13px}.lv2-cad .kv b{text-align:right;font-weight:600}';
+    document.head.appendChild(st);
+  })();
 
   var S = { semServidor: false, gps: null, gpsPromessa: null, rel: {}, relCarregando: {}, tentativa: null };
   var orig = {
     lvPrazo: A.orig.lvPrazo, lvPrazoPill: A.orig.lvPrazoPill, lvCard: A.orig.lvCard, rLar: A.orig.rLar, rLVGer: A.orig.rLVGer,
     rRelatorios: A.orig.rRelatorios, registrar: ACOES.lvRegistrar, salvar: ACOES.lvSalvarVisita, historico: ACOES.lvHistorico
   };
-  if (Array.isArray(LV_CAMPOS)) ['lvPrevista', 'lvCombinado'].forEach(function (k) { if (LV_CAMPOS.indexOf(k) < 0) LV_CAMPOS.push(k); });
+  if (Array.isArray(LV_CAMPOS)) ['lvPrevista', 'lvCombinado', 'lvConclusao', 'lvEtapaDecidida'].forEach(function (k) { if (LV_CAMPOS.indexOf(k) < 0) LV_CAMPOS.push(k); });
 
   function v39() { return CFG() && CFG().token === 'supabase-v39'; }
   function ativo() { return v39() && !S.semServidor; }
@@ -67,10 +98,20 @@
   }
   function metros(m) { m = +m; return isNaN(m) ? '' : m >= 1000 ? (Math.round(m / 100) / 10).toString().replace('.', ',') + ' km' : m + ' m'; }
   var INC = { fora_do_local: 'fora do local', gps_impreciso: 'GPS impreciso', sem_gps: 'sem GPS', data_diferente: 'data diferente da prevista',
-              sem_conferencia: 'registro antigo, sem conferência', data_fora_do_registro: 'data diferente do dia do registro' };
+              sem_conferencia: 'registro antigo, sem conferência', data_fora_do_registro: 'data diferente do dia do registro', horario_diferente: 'horário diferente do previsto' };
+  function difHora(m) {
+    m = +m; if (isNaN(m) || !m) return '';
+    var a = Math.abs(m), h = Math.floor(a / 60), mi = a % 60;
+    return (h ? h + ' h' + (mi ? ' ' + (mi < 10 ? '0' : '') + mi : '') : mi + ' min') + (m > 0 ? ' depois' : ' antes');
+  }
+  function addDias(iso, n) { var d = parseData(iso); d.setDate(d.getDate() + n); return isoData(d); }
+  function combinarAte(p) { var pv = p && p.lvPrevista; return (pv && pv.combinarAte) || addDias(hoje(), 7); }
 
   /* ---------- prazo e pill: data prevista vinda do banco ---------- */
+  function pendente(p) { return !!(p && p.lvStatus === 'acompanhando' && p.lvConclusao && p.lvConclusao.pendente); }
+  var SUG = { 'Ficou': 'ficar no GC / igreja', 'Não ficou': 'não ficou', 'Mudou-se': 'mudou-se', 'Desistiu': 'pediu para não receber mais visitas' };
   var lvPrazoNovo = function (p) {
+    if (pendente(p)) return '';
     if (p && p.lvStatus === 'acompanhando' && p.lvPrevista && p.lvPrevista.fim) return p.lvPrevista.fim;
     return orig.lvPrazo(p);
   };
@@ -86,7 +127,11 @@
   /* ---------- card: conferência da última visita + botão Combinar visita ---------- */
   var lvCardNovo = function (p, podeRegistrar, gere) {
     var h = orig.lvCard(p, podeRegistrar, gere);
+    if (p && p.id) h = h.replace('<div class="row" style="padding:0;border:none">',
+      '<div class="row" data-a="lvHistorico" data-v="' + esc(p.id) + '" title="Ver o histórico da casa" style="padding:0;border:none;cursor:pointer">');
     if (!v39() || !p || p.lvStatus !== 'acompanhando') return h;
+    if (pendente(p)) return cardPendente(p, h, gere);
+    if (!gere && ativo()) h = h.replace('data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar acompanhamento</button>', 'data-a="lvEncerrar" data-v="' + esc(p.id) + '">Concluir visitas</button>');
     var v = lvVis(p), ult = v.length ? v[v.length - 1] : null, extra = '';
     if (p.lvPrevista && p.lvPrevista.ini) extra += '<div style="font-size:12px;color:var(--g-muted);margin-top:6px"><b>Próxima visita:</b> ' + esc(previstaTexto(p.lvPrevista)) +
       (p.lvCombinado && p.lvCombinado.obs ? ' · <i>' + esc(p.lvCombinado.obs) + '</i>' : '') + '</div>';
@@ -99,6 +144,22 @@
       h = h.replace(hist, '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvCombinar" data-v="' + esc(p.id) + '">Combinar visita</button>' + hist);
     return h;
   };
+
+  /* LV-DECISAO-1: casa com visitas concluídas: sem registrar/combinar/encerrar; o líder decide */
+  function conclusaoTexto(c) {
+    if (!c) return '';
+    return 'Visitas concluídas em ' + br(String(c.data || '')) + (c.automatico ? ' (fim do prazo)' : c.por ? ' por ' + c.por : '') +
+      (c.sugestao ? ' · sugestão: ' + (SUG[c.sugestao] || c.sugestao) : '');
+  }
+  function cardPendente(p, h, gere) {
+    h = h.replace(/<button class="btn[^"]*" data-a="(lvRegistrar|lvEncerrar|lvCombinar)" data-v="[^"]*">[^<]*<\/button>/g, '');
+    h = h.replace(/<span class="pill [^"]*">[^<]*<\/span>/, '<span class="g-badge g-badge--warning">' + (gere ? 'decidir próximo passo' : 'aguardando o líder') + '</span>');
+    var c = p.lvConclusao, info = '<div style="font-size:12px;color:var(--g-muted);margin-top:6px;line-height:1.5"><b>' + esc(conclusaoTexto(c)) + '</b>' +
+      (c.obs && !c.automatico ? '<br><i>' + esc(c.obs) + '</i>' : '') + (gere ? '' : '<br>O líder do GC vai decidir o próximo passo da jornada.') + '</div>';
+    var ancora = '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">';
+    if (h.indexOf(ancora) >= 0) h = h.replace(ancora, info + ancora + (gere ? '<button class="g-btn g-btn--primary g-btn--sm" data-a="lvDecidir" data-v="' + esc(p.id) + '">Decidir próximo passo</button>' : ''));
+    return h;
+  }
 
   /* ---------- GPS e posição da casa ---------- */
   function pedirGps() {
@@ -146,6 +207,7 @@
     abrirModal('<h2 class="g-h2">Visita ' + n + ' de ' + LV_SEMANAS + '</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + ' · ' + esc(separarBairroCidade(p.bairro, p.cidade).bairro) + '</div>' +
       '<div class="g-alert g-alert--warning" style="margin-top:10px">Data da visita: <b>hoje, ' + br(hj) + '</b>. A data é conferida pelo servidor; se a visita aconteceu em outro dia, registre no dia em que ela acontecer.' +
       (pv && pv.ini ? '<br>Visita ' + esc(previstaTexto(pv)) + '.' : '') + '</div>' +
+      (waNum(p) ? '<div style="margin-top:10px">' + botaoWa(waUrl(p, msgCheguei(p)), 'Avisar que cheguei') + '</div>' : '') +
       '<label>A visita foi realizada?</label><select id="v-real">' + opts([['Sim', 'Sim'], ['Não', 'Não']], 'Sim') + '</select>' +
       '<div id="lv-estavawrap"><label>A pessoa estava em casa?</label><select id="lv-estava">' + opts([['Sim', 'Sim'], ['Não', 'Não']], 'Sim') + '</select></div>' +
       '<div id="lv1-mdatawrap" class="' + (fora ? '' : 'hide') + '"><label>Motivo da data diferente da prevista</label>' +
@@ -176,10 +238,16 @@
       return v39RpcApp('v39_lv_registrar_visita', { p_church_id: igreja(), p_person_id: pid, p_dados: dados });
     }).then(function (r) {
       var vis = lvVis(p).filter(function (x) { return +x.sem !== +r.visita.sem; }).concat([r.visita]).sort(function (a, b) { return a.sem - b.sem; });
-      p.lvVisitas = vis; p.lvPrevista = r.lvPrevista || null; salvarDB(); fechar();
+      p.lvVisitas = vis; p.lvPrevista = r.lvPrevista || null;
+      if (r && Object.prototype.hasOwnProperty.call(r, 'lvCombinado')) p.lvCombinado = r.lvCombinado || null;   // LV_VISITA_2: o combinado foi para a visita
+      else if (p.lvCombinado) p.lvCombinado = Object.assign({}, p.lvCombinado, { data: null, hora: null, obs: null });
+      salvarDB(); fechar();
       var l = LOCAL[r.visita.local];
-      if (vis.length >= LV_SEMANAS) { render(); toast(LV_SEMANAS + 'ª visita registrada. Agora encerre o acompanhamento.', 3500); lvEncerrar(pid); }
-      else { render(); toast('Visita ' + vis.length + ' de ' + LV_SEMANAS + ' registrada ✓' + (l && r.visita.local !== 'nao_se_aplica' ? ' · ' + l[1] : ''), 3500); }
+      if (vis.length >= LV_SEMANAS) { render(); toast(LV_SEMANAS + 'ª visita registrada.', 3500); lvEncerrarNovo(pid); }
+      else {
+        render(); toast('Visita ' + vis.length + ' de ' + LV_SEMANAS + ' registrada ✓' + (l && r.visita.local !== 'nao_se_aplica' ? ' · ' + l[1] : ''), 3500);
+        lvCombinar(pid, true);   // LV-VISITA-2: já combina a próxima
+      }
     }).catch(function (e) {
       if (btn) { btn.disabled = false; btn.textContent = 'Registrar visita'; }
       if (semFuncao(e)) {   // servidor sem o LV_VISITA_1: registra como antes (o fluxo antigo lê o campo de data)
@@ -206,26 +274,54 @@
   }
 
   /* ---------- combinar visita ---------- */
-  function lvCombinar(pid) {
+  var DIAS_CURTO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  function lvCombinar(pid, posVisita) {
     var p = pessoaPor(pid); if (!p || !ativo()) return;
-    var c = p.lvCombinado || {}, hj = hoje(), d = c.data && c.data >= hj ? c.data : '';
-    abrirModal('<h2 class="g-h2">Combinar visita</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + '</div>' +
-      '<div style="font-size:12px;color:var(--g-muted);margin:8px 0 2px;line-height:1.5">Informe o que foi combinado com a família. É a data de referência: se a visita acontecer em outro dia, o registro pede o motivo.</div>' +
-      '<div class="g2"><div><label>Próximo encontro</label><input type="date" id="lv1-cdata" min="' + hj + '" value="' + esc(d) + '"></div>' +
-      '<div><label>Horário</label><input type="time" id="lv1-chora" value="' + esc(d ? hm(c.hora) : '') + '"></div></div>' +
-      '<div class="g2"><div><label>Toda semana (dia)</label><select id="lv1-cdow"><option value="">—</option>' +
-        DIAS_SEM.map(function (n, i) { return '<option value="' + i + '"' + (String(c.diaSemana) === String(i) ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
-      '<div><label>Horário semanal</label><input type="time" id="lv1-chsem" value="' + esc(hm(c.horaSemanal)) + '"></div></div>' +
-      '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">A data marcada vale para o próximo encontro; depois dele, vale o dia da semana (se informado).</div>' +
-      '<label>Observação</label><input id="lv1-cobs" maxlength="300" value="' + esc(c.obs || '') + '" placeholder="Ex.: depois do trabalho; tocar a campainha do fundo">' +
-      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvCombinarSalvar" data-v="' + esc(pid) + '">Salvar</button><div class="gap"></div>' +
-      '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+    var c = p.lvCombinado || {}, pv = p.lvPrevista || {}, hj = hoje(), ate = combinarAte(p), v = lvVis(p), n = v.length, ult = n ? v[n - 1] : null;
+    /* o combinado só vem preenchido enquanto vale (ainda não houve a visita dele); depois da visita, em branco */
+    var vale = !posVisita && pv.fonte === 'combinado' && c.data && c.data >= hj && c.data <= ate;
+    var d = vale ? c.data : '', hr = vale ? hm(c.hora) : '', ob = vale ? (c.obs || '') : '';
+    var dias = [], k = 0, x = hj;
+    while (x <= ate && k < 31) { dias.push(x); x = addDias(x, 1); k++; }
+    var botaoDia = function (iso, i) {
+      var dt = parseData(iso), rot = i === 0 ? 'hoje' : i === 1 ? 'amanhã' : DIAS_CURTO[dt.getDay()];
+      return '<button type="button" class="lv2-dia' + (iso === d ? ' on' : '') + '" data-a="lvCombDia" data-v="' + iso + '">' + rot + '<b>' + br(iso) + '</b></button>';
+    };
+    var padrao = c.diaSemana !== null && c.diaSemana !== undefined && String(c.diaSemana) !== '' ? 'toda ' + DIAS_SEM[+c.diaSemana] + (c.horaSemanal ? ' às ' + hm(c.horaSemanal) : '') : '';
+    abrirModal('<h2 class="g-h2">' + (posVisita ? 'Combinar a ' + (n + 1) + 'ª visita' : 'Próxima visita') + '</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + '</div>' +
+      (posVisita ? '<div class="g-alert g-alert--warning" style="margin-top:10px">✓ Visita ' + n + ' registrada. Combinou com a família o próximo encontro? Escolha o dia abaixo.</div>' : '') +
+      '<div class="lv2-ctx">' + (ult ? 'Última visita: <b>' + br(ult.data) + '</b>' : 'Ainda sem visitas') + ' · ' + n + ' de ' + LV_SEMANAS +
+        (padrao ? '<br>Padrão: <b>' + esc(padrao) + '</b>' : '') + (vale ? '<br>Combinado agora: <b>' + br(c.data) + (c.hora ? ' às ' + hm(c.hora) : '') + '</b> (pode mudar até a visita)' : '') + '</div>' +
+      '<div class="lv2-sec">Dia combinado com a família</div>' +
+      '<div class="lv2-dias" id="lv2-dias">' + dias.map(botaoDia).join('') +
+        (padrao ? '<button type="button" class="lv2-dia sem' + (!d ? ' on' : '') + '" data-a="lvCombDia" data-v="">Seguir o padrão</button>' : '') + '</div>' +
+      '<input type="hidden" id="lv1-cdata" value="' + esc(d) + '">' +
+      '<div class="lv2-dica">Até ' + br(ate) + ' (7 dias depois da última visita).' + (padrao ? ' Sem dia marcado, vale o padrão.' : '') + '</div>' +
+      '<div class="g2" style="margin-top:6px"><div><label>Horário combinado</label><input type="time" id="lv1-chora" value="' + esc(hr) + '"></div><div></div></div>' +
+      '<label>Observação</label><input id="lv1-cobs" maxlength="300" value="' + esc(ob) + '" placeholder="Ex.: depois do trabalho; tocar a campainha do fundo">' +
+      '<details class="lv2-sem"' + (padrao ? '' : ' open') + '><summary>' + (padrao ? 'Mudar o padrão de toda semana' : 'Definir um padrão de toda semana (opcional)') + '</summary>' +
+        '<div class="g2"><div><label>Toda semana (dia)</label><select id="lv1-cdow"><option value="">—</option>' +
+        DIAS_SEM.map(function (nm, i) { return '<option value="' + i + '"' + (String(c.diaSemana) === String(i) ? ' selected' : '') + '>' + nm + '</option>'; }).join('') + '</select></div>' +
+        '<div><label>Horário semanal</label><input type="time" id="lv1-chsem" value="' + esc(hm(c.horaSemanal)) + '"></div></div>' +
+        '<div class="lv2-dica">Vale quando não há um dia combinado.</div></details>' +
+      (waNum(p) ? '<div style="margin-top:12px"><button type="button" class="wa" style="border:none;cursor:pointer" data-a="lvWaProxima" data-v="' + esc(pid) + '">Enviar o combinado pelo WhatsApp</button></div>' +
+        '<div class="lv2-dica">Abre o WhatsApp com o dia e o horário escolhidos acima. Depois volte e toque em Salvar combinado.</div>' : '') +
+      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvCombinarSalvar" data-v="' + esc(pid) + '">Salvar combinado</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-a="fechar">' + (posVisita ? 'Agora não' : 'Cancelar') + '</button>');
+  }
+  function lvCombDia(iso) {
+    var el = $('lv1-cdata'); if (!el) return;
+    el.value = iso || '';
+    var bs = document.querySelectorAll('#lv2-dias .lv2-dia');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-v') === (iso || ''));
+    if (iso && $('lv1-chora') && !$('lv1-chora').value) $('lv1-chora').focus();
   }
   function lvCombinarSalvar(pid, btn) {
     var p = pessoaPor(pid); if (!p) return;
     var dados = { data: $('lv1-cdata').value || '', hora: $('lv1-chora').value || '', diaSemana: $('lv1-cdow').value, horaSemanal: $('lv1-chsem').value || '', obs: $('lv1-cobs').value.trim() };
-    if (!dados.data && dados.diaSemana === '') return toast('Informe a data do próximo encontro ou o dia da semana.', 4000);
+    if (!dados.data && dados.diaSemana === '') return toast('Escolha o dia combinado ou defina o padrão de toda semana.', 4000);
     if (dados.data && dados.data < hoje()) return toast('A data combinada não pode ser no passado.', 4000);
+    if (dados.data && dados.data > combinarAte(p)) return toast('A data combinada pode ser até ' + br(combinarAte(p)) + ' (7 dias depois da última visita).', 5000);
     if (btn) btn.disabled = true;
     v39RpcApp('v39_lv_combinar', { p_church_id: igreja(), p_person_id: pid, p_dados: dados }).then(function (r) {
       p.lvPrevista = r.lvPrevista || null; p.lvCombinado = r.lvCombinado || null; salvarDB(); fechar(); render();
@@ -233,27 +329,215 @@
     }).catch(function (e) {
       if (btn) btn.disabled = false;
       var i = erroInfo(e);
-      toast(i.code === 'LV_DATA_COMBINADA' ? 'A data combinada precisa ser de hoje até 60 dias à frente.' : i.code === 'PERMISSION_DENIED' ? 'Sem permissão para combinar visitas desta casa.' : (i.msg || 'Não foi possível salvar. Tente de novo.'), 5000);
+      toast(i.code === 'LV_DATA_COMBINADA' ? (i.det && i.det.ate ? 'A data combinada pode ser de hoje até ' + br(String(i.det.ate)) + '.' : 'Data combinada fora do prazo permitido.') : i.code === 'PERMISSION_DENIED' ? 'Sem permissão para combinar visitas desta casa.' : (i.msg || 'Não foi possível salvar. Tente de novo.'), 5000);
     });
   }
 
+  /* ---------- WhatsApp para a família (LV-VISITA-2B) ---------- */
+  function primeiro(n) { return String(n || '').trim().split(' ')[0]; }
+  function waNum(p) { var f = foneDe ? foneDe(p && p.fone) : String((p && p.fone) || '').replace(/\D/g, ''); return f ? (f.length <= 11 ? '55' : '') + f : ''; }
+  function waUrl(p, msg) { var n = waNum(p); return n ? 'https://wa.me/' + n + '?text=' + encodeURIComponent(msg) : ''; }
+  function saudacao(p) {
+    var eu = primeiro((CFG().usuario || {}).nome);
+    return 'Oi, ' + (String(p.apelido || '').trim() || primeiro(p.nome)) + '! ' + (eu ? 'Aqui é ' + eu + ', do Lar de Vida. ' : '');
+  }
+  function msgCheguei(p) { return saudacao(p) + 'Já cheguei aí para a nossa visita. 😊'; }
+  function quandoTexto(data, hora) {
+    var dt = parseData(data);
+    return DIAS_SEM[dt.getDay()] + ', ' + br(data) + (hora ? ' às ' + hm(hora) : '');
+  }
+  function msgProxima(p, data, hora, obs, dow, hsem) {
+    var obg = lvVis(p).length ? 'Obrigado pela visita! ' : '';
+    var q = data ? quandoTexto(data, hora) : (dow !== '' && dow != null ? 'toda ' + DIAS_SEM[+dow] + (hsem ? ' às ' + hm(hsem) : '') : '');
+    if (!q) return saudacao(p) + obg + 'Qual dia e horário ficam bons para a próxima?';
+    return saudacao(p) + obg + 'Combinado: a próxima fica para ' + q + '.' + (obs ? ' ' + obs : '') + ' Até lá!';
+  }
+  function botaoWa(url, rot) { return url ? '<a class="wa" href="' + esc(url) + '" target="_blank" rel="noopener">' + rot + '</a>' : ''; }
+  /* o envio do combinado lê o que está na tela de Combinar na hora do toque */
+  function lvWaProxima(pid) {
+    var p = pessoaPor(pid); if (!p) return;
+    var url = waUrl(p, msgProxima(p, ($('lv1-cdata') || {}).value || '', ($('lv1-chora') || {}).value || '', (($('lv1-cobs') || {}).value || '').trim(),
+                                   ($('lv1-cdow') || {}).value, ($('lv1-chsem') || {}).value || ''));
+    if (!url) return toast('Esta pessoa não tem telefone no cadastro.', 4000);
+    window.open(url, '_blank', 'noopener');
+  }
+
+  /* ---------- casa: foto e dados do cadastro (LV-VISITA-2B) ---------- */
+  function cabecalhoPessoa(p, sh) {
+    var h2 = sh.querySelector('h2'); if (!h2) return;
+    var f = foneDe ? foneDe(p.fone) : String(p.fone || '').replace(/\D/g, ''), idade = idadeDe ? idadeDe(p) : null;
+    var bc = separarBairroCidade(p.bairro, p.cidade), end = enderecoTexto ? enderecoTexto(p) : [p.endereco, p.numero].filter(Boolean).join(', ');
+    var endTudo = [end, bc.cidade].filter(Boolean).join(' · ');
+    var mapa = endTudo ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([[p.endereco, p.numero].filter(Boolean).join(', '), bc.bairro, bc.cidade].filter(Boolean).join(', ')) : '';
+    var av = avatarP ? avatarP(p) : '<div class="av" style="background:var(--pri-s);color:var(--pri)">' + esc(String(p.nome || '?').trim().charAt(0).toUpperCase()) + '</div>';
+    var kv = function (r, v) { return v ? '<div class="kv"><span>' + r + '</span><b>' + v + '</b></div>' : ''; };
+    var cad = kv('Telefone', f ? '<a href="tel:' + esc(f) + '">' + esc(p.fone || f) + '</a>' : '') +
+      kv('Endereço', endTudo ? (mapa ? '<a href="' + mapa + '" target="_blank" rel="noopener">' + esc(endTudo) + '</a>' : esc(endTudo)) : '<span style="color:var(--g-danger)">não informado</span>') +
+      kv('Idade', idade != null ? idade + ' anos' + (p.nasc && brCompleto ? ' · ' + esc(brCompleto(p.nasc)) : '') : '') +
+      kv('Sexo', esc(p.sexo || '')) + kv('E-mail', esc(p.email || '')) +
+      kv('GC', p.gcId && gcNome ? esc(gcNome(p.gcId)) : '') + kv('Origem', esc(p.origem || '')) +
+      kv('Situação', esc(p.status === 'Em visita' ? 'Visitante' : p.status || ''));
+    var verFicha = typeof ACOES.fichaPessoa === 'function' ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="fichaPessoa" data-v="' + esc(p.id) + '">Ver cadastro completo</button>' : '';
+    if (p.lvStatus === 'acompanhando' && waNum(p)) {
+      var pv = p.lvPrevista || {}, c = p.lvCombinado || {}, vale = pv.fonte === 'combinado' && c.data;
+      verFicha = botaoWa(waUrl(p, msgCheguei(p)), 'Avisar que cheguei') +
+        botaoWa(waUrl(p, vale ? msgProxima(p, c.data, c.hora, c.obs || '') : msgProxima(p, '', '', '', c.diaSemana, c.horaSemanal)), vale ? 'Lembrar o combinado' : 'Combinar a próxima') + verFicha;
+    }
+    var bloco = document.createElement('div');
+    bloco.innerHTML = '<div class="lv2-pes">' + av + '<div><h2 class="g-h2">' + esc(p.nome) + '</h2>' + (p.apelido ? '<div class="sb">“' + esc(p.apelido) + '”</div>' : '') +
+      '<div class="sb">Lar de Vida · ' + lvVis(p).length + ' de ' + LV_SEMANAS + ' visitas</div></div></div>' +
+      (cad ? '<div class="lv2-cad">' + cad + '</div>' : '') + (verFicha ? '<div style="display:flex;flex-wrap:wrap;gap:7px;margin:-2px 0 10px">' + verFicha + '</div>' : '');
+    h2.style.display = 'none';   // o nome passa para o cabeçalho com a foto; o resto do histórico continua igual
+    h2.parentNode.insertBefore(bloco, h2);
+  }
+
   /* ---------- histórico: conferência de cada visita ---------- */
+  function linhaVisita(x) {
+    var inc = (x.inconsistencias || []).map(function (k) { return INC[k] || k; });
+    var linhas = [];
+    if (x.obs) linhas.push(esc(x.obs));
+    if (x.fontePrevista === 'combinado' && x.previstaIni) linhas.push('Combinado: ' + br(String(x.previstaIni)) + (x.horaPrevista ? ' às ' + esc(x.horaPrevista) : '') +
+      (x.combinadoObs ? ' · <i>' + esc(x.combinadoObs) + '</i>' : ''));
+    else if (x.conferida && x.previstaIni) linhas.push('Previsto: ' + esc(previstaTexto({ ini: x.previstaIni, fim: x.previstaFim, fonte: x.fontePrevista })));
+    if (x.horaRegistro && x.realizada === 'Sim') linhas.push('Registrada às ' + esc(x.horaRegistro) +
+      (x.horaPrevista && x.difMinutos && !x.difDias ? ' (' + esc(difHora(x.difMinutos)) + ' do previsto ' + esc(x.horaPrevista) + ')' : '') +
+      (x.dispositivo ? ' · ' + esc(x.dispositivo) : '') + (x.precisao != null && x.local !== 'sem_gps' ? ' · precisão ' + metros(x.precisao) : ''));
+    if (x.difDias) linhas.push('Dia: ' + (x.difDias > 0 ? x.difDias + ' dia(s) depois' : (-x.difDias) + ' dia(s) antes') + ' do previsto');
+    if (x.motivoData) linhas.push('Motivo da data: <i>' + esc(x.motivoData) + '</i>');
+    if (x.motivoLocal) linhas.push('Motivo do local: <i>' + esc(x.motivoLocal) + '</i>');
+    if (inc.length) linhas.push('<span style="color:var(--g-danger)">⚠ ' + esc(inc.join(' · ')) + '</span>');
+    linhas.push('por ' + esc(x.por || ''));
+    return '<div class="row" style="align-items:flex-start"><div class="av" style="font-size:12px">' + x.sem + 'ª</div><div class="info">' +
+      '<div class="nm" style="white-space:normal">' + br(x.data) + ' — ' + (x.realizada === 'Sim' ? 'realizada' + (x.estava === 'Sim' ? ', em casa' : ', não estava') : 'não realizada') +
+      ' ' + pillLocal(x) + '</div><div class="sb" style="line-height:1.55">' + linhas.join('<br>') + '</div></div></div>';
+  }
+  function naoExecutadasDe(pid) {
+    var out = [], vistos = {};
+    Object.keys(S.rel).forEach(function (k) {
+      ((S.rel[k] && S.rel[k].naoExecutadas) || []).forEach(function (x) {
+        if (x.personId !== pid || vistos[x.semana]) return; vistos[x.semana] = 1; out.push(x);
+      });
+    });
+    return out.sort(function (a, b) { return a.semana - b.semana; });
+  }
   function lvHistorico(pid) {
     orig.historico(pid);
-    var p = pessoaPor(pid), sh = $('modal-sheet'); if (!p || !sh || !v39()) return;
-    var v = lvVis(p); if (!v.length && !(p.lvPrevista && p.lvPrevista.ini)) return;
-    var h = '<h2 class="g-section-title" style="margin-top:6px">Conferência das visitas</h2><div class="g-card" style="box-shadow:none;border:1px solid var(--g-line)">' +
-      (p.lvPrevista && p.lvPrevista.ini ? '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px"><b>Próxima:</b> ' + esc(previstaTexto(p.lvPrevista)) + '</div>' : '') +
-      v.map(function (x) {
-        var inc = (x.inconsistencias || []).map(function (k) { return INC[k] || k; });
-        return '<div style="padding:6px 0;border-top:1px solid var(--g-line);font-size:12px;line-height:1.5"><b>' + x.sem + 'ª · ' + br(x.data) + '</b> ' + pillLocal(x) +
-          (x.conferida ? '<br>Registrada em ' + br(String(x.registradaEm || '')) + (x.previstaIni ? ' · ' + esc(previstaTexto({ ini: x.previstaIni, fim: x.previstaFim, fonte: x.fontePrevista })) : '') +
-            (x.precisao != null && x.local !== 'sem_gps' ? ' · precisão ' + metros(x.precisao) : '') + (x.dispositivo ? ' · ' + esc(x.dispositivo) : '') : '') +
-          (x.motivoData ? '<br>Motivo da data: <i>' + esc(x.motivoData) + '</i>' : '') + (x.motivoLocal ? '<br>Motivo do local: <i>' + esc(x.motivoLocal) + '</i>' : '') +
-          (inc.length ? '<br><span style="color:var(--g-danger)">' + esc(inc.join(' · ')) + '</span>' : '') + '</div>';
-      }).join('') + '</div>';
-    var bts = sh.querySelectorAll('button[data-a="fechar"]'), b = bts[bts.length - 1];
-    if (b) b.insertAdjacentHTML('beforebegin', h); else sh.insertAdjacentHTML('beforeend', h);
+    var p = pessoaPor(pid), sh = $('modal-sheet'); if (!p || !sh) return;
+    cabecalhoPessoa(p, sh);
+    if (!v39()) return;
+    /* LV-DECISAO-1: um histórico só: cada visita com a conferência, as diferenças e os comentários juntos */
+    var card = sh.querySelector('.g-card, .card'), v = lvVis(p), nao = naoExecutadasDe(pid), c = p.lvConclusao;
+    if (!card) return;
+    var topo = '';
+    if (p.lvPrevista && p.lvPrevista.ini) topo += '<div style="font-size:12px;color:var(--g-muted);padding:4px 0 8px"><b>Próxima:</b> ' + esc(previstaTexto(p.lvPrevista)) +
+      (p.lvCombinado && p.lvCombinado.obs ? ' · <i>' + esc(p.lvCombinado.obs) + '</i>' : '') + '</div>';
+    var fim = '';
+    if (c) fim += '<div style="font-size:12px;color:var(--g-muted);padding:8px 0 4px;border-top:1px solid var(--g-line);line-height:1.55"><b>' + esc(conclusaoTexto(c)) + '</b>' +
+      (c.obs ? '<br><i>' + esc(c.obs) + '</i>' : '') +
+      (c.pendente ? '<br><span style="color:var(--g-warning-ink)">Aguardando a decisão do líder.</span>' : '') +
+      (c.decididoEm ? '<br>Decisão: <b>' + esc(p.lvResultado || '') + '</b>' + (p.lvEtapaDecidida ? ' · etapa ' + esc(p.lvEtapaDecidida) : '') +
+        (c.decididoPor ? ' · por ' + esc(c.decididoPor) : '') + ' em ' + br(String(c.decididoEm).slice(0, 10)) : '') + '</div>';
+    if (!v.length && !nao.length && !topo && !fim) return;
+    card.innerHTML = topo + (v.length ? v.map(linhaVisita).join('') : '<div class="g-empty">Nenhuma visita registrada ainda.</div>') +
+      nao.map(function (x) {
+        return '<div class="row" style="align-items:flex-start"><div class="av" style="font-size:12px;background:var(--g-cloud);color:var(--g-danger)">' + x.semana + 'ª</div><div class="info">' +
+          '<div class="nm" style="white-space:normal">Visita não executada</div><div class="sb">prevista até ' + br(String(x.previstaFim || '')) +
+          (x.resolvidaEm ? ' · feita depois, em ' + br(String(x.feitaEm || '')) : ' · em aberto') + (x.avisoLider ? ' · líder avisado' : '') +
+          (x.avisoSupervisor ? ' · supervisor avisado' : '') + '</div></div></div>';
+      }).join('') + fim;
+    if (pendente(p) && pode('lvLiberar')) card.insertAdjacentHTML('afterend', '<button class="g-btn g-btn--primary" data-a="lvDecidir" data-v="' + esc(pid) + '">Decidir próximo passo</button><div class="gap"></div>');
+  }
+
+  /* ---------- concluir (discípulo) e decidir (líder) · LV-DECISAO-1 ---------- */
+  function resumoVisitas(p) {
+    var v = lvVis(p), real = v.filter(function (x) { return x.realizada === 'Sim'; }).length, estava = v.filter(function (x) { return x.estava === 'Sim'; }).length;
+    var inc = v.filter(function (x) { return (x.inconsistencias || []).length; }).length;
+    return '<div class="mini"><div><b>' + v.length + '</b><span>registros</span></div><div><b>' + real + '</b><span>realizadas</span></div>' +
+      '<div><b>' + estava + '</b><span>em casa</span></div><div><b>' + inc + '</b><span>com atenção</span></div></div>';
+  }
+  function lvEncerrarNovo(pid) {
+    var p = pessoaPor(pid); if (!p) return;
+    if (!ativo()) return lvEncerrar(pid);
+    if (pode('lvLiberar')) return lvDecidir(pid);
+    var v = lvVis(p);
+    abrirModal('<h2 class="g-h2">Concluir as visitas</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + '</div>' + resumoVisitas(p) +
+      (v.length < LV_SEMANAS ? '<div class="g-alert g-alert--warning">Foram ' + v.length + ' de ' + LV_SEMANAS + ' visitas. Conclua antes só se o acompanhamento não puder continuar.</div>' : '') +
+      '<div class="lv2-ctx">Você conta como foi e dá a sua sugestão. Quem decide o próximo passo da jornada é o líder do GC, que recebe um aviso agora.</div>' +
+      '<label>Sua sugestão</label><select id="lv3-sug">' + opts([['Ficou', 'Ficar no GC / igreja'], ['Não ficou', 'Não ficou'], ['Mudou-se', 'Mudou-se'],
+        ['Desistiu', 'Pediu para não receber mais visitas']], 'Ficou') + '</select>' +
+      '<label>Como foi o Lar de Vida</label><textarea id="lv3-obs" rows="3" placeholder="Como a pessoa está, pedidos de oração, próximos passos..."></textarea>' +
+      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvConcluirSalvar" data-v="' + esc(pid) + '">Concluir e avisar o líder</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+  }
+  function lvConcluirSalvar(pid, btn) {
+    var p = pessoaPor(pid); if (!p) return;
+    if (btn) btn.disabled = true;
+    v39RpcApp('v39_lv_concluir', { p_church_id: igreja(), p_person_id: pid, p_dados: { sugestao: $('lv3-sug').value, obs: $('lv3-obs').value.trim() } }).then(function (r) {
+      p.lvConclusao = r.lvConclusao || null; p.lvPrevista = null; salvarDB(); fechar(); render();
+      toast('Visitas concluídas ✓ O líder do GC foi avisado para decidir o próximo passo.', 4500);
+    }).catch(function (e) {
+      if (btn) btn.disabled = false;
+      if (semFuncao(e)) { fechar(); return lvEncerrar(pid); }   // servidor sem o LV_DECISAO_1: fluxo antigo
+      var i = erroInfo(e);
+      toast(i.code === 'PERMISSION_DENIED' ? 'Sem permissão para concluir as visitas desta casa.' : (i.msg || 'Não foi possível concluir. Tente de novo.'), 5000);
+    });
+  }
+  function lvDecidir(pid) {
+    var p = pessoaPor(pid); if (!p || !ativo()) return;
+    var c = p.lvConclusao || null, et = (etapasDe ? etapasDe() : []) || [];
+    var atual = et.indexOf(p.jornada), pad = atual >= 1 ? p.jornada : (et[1] || et[0] || '');
+    var res = c && c.sugestao ? c.sugestao : 'Ficou';
+    abrirModal('<h2 class="g-h2">Próximo passo</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + ' · Lar de Vida com ' + esc(p.lvDiscipuloNome || '—') + '</div>' +
+      resumoVisitas(p) +
+      (c ? '<div class="lv2-ctx"><b>' + esc(conclusaoTexto(c)) + '</b>' + (c.obs ? '<br><i>' + esc(c.obs) + '</i>' : '') + '</div>'
+         : '<div class="g-alert g-alert--warning">As visitas ainda não foram concluídas (' + lvVis(p).length + ' de ' + LV_SEMANAS + '). Decida antes só se o acompanhamento não puder continuar.</div>') +
+      '<label>A pessoa ficou no GC / na igreja?</label><select id="lv3-res">' + opts([['Ficou', 'Sim, ficou'], ['Não ficou', 'Não ficou'], ['Mudou-se', 'Mudou-se'],
+        ['Desistiu', 'Pediu para não receber mais visitas']], res) + '</select>' +
+      '<div id="lv3-etwrap"' + (res === 'Ficou' ? '' : ' class="hide"') + '><label>Etapa da jornada</label><select id="lv3-et">' +
+        opts(et.map(function (x) { return [x, x.replace(/^\d+\.\s*/, '')]; }), pad) + '</select>' +
+        '<div class="lv2-dica">Se a pessoa está como visitante, passa a Ativo.</div></div>' +
+      '<label id="lv3-obslbl">' + (res === 'Ficou' ? 'Observação' : 'Motivo') + '</label><textarea id="lv3-obs" rows="2"></textarea>' +
+      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvDecidirSalvar" data-v="' + esc(pid) + '">Salvar decisão</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+  }
+  document.addEventListener('change', function (ev) {
+    if (!ev.target || ev.target.id !== 'lv3-res') return;
+    var ficou = ev.target.value === 'Ficou';
+    if ($('lv3-etwrap')) $('lv3-etwrap').classList.toggle('hide', !ficou);
+    if ($('lv3-obslbl')) $('lv3-obslbl').textContent = ficou ? 'Observação' : 'Motivo';
+  });
+  function lvDecidirSalvar(pid, btn) {
+    var p = pessoaPor(pid); if (!p) return;
+    var dados = { resultado: $('lv3-res').value, etapa: $('lv3-et') ? $('lv3-et').value : '', obs: $('lv3-obs').value.trim() };
+    if (dados.resultado !== 'Ficou' && !dados.obs) { toast('Informe o motivo.', 4000); $('lv3-obs').focus(); return; }
+    if (btn) btn.disabled = true;
+    v39RpcApp('v39_lv_decidir', { p_church_id: igreja(), p_person_id: pid, p_dados: dados }).then(function (r) {
+      p.lvStatus = 'encerrado'; p.lvResultado = r.lvResultado || dados.resultado; p.lvObsFinal = r.lvObsFinal || '';
+      p.lvEncerradoEm = r.lvEncerradoEm || hoje(); p.lvConclusao = r.lvConclusao || null; p.lvEtapaDecidida = r.lvEtapaDecidida || ''; p.lvPrevista = null;
+      if (r.status) p.status = r.status;
+      if (r.jornada) p.jornada = r.jornada;
+      salvarDB(); fechar(); render();
+      toast(p.lvResultado === 'Ficou' ? 'Decisão salva ✓ ' + (p.apelido || String(p.nome || '').split(' ')[0]) + ' · ' + String(r.jornada || '').replace(/^\d+\.\s*/, '') : 'Decisão salva ✓ Lar de Vida encerrado.', 4500);
+    }).catch(function (e) {
+      if (btn) btn.disabled = false;
+      if (semFuncao(e)) { fechar(); return lvEncerrar(pid); }
+      var i = erroInfo(e);
+      var M = { LV_ETAPA_INVALIDA: 'Escolha a etapa da jornada.', LV_MOTIVO: 'Informe o motivo.', PERMISSION_DENIED: 'Somente o líder do GC, o supervisor ou o pastor decide o próximo passo.',
+                LV_SEM_ACOMPANHAMENTO: 'Esta casa não está mais em acompanhamento. Sincronize.' };
+      toast(M[i.code] || i.msg || 'Não foi possível salvar. Tente de novo.', 5000);
+    });
+  }
+  /* "Aguardando sua decisão": casas concluídas que o líder (ou gestor) ainda não decidiu */
+  function pessoasTodas() { var G = window.__gc; try { return (G && typeof G.pessoas === 'function' && G.pessoas()) || []; } catch (e) { return []; } }
+  function blocoDecisao(gcId) {
+    if (!ativo() || !pode('lvLiberar')) return '';
+    var lst = pessoasTodas().filter(function (p) { return pendente(p) && (!gcId || p.gcId === gcId); });
+    if (!lst.length) return '';
+    return '<h2 class="g-section-title">Aguardando sua decisão (' + lst.length + ')</h2><div class="g-card">' + lst.map(function (p) {
+      var c = p.lvConclusao;
+      return '<div class="row cl" data-a="lvDecidir" data-v="' + esc(p.id) + '">' + (avatarP ? avatarP(p) : '') + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
+        '<div class="sb">' + esc(conclusaoTexto(c)) + ' · ' + lvVis(p).length + ' de ' + LV_SEMANAS + ' visitas</div></div><span class="g-badge g-badge--warning">decidir</span></div>';
+    }).join('') + '</div>';
   }
 
   /* ---------- relatório: conferência das visitas ---------- */
@@ -272,7 +556,7 @@
     return r || carregarRel(de, ate);
   }
   function gcDe(x) { var p = pessoaPor(x.personId); return (p && p.gcId) || x.gcId || ''; }
-  function blocoRel(de, ate, titulo, gcId) {
+  function blocoRel(de, ate, titulo, gcId, compacto) {
     if (!ativo()) return '';
     var r = relPeriodo(de, ate), h = '<h2 class="g-section-title">' + titulo + '</h2>';
     if (!r) return h + '<div class="g-card"><div class="g-empty">Carregando a conferência das visitas…</div></div>';
@@ -286,7 +570,23 @@
       kpi(conta(function (x) { return x.local === 'fora_do_local'; }), 'Fora do local', conta(function (x) { return x.local === 'fora_do_local'; }) ? 'al' : '') +
       kpi(conta(function (x) { return x.local === 'sem_gps' || x.local === 'gps_impreciso'; }), 'Sem GPS / impreciso') +
       kpi(conta(function (x) { return (x.inconsistencias || []).indexOf('data_diferente') >= 0; }), 'Data diferente da prevista') +
+      kpi(conta(function (x) { return (x.inconsistencias || []).indexOf('horario_diferente') >= 0; }), 'Horário diferente (+2 h)') +
       kpi(abertas.length, 'Não executadas (em aberto)', abertas.length ? 'al' : '') + '</div>';
+    if (compacto) {   /* LV-DECISAO-1: no Lar de Vida, painel + casas com atenção; o detalhe fica no histórico da casa */
+      var casas = {}, ordem = [];
+      var soma = function (x, k) { if (!casas[x.personId]) { casas[x.personId] = { pid: x.personId, nome: x.pessoa, inc: 0, nao: 0, tipos: {} }; ordem.push(x.personId); } casas[x.personId][k]++; return casas[x.personId]; };
+      inc.forEach(function (x) { var c = soma(x, 'inc'); (x.inconsistencias || []).forEach(function (k) { c.tipos[k] = 1; }); });
+      abertas.forEach(function (x) { soma(x, 'nao'); });
+      h += '<div class="g-card" style="padding:8px 12px"><div style="font-size:12px;font-weight:700;margin:4px 0 6px">Casas com atenção (' + ordem.length + ')</div>' +
+        (ordem.length ? ordem.map(function (id) {
+          var c = casas[id], pp = pessoaPor(id) || { nome: c.nome };
+          return '<div class="row cl" data-a="lvHistorico" data-v="' + esc(id) + '" style="align-items:flex-start">' + (avatarP && pp.id ? avatarP(pp) : '') + '<div class="info"><div class="nm" style="white-space:normal">' + esc(pp.nome || c.nome || '') + '</div>' +
+            '<div class="sb">' + [c.nao ? c.nao + ' visita(s) não executada(s)' : '', c.inc ? c.inc + ' visita(s) com inconsistência: ' + Object.keys(c.tipos).map(function (k) { return INC[k] || k; }).join(', ') : ''].filter(Boolean).join(' · ') + '</div></div>' +
+            '<span class="pill ' + (c.nao ? 'p-vermelho' : 'p-amarelo') + '">ver</span></div>';
+        }).join('') : '<div class="g-empty" style="padding:8px">Nenhuma casa com atenção no período.</div>') + '</div>' +
+        '<div class="meta">Período ' + br(r.de) + ' a ' + br(r.ate) + '. Toque na casa para ver o histórico com cada visita, as diferenças e os comentários. A lista completa está em Relatórios.</div>';
+      return h;
+    }
     h += '<div class="g-card" style="padding:8px 12px"><div style="font-size:12px;font-weight:700;margin:4px 0 6px">Visitas não executadas (' + nao.length + ')</div>' +
       (nao.length ? nao.map(function (x) {
         return '<div class="row cl" data-a="lvHistorico" data-v="' + esc(x.personId) + '" style="align-items:flex-start"><div class="info"><div class="nm" style="white-space:normal">' + esc(x.pessoa) + ' · visita ' + x.semana + '</div>' +
@@ -307,9 +607,9 @@
   function ultimos30() { var d = parseData(hoje()); d.setDate(d.getDate() - 30); return isoData(d); }
   var rLarNovo = function () {
     var h = orig.rLar();
-    return pode('lvLiberar') ? h + blocoRel(ultimos30(), hoje(), 'Conferência das visitas · últimos 30 dias', gcA()) : h;
+    return pode('lvLiberar') ? blocoDecisao(gcA()) + h + blocoRel(ultimos30(), hoje(), 'Lar de Vida · painel dos últimos 30 dias', gcA(), true) : h;
   };
-  var rLVGerNovo = function () { return orig.rLVGer() + blocoRel(ultimos30(), hoje(), 'Conferência das visitas · últimos 30 dias', ''); };
+  var rLVGerNovo = function () { return blocoDecisao('') + orig.rLVGer() + blocoRel(ultimos30(), hoje(), 'Lar de Vida · painel dos últimos 30 dias', '', true); };
   var rRelatoriosNovo = function () {
     var h = orig.rRelatorios(), P = periodoBI();
     return h + blocoRel(P.de, P.ate > hoje() ? hoje() : P.ate, 'Lar de Vida · conferência das visitas', '');
@@ -320,6 +620,12 @@
   ACOES.lvHistorico = lvHistorico;
   ACOES.lvCombinar = lvCombinar;
   ACOES.lvCombinarSalvar = lvCombinarSalvar;
+  ACOES.lvCombDia = lvCombDia;
+  ACOES.lvWaProxima = lvWaProxima;
+  ACOES.lvEncerrar = lvEncerrarNovo;
+  ACOES.lvConcluirSalvar = lvConcluirSalvar;
+  ACOES.lvDecidir = lvDecidir;
+  ACOES.lvDecidirSalvar = lvDecidirSalvar;
   A.trocar({ lvPrazo: lvPrazoNovo, lvPrazoPill: lvPrazoPillNovo, lvCard: lvCardNovo, rLar: rLarNovo, rLVGer: rLVGerNovo, rRelatorios: rRelatoriosNovo });
   window.G2_LV_VISITA = { versao: VERSAO, _s: S, recarregarRelatorio: function () { S.rel = {}; } };
 })();
