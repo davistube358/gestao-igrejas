@@ -124,27 +124,27 @@
   /* ───────── telas ───────── */
   function tela(m) {
     if (!U()) return '';
-    if (S.min !== m.id || S.lista === null) { setTimeout(function () { carregar(m, false); }, 0); return '<div class="empty">Carregando crianças…</div>'; }
+    if (S.min !== m.id || S.lista === null) { setTimeout(function () { carregar(m, false); }, 0); return '<div class="g-empty">Carregando crianças…</div>'; }
     if (S.aberta && familia(S.aberta)) return telaFamilia(m, familia(S.aberta));
     var h = '';
     if (S.erro) h += '<div class="aviso r">' + esc(S.erro) + '</div>';
     h += '<input data-k-busca="1" value="' + esc(S.q) + '" placeholder="Buscar família, criança ou responsável" style="margin-top:4px">';
-    h += '<div class="gap"></div><button class="btn" data-k="novaFamilia">+ Nova família</button>';
+    h += '<div class="gap"></div><button class="g-btn g-btn--secondary" data-k="novaFamilia">+ Nova família</button>';
     var q = S.q.trim().toLowerCase(), l = (S.lista || []).filter(function (f) {
       return !q || f.nome.toLowerCase().indexOf(q) >= 0 || (f.membros || []).some(function (p) { return String(p.nomeCompleto || p.nome || '').toLowerCase().indexOf(q) >= 0; });
     });
     var doze = [];
     (S.lista || []).forEach(function (f) { (f.membros || []).forEach(function (p) { if (p.papel === 'crianca' && p.completouIdade) doze.push({ f: f, p: p }); }); });
     if (doze.length) {
-      h += '<div class="card" style="margin-top:12px;padding:10px 16px;border-left:4px solid var(--g-warning)"><b>Completaram ' + esc(m.idadeMax || 12) + ' anos</b>' +
+      h += '<div class="g-card" style="margin-top:12px;padding:10px 16px;border-left:4px solid var(--g-warning)"><b>Completaram ' + esc(m.idadeMax || 12) + ' anos</b>' +
         '<div class="sb" style="margin:2px 0 6px">Saem do Kids e vão para o cadastro geral da igreja.' + (lider(m) ? '' : ' O líder conclui a saída.') + '</div>' +
         doze.map(function (x) {
           return '<div class="row" style="padding:6px 0">' + foto(x.p, 34) + '<div class="info" style="margin-left:10px"><div class="nm">' + esc(x.p.nome) + ' · ' + esc(x.p.idade) + ' anos</div><div class="sb">' + esc(x.f.nome) + '</div></div>' +
-            (lider(m) ? '<button class="btn gh sm" data-k="concluir" data-v="' + esc(x.p.pessoaId) + '" data-f="' + esc(x.f.id) + '">Concluir Kids</button>' : '') + '</div>';
+            (lider(m) ? '<button class="g-btn g-btn--outline g-btn--sm" data-k="concluir" data-v="' + esc(x.p.pessoaId) + '" data-f="' + esc(x.f.id) + '">Concluir Kids</button>' : '') + '</div>';
         }).join('') + '</div>';
     }
-    if (!l.length) return h + '<div class="card" style="margin-top:12px"><div class="empty">' + (S.q ? 'Nada encontrado.' : 'Nenhuma família cadastrada. Comece pelo responsável.') + '</div></div>';
-    h += '<div class="card" style="padding:4px 16px;margin-top:12px">' + l.map(function (f) {
+    if (!l.length) return h + '<div class="g-card" style="margin-top:12px"><div class="g-empty">' + (S.q ? 'Nada encontrado.' : 'Nenhuma família cadastrada. Comece pelo responsável.') + '</div></div>';
+    h += '<div class="g-card" style="padding:4px 16px;margin-top:12px">' + l.map(function (f) {
       var cr = (f.membros || []).filter(function (p) { return p.papel === 'crianca'; }), rs = (f.membros || []).filter(function (p) { return p.papel === 'responsavel'; });
       var alertas = [];
       if (cr.some(function (p) { return p.temAlergia; })) alertas.push(pill('⚠ alergia', 'var(--g-danger)'));
@@ -172,11 +172,11 @@
     var precisaFoto = p.papel === 'crianca' || p.podeRetirar;
     if (precisaFoto && !p.temFoto) tags.push('<b style="color:var(--g-warning-ink)">falta foto</b>');
     if (precisaFoto && !p.consentimento) tags.push('<b style="color:var(--g-warning-ink)">falta autorização</b>');
-    var bts = '<button class="btn gh sm" data-k="foto" data-v="' + esc(p.id) + '">' + (p.temFoto ? 'Trocar foto' : 'Tirar foto') + '</button> ' +
-      '<button class="btn gh sm" data-k="autorizacao" data-v="' + esc(p.id) + '">Autorização</button> ' +
-      (p.papel === 'crianca' ? '<button class="btn gh sm" data-k="ficha" data-v="' + esc(p.id) + '">Ficha</button> ' : '') +
-      '<button class="btn gh sm" data-k="editarMembro" data-v="' + esc(p.id) + '">Editar</button>' +
-      (lider(m) ? ' <button class="btn gh sm" data-k="encerrarMembro" data-v="' + esc(p.id) + '">Desvincular</button>' : '');
+    var bts = '<button class="g-btn g-btn--outline g-btn--sm" data-k="foto" data-v="' + esc(p.id) + '">' + (p.temFoto ? 'Trocar foto' : 'Tirar foto') + '</button> ' +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-k="autorizacao" data-v="' + esc(p.id) + '">Autorização</button> ' +
+      (p.papel === 'crianca' ? '<button class="g-btn g-btn--outline g-btn--sm" data-k="ficha" data-v="' + esc(p.id) + '">Ficha</button> ' : '') +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-k="editarMembro" data-v="' + esc(p.id) + '">Editar</button>' +
+      (lider(m) ? ' <button class="g-btn g-btn--outline g-btn--sm" data-k="encerrarMembro" data-v="' + esc(p.id) + '">Desvincular</button>' : '');
     return '<div style="padding:10px 0;border-bottom:1px solid var(--ln)"><div class="row" style="padding:0">' + foto(p, 48) +
       '<div class="info" style="margin-left:12px"><div class="nm">' + esc(p.nomeCompleto || p.nome) + '</div><div class="sb">' + tags.join(' · ') + '</div></div></div>' +
       '<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">' + bts + '</div></div>';
@@ -184,16 +184,16 @@
   function telaFamilia(m, f) {
     var g = { responsavel: [], crianca: [], outro: [] };
     (f.membros || []).forEach(function (p) { (g[p.papel] || g.outro).push(p); });
-    var h = '<button class="btn gh sm" data-k="voltar" style="margin-bottom:8px">‹ Famílias</button>' +
+    var h = '<button class="g-btn g-btn--outline g-btn--sm" data-k="voltar" style="margin-bottom:8px">‹ Famílias</button>' +
       '<div class="ini-ola" style="font-size:20px">' + esc(f.nome) + '</div>' + (f.obs ? '<div class="ini-sub">' + esc(f.obs) + '</div>' : '') +
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">' +
-      '<button class="btn sm" data-k="addMembro" data-v="responsavel">+ Responsável</button>' +
-      '<button class="btn sm" data-k="addMembro" data-v="crianca">+ Criança</button>' +
-      '<button class="btn sm" data-k="addMembro" data-v="outro">+ Outra pessoa que retira</button>' +
-      '<button class="btn gh sm" data-k="editarFamilia" data-v="' + esc(f.id) + '">Editar família</button></div>';
+      '<button class="g-btn g-btn--secondary g-btn--sm" data-k="addMembro" data-v="responsavel">+ Responsável</button>' +
+      '<button class="g-btn g-btn--secondary g-btn--sm" data-k="addMembro" data-v="crianca">+ Criança</button>' +
+      '<button class="g-btn g-btn--secondary g-btn--sm" data-k="addMembro" data-v="outro">+ Outra pessoa que retira</button>' +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-k="editarFamilia" data-v="' + esc(f.id) + '">Editar família</button></div>';
     [['responsavel', 'Responsáveis'], ['crianca', 'Crianças'], ['outro', 'Outras pessoas']].forEach(function (s) {
       if (!g[s[0]].length && s[0] === 'outro') return;
-      h += '<div class="card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">' + s[1] + '</div>' +
+      h += '<div class="g-card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">' + s[1] + '</div>' +
         (g[s[0]].length ? g[s[0]].map(function (p) { return linhaMembro(m, f, p); }).join('') : '<div class="sb" style="padding:8px 0">Ninguém ainda.</div>') + '</div>';
     });
     return h;
@@ -202,12 +202,12 @@
   /* ───────── formulários ───────── */
   function formFamilia(f, m) {
     f = f || {};
-    modal('<h2>' + (f.id ? 'Editar família' : 'Nova família') + '</h2>' +
+    modal('<h2 class="g-h2">' + (f.id ? 'Editar família' : 'Nova família') + '</h2>' +
       '<label>Nome da família *</label><input id="kf-nome" value="' + esc(f.nome) + '" placeholder="Ex.: Família Souza">' +
       '<label>Observação</label><input id="kf-obs" value="' + esc(f.obs) + '">' +
       (f.id && lider(m) ? '<label><input type="checkbox" id="kf-inativar" style="width:auto;margin-right:6px">Inativar a família (só o líder)</label><input id="kf-motivo" placeholder="Motivo da inativação">' : '') +
-      '<div class="gap"></div><button class="btn pr" data-k="salvarFamilia" data-v="' + esc(f.id || '') + '">Salvar</button>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarFamilia" data-v="' + esc(f.id || '') + '">Salvar</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function salvarFamilia(id) {
     var p = { ministerioId: S.min, id: id || null, nome: $('kf-nome').value.trim(), obs: $('kf-obs').value.trim() || null };
@@ -225,7 +225,7 @@
     S.form = { papel: p ? p.papel : papel, pessoaId: p ? p.pessoaId : null, fmId: p ? p.id : null, t: 0 };
     var ehCr = S.form.papel === 'crianca', podeEditarDados = !p || p.origem === 'kids';
     if (novo && !ehCr) return formVinculoKids(S.form.papel);   // KIDS-5: adulto novo vem da base (busca) ou da tela de visitante
-    modal('<h2>' + (novo ? 'Adicionar ' + PAPEL[S.form.papel].toLowerCase() : 'Editar ' + esc(p.nome)) + '</h2>' +
+    modal('<h2 class="g-h2">' + (novo ? 'Adicionar ' + PAPEL[S.form.papel].toLowerCase() : 'Editar ' + esc(p.nome)) + '</h2>' +
       (novo ? '<div class="ini-sub">Busque antes para não cadastrar a mesma pessoa duas vezes.</div>' +
         '<input id="km-busca" data-k-pessoa="1" placeholder="Nome ou final do telefone" autocomplete="off"><div id="km-res"></div>' +
         '<div id="km-sel" class="sb" style="margin:6px 0"></div>' : '') +
@@ -241,8 +241,8 @@
       (ehCr ? '' : '<label><input type="checkbox" id="km-retira"' + (!p || p.podeRetirar ? ' checked' : '') + ' style="width:auto;margin-right:6px">Pode retirar a criança (mais de 12 anos, com foto)</label>' +
         '<label><input type="checkbox" id="km-princ"' + (p && p.contatoPrincipal ? ' checked' : '') + ' style="width:auto;margin-right:6px">Contato principal (recebe o WhatsApp da entrada)</label>') +
       (!podeEditarDados ? '<div class="sb">Cadastro geral da igreja: aqui só se completa o que falta (nascimento, WhatsApp).</div>' : '') +
-      '<div class="gap"></div><button class="btn pr" data-k="salvarMembro">Salvar</button>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarMembro">Salvar</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
     if (f && !novo) S.form.familia = f.id;
   }
   function buscarPessoa(q) {
@@ -252,7 +252,7 @@
     S.form.t = setTimeout(function () {
       rpc('v39_kids_people_search', { p_ministry_id: S.min, p_q: q }).then(function (l) {
         var r = $('km-res'); if (!r) return; l = l || [];
-        r.innerHTML = l.length ? '<div class="card" style="padding:2px 12px;margin:4px 0">' + l.map(function (x) {
+        r.innerHTML = l.length ? '<div class="g-card" style="padding:2px 12px;margin:4px 0">' + l.map(function (x) {
           return '<div class="row cl" data-k="escolherPessoa" data-v="' + esc(x.id) + '" data-nome="' + esc(x.nome) + '" style="cursor:pointer;padding:8px 0"><div class="info"><div class="nm">' + esc(x.nome) + '</div>' +
             '<div class="sb">' + (x.idade != null ? x.idade + ' anos · ' : '') + (x.finalFone ? 'tel. final ' + esc(x.finalFone) + ' · ' : '') + (x.situacao === 'visiting' ? 'visitante' : 'da igreja') + (x.emFamilia ? ' · já em família do Kids' : '') + '</div></div></div>';
         }).join('') + '</div>' : '<div class="sb" style="margin:4px 0">Ninguém encontrado: preencha abaixo para cadastrar.</div>';
@@ -292,18 +292,18 @@
     var menor = p.papel === 'crianca' || (p.idade != null && p.idade < 18);
     var resp = (f.membros || []).filter(function (x) { return x.papel === 'responsavel'; });
     S.form = { fmId: fmId, pessoaId: p.pessoaId };
-    modal('<h2>Autorização · ' + esc(p.nome) + '</h2>' +
-      '<div class="card" style="padding:10px 14px;font-size:13px;line-height:1.5;background:var(--g-cloud)">' + esc(TERMO) + '</div>' +
+    modal('<h2 class="g-h2">Autorização · ' + esc(p.nome) + '</h2>' +
+      '<div class="g-card" style="padding:10px 14px;font-size:13px;line-height:1.5;background:var(--g-cloud)">' + esc(TERMO) + '</div>' +
       (p.consentimento
-        ? '<div class="aviso" style="margin-top:10px">Autorização registrada.</div><label>Para revogar, informe o motivo</label><input id="ka-motivo">' +
+        ? '<div class="g-alert g-alert--warning" style="margin-top:10px">Autorização registrada.</div><label>Para revogar, informe o motivo</label><input id="ka-motivo">' +
           (menor ? '<label>Responsável</label><select id="ka-por">' + resp.map(function (x) { return '<option value="' + esc(x.pessoaId) + '">' + esc(x.nome) + '</option>'; }).join('') + '</select>' : '') +
-          '<div class="gap"></div><button class="btn" data-k="revogar">Revogar autorização</button>'
+          '<div class="gap"></div><button class="g-btn g-btn--secondary" data-k="revogar">Revogar autorização</button>'
         : (menor ? (resp.length ? '<label>Quem autoriza (responsável) *</label><select id="ka-por">' + resp.map(function (x) { return '<option value="' + esc(x.pessoaId) + '">' + esc(x.nome) + '</option>'; }).join('') + '</select>'
                                 : '<div class="aviso r" style="margin-top:10px">Cadastre antes um responsável nesta família.</div>')
                  : '<div class="sb" style="margin-top:8px">A própria pessoa autoriza.</div>') +
           '<div class="sb">Leia o texto acima para a pessoa e registre só depois que ela concordar.</div>' +
-          (menor && !resp.length ? '' : '<div class="gap"></div><button class="btn pr" data-k="autorizar">Registrar autorização</button>')) +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+          (menor && !resp.length ? '' : '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="autorizar">Registrar autorização</button>')) +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   function gravarAutorizacao(status) {
     var F = S.form || {}, p = { ministerioId: S.min, pessoaId: F.pessoaId, status: status };
@@ -320,12 +320,12 @@
     rpc('v39_kids_child_profile', { p_ministry_id: S.min, p_person_id: p.pessoaId }).then(function (k) {
       k = k || {}; S.form = { pessoaId: p.pessoaId };
       function campo(id, rot, v, ph) { return '<label>' + rot + '</label><textarea id="kp-' + id + '" rows="2" placeholder="' + esc(ph || '') + '">' + esc(v || '') + '</textarea>'; }
-      modal('<h2>Ficha · ' + esc(p.nome) + '</h2><div class="sb">Informação de saúde: uso só da equipe do Kids. Quem abre fica registrado.</div>' +
+      modal('<h2 class="g-h2">Ficha · ' + esc(p.nome) + '</h2><div class="sb">Informação de saúde: uso só da equipe do Kids. Quem abre fica registrado.</div>' +
         campo('alergias', 'Alergias', k.alergias, 'Ex.: amendoim, dipirona') + campo('doencas', 'Doenças / condições', k.doencas) +
         campo('restricoes', 'Restrições (alimentação, atividades)', k.restricoes) + campo('medicamentos', 'Medicamentos', k.medicamentos) +
         campo('obs', 'Outras observações', k.obs) +
-        '<div class="gap"></div><button class="btn pr" data-k="salvarFicha">Salvar ficha</button>' +
-        '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+        '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarFicha">Salvar ficha</button>' +
+        '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
     }).catch(function (e) { toast(traduz(e), true); });
   }
   function salvarFicha() {
@@ -372,11 +372,11 @@
   function formConcluir(pessoaId, famId) {
     var f = familia(famId), p = f && (f.membros || []).filter(function (x) { return x.pessoaId === pessoaId; })[0]; if (!p) return;
     S.form = { pessoaId: pessoaId };
-    modal('<h2>Concluir Kids · ' + esc(p.nome) + '</h2>' +
+    modal('<h2 class="g-h2">Concluir Kids · ' + esc(p.nome) + '</h2>' +
       '<div class="ini-sub">A ficha de saúde é encerrada e apagada, a criança sai da família no Kids e o cadastro vai para o geral da igreja (a foto fica).</div>' +
       (p.temCpf ? '<div class="sb">Tem CPF: passa a membro.</div>' : '<label>CPF (opcional)</label><input id="kc-cpf" inputmode="numeric" placeholder="Sem CPF: fica como frequentador com pendência">') +
-      '<div class="gap"></div><button class="btn pr" data-k="confirmarConcluir">Concluir</button>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="confirmarConcluir">Concluir</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function concluir() {
     var p = { ministerioId: S.min, pessoaId: (S.form || {}).pessoaId };
@@ -438,26 +438,26 @@
   }
   function telaCriancas(m) {
     if (!U()) return '';
-    if (S.min !== m.id || S.lista === null) { setTimeout(function () { carregar(m, false); }, 0); return '<div class="empty">Carregando crianças…</div>'; }
+    if (S.min !== m.id || S.lista === null) { setTimeout(function () { carregar(m, false); }, 0); return '<div class="g-empty">Carregando crianças…</div>'; }
     var l = criancas();
     if (S.crianca) { var x = l.filter(function (y) { return y.p.pessoaId === S.crianca; })[0]; if (x) return telaCrianca(m, x); S.crianca = null; }
     var h = '';
     if (S.erro) h += '<div class="aviso r">' + esc(S.erro) + '</div>';
     h += '<input data-k-busca="1" value="' + esc(S.q) + '" placeholder="Buscar criança ou responsável" style="margin-top:4px">';
-    h += '<div class="gap"></div><button class="btn pr" data-k="novaCrianca">+ Criança</button>';
+    h += '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="novaCrianca">+ Criança</button>';
     var doze = l.filter(function (x) { return x.p.completouIdade; });
     if (doze.length) {
-      h += '<div class="card" style="margin-top:12px;padding:10px 16px;border-left:4px solid var(--g-warning)"><b>Completaram ' + esc(m.idadeMax || 12) + ' anos</b>' +
+      h += '<div class="g-card" style="margin-top:12px;padding:10px 16px;border-left:4px solid var(--g-warning)"><b>Completaram ' + esc(m.idadeMax || 12) + ' anos</b>' +
         '<div class="sb" style="margin:2px 0 6px">Saem do Kids e vão para o cadastro geral da igreja.' + (lider(m) ? '' : ' O líder conclui a saída.') + '</div>' +
         doze.map(function (x) {
           return '<div class="row" style="padding:6px 0">' + foto(x.p, 34) + '<div class="info" style="margin-left:10px"><div class="nm">' + esc(x.p.nome) + ' · ' + esc(x.p.idade) + ' anos</div></div>' +
-            (lider(m) ? '<button class="btn gh sm" data-k="concluir" data-v="' + esc(x.p.pessoaId) + '" data-f="' + esc(x.familias[0].id) + '">Concluir Kids</button>' : '') + '</div>';
+            (lider(m) ? '<button class="g-btn g-btn--outline g-btn--sm" data-k="concluir" data-v="' + esc(x.p.pessoaId) + '" data-f="' + esc(x.familias[0].id) + '">Concluir Kids</button>' : '') + '</div>';
         }).join('') + '</div>';
     }
     var q = S.q.trim().toLowerCase();
     var vis = l.filter(function (x) { return !q || String(x.p.nomeCompleto || x.p.nome).toLowerCase().indexOf(q) >= 0 || adultosDa(x).some(function (a) { return String(a.nomeCompleto || a.nome).toLowerCase().indexOf(q) >= 0; }); });
-    if (!vis.length) return h + '<div class="card" style="margin-top:12px"><div class="empty">' + (q ? 'Nada encontrado.' : 'Nenhuma criança cadastrada.') + '</div></div>';
-    h += '<div class="card" style="padding:4px 16px;margin-top:12px">' + vis.map(function (x) {
+    if (!vis.length) return h + '<div class="g-card" style="margin-top:12px"><div class="g-empty">' + (q ? 'Nada encontrado.' : 'Nenhuma criança cadastrada.') + '</div></div>';
+    h += '<div class="g-card" style="padding:4px 16px;margin-top:12px">' + vis.map(function (x) {
       var p = x.p, rs = adultosDa(x).filter(function (a) { return a.papel === 'responsavel'; }), al = [];
       if (p.temAlergia) al.push(pill('⚠ alergia', 'var(--g-danger)'));
       if (!p.temFoto) al.push(pill('falta foto', 'var(--g-warning-ink)'));
@@ -473,13 +473,13 @@
     var f = x.familias[0]; S.aberta = f.id;
     var ad = adultosDa(x), irmaos = [];
     x.familias.forEach(function (fa) { (fa.membros || []).forEach(function (p) { if (p.papel === 'crianca' && p.pessoaId !== x.p.pessoaId && irmaos.indexOf(p) < 0) irmaos.push(p); }); });
-    var h = '<button class="btn gh sm" data-k="voltarCriancas" style="margin-bottom:8px">‹ Crianças</button>' +
-      '<div class="card" style="padding:4px 16px">' + linhaMembro(m, f, x.p) + '</div>' +
-      '<div class="card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Responsáveis e quem pode retirar</div>' +
+    var h = '<button class="g-btn g-btn--outline g-btn--sm" data-k="voltarCriancas" style="margin-bottom:8px">‹ Crianças</button>' +
+      '<div class="g-card" style="padding:4px 16px">' + linhaMembro(m, f, x.p) + '</div>' +
+      '<div class="g-card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Responsáveis e quem pode retirar</div>' +
       (ad.length ? ad.map(function (p) { return linhaMembro(m, f, p); }).join('') : '<div class="sb" style="padding:8px 0">Nenhum responsável ainda.</div>') +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><button class="btn sm" data-k="addVinculo" data-v="responsavel">+ Responsável</button>' +
-      '<button class="btn sm" data-k="addVinculo" data-v="outro">+ Outra pessoa que retira</button></div></div>';
-    if (irmaos.length) h += '<div class="card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Irmãos no Kids</div>' + irmaos.map(function (p) {
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><button class="g-btn g-btn--secondary g-btn--sm" data-k="addVinculo" data-v="responsavel">+ Responsável</button>' +
+      '<button class="g-btn g-btn--secondary g-btn--sm" data-k="addVinculo" data-v="outro">+ Outra pessoa que retira</button></div></div>';
+    if (irmaos.length) h += '<div class="g-card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Irmãos no Kids</div>' + irmaos.map(function (p) {
       return '<div class="row cl" data-k="abrirCrianca" data-v="' + esc(p.pessoaId) + '" style="cursor:pointer;gap:10px">' + foto(p, 32) + '<div class="info"><div class="nm">' + esc(p.nome) + ' <span class="sb">' + esc(p.idade) + ' anos</span></div></div></div>';
     }).join('') + '</div>';
     return h;
@@ -488,7 +488,7 @@
   function caixaBusca(id, rotulo) {
     return '<label>' + rotulo + '</label><input id="' + id + '-q" data-k-base="' + id + '" placeholder="Nome ou final do telefone" autocomplete="off">' +
       '<div id="' + id + '-res"></div><div id="' + id + '-sel" class="sb" style="margin:6px 0">Ninguém escolhido.</div>' +
-      '<button class="btn gh sm" data-k="cadastrarVisitante">Não achou? Cadastrar na tela de visitante</button>';
+      '<button class="g-btn g-btn--outline g-btn--sm" data-k="cadastrarVisitante">Não achou? Cadastrar na tela de visitante</button>';
   }
   function buscarBase(campo, q) {
     clearTimeout(S.tBase);
@@ -497,7 +497,7 @@
     S.tBase = setTimeout(function () {
       rpc('v39_kids_people_search', { p_ministry_id: S.min, p_q: q }).then(function (l) {
         var r = $(campo + '-res'); if (!r) return; l = (l || []).filter(function (x) { return x.idade == null || x.idade >= 13; });
-        r.innerHTML = l.length ? '<div class="card" style="padding:2px 12px;margin:4px 0">' + l.map(function (x) {
+        r.innerHTML = l.length ? '<div class="g-card" style="padding:2px 12px;margin:4px 0">' + l.map(function (x) {
           return '<div class="row cl" data-k="escolherBase" data-v="' + esc(x.id) + '" data-campo="' + campo + '" data-nome="' + esc(x.nome) + '" style="cursor:pointer;padding:8px 0"><div class="info"><div class="nm">' + esc(x.nome) + '</div>' +
             '<div class="sb">' + (x.idade != null ? x.idade + ' anos · ' : '') + (x.finalFone ? 'tel. final ' + esc(x.finalFone) : 'sem telefone') + ' · ' + (x.situacao === 'visiting' ? 'visitante' : 'da igreja') + '</div></div></div>';
         }).join('') + '</div>' : '<div class="sb" style="margin:4px 0">Ninguém encontrado na base da igreja.</div>';
@@ -506,7 +506,7 @@
   }
   function formNovaCrianca(retorno) {
     S.form = { respId: retorno && retorno.respId || null };
-    modal('<h2>Nova criança</h2>' +
+    modal('<h2 class="g-h2">Nova criança</h2>' +
       '<label>Nome completo *</label><input id="kc-nome">' +
       '<div class="g2"><div><label>Como é chamada</label><input id="kc-apelido"></div><div><label>Nascimento *</label>' + campoData('kc-nasc') + '</div></div>' +
       '<div class="g2"><div><label>Sexo *</label><select id="kc-sexo"><option value=""></option><option>Feminino</option><option>Masculino</option></select></div>' +
@@ -515,8 +515,8 @@
       '<label style="margin-top:8px">O responsável é (da criança)</label>' + selectParentesco('kc-parresp', 'responsavel') +
       '<div class="sb">O parentesco da criança é deduzido (ex.: Pai → Filho/Filha, conforme o sexo).</div></div>' +
       '<div class="sb" style="margin-top:6px">Depois de salvar: foto, autorização, ficha e outras pessoas que podem retirar.</div>' +
-      '<div class="gap"></div><button class="btn pr" data-k="salvarNovaCrianca">Salvar criança</button>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarNovaCrianca">Salvar criança</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
     if (retorno && retorno.respId) marcarEscolhido('kc-resp', retorno.respId, retorno.respNome);
   }
   function marcarEscolhido(campo, id, nome) {
@@ -541,12 +541,12 @@
   }
   function formVinculoKids(papel) {
     S.form = { papel: papel, vinId: null };
-    modal('<h2>' + (papel === 'responsavel' ? 'Adicionar responsável' : 'Outra pessoa que pode retirar') + '</h2>' + caixaBusca('kv', 'Pessoa da base da igreja *') +
+    modal('<h2 class="g-h2">' + (papel === 'responsavel' ? 'Adicionar responsável' : 'Outra pessoa que pode retirar') + '</h2>' + caixaBusca('kv', 'Pessoa da base da igreja *') +
       '<label style="margin-top:8px">Grau de parentesco com a criança</label>' + selectParentesco('kv-par', 'responsavel') +
       '<label><input type="checkbox" id="kv-retira" checked style="width:auto;margin-right:6px">Pode retirar a criança (mais de 12 anos, com foto)</label>' +
       (papel === 'responsavel' ? '<label><input type="checkbox" id="kv-princ" style="width:auto;margin-right:6px">Contato principal (recebe o WhatsApp da entrada)</label>' : '') +
-      '<div class="gap"></div><button class="btn pr" data-k="salvarVinculoKids">Salvar</button>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarVinculoKids">Salvar</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function salvarVinculoKids() {
     var F = S.form || {};
@@ -593,11 +593,11 @@
   function pararCamera() { if (CAM.stream) { CAM.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* segue */ } }); CAM.stream = null; } }
   function abrirCamera(titulo, pronto) {
     CAM.pronto = pronto;
-    modal('<h2>' + esc(titulo) + '</h2><div style="position:relative;background:var(--g-ink);border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:60vh">' +
+    modal('<h2 class="g-h2">' + esc(titulo) + '</h2><div style="position:relative;background:var(--g-ink);border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:60vh">' +
       '<video id="kcam-v" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video></div>' +
       '<div id="kcam-msg" class="sb" style="margin:6px 0">Abrindo a câmera…</div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pr" data-k="camCapturar">📸 Tirar foto</button><button class="btn" data-k="camTrocar">Trocar câmera</button>' +
-      '<button class="btn gh" data-k="camGaleria">Escolher da galeria</button></div><div class="gap"></div><button class="btn gh" data-k="camFechar">Cancelar</button>');
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="g-btn g-btn--primary" data-k="camCapturar">📸 Tirar foto</button><button class="g-btn g-btn--secondary" data-k="camTrocar">Trocar câmera</button>' +
+      '<button class="g-btn g-btn--outline" data-k="camGaleria">Escolher da galeria</button></div><div class="gap"></div><button class="g-btn g-btn--outline" data-k="camFechar">Cancelar</button>');
     ligarCamera();
   }
   function ligarCamera() {
@@ -656,14 +656,14 @@
     if (SALAS.min !== m.id || SALAS.lista === null) {
       SALAS.min = m.id; SALAS.lista = null;
       rpc('v39_kids_rooms', { p_ministry_id: m.id }).then(function (l) { SALAS.lista = l || []; pintar(); }).catch(function (e) { SALAS.lista = []; toast(traduz(e), true); pintar(); });
-      return '<div class="empty">Carregando salas…</div>';
+      return '<div class="g-empty">Carregando salas…</div>';
     }
     var h = '<div class="ini-sub" style="margin-top:4px">Salas padrão do Kids: são copiadas para cada culto, onde o líder ajusta e escala os professores.</div>';
-    if (lider(m)) h += '<div class="gap"></div><button class="btn pr" data-k="novaSala">+ Sala</button>';
-    h += '<div class="card" style="padding:4px 16px;margin-top:12px">' + (SALAS.lista.length ? SALAS.lista.map(function (r) {
+    if (lider(m)) h += '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="novaSala">+ Sala</button>';
+    h += '<div class="g-card" style="padding:4px 16px;margin-top:12px">' + (SALAS.lista.length ? SALAS.lista.map(function (r) {
       return '<div class="row' + (lider(m) ? ' cl" data-k="editarSala" data-v="' + esc(r.id) + '" style="cursor:pointer' : '" style="') + ';' + (r.status === 'active' ? '' : 'opacity:.55') + '"><div class="info"><div class="nm">' + esc(r.nome) +
         (r.status === 'active' ? '' : ' ' + pill('inativa', 'var(--g-muted)')) + '</div><div class="sb">' + esc(faixa(r)) + ' · ' + esc(GEN[r.genero || '']) + (r.capacidade ? ' · até ' + esc(r.capacidade) : '') + '</div></div></div>';
-    }).join('') : '<div class="empty">Nenhuma sala cadastrada.</div>') + '</div>';
+    }).join('') : '<div class="g-empty">Nenhuma sala cadastrada.</div>') + '</div>';
     return h;
   }
   function camposSala(r, comStatus, ehEvento) {
@@ -682,8 +682,8 @@
              capacidade: $('ks-cap').value || null, ordem: $('ks-ord').value || 0, status: $('ks-st') ? $('ks-st').value : undefined, motivo: $('ks-mot') ? $('ks-mot').value.trim() || null : null };
   }
   function formSala(r) {
-    modal('<h2>' + (r ? 'Editar sala' : 'Nova sala') + '</h2>' + camposSala(r, !!r, false) +
-      '<div class="gap"></div><button class="btn pr" data-k="salvarSala" data-v="' + esc(r ? r.id : '') + '">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    modal('<h2 class="g-h2">' + (r ? 'Editar sala' : 'Nova sala') + '</h2>' + camposSala(r, !!r, false) +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarSala" data-v="' + esc(r ? r.id : '') + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function salvarSala(id) {
     var p = lerSala(); p.ministerioId = S.min || SALAS.min; p.id = id || null;
@@ -709,14 +709,14 @@
     var h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px">' +
       chip((alerta ? '🔔 ' : '👍 ') + conf + '/' + tot + ' confirmados', alerta ? 'var(--g-danger)' : (tot && conf === tot ? 'var(--g-success)' : null), alerta ? 'var(--g-danger-soft)' : null) +
       chip(ab.length + ' sala(s)') + (sem ? chip(sem + ' sem professor', 'var(--g-danger)', 'var(--g-danger-soft)') : '') + (rec ? chip(rec + ' não pode(m)', 'var(--g-danger)', 'var(--g-danger-soft)') : '') + '</div>';
-    if (!l.length) h += '<div class="card" style="text-align:center;padding:18px"><div class="sb">Nenhuma sala. Cadastre as salas padrão na aba Salas.</div></div>';
+    if (!l.length) h += '<div class="g-card" style="text-align:center;padding:18px"><div class="sb">Nenhuma sala. Cadastre as salas padrão na aba Salas.</div></div>';
     l.forEach(function (r) {
       var fechada = r.status === 'closed', cf = r.professores.filter(function (x) { return x.resposta === 'confirmed'; }).length;
-      h += '<div class="card" style="padding:12px 14px;margin:0 0 10px;' + (fechada ? 'opacity:.55' : '') + '">' +
+      h += '<div class="g-card" style="padding:12px 14px;margin:0 0 10px;' + (fechada ? 'opacity:.55' : '') + '">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
           '<div style="font-weight:800;color:var(--pri);text-transform:uppercase;font-size:14px">' + esc(r.nome) + (fechada ? ' ' + pill('fechada', 'var(--g-muted)') : '') + '</div>' +
           '<div class="sb">' + esc(faixa(r)) + (r.genero && GEN[r.genero] ? ' · ' + esc(GEN[r.genero]) : '') + ' · ' + r.presentes + (r.capacidade ? '/' + r.capacidade : '') + ' criança(s)</div></div>' +
-          (ld ? '<button class="btn gh sm" data-k="editarSalaEvento" data-v="' + esc(r.id) + '" title="Ajustar sala">⚙ Ajustar</button>' : '') + '</div>';
+          (ld ? '<button class="g-btn g-btn--outline g-btn--sm" data-k="editarSalaEvento" data-v="' + esc(r.id) + '" title="Ajustar sala">⚙ Ajustar</button>' : '') + '</div>';
       if (!r.professores.length) {
         h += ld && !fechada ? '<div data-k="professoresSala" data-v="' + esc(r.id) + '" style="margin-top:10px;border:1.5px dashed var(--g-line);border-radius:12px;padding:12px;text-align:center;color:var(--g-danger);font-weight:700;cursor:pointer">+ Escalar professores</div>'
           : '<div class="sb" style="margin-top:8px;color:var(--g-danger)">Sem professor</div>';
@@ -725,7 +725,7 @@
           r.professores.slice(0, 6).map(function (x) { return '<span style="margin-left:-6px;box-shadow:0 0 0 2px var(--g-surface);border-radius:50%;display:inline-flex">' + av(x, 30) + '</span>'; }).join('') + '</div>' +
           chip('👍 ' + cf + '/' + r.professores.length, cf === r.professores.length ? 'var(--g-success)' : null) + '</div>' +
           '<div style="margin-top:6px">' + r.professores.map(function (x) { return linhaProfessor(r, x, ld); }).join('') + '</div>';
-        if (ld && !fechada) h += '<button class="btn gh sm" style="margin-top:8px;width:100%" data-k="professoresSala" data-v="' + esc(r.id) + '">👥 Editar professores</button>';
+        if (ld && !fechada) h += '<button class="g-btn g-btn--outline g-btn--sm" style="margin-top:8px;width:100%" data-k="professoresSala" data-v="' + esc(r.id) + '">👥 Editar professores</button>';
       }
       h += '</div>';
     });
@@ -734,8 +734,8 @@
   }
   function formSalasEvento() {
     SALA.volta = null;
-    modal('<h2>Salas deste culto</h2><div class="sb">Vêm das salas padrão do Kids. O que mudar aqui vale só para este culto.</div>' + htmlSalasEvento() +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+    modal('<h2 class="g-h2">Salas deste culto</h2><div class="sb">Vêm das salas padrão do Kids. O que mudar aqui vale só para este culto.</div>' + htmlSalasEvento() +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   /* KIDS-9: volta para onde a sala foi aberta (evento da Agenda ou Entrada e saída) */
   function voltarSalas() { if (SALA.volta) SALA.volta(); else formSalasEvento(); }
@@ -746,8 +746,8 @@
         if (SALA.ev !== eventoId) return; SALA.salas = l || []; var b = $('kse-box'); if (b) b.innerHTML = htmlSalasEvento();
       }).catch(function (e) { var b = $('kse-box'); if (b) b.innerHTML = '<div class="aviso r">' + esc(traduz(e)) + '</div>'; });
     }, 0);
-    return '<div class="sec" style="margin:16px 0 0">Salas e escala do Kids</div><div class="sb">Vêm das salas padrão do Kids; o que mudar aqui vale só para este evento. Cada professor escalado recebe aviso no app para confirmar.</div>' +
-      '<div id="kse-box"><div class="empty">Carregando salas…</div></div>';
+    return '<h2 class="g-section-title" style="margin:16px 0 0">Salas e escala do Kids</h2><div class="sb">Vêm das salas padrão do Kids; o que mudar aqui vale só para este evento. Cada professor escalado recebe aviso no app para confirmar.</div>' +
+      '<div id="kse-box"><div class="g-empty">Carregando salas…</div></div>';
   };
   /* KIDS-8/12: resposta de cada professor à escala */
   var RESP = { pending: ['aguardando', 'var(--g-warning-ink)'], confirmed: ['confirmado', 'var(--g-success)'], declined: ['não pode', 'var(--g-danger)'] };
@@ -760,7 +760,7 @@
         (x.resposta === 'declined' && x.motivoRecusa ? '<div class="sb">Motivo: ' + esc(x.motivoRecusa) + '</div>' : '') +
         (tr ? '<div class="sb">⇄ Troca para ' + esc(tr.para) + ' · ' + (tr.status === 'pending_leader' ? '<b>aceita, falta você autorizar (Início)</b>' : 'aguardando quem recebe') + '</div>' : '') +
         (ehLider && x.whatsappEm ? '<div class="sb">WhatsApp enviado ' + esc(diaHora(x.whatsappEm)) + '</div>' : '') + '</div>' +
-      (ehLider && x.whatsapp && x.resposta !== 'confirmed' ? '<button class="btn gh sm" style="flex:0 0 auto" title="' + (x.whatsappEm ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp" data-k="whatsEscala" data-v="' + esc(x.staffId) + '" data-sala="' + esc(r.id) + '">' + (x.whatsappEm ? 'Lembrar' : 'Avisar') + ' 💬</button>' : '') +
+      (ehLider && x.whatsapp && x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--outline g-btn--sm" style="flex:0 0 auto" title="' + (x.whatsappEm ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp" data-k="whatsEscala" data-v="' + esc(x.staffId) + '" data-sala="' + esc(r.id) + '">' + (x.whatsappEm ? 'Lembrar' : 'Avisar') + ' 💬</button>' : '') +
       '</div>';
   }
   function textoEscala(r, x) {
@@ -776,8 +776,8 @@
     rpc('v39_kids_schedule_whatsapp_sent', { p: { staffId: staffId } }).then(function () { return carregarSalasEvento().then(voltarSalas); }).catch(function (e) { toast(traduz(e), true); });
   }
   function formSalaEvento(r) {
-    modal('<h2>' + (r ? 'Ajustar ' + esc(r.nome) : 'Sala só deste culto') + '</h2>' + camposSala(r, !!r, true) +
-      '<div class="gap"></div><button class="btn pr" data-k="salvarSalaEvento" data-v="' + esc(r ? r.id : '') + '">Salvar</button><div class="gap"></div><button class="btn gh" data-k="voltarSalasEvento">Voltar</button>');
+    modal('<h2 class="g-h2">' + (r ? 'Ajustar ' + esc(r.nome) : 'Sala só deste culto') + '</h2>' + camposSala(r, !!r, true) +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarSalaEvento" data-v="' + esc(r ? r.id : '') + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-k="voltarSalasEvento">Voltar</button>');
   }
   function salvarSalaEvento(id) {
     var p = lerSala(); p.ministerioId = S.min; p.eventoId = SALA.ev; p.id = id || null;
@@ -791,10 +791,10 @@
     (SALA.salas || []).forEach(function (s) { if (s.id !== r.id && s.status === 'open') s.professores.forEach(function (x) { outra[x.pessoaId] = s.nome; }); });
     eq = (Array.isArray(eq) ? eq : []).filter(function (x) { return x.status === 'active'; })
       .sort(function (a, b) { return (b.temLogin ? 1 : 0) - (a.temLogin ? 1 : 0) || String(a.nome).localeCompare(String(b.nome)); });
-    modal('<h2>Professores · ' + esc(r.nome) + '</h2><div class="sb">Toque para escalar. Só quem está na equipe do Kids e tem acesso ao app; cada professor novo recebe aviso no app para confirmar.</div>' +
+    modal('<h2 class="g-h2">Professores · ' + esc(r.nome) + '</h2><div class="sb">Toque para escalar. Só quem está na equipe do Kids e tem acesso ao app; cada professor novo recebe aviso no app para confirmar.</div>' +
       '<input data-k-filtro="1" placeholder="Buscar na equipe" style="margin-top:10px">' +
       '<div class="sb" id="kp-cont" style="margin:6px 2px">' + Object.keys(marc).length + ' escalado(s) nesta sala</div>' +
-      '<div class="card" style="padding:2px 12px">' + (eq.length ? eq.map(function (x) {
+      '<div class="g-card" style="padding:2px 12px">' + (eq.length ? eq.map(function (x) {
         var dis = !x.temLogin, on = !!marc[x.pessoaId];
         return '<label class="kp-row" data-nome="' + esc(String(x.nome).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln);cursor:' + (dis ? 'default' : 'pointer') + (dis ? ';opacity:.45' : '') + '">' +
           '<input type="checkbox" class="kp-sel" value="' + esc(x.pessoaId) + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + ' style="width:20px;height:20px;flex:0 0 20px;accent-color:var(--pri)">' +
@@ -802,8 +802,8 @@
           '<span style="flex:1;min-width:0"><b style="font-size:14px">' + esc(x.nome) + '</b><br><span class="sb">' +
             (dis ? 'sem acesso ao app' : outra[x.pessoaId] ? 'já na sala ' + esc(outra[x.pessoaId]) + ' neste culto' : ((x.funcoes || []).map(function (f) { return f.nome; }).join(', ') || 'equipe do Kids')) + '</span></span>' +
           '<select class="kp-fun" data-p="' + esc(x.pessoaId) + '" style="width:auto;flex:0 0 auto;border-radius:99px;padding:4px 8px;font-size:12.5px"' + (dis ? ' disabled' : '') + '><option value="professor">Professor</option><option value="auxiliar"' + (marc[x.pessoaId] === 'auxiliar' ? ' selected' : '') + '>Auxiliar</option></select></label>';
-      }).join('') : '<div class="empty">Abra a aba Equipe para carregar a equipe do Kids.</div>') + '</div>' +
-      '<div class="gap"></div><button class="btn pr" data-k="salvarProfessores" data-v="' + esc(salaId) + '">Salvar escala da sala</button><div class="gap"></div><button class="btn gh" data-k="voltarSalasEvento">Voltar</button>');
+      }).join('') : '<div class="g-empty">Abra a aba Equipe para carregar a equipe do Kids.</div>') + '</div>' +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarProfessores" data-v="' + esc(salaId) + '">Salvar escala da sala</button><div class="gap"></div><button class="g-btn g-btn--outline" data-k="voltarSalasEvento">Voltar</button>');
   }
   function salvarProfessores(salaId) {
     var prof = [].slice.call(document.querySelectorAll('.kp-sel:checked')).map(function (c) {
@@ -819,8 +819,8 @@
     var x = ((SALA.board || {}).entradas || []).filter(function (e) { return e.id === checkinId; })[0]; if (!x) return;
     var l = (SALA.salas || []).filter(function (r) { return r.status === 'open'; });
     if (!l.length) return toast('Nenhuma sala aberta neste culto.', true);
-    modal('<h2>Trocar sala · ' + esc(x.crianca) + '</h2><select id="kt-sala">' + l.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === x.salaId ? ' selected' : '') + '>' + esc(r.nome + ' · ' + faixa(r) + ' · ' + r.presentes + (r.capacidade ? '/' + r.capacidade : '')) + '</option>'; }).join('') + '</select>' +
-      '<div class="gap"></div><button class="btn pr" data-k="confirmarTrocaSala" data-v="' + esc(checkinId) + '">Trocar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    modal('<h2 class="g-h2">Trocar sala · ' + esc(x.crianca) + '</h2><select id="kt-sala">' + l.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === x.salaId ? ' selected' : '') + '>' + esc(r.nome + ' · ' + faixa(r) + ' · ' + r.presentes + (r.capacidade ? '/' + r.capacidade : '')) + '</option>'; }).join('') + '</select>' +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="confirmarTrocaSala" data-v="' + esc(checkinId) + '">Trocar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function confirmarTrocaSala(checkinId) {
     rpc('v39_kids_checkin_move', { p: { ministerioId: S.min, checkinId: checkinId, salaId: $('kt-sala').value } })
@@ -832,7 +832,7 @@
   K.blocoVinculos = function (pessoaId) {
     if (!/^[0-9a-f-]{36}$/i.test(String(pessoaId || '')) || !U()) return '';
     setTimeout(function () { carregarVinculos(pessoaId); }, 0);
-    return '<div class="sec">Família (vínculos)</div><div class="card" id="kvin-' + esc(pessoaId) + '"><div class="sb">Carregando…</div></div>';
+    return '<h2 class="g-section-title">Família (vínculos)</h2><div class="g-card" id="kvin-' + esc(pessoaId) + '"><div class="sb">Carregando…</div></div>';
   };
   function carregarVinculos(pessoaId) {
     rpc('v39_family_links', { p_person_id: pessoaId }).then(function (r) {
@@ -841,19 +841,19 @@
       el.innerHTML = (l.length ? l.map(function (x) {
         return '<div class="row" style="padding:7px 0;gap:8px"><div class="info"><div class="nm">' + esc(x.nome) + (x.idade != null ? ' <span class="sb">' + x.idade + ' anos</span>' : '') + '</div>' +
           '<div class="sb">' + esc(x.parentesco || 'parentesco não informado') + ' · ' + esc(PAPEL_VIN[x.papel] || x.papel) + (x.podeRetirar ? ' · pode retirar no Kids' : '') + '</div></div>' +
-          (r.podeEditar ? '<button class="btn gh sm" data-k="desvincular" data-v="' + esc(x.id) + '" data-p="' + esc(pessoaId) + '">Desvincular</button>' : '') + '</div>';
+          (r.podeEditar ? '<button class="g-btn g-btn--outline g-btn--sm" data-k="desvincular" data-v="' + esc(x.id) + '" data-p="' + esc(pessoaId) + '">Desvincular</button>' : '') + '</div>';
       }).join('') : '<div class="sb" style="padding:6px 0">Nenhum vínculo.</div>') +
-        (r && r.podeEditar ? '<div class="gap"></div><button class="btn gh sm" data-k="addVinculoPessoa" data-v="' + esc(pessoaId) + '">+ Vincular familiar</button>' : '');
+        (r && r.podeEditar ? '<div class="gap"></div><button class="g-btn g-btn--outline g-btn--sm" data-k="addVinculoPessoa" data-v="' + esc(pessoaId) + '">+ Vincular familiar</button>' : '');
     }).catch(function () { var el = $('kvin-' + pessoaId); if (el) el.innerHTML = '<div class="sb">Sem acesso aos vínculos.</div>'; });
   }
   function formVinculoPessoa(pessoaId) {
     S.formVin = { pessoaId: pessoaId, vinId: null, html: (document.getElementById('modal') || {}).innerHTML };
-    var html = '<div id="kvp" class="card" style="padding:10px 14px;margin-top:8px"><b>Vincular familiar</b>' +
+    var html = '<div id="kvp" class="g-card" style="padding:10px 14px;margin-top:8px"><b>Vincular familiar</b>' +
       '<input id="kvp-q" data-k-local="1" placeholder="Nome da pessoa" autocomplete="off" style="margin-top:6px"><div id="kvp-res"></div><div id="kvp-sel" class="sb" style="margin:6px 0">Ninguém escolhido.</div>' +
       '<div class="g2"><div><label>Ele(a) é</label>' + selectParentesco('kvp-par', 'todos') + '</div><div><label>Papel</label><select id="kvp-papel"><option value="outro">Outro familiar</option>' +
       '<option value="responsavel">Responsável</option><option value="crianca">Criança sob responsabilidade</option></select></div></div>' +
       '<label><input type="checkbox" id="kvp-ret" style="width:auto;margin-right:6px">Pode retirar criança no Kids (mais de 12 anos)</label>' +
-      '<div class="gap"></div><button class="btn pr sm" data-k="salvarVinculoPessoa">Salvar vínculo</button></div>';
+      '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--sm" data-k="salvarVinculoPessoa">Salvar vínculo</button></div>';
     var el = $('kvin-' + pessoaId); if (el) el.insertAdjacentHTML('beforeend', html);
   }
   function buscarLocal(q) {
@@ -905,35 +905,35 @@
   function telaSala(m) {
     if (!U()) return '';
     var evs = eventosSala(m);
-    if (!evs.length) return '<div class="card" style="margin-top:8px"><div class="empty">Nenhum evento do Kids entre ontem e amanhã. Os eventos aparecem sozinhos quando o culto é criado.</div></div>';
+    if (!evs.length) return '<div class="g-card" style="margin-top:8px"><div class="g-empty">Nenhum evento do Kids entre ontem e amanhã. Os eventos aparecem sozinhos quando o culto é criado.</div></div>';
     if (!SALA.ev || !evs.some(function (e) { return e.id === SALA.ev; })) { SALA.ev = (eventoPadrao(m) || evs[0]).id; SALA.board = null; }
     if (!SALA.board || !SALA.board.evento || SALA.board.evento.id !== SALA.ev) setTimeout(function () { carregarSala(m, false); }, 0);
     var b = SALA.board && SALA.board.evento && SALA.board.evento.id === SALA.ev ? SALA.board : null;
     var h = '<select data-k-evento="1" style="margin-top:4px">' + evs.map(function (e) {
       return '<option value="' + esc(e.id) + '"' + (e.id === SALA.ev ? ' selected' : '') + '>' + esc(diaHora(e.inicio) + ' · ' + e.nome) + (e.status === 'completed' ? ' (encerrado)' : '') + '</option>'; }).join('') + '</select>';
     if (SALA.erro) h += '<div class="aviso r">' + esc(SALA.erro) + '</div>';
-    if (!b) return h + '<div class="empty">Carregando a sala…</div>';
+    if (!b) return h + '<div class="g-empty">Carregando a sala…</div>';
     var fechado = b.evento.status === 'completed' || b.evento.travado;
     h += '<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap">' +
-      '<div class="card" style="flex:1;min-width:90px;padding:8px 12px;margin:0"><div class="sb">Na sala</div><div style="font-size:22px;font-weight:800">' + b.presentes + '</div></div>' +
-      '<div class="card" style="flex:1;min-width:90px;padding:8px 12px;margin:0"><div class="sb">Retiradas</div><div style="font-size:22px;font-weight:800">' + b.retiradas + '</div></div>' +
-      '<div class="card" style="flex:1;min-width:90px;padding:8px 12px;margin:0"><div class="sb">Visitantes</div><div style="font-size:22px;font-weight:800">' + b.visitantes + '</div></div></div>';
+      '<div class="g-card" style="flex:1;min-width:90px;padding:8px 12px;margin:0"><div class="sb">Na sala</div><div style="font-size:22px;font-weight:800">' + b.presentes + '</div></div>' +
+      '<div class="g-card" style="flex:1;min-width:90px;padding:8px 12px;margin:0"><div class="sb">Retiradas</div><div style="font-size:22px;font-weight:800">' + b.retiradas + '</div></div>' +
+      '<div class="g-card" style="flex:1;min-width:90px;padding:8px 12px;margin:0"><div class="sb">Visitantes</div><div style="font-size:22px;font-weight:800">' + b.visitantes + '</div></div></div>';
     var salasAb = (SALA.salas || []).filter(function (r) { return r.status === 'open'; });
-    if (salasAb.length) h += '<div class="card" style="padding:6px 14px;margin:0 0 10px">' + salasAb.map(function (r) { return '<div class="row" style="padding:5px 0"><div class="info"><div class="nm">' + esc(r.nome) + ' <span class="sb">' + esc(faixa(r)) + (r.genero ? ' · ' + esc(GEN[r.genero]) : '') + '</span></div><div class="sb">' + (r.professores.length ? r.professores.map(function (x) { return esc(x.nome); }).join(', ') : 'sem professor') + '</div></div><b>' + r.presentes + (r.capacidade ? '/' + r.capacidade : '') + '</b></div>'; }).join('') + '</div>';
+    if (salasAb.length) h += '<div class="g-card" style="padding:6px 14px;margin:0 0 10px">' + salasAb.map(function (r) { return '<div class="row" style="padding:5px 0"><div class="info"><div class="nm">' + esc(r.nome) + ' <span class="sb">' + esc(faixa(r)) + (r.genero ? ' · ' + esc(GEN[r.genero]) : '') + '</span></div><div class="sb">' + (r.professores.length ? r.professores.map(function (x) { return esc(x.nome); }).join(', ') : 'sem professor') + '</div></div><b>' + r.presentes + (r.capacidade ? '/' + r.capacidade : '') + '</b></div>'; }).join('') + '</div>';
     h += '<div class="sb" style="margin:0 0 10px">Salas e professores deste culto: Agenda → Ajustar · salas e escala.</div>';   // KIDS-10: botão Salas deste culto saiu (fica na Agenda)
-    if (b.evento.travado) h += '<div class="aviso">🔒 Evento travado (encerrado há mais de 24h).</div>';
-    else h += '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (b.evento.status === 'completed' ? '' : '<button class="btn pr" data-k="entrada">+ Dar entrada</button>') +
-      '<button class="btn" data-k="retirarCodigo">Retirar com código</button><button class="btn gh" data-k="atualizarSala">Atualizar</button></div>';
+    if (b.evento.travado) h += '<div class="g-alert g-alert--warning">🔒 Evento travado (encerrado há mais de 24h).</div>';
+    else h += '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (b.evento.status === 'completed' ? '' : '<button class="g-btn g-btn--primary" data-k="entrada">+ Dar entrada</button>') +
+      '<button class="g-btn g-btn--secondary" data-k="retirarCodigo">Retirar com código</button><button class="g-btn g-btn--outline" data-k="atualizarSala">Atualizar</button></div>';
     var pres = (b.entradas || []).filter(function (x) { return x.status === 'present'; }), sai = (b.entradas || []).filter(function (x) { return x.status === 'picked_up'; });
-    h += '<div class="card" style="padding:4px 16px;margin-top:12px"><div style="font-weight:700;margin:8px 0 2px">Na sala (' + pres.length + ')</div>' +
+    h += '<div class="g-card" style="padding:4px 16px;margin-top:12px"><div style="font-weight:700;margin:8px 0 2px">Na sala (' + pres.length + ')</div>' +
       (pres.length ? pres.map(function (x) {
         return '<div style="padding:9px 0;border-bottom:1px solid var(--ln)"><div class="nm">' + esc(x.crianca) + ' <span class="sb">' + esc(x.idade) + ' anos</span> ' +
           (x.temAlergia ? pill('⚠ alergia', 'var(--g-danger)') : '') + (x.temRestricao ? ' ' + pill('restrição', 'var(--g-danger)') : '') + (x.situacao === 'visiting' ? ' ' + pill('visitante', 'var(--pri)') : '') + '</div>' +
           '<div class="sb">' + (x.sala ? '<b>' + esc(x.sala) + '</b>' : '<b style="color:var(--g-warning-ink)">sem sala</b>') + ' · trouxe: ' + esc(x.trazidoPor) + ' · entrou ' + hora(x.entrada) + '</div>' +
-          (fechado && b.evento.travado ? '' : '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn gh sm" data-k="retirarFoto" data-v="' + esc(x.id) + '">Retirar sem código</button>' +
-            '<button class="btn gh sm" data-k="trocarSala" data-v="' + esc(x.id) + '">Trocar sala</button><button class="btn gh sm" data-k="cancelarEntrada" data-v="' + esc(x.id) + '">Cancelar entrada</button></div>') + '</div>';
+          (fechado && b.evento.travado ? '' : '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="g-btn g-btn--outline g-btn--sm" data-k="retirarFoto" data-v="' + esc(x.id) + '">Retirar sem código</button>' +
+            '<button class="g-btn g-btn--outline g-btn--sm" data-k="trocarSala" data-v="' + esc(x.id) + '">Trocar sala</button><button class="g-btn g-btn--outline g-btn--sm" data-k="cancelarEntrada" data-v="' + esc(x.id) + '">Cancelar entrada</button></div>') + '</div>';
       }).join('') : '<div class="sb" style="padding:8px 0">Nenhuma criança na sala.</div>') + '</div>';
-    if (sai.length) h += '<div class="card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Já retiradas (' + sai.length + ')</div>' + sai.map(function (x) {
+    if (sai.length) h += '<div class="g-card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Já retiradas (' + sai.length + ')</div>' + sai.map(function (x) {
       return '<div style="padding:7px 0;border-bottom:1px solid var(--ln)"><div class="nm">' + esc(x.crianca) + '</div><div class="sb">retirada às ' + hora(x.retirada) + ' por ' + esc(x.retiradoPor) +
         (x.metodo === 'photo' ? ' · <b>sem código</b>: ' + esc(x.motivoFoto) : ' · com código') + '</div></div>';
     }).join('') + '</div>';
@@ -950,13 +950,13 @@
   function formEntrada(q) {
     var l = criancasElegiveis(), qq = String(q || '').trim().toLowerCase();
     if (qq) l = l.filter(function (x) { return (x.p.nomeCompleto || x.p.nome).toLowerCase().indexOf(qq) >= 0 || x.f.nome.toLowerCase().indexOf(qq) >= 0; });
-    modal('<h2>Dar entrada</h2><input data-k-entrada="1" value="' + esc(q || '') + '" placeholder="Nome da criança ou da família" autocomplete="off">' +
-      '<div id="ke-lista">' + listaEntrada(l) + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+    modal('<h2 class="g-h2">Dar entrada</h2><input data-k-entrada="1" value="' + esc(q || '') + '" placeholder="Nome da criança ou da família" autocomplete="off">' +
+      '<div id="ke-lista">' + listaEntrada(l) + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   function listaEntrada(l) {
-    if (S.lista === null) return '<div class="empty">Carregando famílias…</div>';
+    if (S.lista === null) return '<div class="g-empty">Carregando famílias…</div>';
     if (!l.length) return '<div class="sb" style="margin:8px 0">Nenhuma criança encontrada. Cadastre na aba Crianças.</div>';
-    return '<div class="card" style="padding:2px 12px;margin-top:6px">' + l.slice(0, 40).map(function (x) {
+    return '<div class="g-card" style="padding:2px 12px;margin-top:6px">' + l.slice(0, 40).map(function (x) {
       var falta = [];
       if (!x.p.temFoto) falta.push('sem foto'); if (!x.p.consentimento) falta.push('sem autorização');
       return '<div class="row' + (x.dentro || falta.length ? '' : ' cl') + '"' + (x.dentro || falta.length ? '' : ' data-k="escolherCrianca" data-v="' + esc(x.p.pessoaId) + '" style="cursor:pointer"') + '>' + foto(x.p, 36) +
@@ -970,15 +970,15 @@
     var irmao = ((SALA.board || {}).entradas || []).some(function (e) { return e.familiaId === x.f.id && e.status === 'present'; });
     var codGuardado = SALA.codigos[SALA.ev + '|' + x.f.id] || '';
     S.form = { criancaId: pid, familiaId: x.f.id };
-    modal('<h2>Entrada · ' + esc(x.p.nome) + '</h2>' + (x.p.temAlergia || x.p.temRestricao ? '<div class="aviso r">⚠ Esta criança tem ' + (x.p.temAlergia ? 'alergia' : 'restrição') + ' na ficha.</div>' : '') +
+    modal('<h2 class="g-h2">Entrada · ' + esc(x.p.nome) + '</h2>' + (x.p.temAlergia || x.p.temRestricao ? '<div class="aviso r">⚠ Esta criança tem ' + (x.p.temAlergia ? 'alergia' : 'restrição') + ' na ficha.</div>' : '') +
       '<label>Quem trouxe *</label>' + (quem.length ? '<select id="ke-trouxe">' + quem.map(function (p) { return '<option value="' + esc(p.pessoaId) + '">' + esc(p.nome) + (p.papel === 'responsavel' ? ' (responsável)' : '') + '</option>'; }).join('') + '</select>'
         : '<div class="aviso r">A família não tem responsável. Cadastre na aba Crianças.</div>') +
       (irmao ? '<label>Código do irmão que já entrou</label><input id="ke-cod" inputmode="numeric" maxlength="4" value="' + esc(codGuardado) + '" placeholder="4 dígitos (vazio = código novo)">' +
         '<div class="sb">Irmãos no mesmo culto usam o mesmo código.</div>' : '') +
       ((SALA.salas || []).some(function (r) { return r.status === 'open'; }) ? '<label>Sala</label><select id="ke-sala"><option value="">Automática (idade e gênero, a menos cheia)</option>' +
         (SALA.salas || []).filter(function (r) { return r.status === 'open'; }).map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.nome + ' · ' + faixa(r) + (r.genero ? ' · ' + GEN[r.genero] : '') + ' · ' + r.presentes + (r.capacidade ? '/' + r.capacidade : '')) + '</option>'; }).join('') + '</select>' : '') +
-      (quem.length ? '<div class="gap"></div><button class="btn pr" data-k="confirmarEntrada">Confirmar entrada</button>' : '') +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      (quem.length ? '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="confirmarEntrada">Confirmar entrada</button>' : '') +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function confirmarEntrada() {
     var F = S.form || {}, p = { ministerioId: S.min, eventoId: SALA.ev, criancaId: F.criancaId, trazidoPorId: ($('ke-trouxe') || {}).value };
@@ -997,14 +997,14 @@
   function mostrarCodigo(r) {
     S.ultimaEntrada = r;
     var tel = String(r.whatsapp || '').replace(/\D/g, ''), link = tel ? 'https://wa.me/55' + tel + '?text=' + encodeURIComponent(textoWhats(r)) : '';
-    modal('<h2>Entrada registrada</h2><div class="nm" style="font-size:16px">' + esc(r.crianca) + '</div>' +
+    modal('<h2 class="g-h2">Entrada registrada</h2><div class="nm" style="font-size:16px">' + esc(r.crianca) + '</div>' +
       '<div style="font-size:15px;margin-top:4px">' + (r.sala ? 'Levar para a sala <b>' + esc(r.sala) + '</b>' : '<b style="color:var(--g-warning-ink)">Nenhuma sala compatível aberta: escolha uma em "Trocar sala".</b>') + '</div>' +
       '<div style="font-size:48px;font-weight:900;letter-spacing:8px;text-align:center;margin:10px 0">' + esc(r.codigo) + '</div>' +
       '<div class="sb" style="text-align:center">Este código só aparece agora: imprima as etiquetas e envie pelo WhatsApp.</div>' +
       (r.temAlergia || r.temRestricao ? '<div class="aviso r">⚠ ' + (r.temAlergia ? 'Alergia' : 'Restrição') + ' na ficha.</div>' : '') +
-      '<div class="gap"></div><button class="btn pr" data-k="imprimir">Imprimir etiquetas</button>' +
-      (link ? '<div class="gap"></div><a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">Enviar WhatsApp ao responsável (' + esc(fone(tel)) + ')</a>' : '') +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="imprimir">Imprimir etiquetas</button>' +
+      (link ? '<div class="gap"></div><a class="g-btn g-btn--secondary" href="' + esc(link) + '" target="_blank" rel="noopener">Enviar WhatsApp ao responsável (' + esc(fone(tel)) + ')</a>' : '') +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   /* etiqueta térmica 62x29 mm: 1ª da criança, 2ª do responsável (retirada) */
   function imprimir() {
@@ -1030,8 +1030,8 @@
   /* retirada */
   function formRetirarCodigo() {
     SALA.achados = null;
-    modal('<h2>Retirar com código</h2><input id="kr-cod" inputmode="numeric" maxlength="4" placeholder="Código de 4 dígitos" style="font-size:24px;letter-spacing:6px;text-align:center">' +
-      '<div class="gap"></div><button class="btn pr" data-k="buscarCodigo">Buscar</button><div id="kr-res"></div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+    modal('<h2 class="g-h2">Retirar com código</h2><input id="kr-cod" inputmode="numeric" maxlength="4" placeholder="Código de 4 dígitos" style="font-size:24px;letter-spacing:6px;text-align:center">' +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="buscarCodigo">Buscar</button><div id="kr-res"></div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   function fotosDe(ids) {
     var falta = ids.filter(function (id) { return !S.fotos[id] && !S.fotoPedida[id]; });
@@ -1045,7 +1045,7 @@
   }
   function blocoRetirada(x, metodo) {
     var pes = x.podemRetirar || [];
-    return '<div class="card" style="padding:10px 14px;margin-top:8px"><div class="row" style="padding:0">' + foto({ pessoaId: x.criancaId, temFoto: x.temFoto }, 56) +
+    return '<div class="g-card" style="padding:10px 14px;margin-top:8px"><div class="row" style="padding:0">' + foto({ pessoaId: x.criancaId, temFoto: x.temFoto }, 56) +
       '<div class="info" style="margin-left:10px"><div class="nm">' + esc(x.crianca) + '</div><div class="sb">' + esc(x.familia) + ' · entrou ' + hora(x.entrada) + '</div></div></div>' +
       '<div class="sb" style="margin:8px 0 4px">Confira o rosto de quem está retirando:</div>' +
       (pes.length ? pes.map(function (p) {
@@ -1054,7 +1054,7 @@
           foto({ pessoaId: p.pessoaId, temFoto: p.temFoto }, 64) + '<span><b>' + esc(p.nome) + '</b><br><span class="sb">' + (p.papel === 'responsavel' ? 'responsável' : 'autorizado') + (p.temFoto ? '' : ' · sem foto: não pode retirar') + (p.idade != null && p.idade < 13 ? ' · 12 anos ou menos: não pode retirar' : '') + '</span></span></label>';
       }).join('') : '<div class="aviso r">Ninguém autorizado a retirar nesta família.</div>') +
       (metodo === 'photo' ? '<label>Motivo da retirada sem código *</label><input id="kr-motivo-' + esc(x.id) + '" placeholder="Ex.: perdeu a etiqueta">' : '') +
-      '<div class="gap"></div><button class="btn pr" data-k="confirmarRetirada" data-v="' + esc(x.id) + '" data-metodo="' + metodo + '">Confirmar retirada</button></div>';
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="confirmarRetirada" data-v="' + esc(x.id) + '" data-metodo="' + metodo + '">Confirmar retirada</button></div>';
   }
   function buscarCodigo() {
     var cod = ($('kr-cod') || {}).value; cod = String(cod || '').trim();
@@ -1072,8 +1072,8 @@
     var pes = f ? (f.membros || []).filter(function (p) { return p.papel !== 'crianca' && p.podeRetirar; }).map(function (p) { return { pessoaId: p.pessoaId, nome: p.nome, papel: p.papel, temFoto: p.temFoto, idade: p.idade }; }) : [];
     var item = Object.assign({}, x, { podemRetirar: pes });
     SALA.achados = { codigo: null, lista: [item] };
-    modal('<h2>Retirar sem código</h2><div class="sb">Só libere depois de conferir o rosto pela foto. Fica registrado quem liberou e o motivo.</div><div id="kr-res">' + blocoRetirada(item, 'photo') + '</div>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+    modal('<h2 class="g-h2">Retirar sem código</h2><div class="sb">Só libere depois de conferir o rosto pela foto. Fica registrado quem liberou e o motivo.</div><div id="kr-res">' + blocoRetirada(item, 'photo') + '</div>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
     fotosDe(pes.map(function (p) { return p.pessoaId; }).concat([x.criancaId])).then(function () { var r = $('kr-res'); if (r) r.innerHTML = blocoRetirada(item, 'photo'); });
   }
   function confirmarRetirada(checkinId, t) {

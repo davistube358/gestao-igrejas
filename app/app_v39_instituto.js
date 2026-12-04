@@ -288,8 +288,8 @@
     var s = document.createElement('style'); s.id = 'g2i-css';
     s.textContent = [
       '#g2i-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}',
-      '#g2i-bar button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:none;border-radius:11px;background:var(--g-cloud);color:var(--g-ink);font:inherit;font-weight:700;font-size:12.5px;cursor:pointer}',
-      '#g2i-bar button.pri{background:var(--pri);color:var(--g-on-ink)}#g2i-bar button b{background:var(--g-danger);color:var(--g-on-ink);border-radius:99px;padding:1px 7px;font-size:11px}',
+      '#g2i-bar button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:var(--g-border);border-radius:var(--g-r-pill);background:var(--g-surface);color:var(--g-ink);font:600 14px/20px var(--g-font-ui);cursor:pointer}',
+      '#g2i-bar button.pri{background:var(--g-ink);border-color:var(--g-ink);color:var(--g-on-ink)}#g2i-bar button b{background:var(--g-danger);color:var(--g-on-ink);border-radius:99px;padding:1px 7px;font-size:11px}',
       '#g2i-bar button:focus-visible,#g2i-mod button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}',
       '#g2i-mod{position:fixed;inset:0;background:var(--g-scrim);z-index:9996;display:flex;align-items:flex-end;justify-content:center}',
       '#g2i-mod .box{position:relative;display:flex;flex-direction:column;background:var(--g-surface);color:var(--g-ink);width:100%;max-width:640px;max-height:92vh;overflow:hidden;border-radius:22px 22px 0 0;font:14px/1.45 var(--g-font-ui)}',

@@ -99,16 +99,16 @@
     var l = E.itens || [];
     var prox = ((E.esc && E.esc.escalas) || []).filter(function (x) { return x.resposta !== 'pending'; });
     var perm = typeof Notification !== 'undefined' && Notification.permission === 'default';
-    modal('<h2>Avisos</h2>' +
-      (perm ? '<div class="card" style="padding:10px 14px;margin:6px 0 10px;display:flex;gap:10px;align-items:center"><span style="flex:1" class="sb">Receba os lembretes da escala (24 h, 12 h e 2 h antes) como notificação neste aparelho.</span><button class="btn pr sm" data-e="permitir">Ativar</button></div>' : '') +
-      (prox.length ? '<div class="nm" style="margin:4px 2px 6px">Minhas próximas escalas</div><div class="card" style="padding:2px 14px;margin-bottom:12px">' + prox.map(blocoEscala).join('') + '</div>' : '') +
-      '<div class="nm" style="margin:4px 2px 6px">Avisos</div>' + (E.n ? '<button class="btn gh sm" data-e="lerTodos">Marcar todos como lidos</button>' : '') +
-      '<div class="card" style="padding:2px 14px;margin-top:8px">' + (l.length ? l.map(function (n) {
+    modal('<h2 class="g-h2">Avisos</h2>' +
+      (perm ? '<div class="g-card" style="padding:10px 14px;margin:6px 0 10px;display:flex;gap:10px;align-items:center"><span style="flex:1" class="sb">Receba os lembretes da escala (24 h, 12 h e 2 h antes) como notificação neste aparelho.</span><button class="g-btn g-btn--primary g-btn--sm" data-e="permitir">Ativar</button></div>' : '') +
+      (prox.length ? '<div class="nm" style="margin:4px 2px 6px">Minhas próximas escalas</div><div class="g-card" style="padding:2px 14px;margin-bottom:12px">' + prox.map(blocoEscala).join('') + '</div>' : '') +
+      '<div class="nm" style="margin:4px 2px 6px">Avisos</div>' + (E.n ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="lerTodos">Marcar todos como lidos</button>' : '') +
+      '<div class="g-card" style="padding:2px 14px;margin-top:8px">' + (l.length ? l.map(function (n) {
         var nova = n.status === 'unread';
         return '<div class="row cl" data-e="abrirAviso" data-v="' + esc(n.id) + '" style="cursor:pointer;padding:9px 0;align-items:flex-start;border-bottom:1px solid var(--ln)">' +
           '<div class="info"><div class="nm">' + (nova ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g-danger);margin-right:6px"></span>' : '') + esc(n.titulo) + '</div>' +
           '<div class="sb" style="white-space:normal">' + esc(n.texto || '') + '</div><div class="sb">' + esc(quando(n.em)) + '</div></div></div>';
-      }).join('') : '<div class="empty">Nenhum aviso.</div>') + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+      }).join('') : '<div class="g-empty">Nenhum aviso.</div>') + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   function lerAviso(id) {
     return rpc('v39_notification_read', { p_id: id || null }).then(function () {
@@ -136,18 +136,18 @@
     var todas = r.escalas || [], es = todas.filter(function (x) { return x.resposta === 'pending'; }), pm = r.paraMim || [], au = r.autorizar || [];
     var vazio = !es.length && !pm.length && !au.length;
     if (vazio) return '';   // ESCALA-7: sem nada para responder, o cartão não aparece (confirmadas e lembretes ficam no sino)
-    var h = '<div class="card" style="margin:10px 0 12px;padding:10px 14px"><div class="nm" style="font-size:15px;margin-bottom:4px">Minhas escalas · Kids</div>';
+    var h = '<div class="g-card" style="margin:10px 0 12px;padding:10px 14px"><div class="nm" style="font-size:15px;margin-bottom:4px">Minhas escalas · Kids</div>';
     au.forEach(function (t) {
       h += '<div style="padding:8px 0;border-top:1px solid var(--ln)">' + pill('troca para autorizar', 'var(--pri)') +
         '<div style="margin-top:4px"><b>' + esc(t.de) + '</b> → <b>' + esc(t.para) + '</b></div><div class="sb">' + rotulo(t) + (t.motivo ? ' · motivo: ' + esc(t.motivo) : '') + '</div>' +
-        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn pr sm" data-e="aprovar" data-v="' + esc(t.id) + '">Autorizar</button>' +
-        '<button class="btn gh sm" data-e="naoAprovar" data-v="' + esc(t.id) + '">Não autorizar</button></div></div>';
+        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-e="aprovar" data-v="' + esc(t.id) + '">Autorizar</button>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" data-e="naoAprovar" data-v="' + esc(t.id) + '">Não autorizar</button></div></div>';
     });
     pm.forEach(function (t) {
       h += '<div style="padding:8px 0;border-top:1px solid var(--ln)">' + pill('pedido de troca para você', 'var(--pri)') +
         '<div style="margin-top:4px"><b>' + esc(t.de) + '</b> quer passar a escala para você</div><div class="sb">' + rotulo(t) + (t.motivo ? ' · motivo: ' + esc(t.motivo) : '') + '</div>' +
-        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn pr sm" data-e="aceitar" data-v="' + esc(t.id) + '">Aceitar</button>' +
-        '<button class="btn gh sm" data-e="recusarTroca" data-v="' + esc(t.id) + '">Não posso</button></div>' +
+        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-e="aceitar" data-v="' + esc(t.id) + '">Aceitar</button>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" data-e="recusarTroca" data-v="' + esc(t.id) + '">Não posso</button></div>' +
         '<div class="sb" style="margin-top:4px">Depois de aceitar, o líder do Kids ainda precisa autorizar.</div></div>';
     });
     es.forEach(function (x) { h += blocoEscala(x); });
@@ -160,12 +160,12 @@
         (x.resposta === 'declined' && x.motivoRecusa ? '<div class="sb">Seu motivo: ' + esc(x.motivoRecusa) + '</div>' : '');
       if (tr) {
         h += '<div class="sb" style="margin-top:4px">Troca pedida para <b>' + esc(tr.para) + '</b> · ' + (tr.status === 'pending_leader' ? 'aceita, aguardando o líder' : 'aguardando a resposta') +
-          '. Até a autorização, a escala continua com você.</div><button class="btn gh sm" style="margin-top:6px" data-e="cancelarTroca" data-v="' + esc(tr.id) + '">Cancelar pedido de troca</button>';
+          '. Até a autorização, a escala continua com você.</div><button class="g-btn g-btn--outline g-btn--sm" style="margin-top:6px" data-e="cancelarTroca" data-v="' + esc(tr.id) + '">Cancelar pedido de troca</button>';
       } else {
         h += '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' +
-          (x.resposta !== 'confirmed' ? '<button class="btn pr sm" data-e="confirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
-          (x.resposta !== 'declined' ? '<button class="btn gh sm" data-e="naoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') +
-          '<button class="btn gh sm" data-e="transferir" data-v="' + esc(x.staffId) + '">Passar para outro</button></div>';
+          (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary g-btn--sm" data-e="confirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
+          (x.resposta !== 'declined' ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="naoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') +
+          '<button class="g-btn g-btn--outline g-btn--sm" data-e="transferir" data-v="' + esc(x.staffId) + '">Passar para outro</button></div>';
       }
       return h + '</div>';
   }
@@ -181,24 +181,24 @@
   function depois(msg) { return function () { fechar(); toast(msg); E.em = 0; return carregar(); }; }
   function falhou(e) { toast(traduz(e), true); }
   function pedirMotivo(titulo, texto, acao, id, rotuloBt) {
-    modal('<h2>' + esc(titulo) + '</h2>' + (texto ? '<div class="sb">' + esc(texto) + '</div>' : '') +
+    modal('<h2 class="g-h2">' + esc(titulo) + '</h2>' + (texto ? '<div class="sb">' + esc(texto) + '</div>' : '') +
       '<label>Motivo *</label><textarea id="g2e-motivo" rows="3" maxlength="500"></textarea>' +
-      '<div class="gap"></div><button class="btn pr" data-e="' + acao + '" data-v="' + esc(id) + '">' + esc(rotuloBt || 'Enviar') + '</button><div class="gap"></div><button class="btn gh" data-a="fechar">Voltar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-e="' + acao + '" data-v="' + esc(id) + '">' + esc(rotuloBt || 'Enviar') + '</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Voltar</button>');
   }
   function motivo() { var t = $('g2e-motivo'); var v = t ? t.value.trim() : ''; if (!v) toast('Informe o motivo.', true); return v; }
   function escala(id) { return ((E.esc && E.esc.escalas) || []).filter(function (x) { return x.staffId === id; })[0] || null; }
   function formTransferir(staffId) {
     var x = escala(staffId); if (!x) return;
-    modal('<h2>Passar a escala</h2><div class="sb">' + rotulo(x) + '</div><div class="empty">Carregando a equipe do Kids…</div>');
+    modal('<h2 class="g-h2">Passar a escala</h2><div class="sb">' + rotulo(x) + '</div><div class="g-empty">Carregando a equipe do Kids…</div>');
     rpc('v39_min_members', { p_ministry_id: x.ministerioId, p_incluir_encerrados: false }).then(function (l) {
       var eu = (cfg().usuario || {}).pessoaId;
       l = (Array.isArray(l) ? l : []).filter(function (p) { return p.status === 'active' && p.temLogin && p.pessoaId !== eu; });
-      modal('<h2>Passar a escala</h2><div class="sb">' + rotulo(x) + '</div>' +
+      modal('<h2 class="g-h2">Passar a escala</h2><div class="sb">' + rotulo(x) + '</div>' +
         '<div class="sb" style="margin-top:6px">Quem receber precisa aceitar e depois o líder autoriza. Até lá, a escala continua com você.</div>' +
         '<label>Para quem *</label><select id="g2e-para"><option value="">Escolha…</option>' + l.map(function (p) { return '<option value="' + esc(p.pessoaId) + '">' + esc(p.nome) + '</option>'; }).join('') + '</select>' +
         (l.length ? '' : '<div class="aviso r">Ninguém da equipe do Kids com acesso ao app para receber.</div>') +
         '<label>Motivo (opcional)</label><textarea id="g2e-motivo" rows="2" maxlength="500"></textarea>' +
-        '<div class="gap"></div><button class="btn pr" data-e="enviarTroca" data-v="' + esc(staffId) + '">Pedir a troca</button><div class="gap"></div><button class="btn gh" data-a="fechar">Voltar</button>');
+        '<div class="gap"></div><button class="g-btn g-btn--primary" data-e="enviarTroca" data-v="' + esc(staffId) + '">Pedir a troca</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Voltar</button>');
     }).catch(falhou);
   }
   var ACOES = {

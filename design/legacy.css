@@ -415,3 +415,5 @@ img.av { object-fit: cover; border-radius: 50%; background: var(--g-cloud); disp
 @media (max-width: 768px) { .kpi, .st { padding: 12px 14px; } .kpi .v, .st b { font-size: 22px; line-height: 28px; } }
 /* DS-4: no celular a etiqueta de versão fica à esquerda, longe do botão "+" (FAB) que fica à direita */
 @media (max-width: 768px) { #g2-build { right: auto !important; left: 10px; } }
+.g-card.lp { padding: 4px 20px; }
+.g-card.cl { cursor: pointer; }

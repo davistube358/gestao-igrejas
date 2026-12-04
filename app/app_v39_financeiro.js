@@ -440,7 +440,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
         '.g2f-ext .big b{color:var(--pri);font-size:22px}',
         '.g2f-ext .d{font-size:11px;color:var(--tx3);margin-top:3px;line-height:1.4}',
         '.g2f-xh{margin:16px 2px 8px;font-size:14px;font-weight:800;color:var(--pri)}.g2f-xh span{font-weight:500;font-size:11.5px;color:var(--tx3);margin-left:6px}',
-        '.g2f-xl .card.lp .row:nth-child(even){background:var(--bg2)}',
+        '.g2f-xl .g-card.lp .row:nth-child(even){background:var(--bg2)}',
         '.g2f-sdia{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 14px;border-top:1px solid var(--ln);background:var(--bg2);font-size:12.5px;color:var(--tx2)}',
         '.g2f-sdia b{font-size:14px;color:var(--tx)}.g2f-sdia.ant{border:1px solid var(--ln);border-radius:12px;margin-bottom:8px}',
         '.g2f-futl td{padding:9px 5px}.g2f-futl td:first-child{white-space:nowrap;width:1%;color:var(--tx2);font-size:12px}.g2f-futl tr.atraso td:first-child{color:var(--g-danger);font-weight:800}',
@@ -505,7 +505,8 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   function btn(a, label, icone, cls, v) {
     return '<button type="button" class="g2f-btn' + (cls ? ' ' + cls : '') + '" data-a="' + a + '"' + (v != null ? ' data-v="' + esc(v) + '"' : '') + '>' + (icone ? ic(icone) : '') + esc(label) + '</button>';
   }
-  function pill(txt, tom) { return '<span class="pill p-' + (tom || 'cinza') + '">' + esc(txt) + '</span>'; }
+  var TOM_BADGE = { verde: 'success', amarelo: 'warning', vermelho: 'danger', cinza: 'neutral', dour: 'coral', azul: 'coral', roxo: 'lavender', preto: 'lavender' };   // DS-7: badges do kit
+  function pill(txt, tom) { return '<span class="g-badge g-badge--' + (TOM_BADGE[tom || 'cinza'] || 'neutral') + '">' + esc(txt) + '</span>'; }
 
   /* ───────────── janela de formulário (campos que aparecem/mudam conforme a escolha) ───────────── */
   function campoHtml(c, i) {
@@ -874,7 +875,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
         return '<button type="button" role="tab" data-a="aba" data-v="' + id + '" class="' + (id === S.aba ? 'on' : '') + '"' + (id === S.aba ? ' aria-selected="true"' : '') + '>' + esc(abaPor(id).nome) + '</button>'; }).join('') + '</div>' : '') +
       (comPer ? htmlMeses() : '') +
       (sec.id === 'mov' && S.aba !== 'livro' && podeAno() ? '<div id="g2f-res" class="g2f-res g2f-noprint"></div>' : '') +   // o Livro já tem o resumo completo do mês
-      '<div id="g2f-bd" aria-live="polite"><div class="empty">Carregando…</div></div></div></div>';
+      '<div id="g2f-bd" aria-live="polite"><div class="g-empty">Carregando…</div></div></div></div>';
     navApp();
     // no celular a faixa de meses e as abas internas rolam: deixa o item atual à vista
     if (o.querySelectorAll) [].forEach.call(o.querySelectorAll('.g2f-meses .on,.g2f-sub .on'), function (x) { var pai = x.parentNode; if (pai && pai.scrollWidth > pai.clientWidth) pai.scrollLeft = Math.max(0, x.offsetLeft - pai.clientWidth / 2 + x.offsetWidth / 2); });
@@ -1047,10 +1048,10 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   function carregarCat() { return rpc('v39_fin_catalogs', C({})).then(function (x) { S.cat = x || {}; }); }
   function recarregar() {
     if (!S.aberto || !$('g2fin')) return;
-    corpo('<div class="empty">Carregando…</div>');
+    corpo('<div class="g-empty">Carregando…</div>');
     if ($('g2f-res')) pintarResumo(true);
     var r = { painel: tPainel, livro: tLivro, conferir: tConferir, entrada: tEntrada, despesas: tDespesas, pagar: tPagar, transf: tTransf, conc: tConc, camp: tCamp, conv: tConv, cad: tCad, rel: tRel }[S.aba];
-    carregarCtx().then(function () { return S.aba === 'painel' ? null : carregarCat(); })   /* a Visão geral busca o catálogo junto com o resto, se faltar */.then(function () { return r(); }).catch(function (e) { console.warn('[2Gather][fin]', e); corpo('<div class="card">' + esc(traduz(e)) + '</div>'); });
+    carregarCtx().then(function () { return S.aba === 'painel' ? null : carregarCat(); })   /* a Visão geral busca o catálogo junto com o resto, se faltar */.then(function () { return r(); }).catch(function (e) { console.warn('[2Gather][fin]', e); corpo('<div class="g-card">' + esc(traduz(e)) + '</div>'); });
   }
   function restaurar() {
     if (!montar()) return;
@@ -1064,7 +1065,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   }
   function avisoInicio() {
     if (S.ctx && S.ctx.inicio) return '';
-    return '<div class="aviso"><b>Defina a data de início do Financeiro.</b> Ela marca o primeiro dia do Livro; GC e cultos a partir dessa data aparecem em "A conferir". ' +
+    return '<div class="g-alert g-alert--warning"><b>Defina a data de início do Financeiro.</b> Ela marca o primeiro dia do Livro; GC e cultos a partir dessa data aparecem em "A conferir". ' +
       (S.ctx && S.ctx.master ? 'Vá em Cadastros › Início do Financeiro.' : 'Peça ao Master.') + '</div>';
   }
   function stat(rot, val, tom, icone, cls, sub) {
@@ -1368,21 +1369,21 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   function blocoRecPrev(lim, esc) {
     var prev = previstos().filter(function (p) { return esc(p.venc); }); if (!prev.length) return '';
     var vis = prev.slice(0, lim || 12);
-    return '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>Receitas previstas</span><span class="g2f-mut">' + brl(somaPrev(prev)) + '</span></div><div class="card lp">' + vis.map(linhaPrev).join('') + '</div>' +
+    return '<h2 class="g-section-title" style="display:flex;justify-content:space-between;align-items:center"><span>Receitas previstas</span><span class="g2f-mut">' + brl(somaPrev(prev)) + '</span></h2><div class="g-card lp">' + vis.map(linhaPrev).join('') + '</div>' +
       (prev.length > vis.length ? '<div class="g2f-note">Mostrando ' + vis.length + ' de ' + prev.length + '. A lista completa está em Campanhas.</div>' : '') +
       '<div class="g2f-note">Valores acordados em campanhas e votos que vencem neste mês ou estão atrasados. Só entram no Livro e no saldo quando forem recebidos.</div>';
   }
   function blocoDespPrev(lim, dp) {
     if (!dp.length) return '';
     var vis = dp.slice(0, lim || 12);
-    return '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>Despesas previstas</span><span class="g2f-mut">' + brl(somaPag(dp)) + '</span></div><div class="card lp">' + vis.map(linhaPagar).join('') + '</div>' +
+    return '<h2 class="g-section-title" style="display:flex;justify-content:space-between;align-items:center"><span>Despesas previstas</span><span class="g2f-mut">' + brl(somaPag(dp)) + '</span></h2><div class="g-card lp">' + vis.map(linhaPagar).join('') + '</div>' +
       (dp.length > vis.length ? '<div class="g2f-note">Mostrando ' + vis.length + ' de ' + dp.length + '. A lista completa está na aba A pagar.</div>' : '') +
       '<div class="g2f-note">Despesas aprovadas, parcelas, faturas de cartão e compras no cartão ainda não lançadas, que vencem neste mês ou estão atrasadas. A saída só entra no Livro e no saldo quando for paga.</div>';
   }
   function blocoPrevisto(lim) {
     var prev = previstos(); if (!prev.length) return '';
     var vis = prev.slice(0, lim || 12);
-    return '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>A receber · previsto</span><span class="g2f-mut">' + brl(somaPrev(prev)) + '</span></div><div class="card lp">' + vis.map(linhaPrev).join('') + '</div>' +
+    return '<h2 class="g-section-title" style="display:flex;justify-content:space-between;align-items:center"><span>A receber · previsto</span><span class="g2f-mut">' + brl(somaPrev(prev)) + '</span></h2><div class="g-card lp">' + vis.map(linhaPrev).join('') + '</div>' +
       (prev.length > vis.length ? '<div class="g2f-note">Mostrando ' + vis.length + ' de ' + prev.length + '. A lista completa está em Campanhas.</div>' : '') +
       '<div class="g2f-note">Valores acordados em campanhas e votos. Só entram no Livro e no saldo quando forem recebidos.</div>';
   }
@@ -1421,13 +1422,13 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   }
   function tabelaFuturo(fu, compacto) {
     if (!fu.linhas.length) return '<div class="g2f-note">Nada a receber nem a pagar em aberto.</div>';
-    return '<div class="sec">Mês a mês</div><div class="card"><div class="g2f-tw"><table class="g2f-tbl g2f-fut"><thead><tr><th>Quando</th><th class="r">A receber</th><th class="r">A pagar</th><th class="r">Saldo previsto</th></tr></thead><tbody>' +
+    return '<h2 class="g-section-title">Mês a mês</h2><div class="g-card"><div class="g2f-tw"><table class="g2f-tbl g2f-fut"><thead><tr><th>Quando</th><th class="r">A receber</th><th class="r">A pagar</th><th class="r">Saldo previsto</th></tr></thead><tbody>' +
       fu.linhas.slice(0, compacto ? 7 : 24).map(function (m) {
         return '<tr><td data-l="Quando">' + esc(m.rot) + '</td><td data-l="A receber" class="r g2f-pos">' + (m.rec ? brl(m.rec) : '—') + '</td><td data-l="A pagar" class="r g2f-neg">' + (m.pag ? brl(m.pag) : '—') + '</td><td data-l="Saldo previsto" class="r ' + (m.acum < 0 ? 'g2f-neg' : '') + '"><b>' + brl(m.acum) + '</b></td></tr>'; }).join('') +
       '</tbody></table></div></div><div class="g2f-note">O saldo previsto começa no saldo atual das contas e vai somando o que vence em cada mês. Compras no cartão entram pelo vencimento da fatura em que caem: a segunda parcela só pesa no mês dela.</div>';
   }
   function blocoFuturo(fu, compacto) {
-    return '<div class="sec">Lançamentos futuros</div>' + cardsFuturo(fu, true) + tabelaFuturo(fu, compacto);
+    return '<h2 class="g-section-title">Lançamentos futuros</h2>' + cardsFuturo(fu, true) + tabelaFuturo(fu, compacto);
   }
   function tLivro() {
     var pc = pode('financial.campaigns.view');
@@ -1466,9 +1467,9 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   function htmlFuturos(q, limite) {
     var l = itensFuturos(), tot = l.length;
     if (q) l = l.filter(function (it) { return norm(it.desc + ' ' + it.sub).indexOf(q) >= 0; });
-    if (!l.length) return '<div class="g2f-xh">Lançamentos futuros</div><div class="card"><div class="empty">Nada a receber nem a pagar em aberto' + (q ? ' com esta busca' : '') + '.</div></div>';
+    if (!l.length) return '<div class="g2f-xh">Lançamentos futuros</div><div class="g-card"><div class="g-empty">Nada a receber nem a pagar em aberto' + (q ? ' com esta busca' : '') + '.</div></div>';
     var vis = limite && l.length > limite ? l.slice(0, limite) : l;
-    return '<div class="g2f-xh">Lançamentos futuros <span>a receber e a pagar · saldo previsto a partir do saldo de hoje</span></div><div class="card"><div class="g2f-tw"><table class="g2f-tbl g2f-futl"><thead><tr><th>Data</th><th>Lançamento</th><th class="r">Valor (R$)</th><th class="r">Saldo (R$)</th></tr></thead><tbody>' +
+    return '<div class="g2f-xh">Lançamentos futuros <span>a receber e a pagar · saldo previsto a partir do saldo de hoje</span></div><div class="g-card"><div class="g2f-tw"><table class="g2f-tbl g2f-futl"><thead><tr><th>Data</th><th>Lançamento</th><th class="r">Valor (R$)</th><th class="r">Saldo (R$)</th></tr></thead><tbody>' +
       vis.map(function (it) {
         return '<tr' + (it.atraso ? ' class="atraso"' : '') + '><td>' + (it.sem ? 'sem data' : String(it.data).slice(0, 4) === String(new Date().getFullYear()) ? dataBR(it.data).slice(0, 5) : dataBR(it.data).slice(0, 6) + String(it.data).slice(2, 4)) + (it.atraso ? '<div>atraso</div>' : '') + '</td><td><div class="nm">' + esc(it.desc) + '</div><div class="g2f-mut">' + esc(it.sub) + '</div>' + (it.acao ? '<div class="g2f-acts g2f-noprint">' + it.acao + '</div>' : '') + '</td>' +
           '<td class="r ' + (it.valor < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + (it.valor < 0 ? '− ' : '+ ') + n2(Math.abs(it.valor)) + '</td><td class="r ' + (it.saldo < 0 ? 'g2f-neg' : '') + '"><b>' + n2(it.saldo) + '</b></td></tr>'; }).join('') +
@@ -1481,7 +1482,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     var cols = pd.map(function (x, k) { var dia = k + 1; return { rot: (dia === 1 || dia % 5 === 0) ? String(dia) : '', a: x.a, b: x.b, on: false, tit: 'Dia ' + dia + ': receitas ' + brl(x.a) + ' · despesas ' + brl(x.b) }; });
     var tem = pd.some(function (x) { return x.a > 0 || x.b > 0; });
     var di = pad(1) + '/' + pad(S.mes) + '/' + S.ano, df = pad(dias) + '/' + pad(S.mes) + '/' + S.ano;
-    return '<div class="g2f-xh">Receitas e despesas por dia <span>de ' + di + ' a ' + df + '</span></div><div class="card">' + (tem ? grafico(cols, 'dia') : '<div class="empty">Sem lançamentos neste mês.</div>') + '</div>';
+    return '<div class="g2f-xh">Receitas e despesas por dia <span>de ' + di + ' a ' + df + '</span></div><div class="g-card">' + (tem ? grafico(cols, 'dia') : '<div class="g-empty">Sem lançamentos neste mês.</div>') + '</div>';
   }
 function desenharLivro() {
     var x = S.ov, L = x.livro || [], per = x.periodo || {}, fechado = per.status === 'closed', fu = futuroCalc(saldoDe(x));
@@ -1500,7 +1501,7 @@ function desenharLivro() {
     h += '<div class="g2f-xh">Detalhe de lançamentos <span>de ' + di + ' a ' + df + '</span></div>';
     h += '<div class="g2f-tool g2f-noprint"><div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input data-c="livroBusca" id="g2f-livro-busca" aria-label="Buscar lançamentos" placeholder="Buscar descrição, pessoa ou conta" value="' + esc(typeof S.livroBusca === 'string' ? S.livroBusca : '') + '" autocomplete="off"></div>' +
       (pode('financial.reports.export') ? bt('csvLivro', '', 'Exportar CSV', 'sec') : '') +
-      (fechado ? (S.ctx.podeReabrir ? bt('reabrir', '', 'Reabrir mês', 'sec') : '<span class="pill p-cinza">mês fechado</span>') : (S.ctx.podeFechar ? bt('fecharMes', '', 'Fechar mês', 'sec') : '')) + '</div>';
+      (fechado ? (S.ctx.podeReabrir ? bt('reabrir', '', 'Reabrir mês', 'sec') : '<span class="g-badge g-badge--neutral">mês fechado</span>') : (S.ctx.podeFechar ? bt('fecharMes', '', 'Fechar mês', 'sec') : '')) + '</div>';
     h += '<div class="chips g2f-noprint" role="radiogroup" aria-label="Exibir">' + chipsDef.map(function (f) {
       return '<button type="button" role="radio" aria-checked="' + (S.livroFiltro === f[0] ? 'true' : 'false') + '" data-a="livroFiltro" data-v="' + f[0] + '" class="' + (S.livroFiltro === f[0] ? 'on' : '') + '">' + f[1] + ' <span>' + cont[f[0]] + '</span></button>'; }).join('') + '</div>';
     h += '<div id="g2f-lista" class="g2f-xl"></div>';
@@ -1524,13 +1525,13 @@ function desenharLivro() {
       return !q || norm([m.descricao, m.pessoa, m.conta, m.categoria, m.forma].join(' ')).indexOf(q) >= 0;
     });
     var h = '';
-    if (!l.length) h = '<div class="card"><div class="empty">Nenhum lançamento ' + (L.length ? 'com este filtro' : 'neste mês') + '.</div></div>';
+    if (!l.length) h = '<div class="g-card"><div class="g-empty">Nenhum lançamento ' + (L.length ? 'com este filtro' : 'neste mês') + '.</div></div>';
     else {
       var gr = {}, ordem = [];
       l.forEach(function (m) { var d = String(m.data).slice(0, 10); if (!gr[d]) { gr[d] = []; ordem.push(d); } gr[d].push(m); });
       if (mostrarSaldo) h += '<div class="g2f-sdia ant"><span>Saldo anterior</span><b>' + brl(ini) + '</b></div>';
       h += ordem.map(function (d) {
-        return '<div class="letra">' + esc(dataDia(d)) + '</div><div class="card lp">' + gr[d].map(function (m) { return linhaMov(m, fechado); }).join('') +
+        return '<div class="letra">' + esc(dataDia(d)) + '</div><div class="g-card lp">' + gr[d].map(function (m) { return linhaMov(m, fechado); }).join('') +
           (mostrarSaldo ? '<div class="g2f-sdia"><span>Saldo do dia</span><b class="' + (saldoDia[d] < 0 ? 'g2f-neg' : '') + '">' + brl(saldoDia[d]) + '</b></div>' : '') + '</div>';
       }).join('');
     }
@@ -1572,24 +1573,24 @@ function desenharLivro() {
   var PEND = [];
   function tConferir() {
     if (visaoInst()) {
-      corpo('<div class="card"><div class="empty">Encontros de GC e cultos pertencem à <b>Igreja</b>. Troque o seletor para <b>Igreja</b> para conferir e lançar os valores deles.</div></div>');
+      corpo('<div class="g-card"><div class="g-empty">Encontros de GC e cultos pertencem à <b>Igreja</b>. Troque o seletor para <b>Igreja</b> para conferir e lançar os valores deles.</div></div>');
       return Promise.resolve();
     }
 return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources', C({ p_from: null }))]).then(function (r) {
       var p = r[0] || {}, lotes = r[1] || []; PEND = p.itens || [];
-      var h = avisoInicio() + '<div class="sec">A conferir (' + PEND.length + ')</div>';
-      h += '<div class="card lp">' + (PEND.length ? PEND.map(function (x, i) {
+      var h = avisoInicio() + '<h2 class="g-section-title">A conferir (' + PEND.length + ')</h2>';
+      h += '<div class="g-card lp">' + (PEND.length ? PEND.map(function (x, i) {
         var tot = num(x.dizimo) + num(x.oferta) + num(x.outras);
         return '<div class="row g2f-mv"><span class="g2f-ri pri">' + ic(x.tipo === 'gc' ? 'users' : 'cal') + '</span><div class="info"><div class="nm">' + esc(x.titulo) + '</div>' +
           '<div class="sb">' + esc(dataBR(x.data) + ' · ' + (x.tipo === 'gc' ? 'Encontro de GC' : 'Culto/evento') + ' · Dízimos ' + brl(x.dizimo) + ' · Ofertas ' + brl(x.oferta) + (num(x.outras) ? ' · Outras ' + brl(x.outras) : '')) + '</div></div>' +
           '<div class="g2f-amt"><span>' + brl(tot) + '</span></div>' + (tes() && pode('financial.sources.post') ? '<div class="g2f-acts">' + bt('lancarLote', i, 'Conferir e lançar') + '</div>' : '') + '</div>';
-      }).join('') : '<div class="empty">Nada pendente.</div>') + '</div>' +
+      }).join('') : '<div class="g-empty">Nada pendente.</div>') + '</div>' +
         '<div class="g2f-note">Valores que o líder informou no encontro do GC e na ficha do culto' + (p.inicio ? ', desde ' + dataBR(p.inicio) : '') + '. Só entram no Livro e no saldo depois que a Tesouraria confere e lança.</div>';
-      h += '<div class="sec">Lotes lançados</div><div class="card lp">' + (lotes.length ? lotes.slice(0, 200).map(function (b) {
+      h += '<h2 class="g-section-title">Lotes lançados</h2><div class="g-card lp">' + (lotes.length ? lotes.slice(0, 200).map(function (b) {
         return '<div class="row g2f-mv"><span class="g2f-ri in">' + ic('check') + '</span><div class="info"><div class="nm">' + esc(b.titulo) + '</div><div class="sb">' + esc(dataBR(b.data) + ' · ' + (b.modulo === 'gc' ? 'GC' : 'Culto/evento')) + '</div></div>' +
           '<div class="g2f-amt"><span>' + brl(b.total) + '</span>' + pill((ROT.lote[b.status] || b.status).toLowerCase(), b.status === 'posted' ? 'verde' : b.status === 'reversed' ? 'vermelho' : 'cinza') + '</div>' +
           (b.status === 'posted' && tes() && pode('financial.sources.reverse') ? '<div class="g2f-acts">' + bt('estLote', b.id, 'Estornar', 'red') + '</div>' : '') + '</div>';
-      }).join('') : '<div class="empty">Nenhum lote ainda.</div>') + '</div>';
+      }).join('') : '<div class="g-empty">Nenhum lote ainda.</div>') + '</div>';
       corpo(h);
     });
   }
@@ -1624,8 +1625,8 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       var L = ((ov && ov.livro) || []).filter(function (m) { return m.tipo === 'income'; }), fechado = !!(ov && ov.periodo && ov.periodo.status === 'closed');
       var tot = arr2(L.filter(function (m) { return m.status !== 'reversed'; }).reduce(function (s, m) { return s + num(m.valor); }, 0));
       L.sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); });
-      corpo(topo + '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>Receitas de ' + MESES[S.mes - 1] + '</span><span class="g2f-pos">' + brl(tot) + '</span></div>' +
-        '<div class="card lp">' + (L.length ? L.map(function (m) { return linhaMov(m, fechado); }).join('') : '<div class="empty">Nenhuma receita lançada neste mês.</div>') + '</div>' + legendaSt() +
+      corpo(topo + '<h2 class="g-section-title" style="display:flex;justify-content:space-between;align-items:center"><span>Receitas de ' + MESES[S.mes - 1] + '</span><span class="g2f-pos">' + brl(tot) + '</span></h2>' +
+        '<div class="g-card lp">' + (L.length ? L.map(function (m) { return linhaMov(m, fechado); }).join('') : '<div class="g-empty">Nenhuma receita lançada neste mês.</div>') + '</div>' + legendaSt() +
         blocoRecPrev(12, function (v) { return String(v || '').slice(0, 7) === S.ano + '-' + pad(S.mes); }));
     });
   }
@@ -1767,7 +1768,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
   }
   function cardFaturaImp(inv, ii) {
     var c = conferirFatura(inv), pode_criar = pode('financial.expenses.create') && pode('financial.cards.manage'), batendo = Math.abs(c.dif) < 0.01;
-    var h = '<div class="card"><div class="row g2f-mv" style="border:none;padding:0 0 8px"><span class="g2f-ri pri">' + ic('file') + '</span><div class="info"><div class="nm">' + esc(cartaoNome(inv.cartaoId)) + ' · fatura ' + pad(inv.mes) + '/' + inv.ano + '</div>' +
+    var h = '<div class="g-card"><div class="row g2f-mv" style="border:none;padding:0 0 8px"><span class="g2f-ri pri">' + ic('file') + '</span><div class="info"><div class="nm">' + esc(cartaoNome(inv.cartaoId)) + ' · fatura ' + pad(inv.mes) + '/' + inv.ano + '</div>' +
       '<div class="sb">' + esc((inv.vencimento ? 'vence ' + dataBR(inv.vencimento) + ' · ' : '') + 'origem: ' + ({ ofx: 'arquivo OFX', csv: 'arquivo CSV', pdf: 'PDF/foto', manual: 'informada à mão' }[inv.fonte] || inv.fonte)) + '</div></div>' +
       '<div class="g2f-acts g2f-noprint">' + (inv.arquivoPath ? bt('verComp', inv.arquivoPath, 'Comprovante', 'sec') : '') + (pode('financial.cards.manage') ? bt('cancFatura', inv.id, 'Cancelar', 'red') : '') + '</div></div>' +
       '<div class="stats">' + stat('Fatura do banco', brl(inv.total), 'pri', 'file') + stat('Lançado no sistema', brl(c.sist), 'pri', 'card', '', c.s ? 'compras desta fatura' : 'ainda sem compras') +
@@ -1867,14 +1868,14 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       h += '<div class="chips g2f-noprint">' + [['abertas', 'Em andamento'], ['encerradas', 'Encerradas (120 dias)'], ['todas', 'Todas']].map(function (f) {
         return '<button type="button" data-a="despFiltro" data-v="' + f[0] + '" class="' + (S.despFiltro === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
       h += blocoCorr();
-      h += '<div class="card lp">' + (DESP.length ? DESP.map(linhaDesp).join('') : '<div class="empty">Nenhuma despesa neste filtro.</div>') + '</div>' + legendaSt() +
+      h += '<div class="g-card lp">' + (DESP.length ? DESP.map(linhaDesp).join('') : '<div class="g-empty">Nenhuma despesa neste filtro.</div>') + '</div>' + legendaSt() +
         '<div class="g2f-note">Solicitar → aprovar → pagar. Aprovar não mexe no saldo; só o pagamento sai da conta. Despesa no cartão de crédito é lançada na fatura depois de aprovada. Quem solicitou não decide o próprio pedido.</div>';
       if (temRec) {
-        h += '<div class="sec">Contas fixas</div><div class="g2f-tool g2f-noprint">' + btn('novaRec', 'Conta fixa', 'plus', 'g2f-soft') + '</div><div class="card lp">' + (RECS.length ? RECS.map(function (rc) {
+        h += '<h2 class="g-section-title">Contas fixas</h2><div class="g2f-tool g2f-noprint">' + btn('novaRec', 'Conta fixa', 'plus', 'g2f-soft') + '</div><div class="g-card lp">' + (RECS.length ? RECS.map(function (rc) {
           return '<div class="row g2f-mv"><span class="g2f-ri pri">' + ic('repeat') + '</span><div class="info"><div class="nm">' + esc(rc.nome) + (rc.status !== 'active' ? ' ' + pill('pausada', 'cinza') : '') + '</div>' +
             '<div class="sb">' + esc((ROT.rec[rc.tipo] || rc.tipo) + ' · próximo ' + dataBR(rc.proximo)) + '</div></div><div class="g2f-amt"><span>' + brl(rc.valor) + '</span></div>' +
             '<div class="g2f-acts">' + bt('editRec', rc.id, 'Editar', 'sec') + (rc.status === 'active' ? bt('gerarRec', rc.id, 'Gerar despesa do mês') : '') + '</div></div>';
-        }).join('') : '<div class="empty">Nenhuma conta fixa.</div>') + '</div>';
+        }).join('') : '<div class="g-empty">Nenhuma conta fixa.</div>') + '</div>';
       }
       corpo(h);
     });
@@ -2012,7 +2013,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
   var CORR = [];
   function blocoCorr() {
     if (!CORR.length) return '';
-    return '<div class="sec">Correções de valor de entradas · aguardando aprovação (' + CORR.length + ')</div><div class="card lp">' + CORR.map(function (c) {
+    return '<h2 class="g-section-title">Correções de valor de entradas · aguardando aprovação (' + CORR.length + ')</h2><div class="g-card lp">' + CORR.map(function (c) {
       var a = [];
       if (!c.meu && pode('financial.expenses.approve')) { a.push(bt('aprovarCorr', c.id, 'Aprovar')); if (pode('financial.expenses.reject')) a.push(bt('recusarCorr', c.id, 'Recusar', 'red')); }
       if (c.meu) a.push(bt('cancCorr', c.id, 'Cancelar', 'red'));
@@ -2071,16 +2072,16 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
   function tPagar() {
     return carregarAPagar().then(function () {
       var L = despesasPrevistas(null), tot = somaPag(L), venc = L.filter(function (x) { return x.vencida; }), totV = somaPag(venc);
-      var h = (APAGAR_ERRO ? '<div class="aviso">' + esc(APAGAR_ERRO) + ' Parcelas e faturas podem estar faltando na lista.</div>' : '') +
+      var h = (APAGAR_ERRO ? '<div class="g-alert g-alert--warning">' + esc(APAGAR_ERRO) + ' Parcelas e faturas podem estar faltando na lista.</div>' : '') +
         '<div class="stats">' + stat('Total a pagar', brl(tot), 'out', 'cash', 'g2f-neg', L.length + ' item(ns)') +
         stat('Vencidas', brl(totV), venc.length ? 'out' : 'in', 'clock', venc.length ? 'g2f-neg' : 'g2f-pos', venc.length + ' item(ns)') + '</div>';
-      if (!L.length) return corpo(h + '<div class="card"><div class="empty">Nada a pagar no momento.</div></div>');
+      if (!L.length) return corpo(h + '<div class="g-card"><div class="g-empty">Nada a pagar no momento.</div></div>');
       var meses = [], por = {};
       L.forEach(function (x) { var k = x.vencimento ? x.vencimento.slice(0, 7) : '9999-99'; if (!por[k]) { por[k] = []; meses.push(k); } por[k].push(x); });
       meses.sort();
       h += meses.map(function (k) {
         var l = por[k], t = somaPag(l), rot = k === '9999-99' ? 'Sem vencimento' : ymRot(k);
-        return '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>' + rot + '</span><span class="g2f-mut">' + brl(t) + '</span></div><div class="card lp">' + l.map(linhaPagar).join('') + '</div>';
+        return '<h2 class="g-section-title" style="display:flex;justify-content:space-between;align-items:center"><span>' + rot + '</span><span class="g2f-mut">' + brl(t) + '</span></h2><div class="g-card lp">' + l.map(linhaPagar).join('') + '</div>';
       }).join('') + '<div class="g2f-note">Despesas aprovadas, parcelas, faturas de cartão em aberto e compras no cartão ainda não lançadas ("prevista"), por vencimento. A compra no cartão já é a despesa; pagar a fatura só liquida.</div>';
       corpo(h);
     });
@@ -2224,18 +2225,18 @@ function itensAbertos(f) {
     itens.sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : String(a.desc).localeCompare(String(b.desc), 'pt-BR'); });
     var venc = st ? st.vencimento : (g.pv[0] && g.pv[0].vencimento) || '';
     var h = '<div class="g2f-tool g2f-noprint">' + btn('detVoltar', 'Cartões', 'chevl', 'g2f-soft') + '</div>' +
-      '<div class="sec">' + esc(k.nome) + ' •' + esc(k.final) + ' · fecha dia ' + esc(k.fechamento) + ' · vence dia ' + esc(k.vencimento) + '</div>' +
+      '<h2 class="g-section-title">' + esc(k.nome) + ' •' + esc(k.final) + ' · fecha dia ' + esc(k.fechamento) + ' · vence dia ' + esc(k.vencimento) + '</h2>' +
       '<div class="g2f-per g2f-noprint"><button type="button" data-a="detMes" data-v="-1" aria-label="Mês anterior">' + ic('chevl') + '</button><b>' + esc(ymRot(d.ym)) + '</b>' +
       (d.ym === cur ? '' : '<button type="button" class="g2f-hoje" data-a="detHoje">Hoje</button>') + '<button type="button" data-a="detMes" data-v="1" aria-label="Próximo mês">' + ic('chevr') + '</button></div>' +
       '<div class="stats">' + stat('Total da fatura', brl(r.total), 'pri', 'card', '', venc ? 'vence ' + esc(dataBR(venc)) : 'sem lançamentos') +
       stat('Já pago', brl(r.pago), 'in', 'down', 'g2f-pos', st ? esc((ROT.fat[st.status] || st.status).toLowerCase()) : 'fatura ainda não criada') +
       stat('Em aberto', brl(arr2(r.aberto + r.prev)), 'amb', 'clock', '', r.prev > 0 ? 'inclui ' + brl(r.prev) + ' previsto' : 'lançado') + '</div>';
-    h += itens.length ? '<div class="card lp">' + itens.map(function (i) {
+    h += itens.length ? '<div class="g-card lp">' + itens.map(function (i) {
       var a = i.prev && podeP ? '<div class="g2f-acts g2f-noprint">' + bt('pagarDesp', i.p.despesaId, 'Lançar na fatura') + '</div>' : '';
       return '<div class="row g2f-mv"><span class="g2f-ri ' + (i.prev ? 'amb' : 'pri') + '">' + ic(i.prev ? 'clock' : 'receipt') + '</span><div class="info"><div class="nm">' + esc(i.desc) + (i.parc ? ' · parcela ' + esc(i.parc) : '') + '</div>' +
         '<div class="sb">' + esc((i.tipo === 'saldo_anterior' ? 'saldo que passou da fatura anterior' : 'compra de ' + dataBR(i.data)) + (i.pago > 0 ? ' · pago ' + brl(i.pago) : '')) + '</div></div><div class="g2f-amt"><span>' + brl(i.valor) + '</span>' +
           (i.prev ? pill('prevista', 'amarelo') : (i.pago > 0.004 ? (i.pago >= i.valor - 0.004 ? pill('pago', 'verde') : pill('pago em parte', 'amarelo')) : '')) + '</div>' + a + '</div>';
-    }).join('') + '</div>' : '<div class="card"><div class="empty">Nenhuma compra nesta fatura.</div></div>';
+    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Nenhuma compra nesta fatura.</div></div>';
     { var bs = '';
       if (st && num(st.aberto) > 0 && st.status !== 'paid' && podeP) bs += btn('pagarFatura', 'Pagar fatura', 'cash', '', String(FATS.indexOf(st)));
       if (st && num(st.pago) > 0 && tes() && pode('financial.expenses.reverse')) bs += btn('estFatura', 'Estornar pagamento', 'undo', 'g2f-soft', String(FATS.indexOf(st)));
@@ -2254,22 +2255,22 @@ function itensAbertos(f) {
       var T = r[0] || []; FATS = r[1] || []; DESP = r[4] || []; PREV = parcelasPrevistas(); var h = '';
       if (S.cartDet) { var kd0 = cartao(S.cartDet.id); if (kd0) return corpo(htmlDetCartao(kd0)); S.cartDet = null; }
       if (pode('financial.transfers.manage')) {
-        h += '<div class="g2f-tool g2f-noprint">' + (tes() ? btn('novaTransf', 'Transferir', 'swap') : '') + '</div><div class="sec">Transferências</div><div class="card lp">' + (T.length ? T.map(function (t) {
+        h += '<div class="g2f-tool g2f-noprint">' + (tes() ? btn('novaTransf', 'Transferir', 'swap') : '') + '</div><h2 class="g-section-title">Transferências</h2><div class="g-card lp">' + (T.length ? T.map(function (t) {
           return '<div class="row g2f-mv"><span class="g2f-ri">' + ic('swap') + '</span><div class="info"><div class="nm">' + esc(t.origem) + ' → ' + esc(t.destino) + '</div><div class="sb">' + esc(dataBR(t.data) + (t.descricao ? ' · ' + t.descricao : '')) + '</div></div>' +
             '<div class="g2f-amt"><span>' + brl(t.valor) + '</span>' + pill((ROT.movSt[t.status] || t.status).toLowerCase(), 'cinza') + '</div>' +
             (((t.status === 'posted' || t.status === 'reconciled') && tes()) ? '<div class="g2f-acts">' + bt('estTransf', t.id, 'Estornar', 'red') + '</div>' : '') + '</div>';
-        }).join('') : '<div class="empty">Nenhuma transferência em ' + MESES[S.mes - 1] + '.</div>') + '</div><div class="g2f-note">Transferir não é entrada nem saída: tira de uma conta e põe na outra (ex.: depósito do caixa no banco).</div>';
+        }).join('') : '<div class="g-empty">Nenhuma transferência em ' + MESES[S.mes - 1] + '.</div>') + '</div><div class="g2f-note">Transferir não é entrada nem saída: tira de uma conta e põe na outra (ex.: depósito do caixa no banco).</div>';
       }
       var K = (S.cat && S.cat.cartoes) || [];
       if (pode('financial.cards.manage') || FATS.length || K.length) {
-        h += '<div class="sec">Cartões de crédito</div><div class="g2f-tool g2f-noprint">' + (pode('financial.cards.manage') ? btn('novoCartao', 'Cartão', 'plus', 'g2f-soft') : '') +
-          (pode('financial.cards.manage') && K.length ? btn('importFatura', 'Importar fatura', 'dl') : '') + '</div><div class="card lp">' + (K.length ? K.map(function (k) {
+        h += '<h2 class="g-section-title">Cartões de crédito</h2><div class="g2f-tool g2f-noprint">' + (pode('financial.cards.manage') ? btn('novoCartao', 'Cartão', 'plus', 'g2f-soft') : '') +
+          (pode('financial.cards.manage') && K.length ? btn('importFatura', 'Importar fatura', 'dl') : '') + '</div><div class="g-card lp">' + (K.length ? K.map(function (k) {
           return linhaCartao(k);
-        }).join('') : '<div class="empty">Nenhum cartão.</div>') + '</div>';
-        if (CARTSQL === false && pode('financial.expenses.create')) h += '<div class="aviso">Para ligar despesas ao cartão e importar faturas, rode o <b>v39_cartoes_c3.sql</b> no Supabase.</div>';
+        }).join('') : '<div class="g-empty">Nenhum cartão.</div>') + '</div>';
+        if (CARTSQL === false && pode('financial.expenses.create')) h += '<div class="g-alert g-alert--warning">Para ligar despesas ao cartão e importar faturas, rode o <b>v39_cartoes_c3.sql</b> no Supabase.</div>';
         var pv = previstasCartao(DESP);
         if (pv.length) {
-          h += '<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>Despesas no cartão · previstas na fatura</span><span class="g2f-mut">' + brl(arr2(pv.reduce(function (s, x) { return s + num(x.e.aprovado || x.e.valor); }, 0))) + '</span></div><div class="card lp">' + pv.map(function (x) {
+          h += '<h2 class="g-section-title" style="display:flex;justify-content:space-between;align-items:center"><span>Despesas no cartão · previstas na fatura</span><span class="g2f-mut">' + brl(arr2(pv.reduce(function (s, x) { return s + num(x.e.aprovado || x.e.valor); }, 0))) + '</span></h2><div class="g-card lp">' + pv.map(function (x) {
             var e = x.e, pl = x.pl, a = [];
             if ((e.status === 'approved' || e.status === 'partially_paid') && tes() && pode('financial.expenses.pay')) a.push(bt('pagarDesp', e.id, 'Lançar na fatura'));
             return '<div class="row g2f-mv"><span class="g2f-ri amb">' + ic('card') + '</span><div class="info"><div class="nm">' + esc(e.descricao) + '</div><div class="sb">' +
@@ -2277,16 +2278,16 @@ function itensAbertos(f) {
               '<div class="g2f-amt"><span>' + brl(e.aprovado || e.valor) + '</span>' + pill('prevista', 'amarelo') + '</div>' + (a.length ? '<div class="g2f-acts g2f-noprint">' + a.join('') + '</div>' : '') + '</div>';
           }).join('') + '</div><div class="g2f-note">Despesas marcadas como cartão de crédito em Despesas. Depois de aprovadas, a Tesouraria lança na fatura e a compra passa a valer como despesa. Aprovar não paga nada.</div>';
         }
-        h += '<div class="sec">Faturas</div><div class="card lp">' + (FATS.length ? FATS.map(function (s, i) {
+        h += '<h2 class="g-section-title">Faturas</h2><div class="g-card lp">' + (FATS.length ? FATS.map(function (s, i) {
           var imp = impDoMes(s.cartaoId, s.ano, s.mes), dif = imp ? arr2(num(imp.total) - num(s.compras)) : 0;
           return '<div class="row g2f-mv"><span class="g2f-ri amb">' + ic('receipt') + '</span><div class="info"><div class="nm">' + esc(s.cartao) + ' · ' + pad(s.mes) + '/' + s.ano + '</div><div class="sb">' + esc('vence ' + dataBR(s.vencimento) + ' · compras ' + brl(s.compras) + ' · pago ' + brl(s.pago)) + '</div>' +
             (imp ? '<div class="sb ' + (Math.abs(dif) < 0.01 ? 'g2f-pos' : 'g2f-neg') + '">Fatura do banco ' + esc(brl(imp.total)) + (Math.abs(dif) < 0.01 ? ' · confere ✓' : ' · diferença ' + esc(brl(dif))) + '</div>' : '') + '</div>' +
             '<div class="g2f-amt"><span>' + brl(s.aberto) + '</span>' + pill((ROT.fat[s.status] || s.status).toLowerCase(), s.status === 'paid' ? 'verde' : 'amarelo') + '</div>' +
             '<div class="g2f-acts">' + bt('verFatura', i, 'Itens', 'sec') + (tes() && pode('financial.expenses.pay') && num(s.aberto) > 0 && s.status !== 'paid' ? bt('pagarFatura', i, 'Pagar fatura') : '') + '</div></div>';
-        }).join('') : '<div class="empty">Nenhuma fatura ainda. Elas aparecem quando uma despesa no cartão é lançada, ou importe a fatura do banco.</div>') + '</div><div class="g2f-note">A compra no cartão é a despesa; pagar a fatura só liquida (não duplica a despesa).</div>';
-        if (FATIMP.length) h += '<div class="sec">Faturas importadas · conferência</div>' + FATIMP.map(cardFaturaImp).join('');
+        }).join('') : '<div class="g-empty">Nenhuma fatura ainda. Elas aparecem quando uma despesa no cartão é lançada, ou importe a fatura do banco.</div>') + '</div><div class="g2f-note">A compra no cartão é a despesa; pagar a fatura só liquida (não duplica a despesa).</div>';
+        if (FATIMP.length) h += '<h2 class="g-section-title">Faturas importadas · conferência</h2>' + FATIMP.map(cardFaturaImp).join('');
       }
-      corpo(h || '<div class="card"><div class="empty">Sem acesso a transferências ou cartões.</div></div>');
+      corpo(h || '<div class="g-card"><div class="g-empty">Sem acesso a transferências ou cartões.</div></div>');
     });
   }
   function formCartao(k) {
@@ -2310,13 +2311,13 @@ function itensAbertos(f) {
     if (!S.concConta && contas.length) S.concConta = contas[0][0];
     var h = '<div class="g2f-tool g2f-noprint"><select data-c="concConta" aria-label="Conta" style="flex:1 1 200px">' + contas.map(function (c) { return '<option value="' + esc(c[0]) + '"' + (c[0] === S.concConta ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; }).join('') + '</select>' +
       '<label class="g2f-btn g2f-soft" style="cursor:pointer">' + ic('dl') + 'Importar extrato<input type="file" data-c="extrato" accept=".ofx,.csv,.txt" hidden></label>' + btn('fecharConc', 'Saldo do extrato', 'scale', 'g2f-soft') + '</div>';
-    if (!S.concConta) { corpo(h + '<div class="card"><div class="empty">Cadastre uma conta primeiro.</div></div>'); return Promise.resolve(); }
+    if (!S.concConta) { corpo(h + '<div class="g-card"><div class="g-empty">Cadastre uma conta primeiro.</div></div>'); return Promise.resolve(); }
     return rpc('v39_fin_statement_view', C({ p_account: S.concConta, p_year: S.ano, p_month: S.mes })).then(function (x) {
       CONC = x || {}; var L = CONC.linhas || [], P = CONC.pendentes || [];
       var tem = CONC.sessao && CONC.sessao.saldoExtrato != null, difs = tem ? arr2(num(CONC.sessao.saldoExtrato) - num(CONC.saldoSistema)) : null;
       h += '<div class="stats">' + stat('No sistema', brl(CONC.saldoSistema), 'pri', 'wallet', '', 'fim do mês') + stat('No extrato', tem ? brl(CONC.sessao.saldoExtrato) : '—', 'pri', 'bank') +
         stat('Diferença', difs == null ? '—' : brl(difs), difs ? 'out' : 'in', 'scale', difs ? 'g2f-neg' : 'g2f-pos') + '</div>';
-      h += '<div class="sec">Linhas do extrato</div><div class="card lp">' + (L.length ? L.map(function (l) {
+      h += '<h2 class="g-section-title">Linhas do extrato</h2><div class="g-card lp">' + (L.length ? L.map(function (l) {
         var acts = '', sub = dataBR(l.data);
         if (l.status === 'matched') sub += ' · conciliada';
         else if (l.status === 'ignored') acts = bt('ignLinha', l.id, 'Voltar', 'sec');
@@ -2325,12 +2326,12 @@ function itensAbertos(f) {
         return '<div class="row g2f-mv"><span class="g2f-ri ' + (num(l.valor) < 0 ? 'out' : 'in') + '">' + ic(num(l.valor) < 0 ? 'up' : 'down') + '</span><div class="info"><div class="nm">' + esc(l.descricao) + '</div><div class="sb">' + esc(sub) + '</div></div>' +
           '<div class="g2f-amt"><span class="' + (num(l.valor) < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + brl(l.valor) + '</span>' + (l.status === 'matched' ? pill('conciliada', 'verde') : l.status === 'ignored' ? pill('ignorada', 'cinza') : '') + '</div>' +
           (acts ? '<div class="g2f-acts">' + acts + '</div>' : '') + '</div>';
-      }).join('') : '<div class="empty">Nenhuma linha importada para este mês. Você também pode conciliar manualmente abaixo.</div>') + '</div>';
-      h += '<div class="sec">Lançamentos do mês nesta conta</div><div class="card lp">' + (P.length ? P.map(function (m) {
+      }).join('') : '<div class="g-empty">Nenhuma linha importada para este mês. Você também pode conciliar manualmente abaixo.</div>') + '</div>';
+      h += '<h2 class="g-section-title">Lançamentos do mês nesta conta</h2><div class="g-card lp">' + (P.length ? P.map(function (m) {
         return '<div class="row g2f-mv"><span class="g2f-ri ' + (num(m.valor) < 0 ? 'out' : 'in') + '">' + ic(num(m.valor) < 0 ? 'up' : 'down') + '</span><div class="info"><div class="nm">' + esc(m.descricao) + '</div><div class="sb">' + esc(dataBR(m.data)) + '</div></div>' +
           '<div class="g2f-amt"><span class="' + (num(m.valor) < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + brl(m.valor) + '</span>' + (m.status === 'reconciled' ? pill('conciliado', 'verde') : '') + '</div>' +
           '<div class="g2f-acts">' + (m.status === 'reconciled' ? bt('desconc', m.id, 'Desconciliar', 'sec') : bt('conc', m.id, 'Conciliar')) + '</div></div>';
-      }).join('') : '<div class="empty">Nenhum lançamento.</div>') + '</div>';
+      }).join('') : '<div class="g-empty">Nenhum lançamento.</div>') + '</div>';
       corpo(h);
     });
   }
@@ -2373,10 +2374,10 @@ function itensAbertos(f) {
   function compromisso(ref) { var p = String(ref).split('|'), g = CAMPS[+p[0]]; return g ? { g: g, c: (g.compromissos || [])[+p[1]], gi: +p[0], ci: +p[1] } : null; }
   function blocoFila() {
     if (!pode('financial.commitments.communicate')) return '';
-    if (!SENT) return '<div class="aviso">Para controlar as mensagens da campanha, rode o <b>v39_campanhas_equipe_c2.sql</b> no Supabase.</div>';
+    if (!SENT) return '<div class="g-alert g-alert--warning">Para controlar as mensagens da campanha, rode o <b>v39_campanhas_equipe_c2.sql</b> no Supabase.</div>';
     FILA = filaMsgs(); if (!FILA.length) return '';
     var tt = { inicio: 'Início da campanha', venc: 'Vencimento hoje', atraso: 'Parcela atrasada' };
-    return '<div class="sec">Mensagens para enviar (' + FILA.length + ')</div><div class="card lp">' + FILA.map(function (q, i) {
+    return '<h2 class="g-section-title">Mensagens para enviar (' + FILA.length + ')</h2><div class="g-card lp">' + FILA.map(function (q, i) {
       var g = CAMPS[q.gi], c = g.compromissos[q.ci], url = waLink(foneDe(c), msgTexto(q.tipo, g, c, { n: q.n }));
       return '<div class="row g2f-mv"><span class="g2f-ri ' + (q.tipo === 'atraso' ? 'out' : q.tipo === 'venc' ? 'amb' : 'in') + '">' + ic('chat') + '</span><div class="info"><div class="nm">' + esc(c.pessoa) + '</div>' +
         '<div class="sb">' + esc(tt[q.tipo] + ' · ' + g.nome + (q.tipo === 'atraso' ? ' · há ' + q.dias + ' dia(s)' : '') + (foneDe(c) ? '' : ' · sem telefone')) + '</div></div>' +
@@ -2405,7 +2406,7 @@ function itensAbertos(f) {
     var ac = num(g.acordado), rc = num(g.recebido), meta = num(g.meta), aRec = arr2(Math.max(0, ac - rc));
     if (!(meta > 0)) {
       return '<div class="stats">' + stat('Acordado', brl(ac), 'pri', 'flag', '', 'soma dos compromissos') + stat('Já recebido', brl(rc), 'in', 'down', 'g2f-pos') + stat('A receber dos acordos', brl(aRec), 'amb', 'clock', '', 'combinado, ainda não pago') + '</div>' +
-        '<div class="aviso">Esta campanha ainda não tem <b>meta</b>. Toque no lápis para informar o valor total que a campanha quer arrecadar; assim a tela mostra quanto já foi recebido e quanto ainda falta.</div>';
+        '<div class="g-alert g-alert--warning">Esta campanha ainda não tem <b>meta</b>. Toque no lápis para informar o valor total que a campanha quer arrecadar; assim a tela mostra quanto já foi recebido e quanto ainda falta.</div>';
     }
     var falta = arr2(Math.max(0, meta - rc)), semComp = arr2(Math.max(0, meta - ac)), pr = Math.min(100, Math.round(rc / meta * 100)), pa = Math.min(100, Math.round(ac / meta * 100));
     return '<div class="stats">' +
@@ -2419,12 +2420,12 @@ function itensAbertos(f) {
   }
   function cardCamp(g, gi) {
     var cs = g.compromissos || [], abre = ['draft', 'planned', 'active'].indexOf(g.status) >= 0;
-    var h = '<div class="card"><div class="row g2f-mv" style="border:none;padding:0 0 8px"><span class="g2f-ri pri">' + ic('flag') + '</span><div class="info"><div class="nm">' + esc(g.nome) + ' ' + pill(ROT.campTipo[g.tipo] || g.tipo, 'dour') + ' ' + pill((ROT.camp[g.status] || g.status).toLowerCase(), g.status === 'active' ? 'verde' : 'cinza') + '</div>' +
+    var h = '<div class="g-card"><div class="row g2f-mv" style="border:none;padding:0 0 8px"><span class="g2f-ri pri">' + ic('flag') + '</span><div class="info"><div class="nm">' + esc(g.nome) + ' ' + pill(ROT.campTipo[g.tipo] || g.tipo, 'dour') + ' ' + pill((ROT.camp[g.status] || g.status).toLowerCase(), g.status === 'active' ? 'verde' : 'cinza') + '</div>' +
       '<div class="sb">' + esc([g.objetivo, g.responsavel ? 'Responsável: ' + g.responsavel : '', dataBR(g.inicio) + (g.fim ? ' a ' + dataBR(g.fim) : '')].filter(Boolean).join(' · ')) + '</div></div>' +
       '<div class="g2f-acts g2f-noprint">' + (pode('financial.campaigns.manage') && abre ? bt('editCamp', gi, 'Editar', 'sec') : '') + (pode('financial.campaigns.manage') && temInstituto() ? bt('moverCamp', gi, 'Mover para outro CNPJ', 'sec') : '') + (pode('financial.commitments.create') && abre ? bt('novoCompCamp', gi, 'Participante') : '') + '</div></div>' +
       blocoMeta(g) +
       '<div class="g2f-note" style="margin:2px 2px 6px">Os valores desta área são internos: o participante recebe só o resumo do próprio compromisso.</div>';
-    h += cs.length ? '<div>' + cs.map(function (c, ci) { return linhaPart(g, gi, c, ci); }).join('') + '</div>' : '<div class="empty">Nenhum participante ainda. Use "Participante" para incluir quem vai contribuir.</div>';
+    h += cs.length ? '<div>' + cs.map(function (c, ci) { return linhaPart(g, gi, c, ci); }).join('') + '</div>' : '<div class="g-empty">Nenhum participante ainda. Use "Participante" para incluir quem vai contribuir.</div>';
     return h + '</div>';
   }
   function tCamp() {
@@ -2439,12 +2440,12 @@ function itensAbertos(f) {
   function htmlCamp() {
     var h = '<div class="g2f-tool g2f-noprint">' + (pode('financial.campaigns.manage') ? btn('novaCamp', 'Campanha ou voto', 'plus') : '') +
         (pode('financial.commitments.create') && opCampanhas().length ? btn('novoComp', 'Participante', 'userplus', 'g2f-soft') : '') + '</div>';
-      h += '<details class="card g2f-help"><summary>' + ic('info') + 'Campanha ou compromisso? Entenda a diferença</summary>' +
+      h += '<details class="g-card g2f-help"><summary>' + ic('info') + 'Campanha ou compromisso? Entenda a diferença</summary>' +
         '<p><b>Campanha</b> (ou <b>voto</b>) é o projeto: nome, objetivo, período e meta — por exemplo, a "Reforma do templo".</p>' +
         '<p><b>Compromisso</b> é a promessa de cada pessoa dentro da campanha: quanto vai dar, de que forma e em quais datas. Uma campanha tem vários participantes, cada um com o seu compromisso, e cada pagamento recebido baixa o compromisso daquela pessoa.</p>' +
         '<p>O que já foi pago e o que ainda falta receber aparece aqui e no Livro (como "a receber · previsto"). O participante nunca recebe esses valores.</p></details>';
       h += blocoFila();
-      h += CAMPS.length ? CAMPS.map(cardCamp).join('') : '<div class="card"><div class="empty">Nenhuma campanha ainda.</div></div>';
+      h += CAMPS.length ? CAMPS.map(cardCamp).join('') : '<div class="g-card"><div class="g-empty">Nenhuma campanha ainda.</div></div>';
     return h;
   }
   function formCamp(g) {
@@ -2565,36 +2566,36 @@ function itensAbertos(f) {
       .concat(pode('financial.expenses.create') || pode('financial.bills.manage') ? [['fornec', 'Fornecedores']] : []);
     if (secs.length > 2) h += '<div class="chips g2f-noprint" style="margin-bottom:12px">' + secs.map(function (s) { return '<button type="button" data-a="cadSec" data-v="' + s[0] + '" class="' + (cs === s[0] ? 'on' : '') + '">' + esc(s[1]) + '</button>'; }).join('') + '</div>';
     if ((S.ctx.master || !S.ctx.inicio) && ve('contas')) {
-      h += '<div class="card"><div class="row g2f-mv" style="border:none;padding:0"><span class="g2f-ri pri">' + ic('cal') + '</span><div class="info"><div class="nm">Início do Financeiro</div><div class="sb">' + (S.ctx.inicio ? 'Começou em ' + esc(dataBR(S.ctx.inicio)) + '.' : 'Não definido.') +
+      h += '<div class="g-card"><div class="row g2f-mv" style="border:none;padding:0"><span class="g2f-ri pri">' + ic('cal') + '</span><div class="info"><div class="nm">Início do Financeiro</div><div class="sb">' + (S.ctx.inicio ? 'Começou em ' + esc(dataBR(S.ctx.inicio)) + '.' : 'Não definido.') +
         ' É o primeiro dia do Livro. GC e cultos com valores a partir desta data aparecem em "A conferir". Só muda enquanto não houver lançamentos.</div></div>' +
         (S.ctx.master ? '<div class="g2f-acts">' + btn('inicio', 'Definir data', 'cal', 'g2f-soft g2f-sm') + '</div>' : '') + '</div></div>';
     }
     if (pode('financial.accounts.manage') && ve('contas')) {
-      h += '<div class="sec">Contas bancárias e caixas</div><div class="g2f-tool g2f-noprint">' + btn('novaConta', 'Conta', 'plus', 'g2f-soft') + '</div><div class="card lp">' + ((C2.contas || []).map(function (a) {
+      h += '<h2 class="g-section-title">Contas bancárias e caixas</h2><div class="g2f-tool g2f-noprint">' + btn('novaConta', 'Conta', 'plus', 'g2f-soft') + '</div><div class="g-card lp">' + ((C2.contas || []).map(function (a) {
         return '<div class="row g2f-mv"><span class="g2f-ri pri">' + ic(a.tipo === 'cash' ? 'cash' : 'bank') + '</span><div class="info"><div class="nm">' + esc(a.nome) + (a.status !== 'active' ? ' ' + pill('inativa', 'cinza') : '') + '</div>' +
           '<div class="sb">' + esc([ROT.conta[a.tipo] || a.tipo, a.banco, a.agencia ? 'ag. ' + a.agencia : '', a.numero ? 'c/c ' + a.numero : ''].filter(Boolean).join(' · ')) + '</div></div>' +
           '<div class="g2f-amt">' + (a.saldoInicial ? '<span class="g2f-mut">saldo inicial ' + esc(brl(a.saldoInicial.valor)) + ' em ' + esc(dataBR(a.saldoInicial.data)) + '</span>' : pill('sem saldo inicial', 'amarelo')) + '</div>' +
           '<div class="g2f-acts">' + bt('editConta', a.id, 'Editar', 'sec') + (!a.saldoInicial && tes() ? bt('saldoIni', a.id, 'Saldo inicial') : '') + (a.saldoInicial && tes() ? bt('saldoAlt', a.id, 'Alterar saldo inicial', 'sec') : '') + '</div></div>';
-      }).join('') || '<div class="empty">Nenhuma conta.</div>') + '</div>';
+      }).join('') || '<div class="g-empty">Nenhuma conta.</div>') + '</div>';
     }
     if (pode('financial.categories.manage') && ve('plano')) {
       // PC-1: em árvore (grupo › conta), com recuo por nível. Sem grupos, a lista fica como antes (um nível só).
       var arv = arvoreCats(null), nFilhos = {};
       (C2.categorias || []).forEach(function (c) { if (c.paiId) nFilhos[c.paiId] = (nFilhos[c.paiId] || 0) + 1; });
-      h += '<div class="sec">Plano de contas (contas contábeis)</div>' + (nSemCodigo() ? '<div class="aviso">⚠ <b>' + nSemCodigo() + ' conta(s) sem código contábil.</b> Toque em <b>Editar</b> e informe o código do contador. Elas continuam funcionando, mas aparecem sem código nos relatórios.</div>' : '') +
-        '<div class="g2f-tool g2f-noprint">' + btn('novaCat', 'Conta contábil', 'plus', 'g2f-soft') + btn('novoGrupoCat', 'Grupo de contas', 'plus', 'g2f-soft') + (temArvore() ? '' : btn('planoModelo', 'Criar plano de contas modelo', 'sliders', 'g2f-soft')) + '</div><div class="card lp">' + (arv.map(function (x) {
+      h += '<h2 class="g-section-title">Plano de contas (contas contábeis)</h2>' + (nSemCodigo() ? '<div class="g-alert g-alert--warning">⚠ <b>' + nSemCodigo() + ' conta(s) sem código contábil.</b> Toque em <b>Editar</b> e informe o código do contador. Elas continuam funcionando, mas aparecem sem código nos relatórios.</div>' : '') +
+        '<div class="g2f-tool g2f-noprint">' + btn('novaCat', 'Conta contábil', 'plus', 'g2f-soft') + btn('novoGrupoCat', 'Grupo de contas', 'plus', 'g2f-soft') + (temArvore() ? '' : btn('planoModelo', 'Criar plano de contas modelo', 'sliders', 'g2f-soft')) + '</div><div class="g-card lp">' + (arv.map(function (x) {
         var c = x.c, nf = nFilhos[c.id] || 0;
         return '<div class="row g2f-mv"' + (x.nivel ? ' style="padding-left:' + (x.nivel * 18) + 'px"' : '') + '><span class="g2f-ri ' + (c.natureza === 'income' ? 'in' : c.natureza === 'expense' ? 'out' : '') + '">' + ic(c.grupo ? 'sliders' : 'tag') + '</span><div class="info"><div class="nm">' + (c.grupo ? '<b>' + esc(c.nome) + '</b> ' + pill('grupo', 'cinza') : esc(c.nome)) + (c.ativa ? '' : ' ' + pill('inativa', 'cinza')) + (c.sistema ? ' ' + pill('padrão', 'cinza') : '') + '</div>' +
           '<div class="sb">' + esc([c.codigo, ROT.nat[c.natureza] || c.natureza, c.contabil ? 'cód. contábil ' + c.contabil : '⚠ sem código contábil', c.grupo ? nf + ' conta(s) abaixo · não recebe lançamento' : ''].filter(Boolean).join(' · ')) + '</div></div><div class="g2f-acts">' + bt('editCat', c.id, 'Editar', 'sec') + '</div></div>';
-      }).join('') || '<div class="empty">Nenhuma categoria.</div>') + '</div><div class="g2f-note">O código contábil é o do contador; preencha quando receber a lista. <b>Grupo</b> (ex.: 4.2 Administrativas) só soma as contas que estão dentro dele: o lançamento vai sempre numa conta final (ex.: 4.2.01 Energia). As contas padrão do sistema também podem ser colocadas dentro de um grupo (Editar).' +
+      }).join('') || '<div class="g-empty">Nenhuma categoria.</div>') + '</div><div class="g2f-note">O código contábil é o do contador; preencha quando receber a lista. <b>Grupo</b> (ex.: 4.2 Administrativas) só soma as contas que estão dentro dele: o lançamento vai sempre numa conta final (ex.: 4.2.01 Energia). As contas padrão do sistema também podem ser colocadas dentro de um grupo (Editar).' +
         (temArvore() ? '' : ' <b>Criar plano de contas modelo</b> cria os grupos 3 Receitas e 4 Despesas (entidade sem fins lucrativos) e encaixa as contas atuais; depois é só ajustar.') + '</div>';
     }
     if ((pode('financial.expenses.create') || pode('financial.bills.manage')) && ve('fornec')) {
-      h += '<div class="sec">Fornecedores e beneficiários</div><div class="g2f-tool g2f-noprint">' + btn('novoFornec', 'Fornecedor', 'plus', 'g2f-soft') + '</div><div class="card lp">' + ((C2.fornecedores || []).map(function (f) {
+      h += '<h2 class="g-section-title">Fornecedores e beneficiários</h2><div class="g2f-tool g2f-noprint">' + btn('novoFornec', 'Fornecedor', 'plus', 'g2f-soft') + '</div><div class="g-card lp">' + ((C2.fornecedores || []).map(function (f) {
         return '<div class="row g2f-mv"><span class="g2f-ri">' + ic('user') + '</span><div class="info"><div class="nm">' + esc(f.nome) + (f.status === 'inactive' ? ' ' + pill('inativo', 'cinza') : '') + '</div><div class="sb">' + esc([f.documento, f.contato].filter(Boolean).join(' · ')) + '</div></div><div class="g2f-acts">' + bt('editFornec', f.id, 'Editar', 'sec') + '</div></div>';
-      }).join('') || '<div class="empty">Nenhum fornecedor.</div>') + '</div>';
+      }).join('') || '<div class="g-empty">Nenhum fornecedor.</div>') + '</div>';
     }
-    corpo(h || '<div class="card"><div class="empty">Sem cadastros disponíveis para o seu perfil.</div></div>');
+    corpo(h || '<div class="g-card"><div class="g-empty">Sem cadastros disponíveis para o seu perfil.</div></div>');
     return Promise.resolve();
   }
   function formConta(a) {
@@ -2722,7 +2723,7 @@ function itensAbertos(f) {
   }
   function htmlCatsModelo(R) {
     function linhaCat(c, nivel) {
-      return '<tr><td' + (nivel ? ' style="padding-left:' + (8 + nivel * 16) + 'px"' : '') + '>' + esc(c.nome) + (c.cartao ? ' <span class="pill p-cinza">cartão consolidado</span>' : '') + '<div class="g2f-mut">' + (c.contabil ? 'cód. ' + esc(c.contabil) + ' · ' : '') + c.qtd + ' lançamento(s)</div></td><td class="r">' + brl(c.pago) + '</td><td class="r">' + (c.aberto ? brl(c.aberto) : '—') + '</td><td class="r"><b>' + brl(c.total) + '</b></td></tr>';
+      return '<tr><td' + (nivel ? ' style="padding-left:' + (8 + nivel * 16) + 'px"' : '') + '>' + esc(c.nome) + (c.cartao ? ' <span class="g-badge g-badge--neutral">cartão consolidado</span>' : '') + '<div class="g2f-mut">' + (c.contabil ? 'cód. ' + esc(c.contabil) + ' · ' : '') + c.qtd + ' lançamento(s)</div></td><td class="r">' + brl(c.pago) + '</td><td class="r">' + (c.aberto ? brl(c.aberto) : '—') + '</td><td class="r"><b>' + brl(c.total) + '</b></td></tr>';
     }
     /* PC-1: com grupos, cada grupo mostra o subtotal (macro) e, abaixo, as contas dele (micro). O total é o mesmo. */
     function arvoreLinhas(l, lado) {
@@ -2749,8 +2750,8 @@ function itensAbertos(f) {
       return linhas + '<tr><td><b>Total</b><div class="g2f-mut">' + tq + ' lançamento(s)</div></td><td class="r"><b>' + brl(tp) + '</b></td><td class="r"><b>' + brl(ta) + '</b></td><td class="r"><b>' + brl(tp + ta) + '</b></td></tr>';
     }
     var cab = function (a, b) { return '<thead><tr><th>Categoria</th><th class="r">' + a + '</th><th class="r">' + b + '</th><th class="r">Total</th></tr></thead>'; };
-    return '<div class="card"><h3>Resultado por categoria · Despesas</h3><div class="g2f-tw"><table class="g2f-tbl">' + cab('Pago', 'A pagar') + '<tbody>' + tab('out') + '</tbody></table></div></div>' +
-      '<div class="card"><h3>Resultado por categoria · Receitas</h3><div class="g2f-tw"><table class="g2f-tbl">' + cab('Recebido', 'A receber') + '<tbody>' + tab('in') + '</tbody></table></div></div>' + notaModelo();
+    return '<div class="g-card"><h3>Resultado por categoria · Despesas</h3><div class="g2f-tw"><table class="g2f-tbl">' + cab('Pago', 'A pagar') + '<tbody>' + tab('out') + '</tbody></table></div></div>' +
+      '<div class="g-card"><h3>Resultado por categoria · Receitas</h3><div class="g2f-tw"><table class="g2f-tbl">' + cab('Recebido', 'A receber') + '<tbody>' + tab('in') + '</tbody></table></div></div>' + notaModelo();
   }
   /* ano: 12 visões do Livro (uma por mês) para o gráfico do painel */
   function carregarAno(forcar) {
@@ -2779,38 +2780,38 @@ function itensAbertos(f) {
       var x = rr[0], saldoHoje = saldoDe(rr[1]), ovs = rr[4] || []; CAMPS = rr[3] || [];
       var p = x.periodo || {}, r = x.resultado || {}, f = x.fluxo || {}, tit = (S.relMes ? MESES[S.mes - 1] + '/' : 'Ano ') + S.ano;
       var h = '<div class="g2f-tool g2f-noprint"><select data-c="relMes" style="flex:1 1 180px"><option value="1"' + (S.relMes ? ' selected' : '') + '>Mês selecionado</option><option value="0"' + (!S.relMes ? ' selected' : '') + '>Ano inteiro</option></select>' + btn('imprimir', 'Imprimir / PDF', 'file', 'g2f-soft') + '</div>';
-      h += '<div class="card"><h3>' + esc(x.entidade || 'Igreja') + ' — Relatório financeiro ' + esc(tit) + '</h3><div class="g2f-mut">' + (x.documento ? 'CNPJ ' + esc(x.documento) + ' · ' : '') + 'Período ' + dataBR(p.inicio) + ' a ' + dataBR(p.fim) + ' · ' + (p.definitivo ? 'meses fechados (definitivo)' : 'PRÉVIA: há mês aberto no período') + ' · gerado em ' + esc(new Date(p.geradoEm || Date.now()).toLocaleString('pt-BR')) + '</div></div>';
+      h += '<div class="g-card"><h3>' + esc(x.entidade || 'Igreja') + ' — Relatório financeiro ' + esc(tit) + '</h3><div class="g2f-mut">' + (x.documento ? 'CNPJ ' + esc(x.documento) + ' · ' : '') + 'Período ' + dataBR(p.inicio) + ' a ' + dataBR(p.fim) + ' · ' + (p.definitivo ? 'meses fechados (definitivo)' : 'PRÉVIA: há mês aberto no período') + ' · gerado em ' + esc(new Date(p.geradoEm || Date.now()).toLocaleString('pt-BR')) + '</div></div>';
       var kP = S.ano + '-' + pad(S.mes), d1 = S.relMes ? kP + '-01' : S.ano + '-01-01', d2 = S.relMes ? ymFim(kP) : S.ano + '-12-31', livroP = [];
       ovs.forEach(function (o) { if (o && o.livro) livroP = livroP.concat(o.livro); });
       var R = modeloPeriodo(d1, d2, livroP, f.caixaInicial != null && String(f.caixaInicial) !== '' ? num(f.caixaInicial) : null);
       h += resumoModelo(R, null, S.relMes ? 'Saldo final do mês' : 'Saldo final do ano');
-      if (ovs.some(function (o) { return !o; })) h += '<div class="aviso">Não foi possível carregar todos os meses: os totais podem estar incompletos. Atualize a tela.</div>';
+      if (ovs.some(function (o) { return !o; })) h += '<div class="g-alert g-alert--warning">Não foi possível carregar todos os meses: os totais podem estar incompletos. Atualize a tela.</div>';
       h += blocoFuturo(futuroCalc(saldoHoje));
       h += htmlCatsModelo(R);
-      h += '<div class="card"><h3>Fluxo de caixa (método direto)</h3><div class="g2f-tw"><table class="g2f-tbl"><tbody><tr><td>Caixa inicial (todas as contas)</td><td class="r">' + brl(f.caixaInicial) + '</td></tr>' +
+      h += '<div class="g-card"><h3>Fluxo de caixa (método direto)</h3><div class="g2f-tw"><table class="g2f-tbl"><tbody><tr><td>Caixa inicial (todas as contas)</td><td class="r">' + brl(f.caixaInicial) + '</td></tr>' +
         (f.recebimentos || []).map(function (y) { return '<tr><td>+ ' + esc(y.nome) + '</td><td class="r g2f-pos">' + brl(y.valor) + '</td></tr>'; }).join('') +
         (f.pagamentos || []).map(function (y) { return '<tr><td>− ' + esc(y.nome) + '</td><td class="r g2f-neg">' + brl(y.valor) + '</td></tr>'; }).join('') +
         '<tr><td>Pagamento de faturas de cartão</td><td class="r">' + brl(f.liquidacaoCartao) + '</td></tr><tr><td>Saldos iniciais lançados no período</td><td class="r">' + brl(f.saldosIniciais) + '</td></tr><tr><td>Transferências (líquido)</td><td class="r">' + brl(f.transferencias) + '</td></tr>' +
         (num(f.ajustes) ? '<tr><td>Ajustes</td><td class="r">' + brl(f.ajustes) + '</td></tr>' : '') + '<tr><td><b>Caixa final</b></td><td class="r"><b>' + brl(f.caixaFinal) + '</b></td></tr></tbody></table></div></div>';
-      h += '<div class="card"><h3>Contas: saldo e conciliação</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Conta</th><th class="r">Inicial</th><th class="r">Entradas</th><th class="r">Saídas</th><th class="r">Final</th><th class="r">Extrato</th><th class="r">Não conciliado</th></tr></thead><tbody>' +
+      h += '<div class="g-card"><h3>Contas: saldo e conciliação</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Conta</th><th class="r">Inicial</th><th class="r">Entradas</th><th class="r">Saídas</th><th class="r">Final</th><th class="r">Extrato</th><th class="r">Não conciliado</th></tr></thead><tbody>' +
         (x.contas || []).map(function (a) { return '<tr><td>' + esc(a.nome) + '</td><td class="r">' + brl(a.inicial) + '</td><td class="r">' + brl(a.entradas) + '</td><td class="r">' + brl(-num(a.saidas)) + '</td><td class="r"><b>' + brl(a.final) + '</b></td><td class="r">' + (a.saldoExtrato != null ? brl(a.saldoExtrato) : '—') + '</td><td class="r">' + (a.naoConciliados || 0) + ' (' + brl(a.valorNaoConciliado) + ')</td></tr>'; }).join('') + '</tbody></table></div></div>';
       if (S.relMes) {
         (x.contas || []).forEach(function (a) {
           if (!(a.movimentos || []).length) return;
-          h += '<div class="card"><h3>Razão · ' + esc(a.nome) + '</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="r">Valor</th><th>Comp.</th></tr></thead><tbody>' +
+          h += '<div class="g-card"><h3>Razão · ' + esc(a.nome) + '</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="r">Valor</th><th>Comp.</th></tr></thead><tbody>' +
             a.movimentos.map(function (m) { return '<tr><td>' + dataBR(m.data) + '</td><td>' + esc(m.descricao) + (m.pessoa ? '<div class="g2f-mut">' + esc(m.pessoa) + '</div>' : '') + '</td><td>' + esc(m.categoria) + (m.contabil ? ' (' + esc(m.contabil) + ')' : '') + '</td><td class="r ' + (num(m.valor) < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + brl(m.valor) + '</td><td>' + (m.comprovante ? '✔' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
         });
       } else {
         var trava = {}; (x.mensal || []).forEach(function (m) { trava[m.mes] = m.fechado; });
         var mm = ovs.map(function (o, i) { return o ? modeloPeriodo(S.ano + '-' + pad(i + 1) + '-01', ymFim(S.ano + '-' + pad(i + 1)), o.livro, null) : null; });
-        h += '<div class="card"><h3>Mês a mês</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Mês</th><th class="r">Receitas</th><th class="r">Despesas</th><th class="r">Resultado</th><th></th></tr></thead><tbody>' +
+        h += '<div class="g-card"><h3>Mês a mês</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Mês</th><th class="r">Receitas</th><th class="r">Despesas</th><th class="r">Resultado</th><th></th></tr></thead><tbody>' +
           mm.map(function (m, i) { return m ? '<tr><td>' + MESES[i] + '</td><td class="r">' + brl(m.rec) + '</td><td class="r">' + brl(m.desp) + '</td><td class="r ' + (m.resultado < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + brl(m.resultado) + '</td><td>' + (trava[i + 1] ? '\uD83D\uDD12' : '') + '</td></tr>' : '<tr><td>' + MESES[i] + '</td><td colspan="4">sem dados</td></tr>'; }).join('') + '</tbody></table></div></div>';
       }
       var cp = x.contasPagar || [], cr = x.compromissos || [];
-      h += '<div class="card"><h3>Contas a pagar (' + cp.length + ')</h3>' + (cp.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cp.map(function (e) { return '<tr><td>' + esc(e.descricao) + '<div class="g2f-mut">' + esc(e.fornecedor || '') + '</div></td><td>' + dataBR(e.vencimento) + '</td><td class="r">' + brl(e.saldo) + '</td><td>' + esc(ROT.desp[e.status] || e.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Nada a pagar.</div>') + '</div>';
-      h += '<div class="card"><h3>Compromissos a receber (' + cr.length + ')</h3>' + (cr.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cr.map(function (c) { return '<tr><td>' + esc(c.pessoa) + '<div class="g2f-mut">' + esc(c.campanha) + '</div></td><td class="r">' + brl(c.saldo) + '</td><td>' + (c.proximo ? dataBR(c.proximo) : '—') + '</td><td>' + esc(ROT.comp[c.status] || c.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Nada a receber.</div>') + '<div class="g2f-mut">Compromissos não são receita até o recebimento.</div></div>';
+      h += '<div class="g-card"><h3>Contas a pagar (' + cp.length + ')</h3>' + (cp.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cp.map(function (e) { return '<tr><td>' + esc(e.descricao) + '<div class="g2f-mut">' + esc(e.fornecedor || '') + '</div></td><td>' + dataBR(e.vencimento) + '</td><td class="r">' + brl(e.saldo) + '</td><td>' + esc(ROT.desp[e.status] || e.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="g-empty">Nada a pagar.</div>') + '</div>';
+      h += '<div class="g-card"><h3>Compromissos a receber (' + cr.length + ')</h3>' + (cr.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cr.map(function (c) { return '<tr><td>' + esc(c.pessoa) + '<div class="g2f-mut">' + esc(c.campanha) + '</div></td><td class="r">' + brl(c.saldo) + '</td><td>' + (c.proximo ? dataBR(c.proximo) : '—') + '</td><td>' + esc(ROT.comp[c.status] || c.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="g-empty">Nada a receber.</div>') + '<div class="g2f-mut">Compromissos não são receita até o recebimento.</div></div>';
       var cv = x.comprovantes || [], sem = cv.filter(function (c) { return /sem comprovante/.test(c.arquivo); }).length;
-      h += '<div class="card"><h3>Relação de comprovantes (' + cv.length + (sem ? ', ' + sem + ' sem comprovante' : '') + ')</h3>' + (cv.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cv.map(function (c) { return '<tr><td>' + dataBR(c.data) + '</td><td>' + esc(c.descricao) + '<div class="g2f-mut">' + esc(c.conta) + '</div></td><td class="r">' + brl(c.valor) + '</td><td>' + esc(c.arquivo) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Sem movimentos.</div>') + '</div>';
+      h += '<div class="g-card"><h3>Relação de comprovantes (' + cv.length + (sem ? ', ' + sem + ' sem comprovante' : '') + ')</h3>' + (cv.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cv.map(function (c) { return '<tr><td>' + dataBR(c.data) + '</td><td>' + esc(c.descricao) + '<div class="g2f-mut">' + esc(c.conta) + '</div></td><td class="r">' + brl(c.valor) + '</td><td>' + esc(c.arquivo) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="g-empty">Sem movimentos.</div>') + '</div>';
       corpo(h);
     });
   }
@@ -2902,7 +2903,7 @@ function itensAbertos(f) {
     if (pode('financial.accounts.manage')) acts.push(bt('editConv', i, 'Editar', 'sec'));
     var vig = (g.inicio ? dataBR(String(g.inicio).slice(0, 10)) : '—') + ' a ' + (convFim(g) ? dataBR(convFim(g)) : '—');
     var al = convAlertas(g);
-    return '<div class="card"><div class="row g2f-mv" style="border:none;padding:0 0 8px"><span class="g2f-ri pri">' + ic('bank') + '</span><div class="info"><div class="nm">' + esc(g.concedente) + ' ' + convStPill(g) + '</div>' +
+    return '<div class="g-card"><div class="row g2f-mv" style="border:none;padding:0 0 8px"><span class="g2f-ri pri">' + ic('bank') + '</span><div class="info"><div class="nm">' + esc(g.concedente) + ' ' + convStPill(g) + '</div>' +
       '<div class="sb">' + esc([instrRot(g.instrumento), g.numero ? 'nº ' + g.numero : '', ROT_CONV.origem[g.origem] || ''].filter(Boolean).join(' · ')) + '</div>' +
       '<div class="sb">' + esc(g.objeto) + '</div><div class="sb">Vigência: ' + esc(vig) + (g.conta ? ' · conta: ' + esc(g.conta) : '') + (g.documento ? ' · CNPJ/CPF do concedente: ' + esc(cnpjFmt(g.documento)) : '') + '</div>' +
       (g.contasContabeis && g.contasContabeis.length ? '<div class="sb">Contas contábeis: ' + esc(g.contasContabeis.map(function (id) { var k = catPor(id); return k ? rotCat(k) : '?'; }).join(', ')) + '</div>' : '') + '</div>' +
@@ -2917,13 +2918,13 @@ function itensAbertos(f) {
   function htmlConv() {
     var h = '<div class="g2f-tool g2f-noprint">' + (pode('financial.accounts.manage') ? btn('novoConv', 'Novo convênio', 'plus') : '') + '</div>';
     if (temInstituto()) h += '<div class="g2f-note" style="margin-top:0">Aparecem os convênios do CNPJ escolhido no seletor do topo (<b>' + esc(visaoRot()) + '</b>).</div>';
-    if (!GRANTS.length) return h + '<div class="card"><div class="empty">Nenhum convênio cadastrado' + (temInstituto() ? ' em ' + esc(visaoRot()) : '') + '.' + (pode('financial.accounts.manage') ? ' Toque em “Novo convênio”.' : '') + '</div></div>';
+    if (!GRANTS.length) return h + '<div class="g-card"><div class="g-empty">Nenhum convênio cadastrado' + (temInstituto() ? ' em ' + esc(visaoRot()) : '') + '.' + (pode('financial.accounts.manage') ? ' Toque em “Novo convênio”.' : '') + '</div></div>';
     var ativos = GRANTS.filter(emAndamento), outros = GRANTS.filter(function (g) { return !emAndamento(g); });
     function som(l, k) { return arr2(l.reduce(function (t, g) { return t + num(g[k]); }, 0)); }
     h += '<div class="stats">' + stat('Em andamento', ativos.length, 'pri', 'bank', '', 'convênio(s)') + stat('Valor total', brl(som(ativos, 'valor')), 'pri', 'file') +
       stat('Gasto', brl(som(ativos, 'gasto')), 'out', 'up', 'g2f-neg') + stat('Saldo nas contas', brl(som(ativos, 'saldo')), 'pri', 'wallet') + '</div>';
     ativos.forEach(function (g) { h += cardConv(g, GRANTS.indexOf(g)); });
-    if (outros.length) { h += '<div class="sec">Rascunhos, encerrados e cancelados</div>'; outros.forEach(function (g) { h += cardConv(g, GRANTS.indexOf(g)); }); }
+    if (outros.length) { h += '<h2 class="g-section-title">Rascunhos, encerrados e cancelados</h2>'; outros.forEach(function (g) { h += cardConv(g, GRANTS.indexOf(g)); }); }
     return h + '<div class="g2f-note">Recebido, gasto e saldo vêm da <b>conta bancária do convênio</b> (só lançamentos efetivados). Recurso público exige conta bancária específica (Lei 13.019/14, art. 51). A prestação de contas sai com o cabeçalho e o CNPJ da entidade. ' +
       'As <b>contas contábeis do convênio</b> (um grupo vale para todas as contas dentro dele) organizam a prestação e acusam divergência: despesa ou receita do convênio feita por outra conta bancária, ou lançamento na conta do convênio com conta contábil de fora.</div>';
   }
@@ -2998,14 +2999,14 @@ function itensAbertos(f) {
     function tabCat(l, neg) {
       if (!l.length) return '<tr><td colspan="3">Sem lançamentos no período.</td></tr>';
       var t = 0;
-      return l.map(function (x) { var v = neg ? -num(x.valor) : num(x.valor); t += v; return '<tr><td>' + esc(x.contabil || '—') + '</td><td>' + esc(x.caminho || x.categoria) + (x.noConvenio === false ? ' <span class="pill p-amarelo">fora do convênio</span>' : '') + '</td><td class="r">' + brl(v) + '</td></tr>'; }).join('') +
+      return l.map(function (x) { var v = neg ? -num(x.valor) : num(x.valor); t += v; return '<tr><td>' + esc(x.contabil || '—') + '</td><td>' + esc(x.caminho || x.categoria) + (x.noConvenio === false ? ' <span class="g-badge g-badge--warning">fora do convênio</span>' : '') + '</td><td class="r">' + brl(v) + '</td></tr>'; }).join('') +
         '<tr><td colspan="2"><b>Total</b></td><td class="r"><b>' + brl(arr2(t)) + '</b></td></tr>';
     }
     var h = '<div class="g2f-tool g2f-noprint">' + btn('convVoltar', 'Convênios', 'chevl', 'g2f-soft') + btn('imprimir', 'Imprimir / PDF', 'file', 'g2f-soft') + btn('csvConv', 'Exportar CSV', 'dl', 'g2f-soft') + btn('relConvAtual', 'Alterar período', 'cal', 'g2f-soft') + '</div>';
-    h += '<div class="card"><h3>' + esc(e.nome || 'Entidade') + '</h3><div class="g2f-mut">' + (e.cnpj ? 'CNPJ ' + esc(cnpjFmt(e.cnpj)) + ' · ' : '') + (e.presidente ? 'Presidente: ' + esc(e.presidente) : '') + '</div>' +
+    h += '<div class="g-card"><h3>' + esc(e.nome || 'Entidade') + '</h3><div class="g2f-mut">' + (e.cnpj ? 'CNPJ ' + esc(cnpjFmt(e.cnpj)) + ' · ' : '') + (e.presidente ? 'Presidente: ' + esc(e.presidente) : '') + '</div>' +
       '<div style="font-size:16px;font-weight:800;margin-top:10px">Prestação de contas — ' + esc(instrRot(c.instrumento) || 'Convênio') + (c.numero ? ' nº ' + esc(c.numero) : '') + '</div>' +
       '<div class="g2f-mut" style="margin-top:4px">Período: <b>' + dataBR(p.de) + ' a ' + dataBR(p.ate) + '</b> · gerado em ' + esc(new Date().toLocaleString('pt-BR')) + '</div></div>';
-    h += '<div class="card"><h3>Convênio</h3><div class="g2f-tw"><table class="g2f-tbl"><tbody>' +
+    h += '<div class="g-card"><h3>Convênio</h3><div class="g2f-tw"><table class="g2f-tbl"><tbody>' +
       '<tr><td>Concedente</td><td>' + esc(c.concedente) + (c.documento ? ' · ' + esc(cnpjFmt(c.documento)) : '') + '</td></tr>' +
       '<tr><td>Objeto</td><td>' + esc(c.objeto) + '</td></tr>' +
       '<tr><td>Vigência</td><td>' + (c.inicio ? dataBR(String(c.inicio).slice(0, 10)) : '—') + ' a ' + (c.fim ? dataBR(String(c.fim).slice(0, 10)) : '—') + '</td></tr>' +
@@ -3017,44 +3018,44 @@ function itensAbertos(f) {
       '<div class="c"><small>Saídas (despesas pagas)</small><b class="g2f-neg">' + brl(T.sai) + '</b></div>' +
       '<div class="c big"><small>Saldo final</small><b class="' + (num(R.saldoFinal) < 0 ? 'g2f-neg' : '') + '">' + brl(R.saldoFinal) + '</b></div></div>';
     if (Math.abs(T.tr) > 0.004 || Math.abs(T.ab) > 0.004) h += '<div class="g2f-note">Fora das entradas e saídas: ' + (Math.abs(T.ab) > 0.004 ? 'saldo inicial lançado no período ' + brl(T.ab) : '') + (Math.abs(T.ab) > 0.004 && Math.abs(T.tr) > 0.004 ? ' · ' : '') + (Math.abs(T.tr) > 0.004 ? 'transferências entre contas (líquido) ' + brl(T.tr) : '') + '. Elas entram no saldo final, mas não são recurso recebido nem despesa.</div>';
-    if (Math.abs(T.dif) > 0.01) h += '<div class="aviso">⚠ O saldo final difere em <b>' + brl(T.dif) + '</b> do saldo inicial + entradas − saídas + transferências. Confira os lançamentos antes de entregar.</div>';
-    if (T.sem) h += '<div class="aviso">⚠ <b>' + T.sem + ' lançamento(s) sem comprovante</b> no período. A prestação de contas exige o comprovante de cada despesa.</div>';
-    if (semCod) h += '<div class="aviso">⚠ <b>' + semCod + ' conta(s) contábil(eis) sem código.</b> Preencha o código em Cadastros › Plano de contas para o contador.</div>';
+    if (Math.abs(T.dif) > 0.01) h += '<div class="g-alert g-alert--warning">⚠ O saldo final difere em <b>' + brl(T.dif) + '</b> do saldo inicial + entradas − saídas + transferências. Confira os lançamentos antes de entregar.</div>';
+    if (T.sem) h += '<div class="g-alert g-alert--warning">⚠ <b>' + T.sem + ' lançamento(s) sem comprovante</b> no período. A prestação de contas exige o comprovante de cada despesa.</div>';
+    if (semCod) h += '<div class="g-alert g-alert--warning">⚠ <b>' + semCod + ' conta(s) contábil(eis) sem código.</b> Preencha o código em Cadastros › Plano de contas para o contador.</div>';
     // PC-1: contas contábeis do convênio e divergências (a conta bancária continua sendo a fonte dos totais)
     var CC = R.contasContabeis, DV = R.divergencias || {}, fora = R.foraDaConta || [];
     if (CC) {
-      h += '<div class="card"><h3>Contas contábeis do convênio</h3>' + (CC.length ? '<div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Código</th><th>Conta</th><th>Natureza</th></tr></thead><tbody>' +
-        CC.map(function (x) { return '<tr><td>' + esc(x.contabil || '—') + '</td><td>' + esc(x.caminho || x.nome) + (x.grupo ? ' <span class="pill p-cinza">grupo: vale para as contas dentro dele</span>' : '') + '</td><td>' + esc(ROT.nat[x.natureza] || x.natureza) + '</td></tr>'; }).join('') + '</tbody></table></div>'
-        : '<div class="empty">Nenhuma conta contábil ligada a este convênio. Ligue em Editar para conferir as divergências.</div>') + '</div>';
-      if (num(DV.contaForaDoConvenio) > 0) h += '<div class="aviso">⚠ <b>' + num(DV.contaForaDoConvenio) + ' lançamento(s) na conta bancária do convênio com conta contábil de fora do convênio</b> (marcados abaixo). Confira se a conta contábil está certa ou se o lançamento é mesmo do convênio.</div>';
-      if (num(DV.foraDaConta) > 0) h += '<div class="aviso">⚠ <b>' + num(DV.foraDaConta) + ' lançamento(s) com conta contábil do convênio feitos por OUTRA conta bancária.</b> Eles não entram nos totais desta prestação (o recurso do convênio deve passar pela conta própria). Veja a lista abaixo.</div>';
+      h += '<div class="g-card"><h3>Contas contábeis do convênio</h3>' + (CC.length ? '<div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Código</th><th>Conta</th><th>Natureza</th></tr></thead><tbody>' +
+        CC.map(function (x) { return '<tr><td>' + esc(x.contabil || '—') + '</td><td>' + esc(x.caminho || x.nome) + (x.grupo ? ' <span class="g-badge g-badge--neutral">grupo: vale para as contas dentro dele</span>' : '') + '</td><td>' + esc(ROT.nat[x.natureza] || x.natureza) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<div class="g-empty">Nenhuma conta contábil ligada a este convênio. Ligue em Editar para conferir as divergências.</div>') + '</div>';
+      if (num(DV.contaForaDoConvenio) > 0) h += '<div class="g-alert g-alert--warning">⚠ <b>' + num(DV.contaForaDoConvenio) + ' lançamento(s) na conta bancária do convênio com conta contábil de fora do convênio</b> (marcados abaixo). Confira se a conta contábil está certa ou se o lançamento é mesmo do convênio.</div>';
+      if (num(DV.foraDaConta) > 0) h += '<div class="g-alert g-alert--warning">⚠ <b>' + num(DV.foraDaConta) + ' lançamento(s) com conta contábil do convênio feitos por OUTRA conta bancária.</b> Eles não entram nos totais desta prestação (o recurso do convênio deve passar pela conta própria). Veja a lista abaixo.</div>';
     }
     var RV = R.resumoVinculo, DVL = R.despesasVinculadas || [], EVL = R.entradasVinculadas || [];
     if (RV) {
-      if (num(DV.vinculoForaDaConta) > 0) h += '<div class="aviso">⚠ <b>' + num(DV.vinculoForaDaConta) + ' pagamento(s)/recebimento(s) de lançamentos vinculados ao convênio passaram por OUTRA conta bancária</b> (listados abaixo, marcados “vinculado”). Transfira para a conta do convênio ou justifique na prestação.</div>';
-      h += '<div class="card"><h3>Despesas e entradas vinculadas ao convênio</h3><div class="g2f-ext c4" role="group" aria-label="Resumo das despesas vinculadas">' +
+      if (num(DV.vinculoForaDaConta) > 0) h += '<div class="g-alert g-alert--warning">⚠ <b>' + num(DV.vinculoForaDaConta) + ' pagamento(s)/recebimento(s) de lançamentos vinculados ao convênio passaram por OUTRA conta bancária</b> (listados abaixo, marcados “vinculado”). Transfira para a conta do convênio ou justifique na prestação.</div>';
+      h += '<div class="g-card"><h3>Despesas e entradas vinculadas ao convênio</h3><div class="g2f-ext c4" role="group" aria-label="Resumo das despesas vinculadas">' +
         '<div class="c"><small>Valor do convênio</small><b>' + (num(c.valor) > 0 ? brl(c.valor) : '—') + '</b></div>' +
         '<div class="c"><small>Comprometido (despesas vinculadas)</small><b>' + brl(RV.comprometido) + '</b></div>' +
         '<div class="c"><small>Pago · a pagar</small><b>' + brl(RV.pago) + '</b><span class="g2f-mut"> · ' + brl(RV.aPagar) + '</span></div>' +
         '<div class="c big"><small>Disponível</small><b class="' + (num(RV.disponivel) < 0 ? 'g2f-neg' : '') + '">' + (RV.disponivel == null ? '—' : brl(RV.disponivel)) + '</b></div></div>' +
         (DVL.length ? '<div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Vencimento</th><th>Despesa</th><th>Conta contábil</th><th>Situação</th><th class="r">Valor</th><th class="r">Pago</th></tr></thead><tbody>' +
-          DVL.map(function (d) { return '<tr><td>' + (d.vencimento ? dataBR(d.vencimento) : '—') + '</td><td>' + esc(d.descricao) + (d.fornecedor ? '<div class="g2f-mut">' + esc(d.fornecedor) + '</div>' : '') + '</td><td>' + esc(d.categoria) + (d.contabil ? ' (' + esc(d.contabil) + ')' : '') + (d.noConvenio === false ? ' <span class="pill p-amarelo">conta fora do convênio</span>' : '') + '</td>' +
-            '<td>' + esc((ROT.desp[d.status] || d.status || '').toLowerCase()) + (d.cartao ? ' <span class="pill p-cinza">cartão</span>' : '') + (d.foraDaConta ? ' <span class="pill p-amarelo">pago por outra conta' + (d.contas ? ': ' + esc(d.contas) : '') + '</span>' : '') + '</td>' +
+          DVL.map(function (d) { return '<tr><td>' + (d.vencimento ? dataBR(d.vencimento) : '—') + '</td><td>' + esc(d.descricao) + (d.fornecedor ? '<div class="g2f-mut">' + esc(d.fornecedor) + '</div>' : '') + '</td><td>' + esc(d.categoria) + (d.contabil ? ' (' + esc(d.contabil) + ')' : '') + (d.noConvenio === false ? ' <span class="g-badge g-badge--warning">conta fora do convênio</span>' : '') + '</td>' +
+            '<td>' + esc((ROT.desp[d.status] || d.status || '').toLowerCase()) + (d.cartao ? ' <span class="g-badge g-badge--neutral">cartão</span>' : '') + (d.foraDaConta ? ' <span class="g-badge g-badge--warning">pago por outra conta' + (d.contas ? ': ' + esc(d.contas) : '') + '</span>' : '') + '</td>' +
             '<td class="r">' + brl(d.valor) + '</td><td class="r">' + brl(d.pago) + '</td></tr>'; }).join('') + '</tbody></table></div>'
-          : '<div class="empty">Nenhuma despesa vinculada. Ao lançar a despesa, escolha o convênio em “A verba sai de um convênio?” (ou use o botão Convênio na despesa).</div>') +
+          : '<div class="g-empty">Nenhuma despesa vinculada. Ao lançar a despesa, escolha o convênio em “A verba sai de um convênio?” (ou use o botão Convênio na despesa).</div>') +
         (EVL.length ? '<div class="g2f-tw" style="margin-top:8px"><table class="g2f-tbl"><thead><tr><th>Data</th><th>Entrada vinculada</th><th>Conta bancária</th><th class="r">Valor</th></tr></thead><tbody>' +
-          EVL.map(function (x) { return '<tr><td>' + dataBR(x.data) + '</td><td>' + esc(x.descricao) + '</td><td>' + esc(x.conta || '—') + (x.foraDaConta ? ' <span class="pill p-amarelo">fora da conta do convênio</span>' : '') + '</td><td class="r">' + brl(x.valor) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') + '</div>';
+          EVL.map(function (x) { return '<tr><td>' + dataBR(x.data) + '</td><td>' + esc(x.descricao) + '</td><td>' + esc(x.conta || '—') + (x.foraDaConta ? ' <span class="g-badge g-badge--warning">fora da conta do convênio</span>' : '') + '</td><td class="r">' + brl(x.valor) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') + '</div>';
     }
     var movFora = function (m) { return m.noConvenio === false && (m.tipo === 'income' || m.tipo === 'expense'); };
-    h += '<div class="card"><h3>Receitas por conta contábil</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Código</th><th>Conta</th><th class="r">Valor</th></tr></thead><tbody>' + tabCat(rec, false) + '</tbody></table></div></div>';
-    h += '<div class="card"><h3>Despesas por conta contábil</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Código</th><th>Conta</th><th class="r">Valor</th></tr></thead><tbody>' + tabCat(des, true) + '</tbody></table></div></div>';
-    h += '<div class="card"><h3>Movimentação da conta (' + mov.length + ')</h3>' + (mov.length ? '<div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Data</th><th>Descrição</th><th>Conta contábil</th><th class="r">Valor</th><th>Comp.</th></tr></thead><tbody>' +
-      mov.map(function (m) { var cod = m.contabil || codPor[m.categoria]; return '<tr><td>' + dataBR(m.data) + '</td><td>' + esc(m.descricao) + (m.favorecido ? '<div class="g2f-mut">' + esc(m.favorecido) + '</div>' : '') + '</td><td>' + esc(m.categoria) + (cod ? ' (' + esc(cod) + ')' : '') + (movFora(m) ? ' <span class="pill p-amarelo">⚠ fora do convênio</span>' : '') + (m.vinculado ? ' <span class="pill p-verde">vinculado</span>' : '') + '</td>' +
-        '<td class="r ' + (num(m.valor) < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + brl(m.valor) + '</td><td>' + (m.comprovante ? '✔' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Sem movimentos no período.</div>') + '</div>';
-    if (fora.length) h += '<div class="card"><h3>Lançamentos do convênio feitos por outra conta (' + fora.length + ')</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Data</th><th>Descrição</th><th>Conta contábil</th><th>Conta bancária</th><th class="r">Valor</th><th>Comp.</th></tr></thead><tbody>' +
-      fora.map(function (m) { return '<tr><td>' + dataBR(m.data) + '</td><td>' + esc(m.descricao) + (m.vinculado ? ' <span class="pill p-verde">vinculado</span>' : '') + '</td><td>' + esc(m.categoria) + (m.contabil ? ' (' + esc(m.contabil) + ')' : '') + '</td><td>' + esc(m.conta || '—') + '</td><td class="r ' + (num(m.valor) < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + brl(m.valor) + '</td><td>' + (m.comprovante ? '✔' : '—') + '</td></tr>'; }).join('') +
+    h += '<div class="g-card"><h3>Receitas por conta contábil</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Código</th><th>Conta</th><th class="r">Valor</th></tr></thead><tbody>' + tabCat(rec, false) + '</tbody></table></div></div>';
+    h += '<div class="g-card"><h3>Despesas por conta contábil</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Código</th><th>Conta</th><th class="r">Valor</th></tr></thead><tbody>' + tabCat(des, true) + '</tbody></table></div></div>';
+    h += '<div class="g-card"><h3>Movimentação da conta (' + mov.length + ')</h3>' + (mov.length ? '<div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Data</th><th>Descrição</th><th>Conta contábil</th><th class="r">Valor</th><th>Comp.</th></tr></thead><tbody>' +
+      mov.map(function (m) { var cod = m.contabil || codPor[m.categoria]; return '<tr><td>' + dataBR(m.data) + '</td><td>' + esc(m.descricao) + (m.favorecido ? '<div class="g2f-mut">' + esc(m.favorecido) + '</div>' : '') + '</td><td>' + esc(m.categoria) + (cod ? ' (' + esc(cod) + ')' : '') + (movFora(m) ? ' <span class="g-badge g-badge--warning">⚠ fora do convênio</span>' : '') + (m.vinculado ? ' <span class="g-badge g-badge--success">vinculado</span>' : '') + '</td>' +
+        '<td class="r ' + (num(m.valor) < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + brl(m.valor) + '</td><td>' + (m.comprovante ? '✔' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="g-empty">Sem movimentos no período.</div>') + '</div>';
+    if (fora.length) h += '<div class="g-card"><h3>Lançamentos do convênio feitos por outra conta (' + fora.length + ')</h3><div class="g2f-tw"><table class="g2f-tbl"><thead><tr><th>Data</th><th>Descrição</th><th>Conta contábil</th><th>Conta bancária</th><th class="r">Valor</th><th>Comp.</th></tr></thead><tbody>' +
+      fora.map(function (m) { return '<tr><td>' + dataBR(m.data) + '</td><td>' + esc(m.descricao) + (m.vinculado ? ' <span class="g-badge g-badge--success">vinculado</span>' : '') + '</td><td>' + esc(m.categoria) + (m.contabil ? ' (' + esc(m.contabil) + ')' : '') + '</td><td>' + esc(m.conta || '—') + '</td><td class="r ' + (num(m.valor) < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + brl(m.valor) + '</td><td>' + (m.comprovante ? '✔' : '—') + '</td></tr>'; }).join('') +
       '</tbody></table></div><div class="g2f-note">Fora dos totais acima. Para entrar na prestação, o pagamento/recebimento precisa passar pela conta bancária do convênio (ou ser transferido para ela).</div></div>';
-    h += '<div class="card" style="padding-top:26px"><div style="display:flex;gap:28px;flex-wrap:wrap"><div style="flex:1 1 220px;border-top:1px solid var(--g-ink);padding-top:6px;font-size:12px">' + esc(e.presidente || 'Responsável legal') + '<br><span class="g2f-mut">Assinatura do responsável</span></div>' +
+    h += '<div class="g-card" style="padding-top:26px"><div style="display:flex;gap:28px;flex-wrap:wrap"><div style="flex:1 1 220px;border-top:1px solid var(--g-ink);padding-top:6px;font-size:12px">' + esc(e.presidente || 'Responsável legal') + '<br><span class="g2f-mut">Assinatura do responsável</span></div>' +
       '<div style="flex:1 1 160px;border-top:1px solid var(--g-ink);padding-top:6px;font-size:12px">Local e data<br><span class="g2f-mut">&nbsp;</span></div></div></div>';
     corpo(h);
   }
@@ -3336,7 +3337,7 @@ function itensAbertos(f) {
       '</div><div class="g2f-leg"><span><i style="background:var(--g-success)"></i>Receitas</span><span><i style="background:var(--g-danger)"></i>Despesas</span></div>';
   }
   function barrasH(itens, cor) {
-    if (!itens.length) return '<div class="empty">Sem lançamentos neste mês.</div>';
+    if (!itens.length) return '<div class="g-empty">Sem lançamentos neste mês.</div>';
     var mx = itens[0].v || 1, tot = itens.reduce(function (s, x) { return s + x.v; }, 0) || 1;
     return itens.map(function (x) {
       return '<div class="g2f-hb"><div class="t"><span>' + esc(x.n) + '</span><b>' + brl(x.v) + ' <span class="g2f-mut">' + Math.round(x.v / tot * 100) + '%</span></b></div><div class="b"><i style="width:' + Math.max(3, Math.round(x.v / mx * 100)) + '%;background:' + cor + '"></i></div></div>'; }).join('');
@@ -3353,7 +3354,7 @@ function itensAbertos(f) {
   }
   function htmlDash(dentro) {   // dentro = Visão geral do Financeiro aberto (mês, seletor e faixa de CNPJ já estão no topo)
     var d = D.dados || {}, ov = d.ov || {}, contas = ov.contas || [], L = ov.livro || [], t = totaisCaixa(L), h = '';
-    if (d.erro) return '<div class="card">' + esc(d.erro) + '</div>';
+    if (d.erro) return '<div class="g-card">' + esc(d.erro) + '</div>';
     if (!dentro) h += htmlSeletor('dash') + (temInstituto() ? bannerVisao() : '');
     var saldo = contas.reduce(function (s, a) { return s + num(a.saldoAtual); }, 0), prev = d.camps ? previstos() : [];
     var nPend = d.pend && d.pend.itens ? d.pend.itens.length : 0;
@@ -3373,15 +3374,15 @@ function itensAbertos(f) {
     if (nAprov && pode('financial.expenses.approve')) pend.push({ n: nAprov, txt: 'despesa(s) <b>aguardando sua aprovação</b>', aba: 'despesas', i: 'receipt' });
     if (nPagar && tes() && pode('financial.expenses.pay')) pend.push({ n: nPagar, txt: 'despesa(s) aprovada(s) <b>a pagar ou lançar na fatura</b>', aba: 'despesas', i: 'cash' });
     if (nMsg) pend.push({ n: nMsg, txt: 'mensagem(ns) de campanha <b>para enviar hoje</b>', aba: 'camp', i: 'chat' });
-    if (pend.length) h += '<div class="card lp">' + pend.map(function (p) {
+    if (pend.length) h += '<div class="g-card lp">' + pend.map(function (p) {
       return '<div class="row g2f-mv g2f-click" data-d="abrir" data-v="' + p.aba + '"><span class="g2f-ri amb">' + ic(p.i) + '</span><div class="info"><div class="nm"><b>' + p.n + '</b> ' + p.txt + '</div></div>' + ic('chevr') + '</div>'; }).join('') + '</div>';
     if (d.ov) h += blocoFuturo(futuroCalc(saldoDe(ov)), true);
     var an = modelosAno();
     if (an) {
       var cols = an.map(function (m, i) { var rr = m || { rec: 0, desp: 0 }; return { rot: MES3[i], a: rr.rec, b: rr.desp, on: i + 1 === S.mes, tit: MESES[i] + ': receitas ' + brl(rr.rec) + ' · despesas ' + brl(rr.desp) }; });
       var tr = an.reduce(function (s0, m) { return s0 + (m ? m.rec : 0); }, 0), td = an.reduce(function (s0, m) { return s0 + (m ? m.desp : 0); }, 0);
-      h += '<div class="card"><div class="g2f-dh"><h3>Receitas × despesas · ' + S.ano + '</h3><span class="g2f-mut">' + brlK(tr) + ' · ' + brlK(td) + '</span></div>' + grafico(cols) + '<div class="g2f-note" style="margin:6px 0 0">Pago + a pagar de cada mês, igual ao painel acima.</div></div>';
-    } else if (podeAno() && d.ov) h += '<div class="card"><div class="g2f-dh"><h3>Receitas × despesas · ' + S.ano + '</h3></div><div class="empty">Carregando o ano…</div></div>';
+      h += '<div class="g-card"><div class="g2f-dh"><h3>Receitas × despesas · ' + S.ano + '</h3><span class="g2f-mut">' + brlK(tr) + ' · ' + brlK(td) + '</span></div>' + grafico(cols) + '<div class="g2f-note" style="margin:6px 0 0">Pago + a pagar de cada mês, igual ao painel acima.</div></div>';
+    } else if (podeAno() && d.ov) h += '<div class="g-card"><div class="g2f-dh"><h3>Receitas × despesas · ' + S.ano + '</h3></div><div class="g-empty">Carregando o ano…</div></div>';
     if (d.ov) {
       var dias = new Date(S.ano, S.mes, 0).getDate(), porDia = []; for (var i = 1; i <= dias; i++) porDia.push({ a: 0, b: 0 });
       var catIn = {};
@@ -3392,19 +3393,19 @@ function itensAbertos(f) {
       var listaIn = listaCats(R, 'in').filter(function (c) { return c.total > 0.004; }).map(function (c) { return { n: c.nome, v: c.total }; }),
         listaOut = listaCats(R, 'out').filter(function (c) { return c.total > 0.004; }).map(function (c) { return { n: c.nome, v: c.total }; });
       var colsD = porDia.map(function (x, k) { var dia = k + 1; return { rot: (dia === 1 || dia % 5 === 0) ? String(dia) : '', a: x.a, b: x.b, on: false, tit: 'Dia ' + dia + ': entradas ' + brl(x.a) + ' · saídas ' + brl(x.b) }; });
-      h += '<div class="card"><div class="g2f-dh"><h3>Fluxo do mês, dia a dia</h3><span class="g2f-mut">' + MESES[S.mes - 1] + '</span></div>' + grafico(colsD, 'dia') + '</div>';
-      h += '<div class="g2f-two"><div class="card"><div class="g2f-dh"><h3>De onde vem</h3><span class="g2f-mut">receitas</span></div>' + barrasH(listaIn.slice(0, 6), 'var(--g-success)') + '</div>' +
-        '<div class="card"><div class="g2f-dh"><h3>Para onde vai</h3><span class="g2f-mut">despesas · pago + a pagar</span></div>' + barrasH(listaOut.slice(0, 6), 'var(--g-danger)') + '</div></div>';
+      h += '<div class="g-card"><div class="g2f-dh"><h3>Fluxo do mês, dia a dia</h3><span class="g2f-mut">' + MESES[S.mes - 1] + '</span></div>' + grafico(colsD, 'dia') + '</div>';
+      h += '<div class="g2f-two"><div class="g-card"><div class="g2f-dh"><h3>De onde vem</h3><span class="g2f-mut">receitas</span></div>' + barrasH(listaIn.slice(0, 6), 'var(--g-success)') + '</div>' +
+        '<div class="g-card"><div class="g2f-dh"><h3>Para onde vai</h3><span class="g2f-mut">despesas · pago + a pagar</span></div>' + barrasH(listaOut.slice(0, 6), 'var(--g-danger)') + '</div></div>';
     }
     if (contas.length) {
       var pos = contas.reduce(function (s, a) { return s + Math.max(0, num(a.saldoAtual)); }, 0) || 1;
-      h += '<div class="card"><div class="g2f-dh"><h3>Saldo por conta</h3><span class="g2f-mut">' + brl(saldo) + '</span></div>' + contas.map(function (a) {
+      h += '<div class="g-card"><div class="g2f-dh"><h3>Saldo por conta</h3><span class="g2f-mut">' + brl(saldo) + '</span></div>' + contas.map(function (a) {
         var p = Math.max(0, Math.round(num(a.saldoAtual) / pos * 100));
         return '<div class="g2f-hb"><div class="t"><span>' + esc(a.nome) + (a.naoConciliados ? ' <span class="g2f-mut">· ' + a.naoConciliados + ' a conciliar</span>' : '') + '</span><b>' + brl(a.saldoAtual) + '</b></div><div class="b"><i style="width:' + Math.max(2, p) + '%;background:var(--pri)"></i></div></div>'; }).join('') + '</div>';
-    } else if (d.ov) h += '<div class="card"><div class="empty">Nenhuma conta cadastrada. Abra o Livro › Cadastros para cadastrar as contas bancárias, o caixa e o plano de contas.</div></div>';
+    } else if (d.ov) h += '<div class="g-card"><div class="g-empty">Nenhuma conta cadastrada. Abra o Livro › Cadastros para cadastrar as contas bancárias, o caixa e o plano de contas.</div></div>';
     var ativas = (d.camps || []).filter(function (g) { return ['active', 'planned'].indexOf(g.status) >= 0; });
     if (ativas.length) {
-      h += '<div class="card"><div class="g2f-dh"><h3>Campanhas e votos</h3><span class="g2f-mut">a receber ' + brl(somaPrev(prev)) + '</span></div>' + ativas.slice(0, 5).map(function (g) {
+      h += '<div class="g-card"><div class="g2f-dh"><h3>Campanhas e votos</h3><span class="g2f-mut">a receber ' + brl(somaPrev(prev)) + '</span></div>' + ativas.slice(0, 5).map(function (g) {
         var meta = num(g.meta), rc = num(g.recebido), ac = num(g.acordado), base = meta > 0 ? meta : (ac > 0 ? ac : 1), pr = Math.min(100, Math.round(rc / base * 100)), pa = Math.min(100, Math.round(ac / base * 100));
         return '<div class="g2f-hb g2f-click" data-d="abrir" data-v="camp"><div class="t"><span>' + esc(g.nome) + '</span><b>' + brl(rc) + (meta > 0 ? ' <span class="g2f-mut">de ' + brl(meta) + '</span>' : '') + '</b></div>' +
           '<div class="g2f-pl" style="margin-top:4px"><i class="ac" style="width:' + pa + '%"></i><i class="rc" style="width:' + pr + '%"></i></div>' +
@@ -3412,7 +3413,7 @@ function itensAbertos(f) {
     }
     if (d.ov && L.length) {
       var ult = L.slice().sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : 0; }).slice(0, 6);
-      h += '<div class="card lp"><div class="g2f-dh" style="padding:12px 14px 0"><h3>Últimos lançamentos</h3><span class="g2f-mut g2f-click" data-d="abrir" data-v="livro">ver todos</span></div>' + ult.map(function (m) {
+      h += '<div class="g-card lp"><div class="g2f-dh" style="padding:12px 14px 0"><h3>Últimos lançamentos</h3><span class="g2f-mut g2f-click" data-d="abrir" data-v="livro">ver todos</span></div>' + ult.map(function (m) {
         var vis = movVis(m), v = num(m.valor) * num(m.efeitoCaixa || m.efeitoResultado || 0);
         return '<div class="row g2f-mv g2f-click" data-d="abrir" data-v="livro"><span class="g2f-ri ' + vis.c + '">' + ic(vis.i) + '</span><div class="info"><div class="nm">' + esc(m.descricao) + '</div><div class="sb">' + esc(dataBR(m.data) + ' · ' + (m.categoria || ROT.mov[m.tipo] || '') + ' · ' + (m.conta || '')) + '</div></div>' +
           '<div class="g2f-amt"><span class="' + (v < 0 ? 'g2f-neg' : v > 0 ? 'g2f-pos' : '') + '">' + (v > 0 ? '+ ' : '') + brl(v) + '</span></div></div>'; }).join('') + '</div>';

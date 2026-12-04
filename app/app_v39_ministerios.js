@@ -146,11 +146,11 @@
       '<div style="display:flex;gap:12px;align-items:center"><div class="fotoprev" data-m="escolherImg" data-v="logo" id="mi-logo" style="height:88px;width:88px;flex:0 0 88px;border-radius:22px;background-size:cover;background-position:center;font-size:11px;' +
         (lg ? "background-image:url('" + esc(lg) + "');border:none;color:transparent" : '') + '">Escolher</div>' +
       '<div><div class="ini-sub" style="margin:0 0 6px">Aparece na lista de ministérios. A imagem é recortada no centro.</div>' +
-      '<span class="pill p-cinza ' + (m.logo ? '' : 'hide') + '" id="mi-logo-rem" data-m="removerImg" data-v="logo" style="cursor:pointer">remover logo</span></div></div>' +
+      '<span class="g-badge g-badge--neutral ' + (m.logo ? '' : 'hide') + '" id="mi-logo-rem" data-m="removerImg" data-v="logo" style="cursor:pointer">remover logo</span></div></div>' +
       '<label style="margin-top:12px">Faixa <span style="font-weight:500;color:var(--g-muted)">(larga, 3:1 · topo da tela do ministério)</span></label>' +
       '<div class="fotoprev" data-m="escolherImg" data-v="faixa" id="mi-faixa" style="height:110px;width:100%;border-radius:14px;background-size:cover;background-position:center;font-size:11px;' +
         (fx ? "background-image:url('" + esc(fx) + "');border:none;color:transparent" : '') + '">Escolher</div>' +
-      '<div style="text-align:right;margin-top:6px"><span class="pill p-cinza ' + (m.faixa ? '' : 'hide') + '" id="mi-faixa-rem" data-m="removerImg" data-v="faixa" style="cursor:pointer">remover faixa</span></div>' +
+      '<div style="text-align:right;margin-top:6px"><span class="g-badge g-badge--neutral ' + (m.faixa ? '' : 'hide') + '" id="mi-faixa-rem" data-m="removerImg" data-v="faixa" style="cursor:pointer">remover faixa</span></div>' +
       '<input type="file" id="mi-arq" accept="image/jpeg,image/png,image/webp" style="display:none"></div>';
   }
   function pintarPrevImg(tipo, url) {
@@ -260,24 +260,24 @@
   /* ───────── telas ───────── */
   function html() {
     resetSeTrocouIgreja();
-    if (!cfg().usuario || cfg().token !== 'supabase-v39') return '<div class="card"><div class="empty">Ministérios disponível só na versão com Supabase.</div></div>';
+    if (!cfg().usuario || cfg().token !== 'supabase-v39') return '<div class="g-card"><div class="g-empty">Ministérios disponível só na versão com Supabase.</div></div>';
     return '<div id="g2min">' + corpo() + '</div>';
   }
   function corpo() {
-    if (S.lista === null) return '<div class="ini-ola" style="font-size:22px">Ministérios</div><div class="empty">Carregando…</div>';
+    if (S.lista === null) return '<div class="ini-ola" style="font-size:22px">Ministérios</div><div class="g-empty">Carregando…</div>';
     if (S.atual && minAtual()) return telaMinisterio(minAtual());
     return telaLista();
   }
   function telaLista() {
     var h = '<div class="ini-ola" style="font-size:22px">Ministérios</div><div class="ini-sub">Equipes, funções e agenda de cada ministério da igreja.</div>';
     if (S.erro) h += '<div class="aviso r" style="margin-top:10px">' + esc(S.erro) + '</div>';
-    if (ehAdmin() && !S.semServidor) h += '<div class="gap"></div><button class="btn" data-m="novoMin">+ Novo ministério</button>';
+    if (ehAdmin() && !S.semServidor) h += '<div class="gap"></div><button class="g-btn g-btn--secondary" data-m="novoMin">+ Novo ministério</button>';
     var l = S.lista || [];
     if (!l.length && !S.erro) {
-      h += '<div class="card" style="margin-top:12px"><div class="empty">' + (ehAdmin() ? 'Nenhum ministério cadastrado. Comece pelo Kids.' : 'Você ainda não participa de nenhum ministério. Fale com a liderança.') + '</div></div>';
+      h += '<div class="g-card" style="margin-top:12px"><div class="g-empty">' + (ehAdmin() ? 'Nenhum ministério cadastrado. Comece pelo Kids.' : 'Você ainda não participa de nenhum ministério. Fale com a liderança.') + '</div></div>';
       return h;
     }
-    h += '<div class="card" style="padding:4px 16px;margin-top:12px">' + l.map(function (m) {
+    h += '<div class="g-card" style="padding:4px 16px;margin-top:12px">' + l.map(function (m) {
       var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'];
       return '<div class="row cl" data-m="abrirMin" data-v="' + esc(m.id) + '" style="cursor:pointer;gap:12px">' + (temImagens(m) ? logoHtml(m, 42) : '') +
         '<div class="info"><div class="nm">' + esc(m.nome) + ' ' + (m.tipo === 'kids' ? pill('Kids', 'var(--g-coral-deep)') : '') + ' ' + pill(st[0], st[1]) + '</div>' +
@@ -289,7 +289,7 @@
   }
   function telaMinisterio(m) {
     var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'], lid = ehLider(m);
-    var h = '<button class="btn gh sm" data-m="voltarLista" style="margin-bottom:8px">‹ Ministérios</button>';
+    var h = '<button class="g-btn g-btn--outline g-btn--sm" data-m="voltarLista" style="margin-bottom:8px">‹ Ministérios</button>';
     if (temImagens(m)) {   // MIN-2: faixa no topo com o logo por cima (sem faixa, só o logo ao lado do nome)
       var fx = urlImg(m.faixa);
       if (m.faixa) h += '<div style="position:relative;margin-bottom:34px"><div style="width:100%;aspect-ratio:3/1;max-height:220px;border-radius:16px;background:var(--g-cloud) center/cover no-repeat' + (fx ? " url('" + esc(fx) + "')" : '') + '"></div>' +
@@ -304,7 +304,7 @@
     if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="aviso r">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
     var bts = '';
     // MIN-3: pastor/master editam tudo; líder/auxiliar abre o mesmo cadastro só para logo e faixa
-    if (ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed')) bts += '<button class="btn gh sm" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>';
+    if (ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed')) bts += '<button class="g-btn g-btn--outline g-btn--sm" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>';
     if (bts) h += '<div class="gap"></div>' + bts;
     var abas = [['agenda', 'Agenda']];
     if (m.tipo === 'kids' && m.status === 'active' && window.G2_KIDS) {
@@ -394,7 +394,7 @@
     var podeAjustar = lid && !e.travado && e.status !== 'cancelled' && e.status !== 'completed';
     var rs = AG.resumo[m.id] && AG.resumo[m.id][e.id], semSalasPassado = e.status === 'completed' && !(rs && rs.salas);   // não abrir (e copiar salas) em evento encerrado sem escala
     var acao = podeAjustar ? 'ajustarEv' : (m.tipo === 'kids' && e.status !== 'cancelled' && !semSalasPassado && window.G2_KIDS ? 'verSalasEv' : '');
-    return '<div class="card"' + (acao ? ' data-m="' + acao + '" data-v="' + esc(e.id) + '" style="cursor:pointer;' : ' style="') + 'padding:12px 14px;margin:0 0 4px;' + (e.status === 'cancelled' ? 'opacity:.6;' : '') + '">' +
+    return '<div class="g-card"' + (acao ? ' data-m="' + acao + '" data-v="' + esc(e.id) + '" style="cursor:pointer;' : ' style="') + 'padding:12px 14px;margin:0 0 4px;' + (e.status === 'cancelled' ? 'opacity:.6;' : '') + '">' +
       '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
         '<div style="font-weight:800;color:var(--pri);text-transform:uppercase;letter-spacing:.2px;font-size:14.5px">' + (e.travado ? '🔒 ' : '') + esc(e.nome) + '</div>' +
         '<div class="sb" style="margin-top:2px">' + esc(horaBr(e.inicio)) + (e.fim ? '–' + esc(horaBr(e.fim)) : '') + (e.local ? ' · ' + esc(e.local) : '') +
@@ -406,8 +406,8 @@
   }
   function telaAgenda(m, lid) {
     var ev = S.eventos[m.id], h = '';
-    if (lid && m.status === 'active') h += '<button class="btn gh" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
-    if (!ev) return h + '<div class="empty">Carregando agenda…</div>';
+    if (lid && m.status === 'active') h += '<button class="g-btn g-btn--outline" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
+    if (!ev) return h + '<div class="g-empty">Carregando agenda…</div>';
     if (ev.erro) return h + '<div class="aviso r">' + esc(ev.erro) + '</div>';
     carregarResumo(m);
     var hj = dia(new Date().toISOString());
@@ -416,7 +416,7 @@
     h += '<div class="chips" style="margin:4px 0 10px"><button data-m="agAba" data-v="prox" class="' + (AG.aba !== 'ant' ? 'on' : '') + '">Próximas (' + prox.length + ')</button>' +
       '<button data-m="agAba" data-v="ant" class="' + (AG.aba === 'ant' ? 'on' : '') + '">Anteriores · últimos 30 dias (' + pass.length + ')</button></div>';
     var arr = AG.aba === 'ant' ? pass : prox;
-    if (!arr.length) return h + '<div class="card"><div class="empty">Nenhum evento.</div></div>';
+    if (!arr.length) return h + '<div class="g-card"><div class="g-empty">Nenhum evento.</div></div>';
     arr.forEach(function (e) {
       var d = new Date(e.inicio);
       h += '<div style="display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 6px">' +
@@ -454,12 +454,12 @@
     var r = S.padroes[m.id];
     if (!r || typeof r !== 'object') return '';
     var mem = r.membros || [], lid = (r.lideres || []).filter(function (c) { return mem.indexOf(c) < 0; });
-    return '<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">' +
+    return '<div class="g-card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">' +
       '<div style="min-width:0"><div style="font-weight:800">Perfis padrão do ministério</div>' +
       '<div class="sb" style="margin-top:2px">Quem se cadastra dizendo que serve aqui já recebe, na liberação:</div>' +
       '<div class="sb" style="margin-top:4px">Membros: <b>' + (mem.length ? nomesPadrao(r, mem) : 'nenhum perfil') + '</b></div>' +
       '<div class="sb">Líderes, além desses: <b>' + (lid.length ? nomesPadrao(r, lid) : 'nenhum') + '</b></div></div>' +
-      '<button class="btn gh sm" data-m="padroesMin">Configurar</button></div></div>';
+      '<button class="g-btn g-btn--outline g-btn--sm" data-m="padroesMin">Configurar</button></div></div>';
   }
   function formPadroes() {
     var m = minAtual(), r = m && S.padroes[m.id]; if (!m || !r || typeof r !== 'object') return;
@@ -472,10 +472,10 @@
           '<span style="flex:1;font-size:14px">' + esc(p.name) + (p.escopo === 'church' || p.escopo === 'gc' ? '<br><span style="font-size:11.5px;color:var(--g-warning-ink);font-weight:500">vale na igreja toda' + (trava ? ' · só o master muda' : '') + '</span>' : '') + '</span></label>';
       }).join('');
     };
-    modal('<h2>Perfis padrão · ' + esc(m.nome) + '</h2><div class="ini-sub">Valem para os próximos cadastros liberados. Quem já está na equipe não muda. Acessos extras você dá pelo botão "Perfis" de cada pessoa.</div>' +
+    modal('<h2 class="g-h2">Perfis padrão · ' + esc(m.nome) + '</h2><div class="ini-sub">Valem para os próximos cadastros liberados. Quem já está na equipe não muda. Acessos extras você dá pelo botão "Perfis" de cada pessoa.</div>' +
       '<div style="font-weight:700;margin:12px 0 4px">Para membros</div>' + grupo('m', r.membros) +
       '<div style="font-weight:700;margin:14px 0 4px">Para líderes <span style="font-weight:500;color:var(--g-muted)">(somam aos de membro)</span></div>' + grupo('l', r.lideres) +
-      '<div class="gap"></div><button class="btn pr" data-m="salvarPadroes">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarPadroes">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function salvarPadroes() {
     var m = minAtual(); if (!m) return;
@@ -487,31 +487,31 @@
   function telaEquipe(m, lid) {
     var mb = S.membros[m.id], h = '';
     if ((lid || ehAdmin()) && m.status !== 'closed') { carregarPerfisEq(m.id); carregarPadroes(m.id); h += cardPadroes(m); }   // CAD-MIN-1
-    if (lid && m.status !== 'closed') h += '<button class="btn gh" data-m="novoMembro">+ Incluir pessoa na equipe</button><div class="gap"></div>';
-    if (!mb) return h + '<div class="empty">Carregando equipe…</div>';
+    if (lid && m.status !== 'closed') h += '<button class="g-btn g-btn--outline" data-m="novoMembro">+ Incluir pessoa na equipe</button><div class="gap"></div>';
+    if (!mb) return h + '<div class="g-empty">Carregando equipe…</div>';
     if (mb.erro) return h + '<div class="aviso r">' + esc(mb.erro) + '</div>';
-    if (!mb.length) return h + '<div class="card"><div class="empty">Ninguém na equipe ainda.</div></div>';
-    h += '<div class="card" style="padding:4px 16px">' + mb.map(function (p) {
+    if (!mb.length) return h + '<div class="g-card"><div class="g-empty">Ninguém na equipe ainda.</div></div>';
+    h += '<div class="g-card" style="padding:4px 16px">' + mb.map(function (p) {
       var fun = (p.funcoes || []).map(function (f) { return f.nome; }).join(', ');
       var pausa = p.status === 'paused';
       return '<div class="row"><div class="info"><div class="nm">' + esc(p.nome) + ' ' + pill(TIPO[p.tipo] || p.tipo, 'var(--pri)') + (pausa ? ' ' + pill('Pausado', 'var(--g-warning-ink)') : '') + '</div>' +
         '<div class="sb">' + (fun ? esc(fun) : 'sem função definida') + (p.temLogin ? '' : ' · sem acesso ao app (não pode ser escalado)') + '</div>' +
         (function () { var x = perfisDe(m, p.pessoaId); return x && x.perfis.length ? '<div class="sb">Perfis: <b>' + x.perfis.map(function (f) { return esc(f.name); }).join(', ') + '</b></div>' : ''; })() +
         (pausa && p.motivoPausa ? '<div class="sb">Pausa: ' + esc(p.motivoPausa) + '</div>' : '') + '</div>' +
-        (lid && m.status !== 'closed' ? '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn gh sm" data-m="editarMembro" data-v="' + esc(p.pessoaId) + '">Alterar</button>' +
-          (function () { var x = perfisDe(m, p.pessoaId); return x && !x.eu ? '<button class="btn gh sm" data-m="perfisMembro" data-v="' + esc(p.pessoaId) + '">Perfis</button>' : ''; })() +
-          (p.pessoaId === m.liderId || p.pessoaId === m.auxiliarId ? '' : '<button class="btn gh sm" style="color:var(--g-danger)" data-m="retirarMembro" data-v="' + esc(p.pessoaId) + '">Retirar</button>') + '</div>' : '') + '</div>';
+        (lid && m.status !== 'closed' ? '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="g-btn g-btn--outline g-btn--sm" data-m="editarMembro" data-v="' + esc(p.pessoaId) + '">Alterar</button>' +
+          (function () { var x = perfisDe(m, p.pessoaId); return x && !x.eu ? '<button class="g-btn g-btn--outline g-btn--sm" data-m="perfisMembro" data-v="' + esc(p.pessoaId) + '">Perfis</button>' : ''; })() +
+          (p.pessoaId === m.liderId || p.pessoaId === m.auxiliarId ? '' : '<button class="g-btn g-btn--outline g-btn--sm" style="color:var(--g-danger)" data-m="retirarMembro" data-v="' + esc(p.pessoaId) + '">Retirar</button>') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
     return h;
   }
   function telaFuncoes(m) {
     var f = m.funcoes || [], h = '';
-    if (m.status !== 'closed') h += '<button class="btn gh" data-m="novaFuncao">+ Nova função</button><div class="gap"></div>';
-    if (!f.length) return h + '<div class="card"><div class="empty">Nenhuma função. Ex.: Professor, Auxiliar, Recepção.</div></div>';
-    return h + '<div class="card" style="padding:4px 16px">' + f.map(function (x) {
+    if (m.status !== 'closed') h += '<button class="g-btn g-btn--outline" data-m="novaFuncao">+ Nova função</button><div class="gap"></div>';
+    if (!f.length) return h + '<div class="g-card"><div class="g-empty">Nenhuma função. Ex.: Professor, Auxiliar, Recepção.</div></div>';
+    return h + '<div class="g-card" style="padding:4px 16px">' + f.map(function (x) {
       return '<div class="row"><div class="info"><div class="nm">' + esc(x.nome) + (x.lideranca ? ' ' + pill('Liderança', 'var(--g-lavender-ink)') : '') + (x.ativo ? '' : ' ' + pill('Inativa', 'var(--g-muted)')) + '</div>' +
         (x.descricao ? '<div class="sb">' + esc(x.descricao) + '</div>' : '') + '</div>' +
-        (m.status !== 'closed' ? '<button class="btn gh sm" data-m="editarFuncao" data-v="' + esc(x.id) + '">Editar</button>' : '') + '</div>';
+        (m.status !== 'closed' ? '<button class="g-btn g-btn--outline g-btn--sm" data-m="editarFuncao" data-v="' + esc(x.id) + '">Editar</button>' : '') + '</div>';
     }).join('') + '</div>';
   }
 
@@ -540,14 +540,14 @@
     S.imgNova = null;
     if (!ehAdmin()) {   // MIN-3: líder/auxiliar troca logo e faixa; MIN-14: com podeDetalhes, também os detalhes
       var det = podeDetalhes(m);
-      modal('<h2>Editar ministério · ' + esc(m.nome) + '</h2>' +
+      modal('<h2 class="g-h2">Editar ministério · ' + esc(m.nome) + '</h2>' +
         '<div class="ini-sub">Nome, líder, auxiliar e situação são alterados pelo pastor ou master.</div>' +
         (det ? camposDetalhes(m) : '') + (temImagens(m) && m.status !== 'closed' ? blocoImagens(m) : '') +
-        '<div class="gap"></div><button class="btn pr" data-m="salvarMin" data-v="' + esc(m.id) + '">Salvar</button>' +
-        '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+        '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarMin" data-v="' + esc(m.id) + '">Salvar</button>' +
+        '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
       return;
     }
-    modal('<h2>' + (novo ? 'Novo ministério' : 'Editar ministério') + '</h2>' +
+    modal('<h2 class="g-h2">' + (novo ? 'Novo ministério' : 'Editar ministério') + '</h2>' +
       '<label>Nome *</label><input id="mn-nome" value="' + esc(m.nome) + '" placeholder="Ex.: Kids">' +
       '<div class="g2"><div><label>Tipo</label><select id="mn-tipo"><option value="kids"' + (m.tipo === 'kids' ? ' selected' : '') + '>Kids (crianças)</option><option value="general"' + (m.tipo !== 'kids' ? ' selected' : '') + '>Geral</option></select></div>' +
       '<div><label>Idade máxima (Kids)</label><input id="mn-idade" type="number" min="1" max="18" value="' + esc(m.idadeMax || '') + '"></div></div>' +
@@ -562,8 +562,8 @@
         '</select></div><div><label>Motivo (inativar/encerrar)</label><input id="mn-motivo"></div></div>' +
         '<div class="ini-sub" style="margin:4px 0">Inativar ou encerrar cancela os eventos futuros do ministério. Encerrado não volta.</div>') +
       (img ? blocoImagens(m) : '') +
-      '<div class="gap"></div><button class="btn pr" data-m="salvarMin" data-v="' + esc(m.id || '') + '">Salvar</button>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarMin" data-v="' + esc(m.id || '') + '">Salvar</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
     S.busca = { q: '', res: [], sel: null, t: 0, ministerio: m.id || null };
   }
   function camposDetalhes(m) {   // MIN-14: o que o líder edita (MIN_PERM_2)
@@ -621,13 +621,13 @@
   }
   function formFuncao(f) {
     f = f || { ativo: true };
-    modal('<h2>' + (f.id ? 'Editar função' : 'Nova função') + '</h2>' +
+    modal('<h2 class="g-h2">' + (f.id ? 'Editar função' : 'Nova função') + '</h2>' +
       '<label>Nome *</label><input id="mf-nome" value="' + esc(f.nome) + '" placeholder="Ex.: Professor">' +
       '<label>Descrição</label><input id="mf-desc" value="' + esc(f.descricao) + '">' +
       '<label><input type="checkbox" id="mf-lid"' + (f.lideranca ? ' checked' : '') + ' style="width:auto;margin-right:6px">Função de liderança</label>' +
       '<label><input type="checkbox" id="mf-ativo"' + (f.ativo !== false ? ' checked' : '') + ' style="width:auto;margin-right:6px">Ativa</label>' +
-      '<div class="gap"></div><button class="btn pr" data-m="salvarFuncao" data-v="' + esc(f.id || '') + '">Salvar</button>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarFuncao" data-v="' + esc(f.id || '') + '">Salvar</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function salvarFuncao(id) {
     var p = { id: id || null, ministerioId: S.atual, nome: $('mf-nome').value.trim(), descricao: $('mf-desc').value.trim() || null,
@@ -664,7 +664,7 @@
   function formMembro(p) {
     var m = minAtual(); if (!m) return;
     var novo = !p, marc = p ? (p.funcoes || []).map(function (f) { return f.id; }) : [];
-    modal('<h2>' + (novo ? 'Incluir na equipe' : esc(p.nome)) + '</h2>' +
+    modal('<h2 class="g-h2">' + (novo ? 'Incluir na equipe' : esc(p.nome)) + '</h2>' +
       (novo ? campoPessoa('mm-pessoa', 'Pessoa (base única de pessoas) *', null, null) +
         '<div class="ini-sub" style="margin:2px 0 6px">Não achou? A pessoa precisa estar cadastrada na igreja (Cadastro de pessoas). Só quem tem acesso ao app pode ser escalado.</div>' :
         '<input type="hidden" id="mm-pessoa" value="' + esc(p.pessoaId) + '">') +
@@ -673,8 +673,8 @@
       '<label>Funções na escala</label>' + checksFuncoes(m, marc) +
       (novo ? '' : '<label>Situação</label><select id="mm-status"><option value="active"' + (p.status === 'active' ? ' selected' : '') + '>Ativo</option><option value="paused"' + (p.status === 'paused' ? ' selected' : '') + '>Pausado</option><option value="ended">Encerrar participação</option></select>' +
         '<label>Motivo (obrigatório para pausar ou encerrar)</label><input id="mm-motivo">' + (minAtual() && minAtual().tipo === 'kids' ? '<div class="sb">Ao pausar ou encerrar, a pessoa sai das escalas dos próximos cultos do Kids.</div>' : '')) +
-      '<div class="gap"></div><button class="btn pr" data-m="salvarMembro">Salvar</button>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarMembro">Salvar</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
     S.busca = { q: '', res: [], sel: null, t: 0, ministerio: m.id };
   }
   /* MIN-11 (PERFIS_2): dar ou tirar perfil neste ministério */
@@ -683,17 +683,17 @@
     var x = m && perfisDe(m, pid), pe = S.perfisEq[S.atual]; if (!m || !p || !x) return;
     var tem = {}; x.perfis.forEach(function (f) { tem[f.code] = true; });
     var disp = ((pe && pe.disponiveis) || []).filter(function (f) { return !tem[f.code]; });
-    modal('<h2>Perfis de ' + esc(p.nome) + '</h2><div class="ini-sub">Em ' + esc(m.nome) + '. O perfil diz o que a pessoa faz neste ministério (ex.: Professor, Músico). ' +
+    modal('<h2 class="g-h2">Perfis de ' + esc(p.nome) + '</h2><div class="ini-sub">Em ' + esc(m.nome) + '. O perfil diz o que a pessoa faz neste ministério (ex.: Professor, Músico). ' +
       'Perfis da igreja toda (Secretaria, Tesouraria...) só o master dá, pela ficha do usuário.</div>' +
-      '<div class="card" style="padding:2px 14px;margin-top:10px">' + (x.perfis.length ? x.perfis.map(function (f) {
-        return '<div class="row"><div class="info"><div class="nm">' + esc(f.name) + '</div></div><button class="btn gh sm" style="color:var(--g-danger)" data-m="tirarPerfil" data-v="' + esc(f.code) + '" data-pessoa="' + esc(pid) + '" data-nome="' + esc(f.name) + '">Tirar</button></div>';
-      }).join('') : '<div class="empty">Nenhum perfil neste ministério.</div>') + '</div>' +
+      '<div class="g-card" style="padding:2px 14px;margin-top:10px">' + (x.perfis.length ? x.perfis.map(function (f) {
+        return '<div class="row"><div class="info"><div class="nm">' + esc(f.name) + '</div></div><button class="g-btn g-btn--outline g-btn--sm" style="color:var(--g-danger)" data-m="tirarPerfil" data-v="' + esc(f.code) + '" data-pessoa="' + esc(pid) + '" data-nome="' + esc(f.name) + '">Tirar</button></div>';
+      }).join('') : '<div class="g-empty">Nenhum perfil neste ministério.</div>') + '</div>' +
       (x.perfis.length === 1 ? '<div class="sb" style="color:var(--g-warning-ink)">Tirar o único perfil deste ministério também tira a pessoa da equipe (o histórico fica).</div>' : '') +
       (disp.length ? '<label>Dar perfil</label><select id="mp-perfil"><option value="">Escolha o perfil...</option>' +
         disp.map(function (f) { return '<option value="' + esc(f.code) + '">' + esc(f.name) + '</option>'; }).join('') + '</select>' : '') +
       '<label>Motivo *</label><input id="mp-motivo" maxlength="300" placeholder="Ex.: passou a dar aula na sala 2">' +
-      (disp.length ? '<div class="gap"></div><button class="btn pr" data-m="darPerfil" data-v="' + esc(pid) + '">Dar perfil</button>' : '') +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+      (disp.length ? '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="darPerfil" data-v="' + esc(pid) + '">Dar perfil</button>' : '') +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   function mudarPerfil(pid, code, ligar, nome) {
     var x = perfisDe(minAtual(), pid); if (!x) return;
@@ -713,11 +713,11 @@
   /* MIN-9: retirar da equipe = encerrar a participação (nada é apagado; histórico fica) */
   function formRetirar(p) {
     var m = minAtual(); if (!m) return;
-    modal('<h2>Retirar ' + esc(p.nome) + '</h2><div class="ini-sub">A pessoa sai da equipe de ' + esc(m.nome) + '. O histórico fica guardado e ela pode ser incluída de novo depois.' +
+    modal('<h2 class="g-h2">Retirar ' + esc(p.nome) + '</h2><div class="ini-sub">A pessoa sai da equipe de ' + esc(m.nome) + '. O histórico fica guardado e ela pode ser incluída de novo depois.' +
       (m.tipo === 'kids' ? '<br><b>No Kids, ela também sai das escalas dos próximos cultos</b> e recebe um aviso no app.' : '') + '</div>' +
       '<label>Motivo *</label><input id="mr-motivo" maxlength="300" placeholder="Ex.: mudou de igreja">' +
-      '<div class="gap"></div><button class="btn pr" style="background:var(--g-danger)" data-m="confirmarRetirar" data-v="' + esc(p.pessoaId) + '">Retirar da equipe</button>' +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" style="background:var(--g-danger)" data-m="confirmarRetirar" data-v="' + esc(p.pessoaId) + '">Retirar da equipe</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function confirmarRetirar(pid) {
     var l = S.membros[S.atual], p = Array.isArray(l) && l.filter(function (x) { return x.pessoaId === pid; })[0]; if (!p) return;
@@ -766,17 +766,17 @@
   function formEvento(e) {
     var filho = e && e.cultoId;
     if (filho) {
-      modal('<h2>Ajustar evento</h2><div class="ini-sub">' + esc(e.nome) + ' · ' + esc(dataBr(e.inicio)) + ' ' + esc(horaBr(e.inicio)) + '<br>Data e horário acompanham o culto.</div>' +
+      modal('<h2 class="g-h2">Ajustar evento</h2><div class="ini-sub">' + esc(e.nome) + ' · ' + esc(dataBr(e.inicio)) + ' ' + esc(horaBr(e.inicio)) + '<br>Data e horário acompanham o culto.</div>' +
         '<label>Local</label><input id="me-local" value="' + esc(e.local) + '" placeholder="Ex.: Sala Kids">' +
         '<label>Observação</label><input id="me-obs" value="' + esc(e.obs) + '">' +
         '<label>Situação</label><select id="me-status">' + [['planned', 'Planejado'], ['open', 'Aberto'], ['cancelled', 'Cancelar (não haverá neste culto)']].map(function (o) {
           return '<option value="' + o[0] + '"' + (e.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<label>Motivo (obrigatório para cancelar)</label><input id="me-motivo">' +
-        '<div class="gap"></div><button class="btn pr" data-m="salvarEv" data-v="' + esc(e.id) + '">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>' + blocoKids(e));
+        '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarEv" data-v="' + esc(e.id) + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>' + blocoKids(e));
       return;
     }
     e = e || { status: 'planned' };
-    modal('<h2>' + (e.id ? 'Editar evento' : 'Novo evento do ministério') + '</h2>' +
+    modal('<h2 class="g-h2">' + (e.id ? 'Editar evento' : 'Novo evento do ministério') + '</h2>' +
       '<label>Nome *</label><input id="me-nome" value="' + esc(e.nome) + '" placeholder="Ex.: Tarde Kids">' +
       '<div class="g2"><div><label>Data *</label><input id="me-data" type="date" value="' + esc(e.inicio ? dia(e.inicio) : '') + '"></div>' +
       '<div><label>Local</label><input id="me-local" value="' + esc(e.local) + '"></div></div>' +
@@ -785,12 +785,12 @@
       '<label>Situação</label><select id="me-status">' + [['planned', 'Planejado'], ['open', 'Aberto']].concat(e.id ? [['cancelled', 'Cancelar evento']] : []).map(function (o) {
         return '<option value="' + o[0] + '"' + (e.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       (e.id ? '<label>Motivo (obrigatório para cancelar)</label><input id="me-motivo">' : '') +
-      '<div class="gap"></div><button class="btn pr" data-m="salvarEv" data-v="' + esc(e.id || '') + '">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>' + blocoKids(e));
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarEv" data-v="' + esc(e.id || '') + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>' + blocoKids(e));
   }
   /* MIN-7: visualizar salas e escala (equipe sem edição, ou evento encerrado) */
   function verSalasEv(e) {
-    modal('<h2>' + esc(e.nome) + '</h2><div class="ini-sub">' + esc(dataBr(e.inicio)) + ' · ' + esc(horaBr(e.inicio)) + '</div>' + blocoKids(e) +
-      '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+    modal('<h2 class="g-h2">' + esc(e.nome) + '</h2><div class="ini-sub">' + esc(dataBr(e.inicio)) + ' · ' + esc(horaBr(e.inicio)) + '</div>' + blocoKids(e) +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   function salvarEv(id) {
     var p = { id: id || null, ministerioId: S.atual, local: $('me-local').value.trim() || null, obs: $('me-obs').value.trim() || null,
@@ -819,7 +819,7 @@
       rpc('v39_min_people_search', { p_ministry_id: S.busca.ministerio || null, p_q: q }).then(function (l) {
         var r = $(campo + '-res'); if (!r) return;
         l = l || [];
-        r.innerHTML = l.length ? '<div class="card" style="padding:2px 12px;margin:4px 0">' + l.map(function (p) {
+        r.innerHTML = l.length ? '<div class="g-card" style="padding:2px 12px;margin:4px 0">' + l.map(function (p) {
           return '<div class="row cl" data-m="escolherPessoa" data-v="' + esc(p.id) + '" data-campo="' + campo + '" data-nome="' + esc(p.nome) + '" style="cursor:pointer;padding:8px 0">' +
             '<div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' + (p.jaMembro ? 'já está no ministério · ' : '') + (p.temLogin ? 'tem acesso ao app' : 'sem acesso ao app') + '</div></div></div>';
         }).join('') + '</div>' : '<div class="sb" style="margin:4px 0">Ninguém encontrado com esse nome.</div>';
