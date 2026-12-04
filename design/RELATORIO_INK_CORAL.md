@@ -67,6 +67,10 @@ Saíram 30 regras que nenhum arquivo usa mais (40,1 KB → 37,2 KB). O arquivo c
 
 ## Pendências para o Diogo
 
-1. **Branch × `main`:** a `main` ganhou 10 commits depois da base deste branch (LV_VISITA_1, PERFIS_FIM_A, INST_PERM_1). Eles mexem em `app.js`, `index.html`, `sw.js`, `app_v39_instituto.js`, `app_v39_usuarios_acesso.js` e na Edge `auth`. Antes do PR é preciso trazer a `main` para o branch.
+1. **Branch × `main`: resolvido.** A `main` (10 commits: LV_VISITA_1, PERFIS_FIM_A, INST_PERM_1) foi trazida para este branch por merge local, sem push.
+   - **Conflitos resolvidos:** `app.js` (dica do profissional do INST-PERM-1 mantida, com badge do kit; build `DS-9.LV-VISITA-1C`), `index.html` (versões combinadas, com `app_v39_lv_visita.js`) e `sw.js` (`VERSAO 2gather-v39-ds9-lvvisita1c`, precache do kit).
+   - **Módulo novo `app_v39_lv_visita.js`:** convertido para o kit, com as mesmas ações e ids da `main`.
+   - **Auditoria depois do merge:** igual (FAIL 0 em tudo).
+   - **Não testado:** a janela "Registrar visita" do Lar de Vida, com dados reais.
 2. **Deploy da Edge `auth`** com o e-mail novo (depois do merge).
 3. **Push e PR:** dependem da sua autorização.
