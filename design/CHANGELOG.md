@@ -19,6 +19,7 @@
 - **`scripts/check-tokens.sh` v1.3:**
   - ignora pastas de terceiros (`lib/`, `vendor/`);
   - ignora linhas marcadas com `ds-exception: <motivo>` e lista essas exceções no fim.
+- Etapa 1 (Cultos e Usuários): utilitários de lista e card, modal como folha de baixo no celular e `.g-alert--warning` com o token `--g-warning-ink` (era HEX).
 - DESIGN.md §12: novas divergências intencionais (busca, bottom nav por permissão, input de 16px, cor da igreja, documentos impressos, rótulo "Início").
 
 ## v1.2 — 02/12/2026 (correções de validação)

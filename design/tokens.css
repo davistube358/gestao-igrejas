@@ -407,7 +407,7 @@ button.g-tile { border: 0; text-align: left; cursor: pointer; font-family: var(-
 .g-alert { border-radius: var(--g-r-md); padding: 12px 14px; font-size: 14px; line-height: 20px; margin-top: var(--g-s3); border: 1px solid transparent; }
 .g-alert--danger { background: var(--g-danger-soft); color: var(--g-danger-ink); }
 .g-alert--success { background: var(--g-success-soft); color: var(--g-success-ink); }
-.g-alert--warning { background: var(--g-warning-soft); color: #8A5D07; }
+.g-alert--warning { background: var(--g-warning-soft); color: var(--g-warning-ink); }
 
 /* Carregamento em tela cheia */
 .g-loading { position: fixed; inset: 0; background: var(--g-scrim); z-index: 150; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: var(--g-on-ink); font-size: 14px; font-weight: 500; }
@@ -431,3 +431,35 @@ button.g-tile { border: 0; text-align: left; cursor: pointer; font-family: var(-
   .g-bottomnav:has(> :nth-child(5)) button { font-size: 11px; letter-spacing: -0.01em; }
   .g-apphead__user { width: 44px; height: 44px; }
 }
+
+/* v1.3 (Etapa 1) — utilitários das listas de cards (Cultos, Usuários) */
+.g-eyebrow { font: 600 12px/16px var(--g-font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--g-muted); }
+.g-card + .g-card, .g-stack > * + * { margin-top: var(--g-s3); }
+.g-card__body { font-size: 14px; line-height: 22px; color: var(--g-muted); margin-top: var(--g-s2); }
+.g-card__body b { color: var(--g-ink); font-weight: 600; }
+.g-card.is-live { border-left: 4px solid var(--g-success); }
+.g-note { background: var(--g-cloud); border-radius: var(--g-r-md); padding: 10px 12px; font-size: 14px; line-height: 20px; color: var(--g-ink); margin-top: var(--g-s3); white-space: pre-line; }
+.g-actions { display: flex; flex-wrap: wrap; gap: var(--g-s2); margin-top: var(--g-s4); }
+.g-toolbar { display: flex; flex-wrap: wrap; gap: var(--g-s2); margin-bottom: var(--g-s4); }
+.g-tabs.g-tabs--page { margin-bottom: var(--g-s4); }
+a.g-alert, .g-alert[data-a] { display: block; cursor: pointer; text-decoration: none; }
+@media (max-width: 768px) { .g-toolbar > .g-btn { flex: 1 1 100%; } }
+
+/* v1.3 (Etapa 1) — modal como folha de baixo no celular; itens de lista clicáveis */
+.g-overlay { z-index: 100; }
+.g-overlay .g-modal { background: var(--g-canvas); }
+@media (max-width: 768px) {
+  .g-overlay--sheet { place-items: end center; padding: 0; }
+  .g-overlay--sheet .g-modal { width: 100%; max-height: 92vh; border-radius: var(--g-r-xl) var(--g-r-xl) 0 0; padding-bottom: env(safe-area-inset-bottom); }
+}
+button.g-list__item { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.g-list__item[data-u], .g-list__item[data-p], .g-list__item[data-h] { cursor: pointer; }
+.g-list__item:hover { background: var(--g-neutral-soft); }
+.g-list__item.is-muted { opacity: .6; }
+.g-list__chev { color: var(--g-muted); flex-shrink: 0; }
+.g-list__chev svg { width: 18px; height: 18px; display: block; }
+.g-list__icon--ink { background: var(--g-ink); color: var(--g-on-ink); }
+.g-alert--action { display: flex; align-items: center; gap: var(--g-s3); cursor: pointer; margin: 0 0 var(--g-s4); }
+.g-alert--action .g-alert__body { flex: 1; min-width: 0; }
+.g-alert__title { font-weight: 600; color: var(--g-ink); }
+.g-count--warning { background: var(--g-warning); color: var(--g-ink); }

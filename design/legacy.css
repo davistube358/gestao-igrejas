@@ -20,24 +20,24 @@
 #main { display: block; }
 
 /* ---------- formulários (elementos soltos gerados pelo JS) ---------- */
-#main label, .sheet label, .g-auth label { display: block; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--g-graphite); margin: var(--g-s3) 0 6px; }
+#main label, .sheet label, .g-modal label, .g-auth label { display: block; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--g-graphite); margin: var(--g-s3) 0 6px; }
 #main input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]),
 #main select, #main textarea,
-.sheet input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]),
-.sheet select, .sheet textarea,
+.sheet input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]), .g-modal input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]),
+.sheet select, .g-modal select, .sheet textarea, .g-modal textarea,
 .g-auth input:not([type=checkbox]):not([type=radio]), .g-auth select, .g-auth textarea {
   width: 100%; min-height: 44px; padding: 10px 14px; border: var(--g-border); border-radius: var(--g-r-md);
   background: var(--g-surface); color: var(--g-graphite); font-family: var(--g-font-ui); font-size: 15px; line-height: 22px;
   transition: border-color var(--g-dur) var(--g-ease), box-shadow var(--g-dur) var(--g-ease);
 }
-#main select, .sheet select, .g-auth select { appearance: none; padding-right: 40px; cursor: pointer;
+#main select, .sheet select, .g-modal select, .g-auth select { appearance: none; padding-right: 40px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231B1F3B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 14px center; }
-#main textarea, .sheet textarea, .g-auth textarea { min-height: 96px; }
-#main input:hover, #main select:hover, .sheet input:hover, .sheet select:hover { border-color: var(--g-line-strong); }
-#main input:focus, #main select:focus, #main textarea:focus, .sheet input:focus, .sheet select:focus, .sheet textarea:focus,
+#main textarea, .sheet textarea, .g-modal textarea, .g-auth textarea { min-height: 96px; }
+#main input:hover, #main select:hover, .sheet input:hover, .g-modal input:hover, .sheet select:hover, .g-modal select:hover { border-color: var(--g-line-strong); }
+#main input:focus, #main select:focus, #main textarea:focus, .sheet input:focus, .g-modal input:focus, .sheet select:focus, .g-modal select:focus, .sheet textarea:focus, .g-modal textarea:focus,
 .g-auth input:focus, .g-auth select:focus, .g-auth textarea:focus { outline: none; border-color: var(--g-ink); box-shadow: 0 0 0 3px var(--g-coral-soft); }
-#main input[disabled], .sheet input[disabled], #main select[disabled], .sheet select[disabled] { background: var(--g-cloud); color: var(--g-muted); }
+#main input[disabled], .sheet input[disabled], .g-modal input[disabled], #main select[disabled], .sheet select[disabled], .g-modal select[disabled] { background: var(--g-cloud); color: var(--g-muted); }
 input[type=checkbox], input[type=radio] { accent-color: var(--g-ink); }
 .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--g-s3); }
 .gap { height: var(--g-s3); }
@@ -377,7 +377,7 @@ img.av { object-fit: cover; border-radius: 50%; background: var(--g-cloud); disp
 @media (max-width: 768px) {
   /* 16px evita o zoom automático do iOS ao focar o campo (DESIGN.md §12) */
   #main input:not([type=checkbox]):not([type=radio]), #main select, #main textarea,
-  .sheet input:not([type=checkbox]):not([type=radio]), .sheet select, .sheet textarea,
+  .sheet input:not([type=checkbox]):not([type=radio]), .g-modal input:not([type=checkbox]):not([type=radio]), .sheet select, .g-modal select, .sheet textarea, .g-modal textarea,
   .g-auth input:not([type=checkbox]):not([type=radio]), .g-auth select, .g-auth textarea { font-size: 16px; }
   .card { padding: 16px; }
   .kpi, .st { padding: 16px; }
@@ -404,3 +404,6 @@ img.av { object-fit: cover; border-radius: 50%; background: var(--g-cloud); disp
 
 /* DS-1: etiqueta de versão acima da bottom nav no celular (não cobre os itens do menu) */
 @media (max-width: 768px) { body:has(#s-app:not(.hide)) #g2-build { bottom: calc(var(--g-bottomnav-h) + env(safe-area-inset-bottom) + 6px) !important; } }
+
+/* DS-1: o campo de busca do kit mantém o espaço do ícone mesmo dentro das regras genéricas de formulário */
+#main .g-search .g-input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]), .g-modal .g-search .g-input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]), .sheet .g-search .g-input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]) { padding-left: 42px; }

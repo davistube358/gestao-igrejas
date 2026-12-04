@@ -204,6 +204,7 @@ Componentes novos em `tokens.css`, todos com tokens:
 - `.g-greet`, `button.g-tile`, `.g-tile__badge`, `.is-soon`, `.g-tiles--auto`: Início com os módulos.
 - `.g-bottomnav button`: espelho do menu lateral (até 5 itens).
 - `.g-fab`, `.g-auth*` (login e cadastro), `.g-alert*`, `.g-loading`.
+- Etapa 1: `.g-eyebrow`, `.g-card__body`, `.g-card.is-live`, `.g-note`, `.g-actions`, `.g-toolbar`, `.g-tabs--page`, `.g-alert--action` (+ `__body`, `__title`), `.g-count--warning`, `button.g-list__item` (+ `.is-muted`, `.g-list__chev`), `.g-overlay--sheet` (modal vira folha de baixo até 768px).
 - Tokens: `--g-scrim`, `--g-hover`, `--g-line-strong`, `--g-on-ink`, `--g-on-coral`, `--g-neutral-soft`, `--g-warning-ink`, `--g-lavender-ink`, `--g-success-ink`, `--g-danger-ink`.
 - Badges e alertas de sucesso/perigo usam `--g-success-ink` / `--g-danger-ink` no texto (contraste AA ≥ 4,5:1).
 
