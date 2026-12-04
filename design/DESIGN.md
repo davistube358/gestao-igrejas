@@ -205,6 +205,7 @@ Componentes novos em `tokens.css`, todos com tokens:
 - `.g-bottomnav button`: espelho do menu lateral (até 5 itens).
 - `.g-fab`, `.g-auth*` (login e cadastro), `.g-alert*`, `.g-loading`.
 - Etapa 1: `.g-eyebrow`, `.g-card__body`, `.g-card.is-live`, `.g-note`, `.g-actions`, `.g-toolbar`, `.g-tabs--page`, `.g-alert--action` (+ `__body`, `__title`), `.g-count--warning`, `button.g-list__item` (+ `.is-muted`, `.g-list__chev`), `.g-overlay--sheet` (modal vira folha de baixo até 768px).
+- Etapa 2: `.g-chips`/`.g-chip` (filtros), `.g-listbar`, `.g-cards`, `.g-photo`, `.g-progress` (+ `is-good/is-mid/is-low`, `--lg`), `.g-meta-line`, `.g-stats`, `.g-attend` + `.g-seg` (P/F/J da chamada; P marcado usa `--g-success-ink` para contraste AA), `.g-split`, `.g-section-title`, `.g-btn--wrap`, `.g-hide-mobile` / `.g-show-mobile`.
 - Tokens: `--g-scrim`, `--g-hover`, `--g-line-strong`, `--g-on-ink`, `--g-on-coral`, `--g-neutral-soft`, `--g-warning-ink`, `--g-lavender-ink`, `--g-success-ink`, `--g-danger-ink`.
 - Badges e alertas de sucesso/perigo usam `--g-success-ink` / `--g-danger-ink` no texto (contraste AA ≥ 4,5:1).
 

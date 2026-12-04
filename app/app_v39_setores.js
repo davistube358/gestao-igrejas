@@ -109,7 +109,7 @@
       h += m.length ? '<h3 style="margin:0 0 4px">Meu setor</h3>' + m.map(function (s) { return '<div class="sb" style="font-size:13px"><b>' + esc(s.nome) + '</b> · ' + (s.gcs || []).length + ' GC(s)' + (s.pastorNome ? ' · Pastor: ' + esc(s.pastorNome) : '') + '</div>'; }).join('')
         : '<div class="aviso" style="margin:0">Você ainda não está em um setor. Peça ao pastor para incluir você; até lá, nenhum GC aparece aqui.</div>';
     }
-    if (setores.length > 1 && !document.querySelector('#main .gcx')) h += '<label style="margin-top:10px">Filtrar por setor</label><select id="g2-setor-filtro"><option value="">Todos os setores</option>' +
+    if (setores.length > 1 && !document.querySelector('#main .gcx, #main [data-gc-list]')) h += '<label style="margin-top:10px">Filtrar por setor</label><select id="g2-setor-filtro"><option value="">Todos os setores</option>' +
       setores.map(function (s) { return '<option value="' + esc(s.id) + '"' + (filtroSetor === s.id ? ' selected' : '') + '>' + esc(s.nome) + '</option>'; }).join('') +
       (gestor() ? '<option value="__sem__"' + (filtroSetor === '__sem__' ? ' selected' : '') + '>Sem setor</option>' : '') + '</select>';
     return h + '</div>';
@@ -118,15 +118,15 @@
     var main = $('main'); if (!main || !v39() || !carregado) return;
     if (String(cfg().aba) !== 'gcs' || cfg().modo !== 'ger') return;
     if (!$('g2-setores') && (gestor() || supervisor())) main.insertAdjacentHTML('afterbegin', quadro());
-    var cards = main.querySelectorAll('.gccard');
+    var cards = main.querySelectorAll('.gccard, [data-gc-card]');   // DS-1: cartão novo do kit
     for (var i = 0; i < cards.length; i++) {
       var c = cards[i], b = c.querySelector('[data-a="abrirGC"]'), id = b && b.getAttribute('data-v'), s = porGc[id];
       if (!c.querySelector('.g2-setor-ln')) {
-        var ln = c.querySelector('.ln'), d = document.createElement('div'); d.className = 'ln g2-setor-ln';
+        var ln = c.querySelector('.ln, .g-meta-line'), d = document.createElement('div'); d.className = 'ln g2-setor-ln';
         d.innerHTML = '<b>Setor:</b> ' + (s ? esc(s.nome) : '<span style="color:var(--g-warning-ink)">sem setor</span>');
-        if (ln && ln.parentNode) ln.parentNode.insertBefore(d, ln); else (c.querySelector('.bd') || c).appendChild(d);
+        if (ln && ln.parentNode) ln.parentNode.insertBefore(d, ln); else (c.querySelector('.bd, .g-card__body') || c).appendChild(d);
       }
-      if (c.classList.contains('gcx-card')) continue;   // SETOR-2: a lista nova filtra sozinha
+      if (c.classList.contains('gcx-card') || c.hasAttribute('data-gc-card')) continue;   // SETOR-2: a lista nova filtra sozinha
       c.style.display = !filtroSetor || (filtroSetor === '__sem__' ? !s : (s && s.id === filtroSetor)) ? '' : 'none';
     }
   }

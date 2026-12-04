@@ -62,7 +62,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--g-ink); }
 .card { background: var(--g-surface); border: var(--g-border); border-radius: var(--g-r-lg); box-shadow: var(--g-shadow); padding: 20px; margin-bottom: var(--g-s4); }
 .card.lp { padding: 4px 20px; }
 .card.cl { cursor: pointer; }
-#main h3, .sheet h3 { font: 600 16px/24px var(--g-font-ui); color: var(--g-ink); margin: 0 0 var(--g-s3); letter-spacing: 0; }
+#main h3:not(.g-h3), .sheet h3:not(.g-h3) { font: 600 16px/24px var(--g-font-ui); color: var(--g-ink); margin: 0 0 var(--g-s3); letter-spacing: 0; }
 .sheet h2 { font: 800 22px/28px var(--g-font-display); color: var(--g-ink); margin: 0 0 4px; letter-spacing: -0.02em; }
 .sec { font: 600 16px/24px var(--g-font-ui); color: var(--g-ink); margin: var(--g-s5) 0 var(--g-s3); }
 .sec-l { display: flex; justify-content: space-between; align-items: center; }
@@ -407,3 +407,7 @@ img.av { object-fit: cover; border-radius: 50%; background: var(--g-cloud); disp
 
 /* DS-1: o campo de busca do kit mantém o espaço do ícone mesmo dentro das regras genéricas de formulário */
 #main .g-search .g-input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]), .g-modal .g-search .g-input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]), .sheet .g-search .g-input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]) { padding-left: 42px; }
+/* DS-1: barra "N de M · Ordenar" fica em linha mesmo com as regras genéricas de formulário do #main */
+#main .g-listbar label { display: inline-flex; align-items: center; gap: var(--g-s2); margin: 0; color: var(--g-ink); }
+#main .g-listbar select { width: auto; min-width: 170px; }
+@media (max-width: 768px) { #main .g-listbar select { min-width: 0; } }
