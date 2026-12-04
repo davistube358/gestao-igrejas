@@ -523,3 +523,37 @@ button.g-list__item { width: 100%; border: 0; font: inherit; text-align: left; c
 .g-card.is-closed { border-left: 4px solid var(--g-danger); }
 .g-section-title { font: 700 18px/26px var(--g-font-display); color: var(--g-ink); margin: var(--g-s5) 0 var(--g-s3); }
 .g-btn--wrap { white-space: normal; height: auto; min-height: 44px; padding-top: 10px; padding-bottom: 10px; line-height: 20px; }
+
+/* v1.3 (DS-4) — aproveitamento de espaço: desktop com grades; celular sem itens repetidos e mais compacto */
+.g-cards--wide { grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); }
+@media (min-width: 1200px) {
+  .g-attend-list { columns: 2; column-gap: var(--g-s6); }
+  .g-attend-list .g-attend { break-inside: avoid; }
+}
+@media (max-width: 768px) {
+  .g-content { padding-top: 12px; }
+  .g-page-head { margin-bottom: 12px; }
+  .g-page-head__icon { display: none; }          /* o mesmo ícone já está marcado na bottom nav */
+  .g-page-head__title { gap: 0; }
+  .g-page-head__sub { font-size: 13px; line-height: 18px; }
+  .g-page-head__img { width: 16px; height: 16px; }
+  .g-tiles--auto { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .g-tiles--auto .g-tile { min-height: 92px; padding: 12px 6px; align-items: center; justify-content: center; text-align: center; }
+  .g-tiles--auto .g-tile svg { width: 24px; height: 24px; margin-bottom: 8px; }
+  .g-tiles--auto .g-tile__label { font-size: 13px; line-height: 17px; overflow-wrap: anywhere; }
+  .g-tiles--auto .g-tile__badge { top: 6px; right: 6px; }
+  .g-grid--kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .g-grid--kpis > .g-kpi { padding: 10px 4px; text-align: center; align-items: center; }
+  .g-grid--kpis .g-kpi__value { font-size: 20px; line-height: 26px; }
+  .g-grid--kpis .g-kpi__label { font-size: 12px; line-height: 15px; }
+  .g-cards--wide { grid-template-columns: 1fr; }
+  .g-card { padding: 16px; }
+}
+/* DS-4: no Início a saudação já é o título — some o "2Gather" repetido e o ícone; fica só a linha de sincronização */
+.g-content:has(#main .ini-ola) #h-tit, .g-content:has(#main .ini-ola) .g-page-head__icon,
+.g-content:has(#main > .g-greet) #h-tit, .g-content:has(#main > .g-greet) .g-page-head__icon { display: none; }
+.g-content:has(#main .ini-ola) .g-page-head, .g-content:has(#main > .g-greet) .g-page-head { margin-bottom: 8px; }
+.g-duo { display: grid; grid-template-columns: 1fr; gap: 0 var(--g-s5); }
+@media (min-width: 1100px) { .g-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.g-photo--empty { display: grid; place-items: center; background: var(--g-lavender-soft); color: var(--g-lavender-ink); }
+.g-photo--empty svg { width: 26px; height: 26px; }
