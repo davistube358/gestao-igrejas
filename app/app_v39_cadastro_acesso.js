@@ -1,4 +1,6 @@
 /* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-6
+   ACESSO-10 (PERFIS_FIM_B): sai o bloco "Como você serve?" (perfis soltos). Sem ministério ativo na igreja, o cadastro pede só o nível
+     (e o GC); com ministério, segue "Em quais ministérios você serve?". O banco não soma mais perfis pedidos no cadastro.
    ACESSO-6 (PERFIS_2): com o PERFIS_2 no banco, a Edge manda niveis, perfis e listaMinisterios. O campo "Função" vira "Nível na igreja"
      (Voluntário, Discípulo, Líder...: um só) e entra o bloco "Como você serve? (opcional)": a pessoa marca um ou mais perfis da lista
      pré-cadastrada (Músico, Professor, Recepção...) e, nos perfis de ministério, escolhe o ministério. Vai como perfis[] ({codigo,
@@ -221,7 +223,7 @@
       rotuloPapel('Nível na igreja');
       if ($('c-min-box')) $('c-min-box').remove();
       perfisDb = Array.isArray(r.perfis) ? r.perfis : []; minsDb = Array.isArray(r.listaMinisterios) ? r.listaMinisterios : [];
-      if (porMin) montarMinisterios(); else montarPerfis();
+      if (porMin) montarMinisterios(); else if ($('c-perfis-box')) $('c-perfis-box').remove();   // ACESSO-10 (PERFIS_FIM_B): sem "Como você serve?"
       dicaFuncao(); ajustarGcPorFuncao();
       return;
     }
@@ -356,7 +358,7 @@
       dicaUsuario(''); ultUser = '';
       if ($('c-aceite')) $('c-aceite').checked = false;
       ['c-nome', 'c-usuario', 'c-fone', 'c-email', 'c-senha', 'c-senha2', 'c-obs', 'c-min'].forEach(function (id) { if ($(id)) $(id).value = ''; });
-      if (modoP2) { if (porMin) montarMinisterios(); else montarPerfis(); }   // ACESSO-6 / CAD-MIN-1: desmarca
+      if (modoP2 && porMin) montarMinisterios();   // ACESSO-10   // ACESSO-6 / CAD-MIN-1: desmarca
       if ($('l-usuario')) $('l-usuario').value = u;
     }).catch(function (e) {
       if (L && typeof L.esquecerVersaoPublica === 'function') L.esquecerVersaoPublica();   // política pode ter mudado: busca de novo no próximo envio
@@ -378,5 +380,5 @@
   }
   function instalar() { var a = religar('b-ir-cadastro', abrirCadastro), b = religar('b-cadastrar', cadastrar); return a && b; }
   if (!instalar()) { var n = 0, t = setInterval(function () { if (instalar() || ++n > 40) clearInterval(t); }, 250); }
-  window.G2_ACESSO = { versao: 'ACESSO-9', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
+  window.G2_ACESSO = { versao: 'ACESSO-10', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
 })();

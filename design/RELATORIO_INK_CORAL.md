@@ -42,7 +42,7 @@ Referências: `design/PROMPT_FINAL.md` (Prompt final v1.1) e `2Gather_Brand_Guid
 ## O que não foi testado
 
 - Login real e dados reais do Supabase. A QA usou sessão simulada, com o Supabase bloqueado no navegador de teste.
-- CSP de produção e cache do service worker no aparelho. A troca de versão está feita: `?v=…DS-9` e `VERSAO 2gather-v39-ds9`. O Console deve mostrar a build `DS-9`.
+- CSP de produção e cache do service worker no aparelho. A troca de versão está feita: `?v=…DS-9` e `VERSAO 2gather-v39-ds9-perfisfimb`. O Console deve mostrar a build `DS-9`.
 - E-mail real: o modelo novo só vale depois de um deploy da Edge Function `auth`, que fica com o Diogo.
 
 ## Divergências intencionais (detalhe em `design/DESIGN.md` §12)
@@ -67,10 +67,18 @@ Saíram 30 regras que nenhum arquivo usa mais (40,1 KB → 37,2 KB). O arquivo c
 
 ## Pendências para o Diogo
 
-1. **Branch × `main`: resolvido.** A `main` (10 commits: LV_VISITA_1, PERFIS_FIM_A, INST_PERM_1) foi trazida para este branch por merge local, sem push.
-   - **Conflitos resolvidos:** `app.js` (dica do profissional do INST-PERM-1 mantida, com badge do kit; build `DS-9.LV-VISITA-1C`), `index.html` (versões combinadas, com `app_v39_lv_visita.js`) e `sw.js` (`VERSAO 2gather-v39-ds9-lvvisita1c`, precache do kit).
-   - **Módulo novo `app_v39_lv_visita.js`:** convertido para o kit, com as mesmas ações e ids da `main`.
-   - **Auditoria depois do merge:** igual (FAIL 0 em tudo).
+1. **Branch × `main`: resolvido.** A `main` foi trazida para este branch em dois merges locais, sem push.
+   - **1º merge (`8f75bd3`):** 10 commits (LV_VISITA_1, PERFIS_FIM_A, INST_PERM_1).
+     - `app.js`: dica do profissional do INST-PERM-1 mantida, com badge do kit.
+     - `index.html`: versões combinadas, com `app_v39_lv_visita.js`.
+     - Módulo novo `app_v39_lv_visita.js` convertido para o kit.
+   - **2º merge:** PR #88 (PERFIS_FIM_B).
+     - **Usuários:** a tela "Níveis e perfis" e o "+ Novo perfil" saíram, como na `main`; o item "Perfis" saiu do menu de Usuários. A liberação mostra o pedido do cadastro só como informação, e "Líder de GC" vem só do vínculo com o GC.
+     - **Ministérios:** o quadro "Perfis padrão" saiu.
+     - Tudo isso segue a lógica da `main`, com as classes do kit.
+     - Versões: `USUARIOS-28.DS-9`, `ACESSO-10.DS-9`, `MIN-15.DS-9`; `VERSAO 2gather-v39-ds9-perfisfimb`.
+   - **Auditoria depois dos dois merges:** FAIL 0 em tudo; check-tokens APROVADO.
+   - **Não regressão:** ações e ids iguais aos da `main`.
    - **Não testado:** a janela "Registrar visita" do Lar de Vida, com dados reais.
 2. **Deploy da Edge `auth`** com o e-mail novo (depois do merge).
 3. **Push e PR:** dependem da sua autorização.

@@ -36,8 +36,9 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-14';   // MIN-14 (MIN_PERM_2): líder edita os detalhes do ministério
-  var VERSAO_ANT = 'MIN-13';   // MIN-13 (CAD-MIN-1): quadro Perfis padrão do ministério na aba Equipe
+  var VERSAO = 'MIN-15';   // MIN-15 (PERFIS_FIM_B): sai o quadro Perfis padrão do ministério (a equipe dá o acesso; adicional vai na ficha)
+  var VERSAO_ANT = 'MIN-14';   // MIN-14 (MIN_PERM_2): líder edita os detalhes do ministério
+  var VERSAO_ANT2 = 'MIN-13';   // MIN-13 (CAD-MIN-1): quadro Perfis padrão do ministério na aba Equipe
   if (window.G2_MIN) return;
   var M = window.G2_MIN = { versao: VERSAO };
   console.info('[2Gather] ministerios ' + VERSAO);
@@ -486,7 +487,7 @@
   }
   function telaEquipe(m, lid) {
     var mb = S.membros[m.id], h = '';
-    if ((lid || ehAdmin()) && m.status !== 'closed') { carregarPerfisEq(m.id); carregarPadroes(m.id); h += cardPadroes(m); }   // CAD-MIN-1
+    if ((lid || ehAdmin()) && m.status !== 'closed') carregarPerfisEq(m.id);   // MIN-15 (PERFIS_FIM_B): sem o quadro Perfis padrão (CAD-MIN-1)
     if (lid && m.status !== 'closed') h += '<button class="g-btn g-btn--outline" data-m="novoMembro">+ Incluir pessoa na equipe</button><div class="gap"></div>';
     if (!mb) return h + '<div class="g-empty">Carregando equipe…</div>';
     if (mb.erro) return h + '<div class="g-alert g-alert--danger">' + esc(mb.erro) + '</div>';
