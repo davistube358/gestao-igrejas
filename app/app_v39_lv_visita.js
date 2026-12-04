@@ -10,24 +10,33 @@
    - Histórico mostra a conferência de cada visita; relatório "Conferência das visitas" no Lar de Vida (líder e gestor) e em
      Relatórios: visitas, inconsistências e não executadas (o banco avisa o líder e, depois, o supervisor).
    - Sem o SQL no servidor, tudo continua como antes (fluxo antigo de registro).
-   Carregar DEPOIS do app.js. Não altera rLar: só acrescenta blocos ao que ele devolve (PR #82 mexe no rLar). */
+   Carregar DEPOIS do app.js. Não altera rLar: só acrescenta blocos ao que ele devolve (PR #82 mexe no rLar).
+   O app.js roda fechado numa função: as funções e dados que este módulo usa vêm da ponte window.__gcLV (app.js). */
 (function () {
   'use strict';
-  var VERSAO = 'LV-VISITA-1';
+  var VERSAO = 'LV-VISITA-1B';   // 1B: usa a ponte window.__gcLV (a 1 não instalava: o app.js roda fechado numa função)
   if (window.G2_LV_VISITA) return;
-  if (typeof window.ACOES !== 'object' || typeof window.lvPrazo !== 'function') { console.warn('[2Gather] lv-visita: app.js não carregado'); return; }
+  /* o app.js roda fechado numa função: o que ele expõe para este módulo vem da ponte window.__gcLV */
+  var A = window.__gcLV;
+  if (!A || typeof A.trocar !== 'function' || typeof A.ACOES !== 'object') { console.warn('[2Gather] lv-visita: app.js sem a ponte do Lar de Vida'); return; }
   console.info('[2Gather] lar de vida ' + VERSAO);
+  var ACOES = A.ACOES, LV_CAMPOS = A.LV_CAMPOS, LV_SEMANAS = A.LV_SEMANAS, $ = A.$, abrirModal = A.abrirModal, br = A.br,
+      diasEntre = A.diasEntre, esc = A.esc, fechar = A.fechar, gcA = A.gcA, hoje = A.hoje, isoData = A.isoData, kpi = A.kpi,
+      lvEncerrar = A.lvEncerrar, lvVis = A.lvVis, parseData = A.parseData, periodoBI = A.periodoBI, pessoaPor = A.pessoaPor,
+      pode = A.pode, render = A.render, salvarDB = A.salvarDB, separarBairroCidade = A.separarBairroCidade, toast = A.toast,
+      v39RpcApp = A.v39RpcApp;
+  function CFG() { return A.cfg() || {}; }
 
   var S = { semServidor: false, gps: null, gpsPromessa: null, rel: {}, relCarregando: {}, tentativa: null };
   var orig = {
-    lvPrazo: window.lvPrazo, lvPrazoPill: window.lvPrazoPill, lvCard: window.lvCard, rLar: window.rLar, rLVGer: window.rLVGer,
-    rRelatorios: window.rRelatorios, registrar: ACOES.lvRegistrar, salvar: ACOES.lvSalvarVisita, historico: ACOES.lvHistorico
+    lvPrazo: A.orig.lvPrazo, lvPrazoPill: A.orig.lvPrazoPill, lvCard: A.orig.lvCard, rLar: A.orig.rLar, rLVGer: A.orig.rLVGer,
+    rRelatorios: A.orig.rRelatorios, registrar: ACOES.lvRegistrar, salvar: ACOES.lvSalvarVisita, historico: ACOES.lvHistorico
   };
-  if (Array.isArray(window.LV_CAMPOS)) ['lvPrevista', 'lvCombinado'].forEach(function (k) { if (LV_CAMPOS.indexOf(k) < 0) LV_CAMPOS.push(k); });
+  if (Array.isArray(LV_CAMPOS)) ['lvPrevista', 'lvCombinado'].forEach(function (k) { if (LV_CAMPOS.indexOf(k) < 0) LV_CAMPOS.push(k); });
 
-  function v39() { return cfg && cfg.token === 'supabase-v39'; }
+  function v39() { return CFG() && CFG().token === 'supabase-v39'; }
   function ativo() { return v39() && !S.semServidor; }
-  function igreja() { return cfg.usuario && cfg.usuario.igrejaId; }
+  function igreja() { return CFG().usuario && CFG().usuario.igrejaId; }
   function uuid(x) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x || '')); }
   function semFuncao(e) { return /PGRST202|find the function|does not exist/i.test(String((e && (e.message || e.code)) || '') + ' ' + String((e && e.hint) || '')); }
   function erroInfo(e) {
@@ -61,11 +70,11 @@
               sem_conferencia: 'registro antigo, sem conferência', data_fora_do_registro: 'data diferente do dia do registro' };
 
   /* ---------- prazo e pill: data prevista vinda do banco ---------- */
-  window.lvPrazo = function (p) {
+  var lvPrazoNovo = function (p) {
     if (p && p.lvStatus === 'acompanhando' && p.lvPrevista && p.lvPrevista.fim) return p.lvPrevista.fim;
     return orig.lvPrazo(p);
   };
-  window.lvPrazoPill = function (p) {
+  var lvPrazoPillNovo = function (p) {
     var pv = p && p.lvPrevista;
     if (!pv || !pv.ini || pv.fonte === 'prazo') return orig.lvPrazoPill(p);
     var dias = diasEntre(parseData(hoje()), parseData(pv.fim));
@@ -75,7 +84,7 @@
   };
 
   /* ---------- card: conferência da última visita + botão Combinar visita ---------- */
-  window.lvCard = function (p, podeRegistrar, gere) {
+  var lvCardNovo = function (p, podeRegistrar, gere) {
     var h = orig.lvCard(p, podeRegistrar, gere);
     if (!v39() || !p || p.lvStatus !== 'acompanhando') return h;
     var v = lvVis(p), ult = v.length ? v[v.length - 1] : null, extra = '';
@@ -254,7 +263,7 @@
     S.relCarregando[k] = true;
     v39RpcApp('v39_lv_relatorio', { p_church_id: igreja(), p_de: de, p_ate: ate }).then(function (r) { S.rel[k] = r || {}; S.rel[k]._em = Date.now(); })
       .catch(function (e) { if (semFuncao(e)) S.semServidor = true; S.rel[k] = { erro: true, _em: Date.now() }; })
-      .then(function () { S.relCarregando[k] = false; if (['relatorios', 'lv', 'lar'].indexOf(cfg.aba) >= 0) render(); });
+      .then(function () { S.relCarregando[k] = false; if (['relatorios', 'lv', 'lar'].indexOf(CFG().aba) >= 0) render(); });
     return null;
   }
   function relPeriodo(de, ate) {
@@ -296,12 +305,12 @@
     return h;
   }
   function ultimos30() { var d = parseData(hoje()); d.setDate(d.getDate() - 30); return isoData(d); }
-  window.rLar = function () {
+  var rLarNovo = function () {
     var h = orig.rLar();
     return pode('lvLiberar') ? h + blocoRel(ultimos30(), hoje(), 'Conferência das visitas · últimos 30 dias', gcA()) : h;
   };
-  window.rLVGer = function () { return orig.rLVGer() + blocoRel(ultimos30(), hoje(), 'Conferência das visitas · últimos 30 dias', ''); };
-  window.rRelatorios = function () {
+  var rLVGerNovo = function () { return orig.rLVGer() + blocoRel(ultimos30(), hoje(), 'Conferência das visitas · últimos 30 dias', ''); };
+  var rRelatoriosNovo = function () {
     var h = orig.rRelatorios(), P = periodoBI();
     return h + blocoRel(P.de, P.ate > hoje() ? hoje() : P.ate, 'Lar de Vida · conferência das visitas', '');
   };
@@ -311,5 +320,6 @@
   ACOES.lvHistorico = lvHistorico;
   ACOES.lvCombinar = lvCombinar;
   ACOES.lvCombinarSalvar = lvCombinarSalvar;
+  A.trocar({ lvPrazo: lvPrazoNovo, lvPrazoPill: lvPrazoPillNovo, lvCard: lvCardNovo, rLar: rLarNovo, rLVGer: rLVGerNovo, rRelatorios: rRelatoriosNovo });
   window.G2_LV_VISITA = { versao: VERSAO, _s: S, recarregarRelatorio: function () { S.rel = {}; } };
 })();
