@@ -18,8 +18,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../design/tokens.css?v=DS-7">
-<link rel="stylesheet" href="../design/legacy.css?v=DS-7">
+<link rel="stylesheet" href="../design/tokens.css?v=DS-8">
+<link rel="stylesheet" href="../design/legacy.css?v=DS-8">
 </head>
 <body>
 <div id="erro"></div>
@@ -59,20 +59,20 @@
   <div class="g-card g-auth__card" id="cad-form">
     <h1 class="g-h2">Solicitar acesso</h1>
     <p class="g-page-head__sub lema">Seu cadastro será validado pela liderança.</p>
-    <label>Nome completo *</label><input id="c-nome" autocomplete="name">
-    <label>Usuário de acesso *</label>
+    <label class="g-label" for="c-nome">Nome completo *</label><input id="c-nome" autocomplete="name">
+    <label class="g-label" for="c-usuario">Usuário de acesso *</label>
     <input id="c-usuario" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: maria.silva">
     <div class="g2">
-      <div><label>WhatsApp</label><input id="c-fone" type="tel" inputmode="numeric" placeholder="16991234567"></div>
-      <div><label>E-mail *</label><input id="c-email" type="email" autocapitalize="none"></div>
+      <div><label class="g-label" for="c-fone">WhatsApp</label><input id="c-fone" type="tel" inputmode="numeric" placeholder="16991234567"></div>
+      <div><label class="g-label" for="c-email">E-mail *</label><input id="c-email" type="email" autocapitalize="none"></div>
     </div>
     <div class="g2">
-      <div><label>Senha *</label><input id="c-senha" type="password" autocomplete="new-password"></div>
-      <div><label>Confirmar *</label><input id="c-senha2" type="password" autocomplete="new-password"></div>
+      <div><label class="g-label" for="c-senha">Senha *</label><input id="c-senha" type="password" autocomplete="new-password"></div>
+      <div><label class="g-label" for="c-senha2">Confirmar senha *</label><input id="c-senha2" type="password" autocomplete="new-password"></div>
     </div>
-    <label>De qual GC você participa? <span class="g-muted" style="font-weight:400">(voluntário pode deixar em branco)</span></label>
+    <label class="g-label" for="c-gc">De qual GC você participa? <span class="g-muted" style="font-weight:400">(voluntário pode deixar em branco)</span></label>
     <select id="c-gc"><option value="">Carregando...</option></select>
-    <label>Função</label>
+    <label class="g-label" for="c-papel">Função</label>
     <select id="c-papel">
       <option value="discipulo">Discípulo</option>
       <option value="lider">Líder</option>
@@ -85,20 +85,18 @@
       <option value="voluntarioInst">Voluntário Instituto (agenda atendimentos)</option>
       <option value="profissional">Profissional de saúde (Instituto)</option>
     </select>
-    <label>Observação (opcional)</label>
+    <label class="g-label" for="c-obs">Observação (opcional)</label>
     <textarea id="c-obs" rows="2" placeholder="Ex.: sou co-líder do GC Centro"></textarea>
     <label class="g-check" style="align-items:flex-start;margin:14px 0 0;font-weight:500;line-height:20px">
       <input type="checkbox" id="c-aceite" style="flex:0 0 20px;margin-top:0">
       <span>Li e aceito a <a href="#" id="c-vpol">Política de Privacidade</a> e autorizo o uso dos meus dados para as atividades da igreja.</span></label>
-    <div style="height:16px"></div>
-    <button class="g-btn g-btn--primary g-btn--lg" style="width:100%" id="b-cadastrar">Enviar cadastro</button>
+    <button class="g-btn g-btn--primary g-btn--lg" style="width:100%;margin-top:var(--g-s4)" id="b-cadastrar">Enviar cadastro</button>
     <div id="c-erro" class="g-alert g-alert--danger hide" role="alert"></div>
   </div>
   <div class="g-card g-auth__card hide" id="cad-ok">
     <h1 class="g-h2">Cadastro enviado</h1>
     <div class="g-alert g-alert--success">Pronto! Sua solicitação foi para a liderança. Assim que for aprovada, você já consegue entrar com o usuário e a senha que criou.</div>
-    <div style="height:16px"></div>
-    <button class="g-btn g-btn--secondary" style="width:100%" id="b-cad-voltar">Voltar ao login</button>
+    <button class="g-btn g-btn--secondary" style="width:100%;margin-top:var(--g-s4)" id="b-cad-voltar">Voltar ao login</button>
   </div>
   <div class="g-auth__links">
     <a id="b-ir-login" role="button" tabindex="0">Já tenho cadastro — entrar</a>
@@ -204,7 +202,7 @@
 <script src="./app_v39_p1.js?v=P1.2"></script>
 <script src="./app_v39_p1_contracts_gc_culto_evento.js?v=P1.4.4"></script>
 <script src="./app_v39_p1_qa.js?v=P1.2"></script>
-<script src="./app.js?v=LV-PERM-1.DS-7"></script>
+<script src="./app.js?v=LV-PERM-1.DS-8"></script>
 <script src="./app_v39_lgpd.js?v=LGPD-4"></script>
 <script src="./app_v39_cadastro_acesso.js?v=ACESSO-9.DS-1"></script>
 <script src="./app_v39_usuarios_acesso.js?v=USUARIOS-25.DS-6"></script>

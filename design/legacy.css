@@ -417,3 +417,4 @@ img.av { object-fit: cover; border-radius: 50%; background: var(--g-cloud); disp
 @media (max-width: 768px) { #g2-build { right: auto !important; left: 10px; } }
 .g-card.lp { padding: 4px 20px; }
 .g-card.cl { cursor: pointer; }
+#main label.g-check, .sheet label.g-check, .g-modal label.g-check, .g-auth label.g-check { display: flex; gap: 10px; align-items: flex-start; }

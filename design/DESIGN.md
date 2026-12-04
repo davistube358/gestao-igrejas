@@ -193,6 +193,8 @@ Use `<html data-theme="dark">`. Implemente somente depois de homologar o tema cl
 | Tudo no padrão do app | Documentos impressos (receita, prontuário, etiqueta) em Arial preto e branco | Saem em papel/impressora térmica; marcados com `ds-exception` |
 | Ícone da página no celular | Oculto até 768px | Repetia o ícone da bottom nav; libera ~30px no topo |
 | Rótulo "Painel" | "Início" | Nome do menu já usado pelos usuários; mudar só com decisão do Diogo |
+| Fotos do herói do site (`site.html`) | Sem fotos; dois cartões com recursos reais (Base única, Escalas) no lugar dos números de exemplo | Não há fotos próprias publicadas e os números do board (124 membros, 28 eventos) seriam inventados. No celular os cartões somem para não cobrir o texto |
+| Links do topo do site (Produtos, Soluções, Preços…) | Módulos, Segurança, Como funciona | São as seções que o site tem; "Instalar" ficou só no botão ao lado (não repetido) |
 | Cadastro do visitante "em 2 etapas" (telas separadas) | 2 passos numerados na mesma tela (lado a lado no computador, um embaixo do outro no celular e no modal) | Todos os campos e validações ficam como estão; nada fica escondido atrás de "Continuar" (o aviso de campo obrigatório sempre aponta para um campo visível) |
 
 ## 13. Adições da v1.3 (implantação no app)
@@ -213,6 +215,7 @@ Componentes novos em `tokens.css`, todos com tokens:
 - Etapa 3 (formulários): `.g-steps` + `.g-step` (`__t`, `__n`: um `.g-card` por seção ou passo, em grade automática), `.g-actions--form` (rodapé à direita; no celular o principal ocupa a linha toda), `.g-hint`, `.g-field-label` (rótulo de bloco sem campo, ex.: foto), `.g-checklist`, `.g-alert--info`, `.g-btn--danger-text`, `.g-card--ink` com `.g-eyebrow`. Rótulos sem `for` são ligados ao campo seguinte por `gRotular()` (app.js), em todas as telas e modais.
 - Etapa 4 (Configurações e Cursos): `.g-masonry` (cartões independentes em 2 colunas a partir de 1200px, sem quebrar cartão), `.g-actions--sticky` (Salvar fixo no rodapé em formulário longo; acima da bottom nav no celular). Cabeçalho da página usa o ícone do módulo aberto. `visual-audit.js` ignora a paleta dentro de `[data-ds-exception]` (ex.: cores que a igreja escolhe).
 - Etapa 5 (Financeiro, Instituto, Ministérios, Kids, Escala): classes antigas trocadas pelas do kit nos módulos (`g-btn`, `g-card`, `g-badge`, `g-empty`, `g-alert`, `g-section-title`); `pill()` do Financeiro gera `g-badge`; `.g-mods-auto` (atalhos do Instituto em grade que se ajusta; 2 colunas no celular); barra do Instituto com botões de 44px.
+- Etapa 6 (site e acesso): `index.html` da raiz refeito na estrutura do `site.html` (nav, herói, faixa, módulos, segurança, passos, chamada final em Ink) só com tokens; mantém todos os links, textos e os ganchos do `landing.js` (`.js-contato`, `.js-sem-contato`, `#ano`). Cadastro público com rótulos ligados aos campos e aceite LGPD alinhado. `design/_qa/site.mjs` audita o site.
 - Tokens: `--g-scrim`, `--g-hover`, `--g-line-strong`, `--g-on-ink`, `--g-on-coral`, `--g-neutral-soft`, `--g-warning-ink`, `--g-lavender-ink`, `--g-success-ink`, `--g-danger-ink`.
 - Badges e alertas de sucesso/perigo usam `--g-success-ink` / `--g-danger-ink` no texto (contraste AA ≥ 4,5:1).
 
