@@ -6,7 +6,7 @@
    - Supervisor só recebe os GCs dos seus setores (e os relatórios ficam restritos a eles). */
 (function () {
   'use strict';
-  var VERSAO = 'SETOR-2';   // SETOR-2 (GCS-2): o filtro por setor passou para a lista de GCs do app.js (chips, com "Meu setor"); aqui fica o select só como reserva
+  var VERSAO = 'SETOR-3';   // SETOR-3 (GC-CARTAO-1): a linha "Setor" do cartão se atualiza quando os setores chegam depois do desenho   // SETOR-2 (GCS-2): o filtro por setor passou para a lista de GCs do app.js (chips, com "Meu setor"); aqui fica o select só como reserva
   var setores = [], porGc = {}, carregado = false, filtroSetor = '', ultimoGC = '';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -121,6 +121,15 @@
     var cards = main.querySelectorAll('.gccard, [data-gc-card]');   // DS-1: cartão novo do kit
     for (var i = 0; i < cards.length; i++) {
       var c = cards[i], b = c.querySelector('[data-a="abrirGC"]'), id = b && b.getAttribute('data-v'), s = porGc[id];
+      var lnS = c.querySelector('.g2-setor-ln');
+      if (lnS && carregado) {   // GC-CARTAO-1: o cartão pode ter sido desenhado antes de os setores chegarem; atualiza a linha
+        var quer = s ? s.id : '-';
+        if (lnS.getAttribute('data-setor') !== quer) {
+          var alvoS = lnS.lastElementChild && lnS.lastElementChild.tagName === 'SPAN' ? lnS.lastElementChild : lnS;
+          lnS.setAttribute('data-setor', quer);
+          alvoS.innerHTML = '<b>Setor:</b> ' + (s ? esc(s.nome) : '<span style="color:var(--g-warning-ink)">sem setor</span>');
+        }
+      }
       if (!c.querySelector('.g2-setor-ln')) {
         var ln = c.querySelector('.ln, .g-meta-line'), d = document.createElement('div'); d.className = 'ln g2-setor-ln';
         d.innerHTML = '<b>Setor:</b> ' + (s ? esc(s.nome) : '<span style="color:var(--g-warning-ink)">sem setor</span>');
