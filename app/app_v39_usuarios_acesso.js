@@ -1,4 +1,5 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-26 (PERFIS_FIM_A): Financeiro, Pessoas, Eventos e Usuários em Módulos e níveis; o módulo do banco 'financial' aparece como Financeiro.
    USUARIOS-25 (CPF-3): CPF opcional na própria tela Liberar acesso (em branco vai nulo; preenchido é conferido). Antes o CPF em branco
      caía num atalho do app_v39_cpf_opcional.js que liberava por approve_access_request e pulava ministérios e perfis marcados.
    USUARIOS-24 (CADASTRO_2): "O que aparece na tela Solicitar acesso" sai da ficha do perfil em Níveis e perfis e vai para Cadastro de novos
@@ -63,7 +64,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-25';
+  var VERSAO = 'USUARIOS-26';
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -418,7 +419,8 @@
 
   /* ═══════════ USUÁRIOS E ACESSOS (usuários ativos) ═══════════ */
   var MODULOS = { gc: 'GCs', gcs: 'GCs', people: 'Pessoas', pessoas: 'Pessoas', events: 'Cultos e eventos', worship: 'Cultos', agenda: 'Agenda',
-    finance: 'Financeiro', financeiro: 'Financeiro', institute: 'Instituto', instituto: 'Instituto', life_home: 'Lar de Vida', lar: 'Lar de Vida',
+    finance: 'Financeiro', financeiro: 'Financeiro', financial: 'Financeiro',   // USUARIOS-26: código do banco
+    institute: 'Instituto', instituto: 'Instituto', life_home: 'Lar de Vida', lar: 'Lar de Vida',
     access: 'Usuários e acessos', users: 'Usuários e acessos', reports: 'Relatórios', relatorios: 'Relatórios', announcements: 'Avisos e mural',
     mural: 'Mural', messages: 'Mensagens', config: 'Configurações da igreja', church: 'Configurações da igreja', courses: 'Treinamentos/Reuniões',
     training: 'Treinamentos/Reuniões', market: 'Mercado solidário', pharmacy: 'Farmácia solidária', clinical: 'Prontuário', health: 'Saúde',
