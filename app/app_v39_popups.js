@@ -275,8 +275,8 @@
   function css() {
     if (document.getElementById('g2x-css')) return;
     var s = document.createElement('style'); s.id = 'g2x-css';
-    s.textContent = '.g2x-x{position:fixed;z-index:2147483000;width:34px;height:34px;padding:0;margin:0;border:0;border-radius:50%;background:#fff;color:#14161A;box-shadow:0 2px 10px rgba(20,22,26,.28);display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1}' +
-      '.g2x-x:hover{background:#EEF0F4}.g2x-x:focus-visible{outline:2px solid #2F5BEA;outline-offset:2px}' +
+    s.textContent = '.g2x-x{position:fixed;z-index:2147483000;width:34px;height:34px;padding:0;margin:0;border:0;border-radius:50%;background:var(--g-surface);color:var(--g-ink);box-shadow:var(--g-shadow-lg);display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1}' +
+      '.g2x-x:hover{background:var(--g-cloud)}.g2x-x:focus-visible{outline:2px solid var(--pri);outline-offset:2px}' +
       '.g2x-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}' +
       '.g2x-ov{cursor:default}.g2x-row>*{margin-top:0!important;margin-bottom:0!important}';
     document.head.appendChild(s);

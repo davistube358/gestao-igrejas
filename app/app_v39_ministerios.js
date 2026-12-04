@@ -86,9 +86,9 @@
   function iniciais(nome) { return String(nome || '?').trim().split(/\s+/).slice(0, 2).map(function (p) { return p.charAt(0).toUpperCase(); }).join(''); }
   function logoHtml(m, lado) {
     var u = urlImg(m.logo), r = Math.round(lado * 0.28);
-    if (u) return '<div style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:' + r + 'px;background:#fff center/cover no-repeat url(\'' + esc(u) + '\');box-shadow:0 1px 3px rgba(0,0,0,.15)"></div>';
-    var cor = m.tipo === 'kids' ? '#d6457a' : 'var(--pri,#2f6fd6)';
-    return '<div style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:' + r + 'px;background:' + cor + ';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:' + Math.round(lado * 0.36) + 'px">' + esc(iniciais(m.nome)) + '</div>';
+    if (u) return '<div style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:' + r + 'px;background:var(--g-surface) center/cover no-repeat url(\'' + esc(u) + '\');box-shadow:var(--g-shadow)"></div>';
+    var cor = m.tipo === 'kids' ? 'var(--g-coral-deep)' : 'var(--pri)';
+    return '<div style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:' + r + 'px;background:' + cor + ';color:var(--g-on-ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:' + Math.round(lado * 0.36) + 'px">' + esc(iniciais(m.nome)) + '</div>';
   }
   function dataUrlBlob(u) {
     var p = String(u).split(','), mime = (p[0].match(/data:([^;]+)/) || [])[1] || 'image/jpeg', b = atob(p[1] || ''), a = new Uint8Array(b.length);
@@ -110,7 +110,7 @@
         for (var t = 0; t < 5; t++) {
           var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
           var cx = cv.getContext('2d');
-          if (tipo === 'logo') { cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, W, H); }
+          if (tipo === 'logo') { cx.fillStyle = gTok('--g-surface') || 'white'; cx.fillRect(0, 0, W, H); }
           cx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
           url = cv.toDataURL('image/jpeg', 0.85);
           if (url.length < 900000) break;
@@ -142,12 +142,12 @@
   function blocoImagens(m) {
     S.imgNova = { logo: null, faixa: null };
     var lg = urlImg(m.logo), fx = urlImg(m.faixa);
-    return '<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--ln,#e6e8eb)"><label>Logo <span style="font-weight:500;color:#aaa">(quadrado)</span></label>' +
+    return '<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--ln)"><label>Logo <span style="font-weight:500;color:var(--g-muted)">(quadrado)</span></label>' +
       '<div style="display:flex;gap:12px;align-items:center"><div class="fotoprev" data-m="escolherImg" data-v="logo" id="mi-logo" style="height:88px;width:88px;flex:0 0 88px;border-radius:22px;background-size:cover;background-position:center;font-size:11px;' +
         (lg ? "background-image:url('" + esc(lg) + "');border:none;color:transparent" : '') + '">Escolher</div>' +
       '<div><div class="ini-sub" style="margin:0 0 6px">Aparece na lista de ministérios. A imagem é recortada no centro.</div>' +
       '<span class="pill p-cinza ' + (m.logo ? '' : 'hide') + '" id="mi-logo-rem" data-m="removerImg" data-v="logo" style="cursor:pointer">remover logo</span></div></div>' +
-      '<label style="margin-top:12px">Faixa <span style="font-weight:500;color:#aaa">(larga, 3:1 · topo da tela do ministério)</span></label>' +
+      '<label style="margin-top:12px">Faixa <span style="font-weight:500;color:var(--g-muted)">(larga, 3:1 · topo da tela do ministério)</span></label>' +
       '<div class="fotoprev" data-m="escolherImg" data-v="faixa" id="mi-faixa" style="height:110px;width:100%;border-radius:14px;background-size:cover;background-position:center;font-size:11px;' +
         (fx ? "background-image:url('" + esc(fx) + "');border:none;color:transparent" : '') + '">Escolher</div>' +
       '<div style="text-align:right;margin-top:6px"><span class="pill p-cinza ' + (m.faixa ? '' : 'hide') + '" id="mi-faixa-rem" data-m="removerImg" data-v="faixa" style="cursor:pointer">remover faixa</span></div>' +
@@ -203,7 +203,7 @@
   function toast(msg, erro) {
     var d = document.createElement('div');
     d.textContent = msg; d.setAttribute('role', 'status');
-    d.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;max-width:90vw;padding:10px 16px;border-radius:12px;font-size:13.5px;font-weight:600;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.18);background:' + (erro ? '#c0392b' : '#1f7a4d');
+    d.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;max-width:90vw;padding:10px 16px;border-radius:12px;font-size:13.5px;font-weight:600;color:var(--g-on-ink);box-shadow:var(--g-shadow-lg);background:' + (erro ? 'var(--g-danger)' : 'var(--g-success)');
     document.body.appendChild(d); setTimeout(function () { d.remove(); }, erro ? 4200 : 2600);
   }
   function modal(html) { var g = G(); if (g.abrirModal) g.abrirModal(html); }
@@ -212,9 +212,9 @@
   function horaBr(iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
   function dia(iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function moeda(v) { var n = Number(v || 0); try { return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); } catch (e) { return 'R$ ' + n.toFixed(2); } }
-  function pill(txt, cor) { return '<span class="pill" style="background:' + cor + '1f;color:' + cor + '">' + esc(txt) + '</span>'; }
-  var ST_EV = { draft: ['Rascunho', '#7a7f87'], planned: ['Planejado', '#2f6fd6'], open: ['Aberto', '#1f9d63'], completed: ['Encerrado', '#5e6470'], cancelled: ['Cancelado', '#c0392b'] };
-  var ST_MIN = { planned: ['Planejado', '#2f6fd6'], active: ['Ativo', '#1f9d63'], inactive: ['Inativo', '#c99a1a'], closed: ['Encerrado', '#c0392b'] };
+  function pill(txt, cor) { return '<span class="g-badge ' + gBadgeCls(cor) + '">' + esc(txt) + '</span>'; }   // DS-1: mapa de badges do DESIGN.md §8
+  var ST_EV = { draft: ['Rascunho', 'var(--g-muted)'], planned: ['Planejado', 'var(--pri)'], open: ['Aberto', 'var(--g-success)'], completed: ['Encerrado', 'var(--g-muted)'], cancelled: ['Cancelado', 'var(--g-danger)'] };
+  var ST_MIN = { planned: ['Planejado', 'var(--pri)'], active: ['Ativo', 'var(--g-success)'], inactive: ['Inativo', 'var(--g-warning-ink)'], closed: ['Encerrado', 'var(--g-danger)'] };
   var TIPO = { leader: 'Líder', assistant: 'Auxiliar', coordinator: 'Coordenador', volunteer: 'Voluntário', support: 'Apoio', other: 'Outro' };
   var PAPEL = { admin: 'Administração', leader: 'Liderança', volunteer: 'Voluntário' };
 
@@ -278,9 +278,9 @@
       return h;
     }
     h += '<div class="card" style="padding:4px 16px;margin-top:12px">' + l.map(function (m) {
-      var st = ST_MIN[m.status] || [m.status, '#7a7f87'];
+      var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'];
       return '<div class="row cl" data-m="abrirMin" data-v="' + esc(m.id) + '" style="cursor:pointer;gap:12px">' + (temImagens(m) ? logoHtml(m, 42) : '') +
-        '<div class="info"><div class="nm">' + esc(m.nome) + ' ' + (m.tipo === 'kids' ? pill('Kids', '#d6457a') : '') + ' ' + pill(st[0], st[1]) + '</div>' +
+        '<div class="info"><div class="nm">' + esc(m.nome) + ' ' + (m.tipo === 'kids' ? pill('Kids', 'var(--g-coral-deep)') : '') + ' ' + pill(st[0], st[1]) + '</div>' +
         '<div class="sb">' + (m.liderNome ? 'Líder: ' + esc(m.liderNome) + ' · ' : 'Sem líder definido · ') + (m.membrosAtivos || 0) + ' na equipe' +
         (m.meuPapel ? ' · você: ' + esc(PAPEL[m.meuPapel] || m.meuPapel) : '') + '</div></div>' +
         '<span style="color:var(--tx3);font-size:18px">›</span></div>';
@@ -288,12 +288,12 @@
     return h;
   }
   function telaMinisterio(m) {
-    var st = ST_MIN[m.status] || [m.status, '#7a7f87'], lid = ehLider(m);
+    var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'], lid = ehLider(m);
     var h = '<button class="btn gh sm" data-m="voltarLista" style="margin-bottom:8px">‹ Ministérios</button>';
     if (temImagens(m)) {   // MIN-2: faixa no topo com o logo por cima (sem faixa, só o logo ao lado do nome)
       var fx = urlImg(m.faixa);
-      if (m.faixa) h += '<div style="position:relative;margin-bottom:34px"><div style="width:100%;aspect-ratio:3/1;max-height:220px;border-radius:16px;background:#eceef1 center/cover no-repeat' + (fx ? " url('" + esc(fx) + "')" : '') + '"></div>' +
-        '<div style="position:absolute;left:16px;bottom:-28px;border:3px solid #fff;border-radius:20px;background:#fff">' + logoHtml(m, 64) + '</div></div>';
+      if (m.faixa) h += '<div style="position:relative;margin-bottom:34px"><div style="width:100%;aspect-ratio:3/1;max-height:220px;border-radius:16px;background:var(--g-cloud) center/cover no-repeat' + (fx ? " url('" + esc(fx) + "')" : '') + '"></div>' +
+        '<div style="position:absolute;left:16px;bottom:-28px;border:3px solid var(--g-surface);border-radius:20px;background:var(--g-surface)">' + logoHtml(m, 64) + '</div></div>';
       else h += '<div style="margin:4px 0 8px">' + logoHtml(m, 56) + '</div>';
     }
     h += '<div class="ini-ola" style="font-size:22px">' + esc(m.nome) + '</div>' +
@@ -328,7 +328,7 @@
   var AG = { resumo: {}, carregando: {}, fotos: {}, pedidas: {}, aba: 'prox' };
   var MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   var SEMANA = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
-  var COR_RESP = { confirmed: '#1f9d63', pending: '#e0a21b', declined: '#c0392b' };
+  var COR_RESP = { confirmed: 'var(--g-success)', pending: 'var(--g-warning-ink)', declined: 'var(--g-danger)' };
   function relativo(iso) {
     var a = new Date(); a.setHours(0, 0, 0, 0); var d = new Date(iso); d.setHours(0, 0, 0, 0);
     var n = Math.round((d - a) / 864e5);
@@ -355,10 +355,10 @@
     }).then(function () { pintar(); }).catch(function () {});
   }
   function avatar(p) {
-    var cor = COR_RESP[p.resposta] || '#c9ccd1', u = AG.fotos[p.pessoaId], ini = String(p.nome || '?').trim().split(/\s+/).map(function (s) { return s[0]; }).slice(0, 2).join('').toUpperCase();
+    var cor = COR_RESP[p.resposta] || 'var(--g-muted)', u = AG.fotos[p.pessoaId], ini = String(p.nome || '?').trim().split(/\s+/).map(function (s) { return s[0]; }).slice(0, 2).join('').toUpperCase();
     var t = esc(p.nome + ' · ' + (p.sala || '') + ' · ' + ({ confirmed: 'confirmado', pending: 'aguardando', declined: 'não pode' }[p.resposta] || ''));
-    return '<span title="' + t + '" style="width:30px;height:30px;flex:0 0 30px;border-radius:50%;margin-left:-6px;border:2px solid ' + cor + ';box-shadow:0 0 0 2px #fff;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:#5e6470;' +
-      (u ? 'background:#eee center/cover no-repeat url(\'' + esc(u) + '\')' : 'background:#eef0f3') + '">' + (u ? '' : esc(ini)) + '</span>';
+    return '<span title="' + t + '" style="width:30px;height:30px;flex:0 0 30px;border-radius:50%;margin-left:-6px;border:2px solid ' + cor + ';box-shadow:0 0 0 2px var(--g-surface);display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:var(--g-muted);' +
+      (u ? 'background:var(--g-cloud) center/cover no-repeat url(\'' + esc(u) + '\')' : 'background:var(--g-cloud)') + '">' + (u ? '' : esc(ini)) + '</span>';
   }
   var IC = {
     ok: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 18.4 21H7V10l4-8a3 3 0 0 1 4 3.9Z"/></svg>',
@@ -373,22 +373,22 @@
     if (mp === null) return '';
     if (mp === undefined) return '<div class="sb" style="margin-top:6px">Carregando escala…</div>';
     var x = mp[e.id];
-    if (!x || !x.salas) return e.status === 'cancelled' ? '' : '<div class="sb" style="margin-top:8px;display:flex;align-items:center;gap:5px;color:#9aa0a6">' + IC.semEscala + ' Salas e escala ainda não montadas</div>';
+    if (!x || !x.salas) return e.status === 'cancelled' ? '' : '<div class="sb" style="margin-top:8px;display:flex;align-items:center;gap:5px;color:var(--g-muted)">' + IC.semEscala + ' Salas e escala ainda não montadas</div>';
     var es = x.escalados || [], mostra = es.slice(0, 6), mais = es.length - mostra.length;
-    var cont = function (ic, txt, cor, tit) { return '<span title="' + esc(tit) + '" style="display:inline-flex;align-items:center;gap:3px;color:' + (cor || '#5e6470') + ';font-size:12.5px;font-weight:700">' + ic + txt + '</span>'; };
+    var cont = function (ic, txt, cor, tit) { return '<span title="' + esc(tit) + '" style="display:inline-flex;align-items:center;gap:3px;color:' + (cor || 'var(--g-muted)') + ';font-size:12.5px;font-weight:700">' + ic + txt + '</span>'; };
     return '<div style="display:flex;align-items:center;margin-top:8px;padding-left:6px;min-height:30px">' +
-        (es.length ? mostra.map(avatar).join('') + (mais > 0 ? '<span style="margin-left:4px;font-size:11.5px;font-weight:800;color:#5e6470;background:#eef0f3;border-radius:99px;padding:3px 7px">+' + mais + '</span>' : '')
-          : '<span class="sb" style="display:inline-flex;align-items:center;gap:5px;color:#c0392b;margin-left:-6px">' + IC.semEscala + ' Ninguém escalado</span>') + '</div>' +
+        (es.length ? mostra.map(avatar).join('') + (mais > 0 ? '<span style="margin-left:4px;font-size:11.5px;font-weight:800;color:var(--g-muted);background:var(--g-cloud);border-radius:99px;padding:3px 7px">+' + mais + '</span>' : '')
+          : '<span class="sb" style="display:inline-flex;align-items:center;gap:5px;color:var(--g-danger);margin-left:-6px">' + IC.semEscala + ' Ninguém escalado</span>') + '</div>' +
       '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;align-items:center">' +
-        (x.semResposta24h ? cont(IC.sino, x.confirmados + '/' + x.total, '#c0392b', 'Sem resposta e o culto é em menos de 24 h') : cont(IC.ok, x.confirmados + '/' + x.total, x.total && x.confirmados === x.total ? '#1f9d63' : null, 'Confirmados / escalados')) +
-        (x.recusados ? cont('✕ ', x.recusados, '#c0392b', 'Não podem') : '') +
-        cont(IC.sala, x.salas, x.salasSemProfessor ? '#c0392b' : null, x.salasSemProfessor ? x.salasSemProfessor + ' sala(s) sem professor' : 'Salas abertas') +
-        (x.trocas ? cont(IC.troca, x.trocas, '#6c4bd1', 'Trocas em andamento') : '') +
-        (x.euEscalado ? '<span class="pill" style="background:#2f6fd61f;color:#2f6fd6">você está escalado</span>' : '') +
+        (x.semResposta24h ? cont(IC.sino, x.confirmados + '/' + x.total, 'var(--g-danger)', 'Sem resposta e o culto é em menos de 24 h') : cont(IC.ok, x.confirmados + '/' + x.total, x.total && x.confirmados === x.total ? 'var(--g-success)' : null, 'Confirmados / escalados')) +
+        (x.recusados ? cont('✕ ', x.recusados, 'var(--g-danger)', 'Não podem') : '') +
+        cont(IC.sala, x.salas, x.salasSemProfessor ? 'var(--g-danger)' : null, x.salasSemProfessor ? x.salasSemProfessor + ' sala(s) sem professor' : 'Salas abertas') +
+        (x.trocas ? cont(IC.troca, x.trocas, 'var(--pri)', 'Trocas em andamento') : '') +
+        (x.euEscalado ? '<span class="g-badge g-badge--coral">você está escalado</span>' : '') +
       '</div>';
   }
   function cardEvento(m, lid, e) {
-    var s = ST_EV[e.status] || [e.status, '#7a7f87'], r = e.resumo || null;
+    var s = ST_EV[e.status] || [e.status, 'var(--g-muted)'], r = e.resumo || null;
     var res = r && (r.presentes != null || r.dizimo || r.oferta || r.outras)
       ? '<div class="sb">' + (r.presentes != null ? r.presentes + ' presentes' : '') + (r.dizimo ? ' · dízimos ' + moeda(r.dizimo) : '') + (r.oferta ? ' · ofertas ' + moeda(r.oferta) : '') + (r.outras ? ' · outras ' + moeda(r.outras) : '') + '</div>' : '';
     var podeAjustar = lid && !e.travado && e.status !== 'cancelled' && e.status !== 'completed';
@@ -396,11 +396,11 @@
     var acao = podeAjustar ? 'ajustarEv' : (m.tipo === 'kids' && e.status !== 'cancelled' && !semSalasPassado && window.G2_KIDS ? 'verSalasEv' : '');
     return '<div class="card"' + (acao ? ' data-m="' + acao + '" data-v="' + esc(e.id) + '" style="cursor:pointer;' : ' style="') + 'padding:12px 14px;margin:0 0 4px;' + (e.status === 'cancelled' ? 'opacity:.6;' : '') + '">' +
       '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
-        '<div style="font-weight:800;color:var(--pri,#2f6fd6);text-transform:uppercase;letter-spacing:.2px;font-size:14.5px">' + (e.travado ? '🔒 ' : '') + esc(e.nome) + '</div>' +
+        '<div style="font-weight:800;color:var(--pri);text-transform:uppercase;letter-spacing:.2px;font-size:14.5px">' + (e.travado ? '🔒 ' : '') + esc(e.nome) + '</div>' +
         '<div class="sb" style="margin-top:2px">' + esc(horaBr(e.inicio)) + (e.fim ? '–' + esc(horaBr(e.fim)) : '') + (e.local ? ' · ' + esc(e.local) : '') +
           (e.cultoId ? ' · acompanha: ' + esc(e.cultoNome || 'culto') : ' · evento próprio') + '</div></div>' + pill(s[0], s[1]) + '</div>' +
       (e.status === 'cancelled' && e.motivoCancelamento ? '<div class="sb">Motivo: ' + esc(e.motivoCancelamento) + '</div>' : '') + res + linhaEscala(m, e) +
-      (acao ? '<div style="margin-top:8px;text-align:right"><span class="sb" style="font-weight:700;color:var(--pri,#2f6fd6)">' +
+      (acao ? '<div style="margin-top:8px;text-align:right"><span class="sb" style="font-weight:700;color:var(--pri)">' +
         (acao === 'ajustarEv' ? (e.cultoId ? 'Ajustar' : 'Editar') + (m.tipo === 'kids' ? ' · salas e escala' : '') : 'Salas e escala') + ' ›</span></div>' : '') +
       '</div>';
   }
@@ -467,14 +467,14 @@
     var grupo = function (lado, marcados) {
       return disp.map(function (p) {
         var on = (marcados || []).indexOf(p.code) >= 0, trava = !p.editavel;
-        return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(0,0,0,.06);font-weight:600;cursor:' + (trava ? 'default' : 'pointer') + ';margin:0;' + (trava ? 'opacity:.6' : '') + '">' +
+        return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--g-line);font-weight:600;cursor:' + (trava ? 'default' : 'pointer') + ';margin:0;' + (trava ? 'opacity:.6' : '') + '">' +
           '<input type="checkbox" data-pad="' + lado + '" value="' + esc(p.code) + '"' + (on ? ' checked' : '') + (trava ? ' disabled' : '') + ' style="width:20px;height:20px;flex:0 0 20px;margin:1px 0 0">' +
-          '<span style="flex:1;font-size:14px">' + esc(p.name) + (p.escopo === 'church' || p.escopo === 'gc' ? '<br><span style="font-size:11.5px;color:#8A5A00;font-weight:500">vale na igreja toda' + (trava ? ' · só o master muda' : '') + '</span>' : '') + '</span></label>';
+          '<span style="flex:1;font-size:14px">' + esc(p.name) + (p.escopo === 'church' || p.escopo === 'gc' ? '<br><span style="font-size:11.5px;color:var(--g-warning-ink);font-weight:500">vale na igreja toda' + (trava ? ' · só o master muda' : '') + '</span>' : '') + '</span></label>';
       }).join('');
     };
     modal('<h2>Perfis padrão · ' + esc(m.nome) + '</h2><div class="ini-sub">Valem para os próximos cadastros liberados. Quem já está na equipe não muda. Acessos extras você dá pelo botão "Perfis" de cada pessoa.</div>' +
       '<div style="font-weight:700;margin:12px 0 4px">Para membros</div>' + grupo('m', r.membros) +
-      '<div style="font-weight:700;margin:14px 0 4px">Para líderes <span style="font-weight:500;color:#888">(somam aos de membro)</span></div>' + grupo('l', r.lideres) +
+      '<div style="font-weight:700;margin:14px 0 4px">Para líderes <span style="font-weight:500;color:var(--g-muted)">(somam aos de membro)</span></div>' + grupo('l', r.lideres) +
       '<div class="gap"></div><button class="btn pr" data-m="salvarPadroes">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
   }
   function salvarPadroes() {
@@ -494,13 +494,13 @@
     h += '<div class="card" style="padding:4px 16px">' + mb.map(function (p) {
       var fun = (p.funcoes || []).map(function (f) { return f.nome; }).join(', ');
       var pausa = p.status === 'paused';
-      return '<div class="row"><div class="info"><div class="nm">' + esc(p.nome) + ' ' + pill(TIPO[p.tipo] || p.tipo, '#2f6fd6') + (pausa ? ' ' + pill('Pausado', '#c99a1a') : '') + '</div>' +
+      return '<div class="row"><div class="info"><div class="nm">' + esc(p.nome) + ' ' + pill(TIPO[p.tipo] || p.tipo, 'var(--pri)') + (pausa ? ' ' + pill('Pausado', 'var(--g-warning-ink)') : '') + '</div>' +
         '<div class="sb">' + (fun ? esc(fun) : 'sem função definida') + (p.temLogin ? '' : ' · sem acesso ao app (não pode ser escalado)') + '</div>' +
         (function () { var x = perfisDe(m, p.pessoaId); return x && x.perfis.length ? '<div class="sb">Perfis: <b>' + x.perfis.map(function (f) { return esc(f.name); }).join(', ') + '</b></div>' : ''; })() +
         (pausa && p.motivoPausa ? '<div class="sb">Pausa: ' + esc(p.motivoPausa) + '</div>' : '') + '</div>' +
         (lid && m.status !== 'closed' ? '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn gh sm" data-m="editarMembro" data-v="' + esc(p.pessoaId) + '">Alterar</button>' +
           (function () { var x = perfisDe(m, p.pessoaId); return x && !x.eu ? '<button class="btn gh sm" data-m="perfisMembro" data-v="' + esc(p.pessoaId) + '">Perfis</button>' : ''; })() +
-          (p.pessoaId === m.liderId || p.pessoaId === m.auxiliarId ? '' : '<button class="btn gh sm" style="color:#c0392b" data-m="retirarMembro" data-v="' + esc(p.pessoaId) + '">Retirar</button>') + '</div>' : '') + '</div>';
+          (p.pessoaId === m.liderId || p.pessoaId === m.auxiliarId ? '' : '<button class="btn gh sm" style="color:var(--g-danger)" data-m="retirarMembro" data-v="' + esc(p.pessoaId) + '">Retirar</button>') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
     return h;
   }
@@ -509,7 +509,7 @@
     if (m.status !== 'closed') h += '<button class="btn gh" data-m="novaFuncao">+ Nova função</button><div class="gap"></div>';
     if (!f.length) return h + '<div class="card"><div class="empty">Nenhuma função. Ex.: Professor, Auxiliar, Recepção.</div></div>';
     return h + '<div class="card" style="padding:4px 16px">' + f.map(function (x) {
-      return '<div class="row"><div class="info"><div class="nm">' + esc(x.nome) + (x.lideranca ? ' ' + pill('Liderança', '#7a4fd6') : '') + (x.ativo ? '' : ' ' + pill('Inativa', '#7a7f87')) + '</div>' +
+      return '<div class="row"><div class="info"><div class="nm">' + esc(x.nome) + (x.lideranca ? ' ' + pill('Liderança', 'var(--g-lavender-ink)') : '') + (x.ativo ? '' : ' ' + pill('Inativa', 'var(--g-muted)')) + '</div>' +
         (x.descricao ? '<div class="sb">' + esc(x.descricao) + '</div>' : '') + '</div>' +
         (m.status !== 'closed' ? '<button class="btn gh sm" data-m="editarFuncao" data-v="' + esc(x.id) + '">Editar</button>' : '') + '</div>';
     }).join('') + '</div>';
@@ -655,7 +655,7 @@
     var tem = {}; ((x && x.perfis) || []).forEach(function (f) { tem[f.code] = true; });
     var disp = pe.disponiveis.filter(function (f) { return !tem[f.code]; });
     if (!disp.length && !(x && x.perfis.length)) return '';
-    return '<label>' + (p ? 'Somar perfil neste ministério' : 'Perfil neste ministério') + ' <span style="font-weight:500;color:#999">(opcional)</span></label>' +
+    return '<label>' + (p ? 'Somar perfil neste ministério' : 'Perfil neste ministério') + ' <span style="font-weight:500;color:var(--g-muted)">(opcional)</span></label>' +
       (x && x.perfis.length ? '<div class="sb" style="margin-bottom:4px">Já tem: <b>' + x.perfis.map(function (f) { return esc(f.name); }).join(', ') + '</b> (para tirar, use o botão Perfis)</div>' : '') +
       (disp.length ? '<select id="mm-perfil"><option value="">' + (p ? 'Nenhum a mais' : 'Sem perfil por enquanto') + '</option>' +
         disp.map(function (f) { return '<option value="' + esc(f.code) + '">' + esc(f.name) + '</option>'; }).join('') + '</select>' : '') +
@@ -686,9 +686,9 @@
     modal('<h2>Perfis de ' + esc(p.nome) + '</h2><div class="ini-sub">Em ' + esc(m.nome) + '. O perfil diz o que a pessoa faz neste ministério (ex.: Professor, Músico). ' +
       'Perfis da igreja toda (Secretaria, Tesouraria...) só o master dá, pela ficha do usuário.</div>' +
       '<div class="card" style="padding:2px 14px;margin-top:10px">' + (x.perfis.length ? x.perfis.map(function (f) {
-        return '<div class="row"><div class="info"><div class="nm">' + esc(f.name) + '</div></div><button class="btn gh sm" style="color:#c0392b" data-m="tirarPerfil" data-v="' + esc(f.code) + '" data-pessoa="' + esc(pid) + '" data-nome="' + esc(f.name) + '">Tirar</button></div>';
+        return '<div class="row"><div class="info"><div class="nm">' + esc(f.name) + '</div></div><button class="btn gh sm" style="color:var(--g-danger)" data-m="tirarPerfil" data-v="' + esc(f.code) + '" data-pessoa="' + esc(pid) + '" data-nome="' + esc(f.name) + '">Tirar</button></div>';
       }).join('') : '<div class="empty">Nenhum perfil neste ministério.</div>') + '</div>' +
-      (x.perfis.length === 1 ? '<div class="sb" style="color:#8A5A00">Tirar o único perfil deste ministério também tira a pessoa da equipe (o histórico fica).</div>' : '') +
+      (x.perfis.length === 1 ? '<div class="sb" style="color:var(--g-warning-ink)">Tirar o único perfil deste ministério também tira a pessoa da equipe (o histórico fica).</div>' : '') +
       (disp.length ? '<label>Dar perfil</label><select id="mp-perfil"><option value="">Escolha o perfil...</option>' +
         disp.map(function (f) { return '<option value="' + esc(f.code) + '">' + esc(f.name) + '</option>'; }).join('') + '</select>' : '') +
       '<label>Motivo *</label><input id="mp-motivo" maxlength="300" placeholder="Ex.: passou a dar aula na sala 2">' +
@@ -716,7 +716,7 @@
     modal('<h2>Retirar ' + esc(p.nome) + '</h2><div class="ini-sub">A pessoa sai da equipe de ' + esc(m.nome) + '. O histórico fica guardado e ela pode ser incluída de novo depois.' +
       (m.tipo === 'kids' ? '<br><b>No Kids, ela também sai das escalas dos próximos cultos</b> e recebe um aviso no app.' : '') + '</div>' +
       '<label>Motivo *</label><input id="mr-motivo" maxlength="300" placeholder="Ex.: mudou de igreja">' +
-      '<div class="gap"></div><button class="btn pr" style="background:#c0392b" data-m="confirmarRetirar" data-v="' + esc(p.pessoaId) + '">Retirar da equipe</button>' +
+      '<div class="gap"></div><button class="btn pr" style="background:var(--g-danger)" data-m="confirmarRetirar" data-v="' + esc(p.pessoaId) + '">Retirar da equipe</button>' +
       '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
   }
   function confirmarRetirar(pid) {

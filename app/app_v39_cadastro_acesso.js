@@ -95,7 +95,7 @@
       if (!box) {
         box = document.createElement('div'); box.id = 'c-igreja-box';
         box.innerHTML = '<label for="c-igreja">Igreja *</label><select id="c-igreja"></select>' +
-          '<div style="font-size:11.5px;color:#666;margin:4px 2px 0;line-height:1.4">Escolha a igreja (ou filial) onde você participa. A liberação é feita pela liderança dela.</div>';
+          '<div style="font-size:11.5px;color:var(--g-muted);margin:4px 2px 0;line-height:1.4">Escolha a igreja (ou filial) onde você participa. A liberação é feita pela liderança dela.</div>';
         form.insertBefore(box, form.firstChild);
       }
       var sel = $('c-igreja'), atual = igrejaSel || (noLink ? link : '') || ((l.filter(function (x) { return x.padrao; })[0] || l[0]).id);
@@ -120,7 +120,7 @@
   function dicaFuncao() {
     var pap = $('c-papel'); if (!pap) return;
     var d = $('c-papel-dica');
-    if (!d) { d = document.createElement('div'); d.id = 'c-papel-dica'; d.style.cssText = 'font-size:11.5px;color:#666;margin:4px 2px 0;line-height:1.4'; pap.parentNode.insertBefore(d, pap.nextSibling); }
+    if (!d) { d = document.createElement('div'); d.id = 'c-papel-dica'; d.style.cssText = 'font-size:11.5px;color:var(--g-muted);margin:4px 2px 0;line-height:1.4'; pap.parentNode.insertBefore(d, pap.nextSibling); }
     d.textContent = (listaDb && explicaDb[pap.value]) || '';
   }
   /* ACESSO-6 (PERFIS_2): nível + perfis com ministério */
@@ -143,15 +143,15 @@
       return '<option value="">' + (e0 === 'both' ? 'Na igreja toda' : 'Escolha o ministério...') + '</option>' +
         minsDb.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.nome) + '</option>'; }).join('');
     };
-    box.innerHTML = '<label>Como você serve? <span style="font-weight:500;color:#aaa">(opcional, marque um ou mais)</span></label>' +
-      '<div style="font-size:11.5px;color:#666;margin:0 2px 6px;line-height:1.4">A liderança confirma na liberação do acesso.</div>' +
+    box.innerHTML = '<label>Como você serve? <span style="font-weight:500;color:var(--g-muted)">(opcional, marque um ou mais)</span></label>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin:0 2px 6px;line-height:1.4">A liderança confirma na liberação do acesso.</div>' +
       lista.map(function (p) {
         var comMin = (p.escopo === 'ministry' || p.escopo === 'both') && minsDb.length;
-        return '<div class="c-perf" style="border:1px solid rgba(0,0,0,.1);border-radius:10px;padding:9px 11px;margin-bottom:6px">' +
+        return '<div class="c-perf" style="border:1px solid var(--g-line);border-radius:10px;padding:9px 11px;margin-bottom:6px">' +
           '<label style="display:flex;gap:10px;align-items:flex-start;margin:0;font-weight:600;cursor:pointer;min-height:24px">' +
           '<input type="checkbox" data-perf="' + esc(p.codigo) + '" data-nome="' + esc(p.nome) + '" style="width:20px;height:20px;flex:0 0 20px;margin:1px 0 0">' +
-          '<span style="flex:1;font-size:14px">' + esc(p.nome) + (p.explicacao ? '<br><span style="font-size:11.5px;color:#888;font-weight:500">' + esc(p.explicacao) + '</span>' : '') +
-          (comMin ? '<br><span style="font-size:11.5px;color:#a87700;font-weight:500">' + ESC_TXT[p.escopo] + '</span>' : '') + '</span></label>' +
+          '<span style="flex:1;font-size:14px">' + esc(p.nome) + (p.explicacao ? '<br><span style="font-size:11.5px;color:var(--g-muted);font-weight:500">' + esc(p.explicacao) + '</span>' : '') +
+          (comMin ? '<br><span style="font-size:11.5px;color:var(--g-warning-ink);font-weight:500">' + ESC_TXT[p.escopo] + '</span>' : '') + '</span></label>' +
           (comMin ? '<select data-min="' + esc(p.codigo) + '" data-esc="' + esc(p.escopo) + '" style="display:none;margin:8px 0 0">' + optsMin(p.escopo) + '</select>' : '') + '</div>';
       }).join('');
   }
@@ -177,11 +177,11 @@
       box = document.createElement('div'); box.id = 'c-perfis-box';
       var ref = $('c-papel-dica') || pap; ref.parentNode.insertBefore(box, ref.nextSibling);
     }
-    box.innerHTML = '<label>Em quais ministérios você serve? <span style="font-weight:500;color:#aaa">(marque um ou mais)</span></label>' +
-      '<div style="font-size:11.5px;color:#666;margin:0 2px 2px;line-height:1.4">Os acessos vêm de cada ministério. A liderança confirma na liberação.</div>' +
-      '<div id="c-min-nivel" style="font-size:11.5px;color:#a87700;margin:0 2px 6px;line-height:1.4"></div>' +
+    box.innerHTML = '<label>Em quais ministérios você serve? <span style="font-weight:500;color:var(--g-muted)">(marque um ou mais)</span></label>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin:0 2px 2px;line-height:1.4">Os acessos vêm de cada ministério. A liderança confirma na liberação.</div>' +
+      '<div id="c-min-nivel" style="font-size:11.5px;color:var(--g-warning-ink);margin:0 2px 6px;line-height:1.4"></div>' +
       minsDb.map(function (m) {
-        return '<div class="c-min-item" style="border:1px solid rgba(0,0,0,.1);border-radius:10px;padding:9px 11px;margin-bottom:6px">' +
+        return '<div class="c-min-item" style="border:1px solid var(--g-line);border-radius:10px;padding:9px 11px;margin-bottom:6px">' +
           '<label style="display:flex;gap:10px;align-items:center;margin:0;font-weight:600;cursor:pointer;min-height:24px">' +
           '<input type="checkbox" data-min-id="' + esc(m.id) + '" data-nome="' + esc(m.nome) + '" style="width:20px;height:20px;flex:0 0 20px;margin:0">' +
           '<span style="flex:1;font-size:14px">' + esc(m.nome) + '</span></label></div>';
@@ -239,7 +239,7 @@
       if (!box) {
         box = document.createElement('div'); box.id = 'c-min-box';
         box.innerHTML = '<label for="c-min">Serve em algum ministério/função? (opcional)</label><select id="c-min"></select>' +
-          '<div id="c-min-dica" style="font-size:11.5px;color:#666;margin:4px 2px 0;line-height:1.4">A liderança confirma na liberação do acesso.</div>';
+          '<div id="c-min-dica" style="font-size:11.5px;color:var(--g-muted);margin:4px 2px 0;line-height:1.4">A liderança confirma na liberação do acesso.</div>';
         var ref = $('c-papel-dica') || pap; ref.parentNode.insertBefore(box, ref.nextSibling);
       }
       var sel = $('c-min'); sel.innerHTML = '<option value="">Não sirvo / não sei</option>' +
@@ -253,7 +253,7 @@
   function ajustarGcPorFuncao() {
     var sel = $('c-gc'), pap = $('c-papel'); if (!sel || !pap) return;
     var sem = semGc(pap.value), dica = $('c-gc-dica');
-    if (!dica) { dica = document.createElement('div'); dica.id = 'c-gc-dica'; dica.style.cssText = 'font-size:11.5px;color:#8A5A00;margin:4px 2px 0;line-height:1.4'; sel.parentNode.insertBefore(dica, sel.nextSibling); }
+    if (!dica) { dica = document.createElement('div'); dica.id = 'c-gc-dica'; dica.style.cssText = 'font-size:11.5px;color:var(--g-warning-ink);margin:4px 2px 0;line-height:1.4'; sel.parentNode.insertBefore(dica, sel.nextSibling); }
     if (sem) { sel.dataset.antes = sel.value || sel.dataset.antes || ''; sel.value = ''; sel.disabled = true; dica.textContent = 'Esta função não participa de GC: não precisa escolher.'; }
     else { sel.disabled = false; if (sel.dataset.antes && !sel.value) sel.value = sel.dataset.antes; dica.textContent = ''; }
   }
@@ -285,26 +285,26 @@
     var inp = $('c-usuario'); if (!inp) return;
     var d = $('c-usuario-dica');
     if (!d) { d = document.createElement('div'); d.id = 'c-usuario-dica'; d.setAttribute('aria-live', 'polite'); d.style.cssText = 'font-size:12.5px;margin:5px 2px 0;line-height:1.5'; inp.parentNode.insertBefore(d, inp.nextSibling); }
-    d.style.color = cor || '#666'; d.innerHTML = html || '';
+    d.style.color = cor || 'var(--g-muted)'; d.innerHTML = html || '';
   }
   function botoesSugestao(l) {
     return (l || []).map(function (s) {
-      return '<button type="button" class="g2-sug" data-u="' + esc(s) + '" style="display:inline-block;margin:4px 6px 0 0;padding:5px 11px;border-radius:999px;border:1px solid #c9d3e3;background:#fff;color:#1f3b73;font-weight:700;font-size:12.5px;cursor:pointer">' + esc(s) + '</button>';
+      return '<button type="button" class="g2-sug" data-u="' + esc(s) + '" style="display:inline-block;margin:4px 6px 0 0;padding:5px 11px;border-radius:999px;border:1px solid var(--pri);background:var(--g-surface);color:var(--pri);font-weight:700;font-size:12.5px;cursor:pointer">' + esc(s) + '</button>';
     }).join('');
   }
   function avisoOcupado(l) {
-    dicaUsuario('Este usuário já está em uso.' + ((l && l.length) ? ' Toque em uma sugestão livre:<br>' + botoesSugestao(l) : ' Escolha outro.'), '#a12424');
+    dicaUsuario('Este usuário já está em uso.' + ((l && l.length) ? ' Toque em uma sugestão livre:<br>' + botoesSugestao(l) : ' Escolha outro.'), 'var(--g-danger)');
   }
   function conferirUsuario() {
     var inp = $('c-usuario'); if (!inp) return;
     var u = String(inp.value || '').trim().toLowerCase();
     if (u === ultUser) return; ultUser = u;
     if (!u) return dicaUsuario('');
-    if (!/^[a-z0-9._-]{3,30}$/.test(u)) return dicaUsuario('Use de 3 a 30 letras minúsculas, números, ponto, hífen ou _ (sem espaço e sem acento).', '#8A5A00');
-    dicaUsuario('Conferindo...', '#888');
+    if (!/^[a-z0-9._-]{3,30}$/.test(u)) return dicaUsuario('Use de 3 a 30 letras minúsculas, números, ponto, hífen ou _ (sem espaço e sem acento).', 'var(--g-warning-ink)');
+    dicaUsuario('Conferindo...', 'var(--g-muted)');
     edge('usuarioDisponivel', { usuario: u, nome: $('c-nome') ? $('c-nome').value : '' }).then(function (r) {
       if (String(inp.value || '').trim().toLowerCase() !== u) return;
-      if (r && r.disponivel === true) dicaUsuario('✓ Usuário disponível', '#067647');
+      if (r && r.disponivel === true) dicaUsuario('✓ Usuário disponível', 'var(--g-success)');
       else if (r && r.disponivel === false) avisoOcupado(r.sugestoes);
       else dicaUsuario('');
     }).catch(function () { dicaUsuario(''); });

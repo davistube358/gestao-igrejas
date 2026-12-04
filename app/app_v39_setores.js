@@ -101,7 +101,7 @@
       h += setores.length ? setores.map(function (s) {
         return '<div class="row cl" data-g2s="editar" data-id="' + esc(s.id) + '" style="cursor:pointer"><div class="info"><div class="nm">' + esc(s.nome) +
           (s.status === 'inactive' ? ' <span class="pill p-cinza">inativo</span>' : '') + '</div><div class="sb">Supervisor: ' + esc(s.supervisorNome || 'não definido') +
-          (s.pastorNome ? ' · Pastor: ' + esc(s.pastorNome) : '') + ' · ' + (s.gcs || []).length + ' GC(s)</div></div><span style="color:#aaa">›</span></div>';
+          (s.pastorNome ? ' · Pastor: ' + esc(s.pastorNome) : '') + ' · ' + (s.gcs || []).length + ' GC(s)</div></div><span style="color:var(--g-muted)">›</span></div>';
       }).join('') : '<div class="empty" style="padding:10px">Nenhum setor ainda. Crie o primeiro e escolha o supervisor.</div>';
       if (semSetor) h += '<div class="aviso" style="margin-top:8px;font-size:12.5px">' + semSetor + ' GC(s) sem setor: nenhum supervisor acompanha. Inclua-os num setor.</div>';
     } else if (supervisor()) {
@@ -123,7 +123,7 @@
       var c = cards[i], b = c.querySelector('[data-a="abrirGC"]'), id = b && b.getAttribute('data-v'), s = porGc[id];
       if (!c.querySelector('.g2-setor-ln')) {
         var ln = c.querySelector('.ln'), d = document.createElement('div'); d.className = 'ln g2-setor-ln';
-        d.innerHTML = '<b>Setor:</b> ' + (s ? esc(s.nome) : '<span style="color:#a87700">sem setor</span>');
+        d.innerHTML = '<b>Setor:</b> ' + (s ? esc(s.nome) : '<span style="color:var(--g-warning-ink)">sem setor</span>');
         if (ln && ln.parentNode) ln.parentNode.insertBefore(d, ln); else (c.querySelector('.bd') || c).appendChild(d);
       }
       if (c.classList.contains('gcx-card')) continue;   // SETOR-2: a lista nova filtra sozinha
@@ -145,7 +145,7 @@
     if (!atual && supervisor() && lst.length === 1) atual = lst[0].id;
     var html = '<label>Setor' + (supervisor() ? ' *' : '') + '</label><select id="g-setor">' + (gestor() ? '<option value="">— sem setor —</option>' : (lst.length ? '' : '<option value="">— você não tem setor —</option>')) +
       lst.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === atual ? ' selected' : '') + '>' + esc(s.nome) + (s.supervisorNome ? ' · ' + esc(s.supervisorNome) : '') + '</option>'; }).join('') + '</select>' +
-      '<div id="g-setor-info" style="font-size:11.5px;color:#888;margin-top:4px">O supervisor do GC é o supervisor do setor.' + (supervisor() && !lst.length ? ' Peça ao pastor para incluir você num setor.' : '') + '</div>';
+      '<div id="g-setor-info" style="font-size:11.5px;color:var(--g-muted);margin-top:4px">O supervisor do GC é o supervisor do setor.' + (supervisor() && !lst.length ? ' Peça ao pastor para incluir você num setor.' : '') + '</div>';
     sup.insertAdjacentHTML('afterend', html);
     if (!gestor() && !supervisor()) { $('g-setor').disabled = true; }
   }
@@ -153,8 +153,8 @@
   /* ── janela de setor (master/pastor) ── */
   function janela(html) {
     fechar(); var o = document.createElement('div'); o.id = 'g2-setor-modal';
-    o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:flex-end;justify-content:center';
-    o.innerHTML = '<div style="background:var(--bg,#fff);width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))">' + html + '</div>';
+    o.style.cssText = 'position:fixed;inset:0;background:var(--g-scrim);z-index:10000;display:flex;align-items:flex-end;justify-content:center';
+    o.innerHTML = '<div style="background:var(--bg);width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))">' + html + '</div>';
     o.addEventListener('click', function (ev) { if (ev.target === o) fechar(); }); document.body.appendChild(o); return o;
   }
   function fechar() { var o = $('g2-setor-modal'); if (o) o.remove(); }
@@ -167,19 +167,19 @@
     var o = janela('<h2 style="margin:0 0 8px">' + (id ? 'Editar setor' : 'Novo setor') + '</h2>' +
       '<label>Nome do setor *</label><input id="s-nome" value="' + esc(s.nome) + '" placeholder="Ex.: Setor Norte">' +
       '<label>Supervisor</label><select id="s-sup">' + op(sups, s.supervisorId, '— sem supervisor —') + '</select>' +
-      (sups.length ? '' : '<div style="font-size:11.5px;color:#a87700;margin-top:3px">Nenhum usuário com perfil Supervisor. Libere o perfil em Usuários e acessos.</div>') +
+      (sups.length ? '' : '<div style="font-size:11.5px;color:var(--g-warning-ink);margin-top:3px">Nenhum usuário com perfil Supervisor. Libere o perfil em Usuários e acessos.</div>') +
       '<label>Pastor responsável (opcional)</label><select id="s-pas">' + op(pas, s.pastorId, '— todos os pastores —') + '</select>' +
-      '<div style="font-size:11.5px;color:#999;margin-top:3px">Hoje todos os supervisores respondem ao pastor. O campo fica pronto para quando houver mais de um pastor.</div>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin-top:3px">Hoje todos os supervisores respondem ao pastor. O campo fica pronto para quando houver mais de um pastor.</div>' +
       '<label>Situação</label><select id="s-st"><option value="active"' + (s.status === 'active' ? ' selected' : '') + '>Ativo</option><option value="inactive"' + (s.status === 'inactive' ? ' selected' : '') + '>Inativo</option></select>' +
-      '<label>GCs do setor</label><div style="border:1.5px solid #e2e2e2;border-radius:11px;padding:2px 10px;max-height:230px;overflow-y:auto">' + (gcs.length ? gcs.map(function (g) {
+      '<label>GCs do setor</label><div style="border:1.5px solid var(--g-line);border-radius:11px;padding:2px 10px;max-height:230px;overflow-y:auto">' + (gcs.length ? gcs.map(function (g) {
         var outro = porGc[g.id] && porGc[g.id].id !== id ? porGc[g.id].nome : '';
-        return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid #f2f2f2;font-size:13.5px;font-weight:600">' +
+        return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid var(--g-line);font-size:13.5px;font-weight:600">' +
           '<input type="checkbox" class="s-gc" value="' + esc(g.id) + '" style="width:20px;height:20px;flex:0 0 20px"' + ((s.gcs || []).indexOf(g.id) >= 0 ? ' checked' : '') + '>' +
-          '<span style="flex:1">' + esc(g.nome) + (outro ? '<span style="color:#a87700;font-weight:500;font-size:11.5px"> · hoje em ' + esc(outro) + '</span>' : '') + '</span></label>';
+          '<span style="flex:1">' + esc(g.nome) + (outro ? '<span style="color:var(--g-warning-ink);font-weight:500;font-size:11.5px"> · hoje em ' + esc(outro) + '</span>' : '') + '</span></label>';
       }).join('') : '<div class="empty" style="padding:8px">Nenhum GC.</div>') + '</div>' +
-      '<div style="font-size:11.5px;color:#999;margin-top:4px">Marcar um GC que está em outro setor move o GC para este.</div>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin-top:4px">Marcar um GC que está em outro setor move o GC para este.</div>' +
       '<label>Observações</label><textarea id="s-obs" rows="2">' + esc(s.notas) + '</textarea>' +
-      '<div id="s-erro" style="display:none;color:#a12424;background:#fdecec;border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
+      '<div id="s-erro" style="display:none;color:var(--g-danger);background:var(--g-cloud);border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
       '<div style="height:12px"></div><button type="button" class="btn pr" id="s-ok" style="width:100%">Salvar setor</button><div class="gap"></div>' +
       '<button type="button" class="btn gh" id="s-x" style="width:100%">Cancelar</button>');
     o.querySelector('#s-x').addEventListener('click', fechar);

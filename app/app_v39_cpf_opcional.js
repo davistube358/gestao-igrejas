@@ -47,7 +47,7 @@
     var campo = m.querySelector('#g2a-cpf'); if (!campo || campo.__g2c2) return; campo.__g2c2 = true;
     var rotulo = campo.previousElementSibling; if (rotulo && /CPF/i.test(rotulo.textContent)) rotulo.textContent = 'CPF (opcional)';
     campo.placeholder = 'Opcional';
-    var nota = document.createElement('div'); nota.style.cssText = 'font-size:11.5px;color:#888;margin-top:3px';
+    var nota = document.createElement('div'); nota.style.cssText = 'font-size:11.5px;color:var(--g-muted);margin-top:3px';
     nota.textContent = 'Não é obrigatório. Se alguma validação precisar do CPF, a própria pessoa informa em Meus dados.';
     campo.parentNode.insertBefore(nota, campo.nextSibling);
   }
@@ -57,19 +57,19 @@
   function blocoCpf(f) {
     if (f.querySelector('#g2m-cpf-bloco') || !f.querySelector('#g2m-salvar')) return;
     var ref = f.querySelector('#g2m-erro'); if (!ref) return;
-    var b = document.createElement('div'); b.id = 'g2m-cpf-bloco'; b.style.cssText = 'margin-top:12px;padding-top:10px;border-top:1px solid rgba(0,0,0,.07)';
-    b.innerHTML = '<div style="font-size:12.5px;color:#888">Carregando...</div>';
+    var b = document.createElement('div'); b.id = 'g2m-cpf-bloco'; b.style.cssText = 'margin-top:12px;padding-top:10px;border-top:1px solid var(--g-line)';
+    b.innerHTML = '<div style="font-size:12.5px;color:var(--g-muted)">Carregando...</div>';
     ref.parentNode.insertBefore(b, ref);
     function desenhar() {
       rpc('v39_my_cpf_status', {}).then(function (s) {
         if (s && s.temCpf) {
           b.innerHTML = '<label>CPF</label><div style="font-weight:600">' + esc(s.mascarado) + '</div>' +
-            '<div style="font-size:11.5px;color:#999;margin-top:3px">CPF já informado. Para alterar, procure a liderança.</div>';
+            '<div style="font-size:11.5px;color:var(--g-muted);margin-top:3px">CPF já informado. Para alterar, procure a liderança.</div>';
           return;
         }
         b.innerHTML = '<label>CPF (opcional)</label><div style="display:flex;gap:8px"><input id="g2m-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" style="flex:1"><button type="button" class="btn gh sm" id="g2m-cpf-ok">Salvar CPF</button></div>' +
-          '<div style="font-size:11.5px;color:#999;margin-top:3px">Informe só se a liderança pedir para alguma validação. Depois de salvo, só a liderança altera.</div>' +
-          '<div id="g2m-cpf-erro" style="display:none;color:#a12424;font-size:12.5px;margin-top:4px"></div>';
+          '<div style="font-size:11.5px;color:var(--g-muted);margin-top:3px">Informe só se a liderança pedir para alguma validação. Depois de salvo, só a liderança altera.</div>' +
+          '<div id="g2m-cpf-erro" style="display:none;color:var(--g-danger);font-size:12.5px;margin-top:4px"></div>';
         var inp = b.querySelector('#g2m-cpf'), er = b.querySelector('#g2m-cpf-erro');
         inp.addEventListener('input', function () { inp.value = fmt(inp.value); });
         b.querySelector('#g2m-cpf-ok').addEventListener('click', function () {
@@ -79,7 +79,7 @@
           rpc('v39_set_my_cpf', { p_cpf: soDig(inp.value) }).then(function () { toast('CPF salvo ✓'); desenhar(); })
             .catch(function (e) { er.textContent = traduz(e); er.style.display = 'block'; bt.disabled = false; });
         });
-      }).catch(function (e) { b.innerHTML = '<div style="font-size:12.5px;color:#888">' + esc(traduz(e)) + '</div>'; });
+      }).catch(function (e) { b.innerHTML = '<div style="font-size:12.5px;color:var(--g-muted)">' + esc(traduz(e)) + '</div>'; });
     }
     desenhar();
   }

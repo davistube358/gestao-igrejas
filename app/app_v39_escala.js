@@ -26,7 +26,7 @@
   function cfg() { var g = G(); try { return (g.cfg && g.cfg()) || {}; } catch (e) { return {}; } }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function pill(txt, cor) { return '<span class="pill" style="background:' + cor + '1f;color:' + cor + '">' + esc(txt) + '</span>'; }
+  function pill(txt, cor) { return '<span class="g-badge ' + gBadgeCls(cor) + '">' + esc(txt) + '</span>'; }   // DS-1: mapa de badges do DESIGN.md §8
   function v39() { return cfg().token === 'supabase-v39'; }
   function rpc(n, a) { return U().rpc(n, a); }
   function toast(t, e) { U().toast(t, e); }
@@ -83,17 +83,17 @@
   }
 
   /* ───────── sino ───────── */
-  var SINO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
+  var SINO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
   function pintarSino() {
     var hd = document.querySelector('#s-app header'); if (!hd) return;
     var s = $('g2-sino');
     if (E.desligado || !v39()) { if (s) s.remove(); return; }
     if (!s) {
-      s = document.createElement('span'); s.id = 'g2-sino'; s.setAttribute('data-e', 'sino'); s.setAttribute('role', 'button'); s.title = 'Avisos';
-      s.style.cssText = 'position:relative;display:inline-flex;align-items:center;cursor:pointer;padding:4px;margin-right:2px;align-self:center';
-      var pap = $('h-papel'); if (pap) hd.insertBefore(s, pap); else hd.appendChild(s);
+      s = document.createElement('span'); s.id = 'g2-sino'; s.setAttribute('data-e', 'sino'); s.setAttribute('role', 'button'); s.setAttribute('tabindex', '0'); s.setAttribute('aria-label', 'Avisos'); s.title = 'Avisos';
+      s.className = 'g-btn g-btn--ghost g-btn--icon'; s.style.position = 'relative';   // DS-1
+      var pap = $('h-papel'); if (pap && pap.parentNode) pap.parentNode.insertBefore(s, pap); else hd.appendChild(s);
     }
-    s.innerHTML = SINO + (E.n ? '<span style="position:absolute;top:-2px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#c0392b;color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center">' + (E.n > 99 ? '99+' : E.n) + '</span>' : '');
+    s.innerHTML = SINO + (E.n ? '<span class="g-count" style="position:absolute;top:4px;right:2px">' + (E.n > 99 ? '99+' : E.n) + '</span>' : '');
   }
   function listaAvisos() {
     var l = E.itens || [];
@@ -105,8 +105,8 @@
       '<div class="nm" style="margin:4px 2px 6px">Avisos</div>' + (E.n ? '<button class="btn gh sm" data-e="lerTodos">Marcar todos como lidos</button>' : '') +
       '<div class="card" style="padding:2px 14px;margin-top:8px">' + (l.length ? l.map(function (n) {
         var nova = n.status === 'unread';
-        return '<div class="row cl" data-e="abrirAviso" data-v="' + esc(n.id) + '" style="cursor:pointer;padding:9px 0;align-items:flex-start;border-bottom:1px solid var(--ln,#eceef1)">' +
-          '<div class="info"><div class="nm">' + (nova ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#c0392b;margin-right:6px"></span>' : '') + esc(n.titulo) + '</div>' +
+        return '<div class="row cl" data-e="abrirAviso" data-v="' + esc(n.id) + '" style="cursor:pointer;padding:9px 0;align-items:flex-start;border-bottom:1px solid var(--ln)">' +
+          '<div class="info"><div class="nm">' + (nova ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g-danger);margin-right:6px"></span>' : '') + esc(n.titulo) + '</div>' +
           '<div class="sb" style="white-space:normal">' + esc(n.texto || '') + '</div><div class="sb">' + esc(quando(n.em)) + '</div></div></div>';
       }).join('') : '<div class="empty">Nenhum aviso.</div>') + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
   }
@@ -129,7 +129,7 @@
   }
 
   /* ───────── Minhas escalas (Início) ───────── */
-  var RESP = { pending: ['aguardando sua resposta', '#c99a1a'], confirmed: ['confirmado', '#1f7a4d'], declined: ['não posso', '#c0392b'] };
+  var RESP = { pending: ['aguardando sua resposta', 'var(--g-warning-ink)'], confirmed: ['confirmado', 'var(--g-success)'], declined: ['não posso', 'var(--g-danger)'] };
   function rotulo(x) { return esc(x.sala) + ' · ' + esc(x.culto || x.evento) + ' · ' + esc(diaHora(x.inicio)); }
   function card() {
     var r = E.esc; if (!r) return '';
@@ -138,13 +138,13 @@
     if (vazio) return '';   // ESCALA-7: sem nada para responder, o cartão não aparece (confirmadas e lembretes ficam no sino)
     var h = '<div class="card" style="margin:10px 0 12px;padding:10px 14px"><div class="nm" style="font-size:15px;margin-bottom:4px">Minhas escalas · Kids</div>';
     au.forEach(function (t) {
-      h += '<div style="padding:8px 0;border-top:1px solid var(--ln,#eceef1)">' + pill('troca para autorizar', '#6c4bd1') +
+      h += '<div style="padding:8px 0;border-top:1px solid var(--ln)">' + pill('troca para autorizar', 'var(--pri)') +
         '<div style="margin-top:4px"><b>' + esc(t.de) + '</b> → <b>' + esc(t.para) + '</b></div><div class="sb">' + rotulo(t) + (t.motivo ? ' · motivo: ' + esc(t.motivo) : '') + '</div>' +
         '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn pr sm" data-e="aprovar" data-v="' + esc(t.id) + '">Autorizar</button>' +
         '<button class="btn gh sm" data-e="naoAprovar" data-v="' + esc(t.id) + '">Não autorizar</button></div></div>';
     });
     pm.forEach(function (t) {
-      h += '<div style="padding:8px 0;border-top:1px solid var(--ln,#eceef1)">' + pill('pedido de troca para você', '#2c6fbb') +
+      h += '<div style="padding:8px 0;border-top:1px solid var(--ln)">' + pill('pedido de troca para você', 'var(--pri)') +
         '<div style="margin-top:4px"><b>' + esc(t.de) + '</b> quer passar a escala para você</div><div class="sb">' + rotulo(t) + (t.motivo ? ' · motivo: ' + esc(t.motivo) : '') + '</div>' +
         '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn pr sm" data-e="aceitar" data-v="' + esc(t.id) + '">Aceitar</button>' +
         '<button class="btn gh sm" data-e="recusarTroca" data-v="' + esc(t.id) + '">Não posso</button></div>' +
@@ -155,7 +155,7 @@
   }
   function blocoEscala(x) {
       var st = RESP[x.resposta] || RESP.pending, tr = x.transferencia, h = '';
-      h += '<div style="padding:8px 0;border-top:1px solid var(--ln,#eceef1)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(x.sala) + '</b>' +
+      h += '<div style="padding:8px 0;border-top:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(x.sala) + '</b>' +
         '<span class="sb">(' + esc(x.funcao) + ')</span>' + pill(st[0], st[1]) + '</div><div class="sb">' + esc(x.culto || x.evento) + ' · ' + esc(diaHora(x.inicio)) + '</div>' +
         (x.resposta === 'declined' && x.motivoRecusa ? '<div class="sb">Seu motivo: ' + esc(x.motivoRecusa) + '</div>' : '');
       if (tr) {

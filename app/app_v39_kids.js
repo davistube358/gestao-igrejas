@@ -40,7 +40,7 @@
   function modal(h) { U().modal(h); }
   function fechar() { U().fecharModal(); }
   function pintar() { U().pintar(); }
-  function pill(txt, cor) { return '<span class="pill" style="background:' + cor + '1f;color:' + cor + '">' + esc(txt) + '</span>'; }
+  function pill(txt, cor) { return '<span class="g-badge ' + gBadgeCls(cor) + '">' + esc(txt) + '</span>'; }   // DS-1: mapa de badges do DESIGN.md §8
   function fone(d) { d = String(d || '').replace(/\D/g, ''); return d.length === 11 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7) : d.length === 10 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6) : d; }
   function uuid4() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -117,8 +117,8 @@
   }
   function foto(p, lado) {
     var u = S.fotos[p.pessoaId], r = Math.round(lado / 2);
-    if (u) return '<div style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:' + r + 'px;background:#eee center/cover no-repeat url(\'' + esc(u) + '\')"></div>';
-    return '<div style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:' + r + 'px;background:#f1f2f4;color:#9aa0a6;display:flex;align-items:center;justify-content:center;font-size:10px;text-align:center">' + (p.temFoto ? '…' : 'sem<br>foto') + '</div>';
+    if (u) return '<div style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:' + r + 'px;background:var(--g-cloud) center/cover no-repeat url(\'' + esc(u) + '\')"></div>';
+    return '<div style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:' + r + 'px;background:var(--g-cloud);color:var(--g-muted);display:flex;align-items:center;justify-content:center;font-size:10px;text-align:center">' + (p.temFoto ? '…' : 'sem<br>foto') + '</div>';
   }
 
   /* ───────── telas ───────── */
@@ -136,7 +136,7 @@
     var doze = [];
     (S.lista || []).forEach(function (f) { (f.membros || []).forEach(function (p) { if (p.papel === 'crianca' && p.completouIdade) doze.push({ f: f, p: p }); }); });
     if (doze.length) {
-      h += '<div class="card" style="margin-top:12px;padding:10px 16px;border-left:4px solid #c99a1a"><b>Completaram ' + esc(m.idadeMax || 12) + ' anos</b>' +
+      h += '<div class="card" style="margin-top:12px;padding:10px 16px;border-left:4px solid var(--g-warning)"><b>Completaram ' + esc(m.idadeMax || 12) + ' anos</b>' +
         '<div class="sb" style="margin:2px 0 6px">Saem do Kids e vão para o cadastro geral da igreja.' + (lider(m) ? '' : ' O líder conclui a saída.') + '</div>' +
         doze.map(function (x) {
           return '<div class="row" style="padding:6px 0">' + foto(x.p, 34) + '<div class="info" style="margin-left:10px"><div class="nm">' + esc(x.p.nome) + ' · ' + esc(x.p.idade) + ' anos</div><div class="sb">' + esc(x.f.nome) + '</div></div>' +
@@ -147,9 +147,9 @@
     h += '<div class="card" style="padding:4px 16px;margin-top:12px">' + l.map(function (f) {
       var cr = (f.membros || []).filter(function (p) { return p.papel === 'crianca'; }), rs = (f.membros || []).filter(function (p) { return p.papel === 'responsavel'; });
       var alertas = [];
-      if (cr.some(function (p) { return p.temAlergia; })) alertas.push(pill('⚠ alergia', '#c0392b'));
-      if ((f.membros || []).some(function (p) { return (p.papel === 'crianca' || p.podeRetirar) && !p.temFoto; })) alertas.push(pill('falta foto', '#c99a1a'));
-      if ((f.membros || []).some(function (p) { return (p.papel === 'crianca' || p.podeRetirar) && !p.consentimento; })) alertas.push(pill('falta autorização', '#c99a1a'));
+      if (cr.some(function (p) { return p.temAlergia; })) alertas.push(pill('⚠ alergia', 'var(--g-danger)'));
+      if ((f.membros || []).some(function (p) { return (p.papel === 'crianca' || p.podeRetirar) && !p.temFoto; })) alertas.push(pill('falta foto', 'var(--g-warning-ink)'));
+      if ((f.membros || []).some(function (p) { return (p.papel === 'crianca' || p.podeRetirar) && !p.consentimento; })) alertas.push(pill('falta autorização', 'var(--g-warning-ink)'));
       return '<div class="row cl" data-k="abrir" data-v="' + esc(f.id) + '" style="cursor:pointer"><div class="info"><div class="nm">' + esc(f.nome) + ' ' + alertas.join(' ') + '</div>' +
         '<div class="sb">' + (cr.length ? cr.map(function (p) { return esc(p.nome) + ' (' + esc(p.idade) + ')'; }).join(', ') : 'sem crianças') +
         (rs.length ? ' · resp.: ' + rs.map(function (p) { return esc(p.nome); }).join(', ') : ' · sem responsável') + '</div></div><span style="color:var(--tx3);font-size:18px">›</span></div>';
@@ -160,24 +160,24 @@
     var tags = [];
     if (p.papel === 'crianca') {
       tags.push(esc(p.idade) + ' anos');
-      if (p.temAlergia) tags.push('<b style="color:#c0392b">⚠ alergia</b>');
-      if (p.temRestricao) tags.push('<b style="color:#c0392b">restrição</b>');
+      if (p.temAlergia) tags.push('<b style="color:var(--g-danger)">⚠ alergia</b>');
+      if (p.temRestricao) tags.push('<b style="color:var(--g-danger)">restrição</b>');
       tags.push(p.situacao === 'visiting' ? 'visitante' : 'frequenta');
     } else {
       if (p.idade != null) tags.push(esc(p.idade) + ' anos');
       if (p.whatsapp) tags.push(esc(fone(p.whatsapp)));
-      if (p.podeRetirar) tags.push('<b style="color:#1f9d63">pode retirar</b>');
+      if (p.podeRetirar) tags.push('<b style="color:var(--g-success-ink)">pode retirar</b>');
       if (p.contatoPrincipal) tags.push('contato principal');
     }
     var precisaFoto = p.papel === 'crianca' || p.podeRetirar;
-    if (precisaFoto && !p.temFoto) tags.push('<b style="color:#c99a1a">falta foto</b>');
-    if (precisaFoto && !p.consentimento) tags.push('<b style="color:#c99a1a">falta autorização</b>');
+    if (precisaFoto && !p.temFoto) tags.push('<b style="color:var(--g-warning-ink)">falta foto</b>');
+    if (precisaFoto && !p.consentimento) tags.push('<b style="color:var(--g-warning-ink)">falta autorização</b>');
     var bts = '<button class="btn gh sm" data-k="foto" data-v="' + esc(p.id) + '">' + (p.temFoto ? 'Trocar foto' : 'Tirar foto') + '</button> ' +
       '<button class="btn gh sm" data-k="autorizacao" data-v="' + esc(p.id) + '">Autorização</button> ' +
       (p.papel === 'crianca' ? '<button class="btn gh sm" data-k="ficha" data-v="' + esc(p.id) + '">Ficha</button> ' : '') +
       '<button class="btn gh sm" data-k="editarMembro" data-v="' + esc(p.id) + '">Editar</button>' +
       (lider(m) ? ' <button class="btn gh sm" data-k="encerrarMembro" data-v="' + esc(p.id) + '">Desvincular</button>' : '');
-    return '<div style="padding:10px 0;border-bottom:1px solid var(--ln,#eceef1)"><div class="row" style="padding:0">' + foto(p, 48) +
+    return '<div style="padding:10px 0;border-bottom:1px solid var(--ln)"><div class="row" style="padding:0">' + foto(p, 48) +
       '<div class="info" style="margin-left:12px"><div class="nm">' + esc(p.nomeCompleto || p.nome) + '</div><div class="sb">' + tags.join(' · ') + '</div></div></div>' +
       '<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">' + bts + '</div></div>';
   }
@@ -293,7 +293,7 @@
     var resp = (f.membros || []).filter(function (x) { return x.papel === 'responsavel'; });
     S.form = { fmId: fmId, pessoaId: p.pessoaId };
     modal('<h2>Autorização · ' + esc(p.nome) + '</h2>' +
-      '<div class="card" style="padding:10px 14px;font-size:13px;line-height:1.5;background:#f8f9fb">' + esc(TERMO) + '</div>' +
+      '<div class="card" style="padding:10px 14px;font-size:13px;line-height:1.5;background:var(--g-cloud)">' + esc(TERMO) + '</div>' +
       (p.consentimento
         ? '<div class="aviso" style="margin-top:10px">Autorização registrada.</div><label>Para revogar, informe o motivo</label><input id="ka-motivo">' +
           (menor ? '<label>Responsável</label><select id="ka-por">' + resp.map(function (x) { return '<option value="' + esc(x.pessoaId) + '">' + esc(x.nome) + '</option>'; }).join('') + '</select>' : '') +
@@ -447,7 +447,7 @@
     h += '<div class="gap"></div><button class="btn pr" data-k="novaCrianca">+ Criança</button>';
     var doze = l.filter(function (x) { return x.p.completouIdade; });
     if (doze.length) {
-      h += '<div class="card" style="margin-top:12px;padding:10px 16px;border-left:4px solid #c99a1a"><b>Completaram ' + esc(m.idadeMax || 12) + ' anos</b>' +
+      h += '<div class="card" style="margin-top:12px;padding:10px 16px;border-left:4px solid var(--g-warning)"><b>Completaram ' + esc(m.idadeMax || 12) + ' anos</b>' +
         '<div class="sb" style="margin:2px 0 6px">Saem do Kids e vão para o cadastro geral da igreja.' + (lider(m) ? '' : ' O líder conclui a saída.') + '</div>' +
         doze.map(function (x) {
           return '<div class="row" style="padding:6px 0">' + foto(x.p, 34) + '<div class="info" style="margin-left:10px"><div class="nm">' + esc(x.p.nome) + ' · ' + esc(x.p.idade) + ' anos</div></div>' +
@@ -459,9 +459,9 @@
     if (!vis.length) return h + '<div class="card" style="margin-top:12px"><div class="empty">' + (q ? 'Nada encontrado.' : 'Nenhuma criança cadastrada.') + '</div></div>';
     h += '<div class="card" style="padding:4px 16px;margin-top:12px">' + vis.map(function (x) {
       var p = x.p, rs = adultosDa(x).filter(function (a) { return a.papel === 'responsavel'; }), al = [];
-      if (p.temAlergia) al.push(pill('⚠ alergia', '#c0392b'));
-      if (!p.temFoto) al.push(pill('falta foto', '#c99a1a'));
-      if (!p.consentimento) al.push(pill('falta autorização', '#c99a1a'));
+      if (p.temAlergia) al.push(pill('⚠ alergia', 'var(--g-danger)'));
+      if (!p.temFoto) al.push(pill('falta foto', 'var(--g-warning-ink)'));
+      if (!p.consentimento) al.push(pill('falta autorização', 'var(--g-warning-ink)'));
       return '<div class="row cl" data-k="abrirCrianca" data-v="' + esc(p.pessoaId) + '" style="cursor:pointer;gap:10px">' + foto(p, 40) +
         '<div class="info"><div class="nm">' + esc(p.nome) + ' <span class="sb">' + esc(p.idade) + ' anos</span> ' + al.join(' ') + '</div>' +
         '<div class="sb">' + (rs.length ? rs.map(function (a) { return esc(a.nome) + (a.parentesco ? ' (' + esc(a.parentesco) + ')' : ''); }).join(', ') : 'sem responsável') + '</div></div>' +
@@ -511,7 +511,7 @@
       '<div class="g2"><div><label>Como é chamada</label><input id="kc-apelido"></div><div><label>Nascimento *</label>' + campoData('kc-nasc') + '</div></div>' +
       '<div class="g2"><div><label>Sexo *</label><select id="kc-sexo"><option value=""></option><option>Feminino</option><option>Masculino</option></select></div>' +
       '<div><label>Situação</label><select id="kc-sit"><option value="">segue o responsável</option><option value="visiting">Visitante</option><option value="active">Frequenta</option></select></div></div>' +
-      '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln,#e6e8eb)">' + caixaBusca('kc-resp', 'Responsável (da base da igreja) *') +
+      '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)">' + caixaBusca('kc-resp', 'Responsável (da base da igreja) *') +
       '<label style="margin-top:8px">O responsável é (da criança)</label>' + selectParentesco('kc-parresp', 'responsavel') +
       '<div class="sb">O parentesco da criança é deduzido (ex.: Pai → Filho/Filha, conforme o sexo).</div></div>' +
       '<div class="sb" style="margin-top:6px">Depois de salvar: foto, autorização, ficha e outras pessoas que podem retirar.</div>' +
@@ -593,7 +593,7 @@
   function pararCamera() { if (CAM.stream) { CAM.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* segue */ } }); CAM.stream = null; } }
   function abrirCamera(titulo, pronto) {
     CAM.pronto = pronto;
-    modal('<h2>' + esc(titulo) + '</h2><div style="position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:60vh">' +
+    modal('<h2>' + esc(titulo) + '</h2><div style="position:relative;background:var(--g-ink);border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:60vh">' +
       '<video id="kcam-v" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video></div>' +
       '<div id="kcam-msg" class="sb" style="margin:6px 0">Abrindo a câmera…</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pr" data-k="camCapturar">📸 Tirar foto</button><button class="btn" data-k="camTrocar">Trocar câmera</button>' +
@@ -662,7 +662,7 @@
     if (lider(m)) h += '<div class="gap"></div><button class="btn pr" data-k="novaSala">+ Sala</button>';
     h += '<div class="card" style="padding:4px 16px;margin-top:12px">' + (SALAS.lista.length ? SALAS.lista.map(function (r) {
       return '<div class="row' + (lider(m) ? ' cl" data-k="editarSala" data-v="' + esc(r.id) + '" style="cursor:pointer' : '" style="') + ';' + (r.status === 'active' ? '' : 'opacity:.55') + '"><div class="info"><div class="nm">' + esc(r.nome) +
-        (r.status === 'active' ? '' : ' ' + pill('inativa', '#7a7f87')) + '</div><div class="sb">' + esc(faixa(r)) + ' · ' + esc(GEN[r.genero || '']) + (r.capacidade ? ' · até ' + esc(r.capacidade) : '') + '</div></div></div>';
+        (r.status === 'active' ? '' : ' ' + pill('inativa', 'var(--g-muted)')) + '</div><div class="sb">' + esc(faixa(r)) + ' · ' + esc(GEN[r.genero || '']) + (r.capacidade ? ' · até ' + esc(r.capacidade) : '') + '</div></div></div>';
     }).join('') : '<div class="empty">Nenhuma sala cadastrada.</div>') + '</div>';
     return h;
   }
@@ -692,44 +692,44 @@
   }
   /* salas deste culto (líder): ajustar, abrir/fechar, professores, sala só deste culto */
   /* KIDS-12: salas e escala no estilo de app de escalas (cards, fotos, cor da resposta, contadores) */
-  var CORR = { confirmed: '#1f9d63', pending: '#e0a21b', declined: '#c0392b' };
+  var CORR = { confirmed: 'var(--g-success)', pending: 'var(--g-warning-ink)', declined: 'var(--g-danger)' };
   var TXTR = { confirmed: 'confirmado', pending: 'aguardando', declined: 'não pode' };
   function av(p, lado) {
     lado = lado || 34;
-    var u = (U().fotoUrl && U().fotoUrl(p.pessoaId)) || S.fotos[p.pessoaId], cor = CORR[p.resposta] || '#c9ccd1';
+    var u = (U().fotoUrl && U().fotoUrl(p.pessoaId)) || S.fotos[p.pessoaId], cor = CORR[p.resposta] || 'var(--g-muted)';
     var ini = String(p.nome || '?').trim().split(/\s+/).map(function (s) { return s[0]; }).slice(0, 2).join('').toUpperCase();
-    return '<span style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:50%;border:2.5px solid ' + cor + ';display:inline-flex;align-items:center;justify-content:center;font-size:' + Math.round(lado / 3) + 'px;font-weight:800;color:#5e6470;' +
-      (u ? 'background:#eee center/cover no-repeat url(\'' + esc(u) + '\')' : 'background:#eef0f3') + '">' + (u ? '' : esc(ini)) + '</span>';
+    return '<span style="width:' + lado + 'px;height:' + lado + 'px;flex:0 0 ' + lado + 'px;border-radius:50%;border:2.5px solid ' + cor + ';display:inline-flex;align-items:center;justify-content:center;font-size:' + Math.round(lado / 3) + 'px;font-weight:800;color:var(--g-muted);' +
+      (u ? 'background:var(--g-cloud) center/cover no-repeat url(\'' + esc(u) + '\')' : 'background:var(--g-cloud)') + '">' + (u ? '' : esc(ini)) + '</span>';
   }
-  function chip(txt, cor, fundo) { return '<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:' + (cor || '#5e6470') + ';background:' + (fundo || '#f1f2f4') + ';border-radius:99px;padding:3px 9px">' + txt + '</span>'; }
+  function chip(txt, cor, fundo) { return '<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:' + (cor || 'var(--g-muted)') + ';background:' + (fundo || 'var(--g-cloud)') + ';border-radius:99px;padding:3px 9px">' + txt + '</span>'; }
   function htmlSalasEvento() {
     var m = U().minAtual(), l = SALA.salas || [], ld = lider(m);
     var ab = l.filter(function (r) { return r.status === 'open'; }), tot = 0, conf = 0, rec = 0, sem = 0, alerta = false;
     ab.forEach(function (r) { if (!r.professores.length) sem++; r.professores.forEach(function (x) { tot++; if (x.resposta === 'confirmed') conf++; if (x.resposta === 'declined') rec++; if (x.semResposta24h) alerta = true; }); });
     var h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px">' +
-      chip((alerta ? '🔔 ' : '👍 ') + conf + '/' + tot + ' confirmados', alerta ? '#c0392b' : (tot && conf === tot ? '#1f9d63' : null), alerta ? '#c0392b14' : null) +
-      chip(ab.length + ' sala(s)') + (sem ? chip(sem + ' sem professor', '#c0392b', '#c0392b14') : '') + (rec ? chip(rec + ' não pode(m)', '#c0392b', '#c0392b14') : '') + '</div>';
+      chip((alerta ? '🔔 ' : '👍 ') + conf + '/' + tot + ' confirmados', alerta ? 'var(--g-danger)' : (tot && conf === tot ? 'var(--g-success)' : null), alerta ? 'var(--g-danger-soft)' : null) +
+      chip(ab.length + ' sala(s)') + (sem ? chip(sem + ' sem professor', 'var(--g-danger)', 'var(--g-danger-soft)') : '') + (rec ? chip(rec + ' não pode(m)', 'var(--g-danger)', 'var(--g-danger-soft)') : '') + '</div>';
     if (!l.length) h += '<div class="card" style="text-align:center;padding:18px"><div class="sb">Nenhuma sala. Cadastre as salas padrão na aba Salas.</div></div>';
     l.forEach(function (r) {
       var fechada = r.status === 'closed', cf = r.professores.filter(function (x) { return x.resposta === 'confirmed'; }).length;
       h += '<div class="card" style="padding:12px 14px;margin:0 0 10px;' + (fechada ? 'opacity:.55' : '') + '">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
-          '<div style="font-weight:800;color:var(--pri,#2f6fd6);text-transform:uppercase;font-size:14px">' + esc(r.nome) + (fechada ? ' ' + pill('fechada', '#7a7f87') : '') + '</div>' +
+          '<div style="font-weight:800;color:var(--pri);text-transform:uppercase;font-size:14px">' + esc(r.nome) + (fechada ? ' ' + pill('fechada', 'var(--g-muted)') : '') + '</div>' +
           '<div class="sb">' + esc(faixa(r)) + (r.genero && GEN[r.genero] ? ' · ' + esc(GEN[r.genero]) : '') + ' · ' + r.presentes + (r.capacidade ? '/' + r.capacidade : '') + ' criança(s)</div></div>' +
           (ld ? '<button class="btn gh sm" data-k="editarSalaEvento" data-v="' + esc(r.id) + '" title="Ajustar sala">⚙ Ajustar</button>' : '') + '</div>';
       if (!r.professores.length) {
-        h += ld && !fechada ? '<div data-k="professoresSala" data-v="' + esc(r.id) + '" style="margin-top:10px;border:1.5px dashed #d6d9de;border-radius:12px;padding:12px;text-align:center;color:#c0392b;font-weight:700;cursor:pointer">+ Escalar professores</div>'
-          : '<div class="sb" style="margin-top:8px;color:#c0392b">Sem professor</div>';
+        h += ld && !fechada ? '<div data-k="professoresSala" data-v="' + esc(r.id) + '" style="margin-top:10px;border:1.5px dashed var(--g-line);border-radius:12px;padding:12px;text-align:center;color:var(--g-danger);font-weight:700;cursor:pointer">+ Escalar professores</div>'
+          : '<div class="sb" style="margin-top:8px;color:var(--g-danger)">Sem professor</div>';
       } else {
         h += '<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><div style="display:flex;padding-left:6px">' +
-          r.professores.slice(0, 6).map(function (x) { return '<span style="margin-left:-6px;box-shadow:0 0 0 2px #fff;border-radius:50%;display:inline-flex">' + av(x, 30) + '</span>'; }).join('') + '</div>' +
-          chip('👍 ' + cf + '/' + r.professores.length, cf === r.professores.length ? '#1f9d63' : null) + '</div>' +
+          r.professores.slice(0, 6).map(function (x) { return '<span style="margin-left:-6px;box-shadow:0 0 0 2px var(--g-surface);border-radius:50%;display:inline-flex">' + av(x, 30) + '</span>'; }).join('') + '</div>' +
+          chip('👍 ' + cf + '/' + r.professores.length, cf === r.professores.length ? 'var(--g-success)' : null) + '</div>' +
           '<div style="margin-top:6px">' + r.professores.map(function (x) { return linhaProfessor(r, x, ld); }).join('') + '</div>';
         if (ld && !fechada) h += '<button class="btn gh sm" style="margin-top:8px;width:100%" data-k="professoresSala" data-v="' + esc(r.id) + '">👥 Editar professores</button>';
       }
       h += '</div>';
     });
-    if (ld) h += '<div data-k="novaSalaEvento" style="border:1.5px dashed #d6d9de;border-radius:12px;padding:12px;text-align:center;font-weight:700;color:var(--pri,#2f6fd6);cursor:pointer">+ Sala só deste culto</div>';
+    if (ld) h += '<div data-k="novaSalaEvento" style="border:1.5px dashed var(--g-line);border-radius:12px;padding:12px;text-align:center;font-weight:700;color:var(--pri);cursor:pointer">+ Sala só deste culto</div>';
     return h;
   }
   function formSalasEvento() {
@@ -750,13 +750,13 @@
       '<div id="kse-box"><div class="empty">Carregando salas…</div></div>';
   };
   /* KIDS-8/12: resposta de cada professor à escala */
-  var RESP = { pending: ['aguardando', '#e0a21b'], confirmed: ['confirmado', '#1f9d63'], declined: ['não pode', '#c0392b'] };
+  var RESP = { pending: ['aguardando', 'var(--g-warning-ink)'], confirmed: ['confirmado', 'var(--g-success)'], declined: ['não pode', 'var(--g-danger)'] };
   function linhaProfessor(r, x, ehLider) {
     var st = RESP[x.resposta] || null, tr = x.transferencia;
-    return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--ln,#eceef1)">' + av(x, 38) +
+    return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--ln)">' + av(x, 38) +
       '<div style="flex:1;min-width:0"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="font-size:14px">' + esc(x.nome) + '</b>' +
         '<span class="sb">' + (x.funcao === 'auxiliar' ? 'auxiliar' : 'professor') + '</span></div>' +
-        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:2px">' + (st ? pill(st[0], st[1]) : '') + (x.semResposta24h ? pill('sem resposta · < 24 h', '#c0392b') : '') + '</div>' +
+        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:2px">' + (st ? pill(st[0], st[1]) : '') + (x.semResposta24h ? pill('sem resposta · < 24 h', 'var(--g-danger)') : '') + '</div>' +
         (x.resposta === 'declined' && x.motivoRecusa ? '<div class="sb">Motivo: ' + esc(x.motivoRecusa) + '</div>' : '') +
         (tr ? '<div class="sb">⇄ Troca para ' + esc(tr.para) + ' · ' + (tr.status === 'pending_leader' ? '<b>aceita, falta você autorizar (Início)</b>' : 'aguardando quem recebe') + '</div>' : '') +
         (ehLider && x.whatsappEm ? '<div class="sb">WhatsApp enviado ' + esc(diaHora(x.whatsappEm)) + '</div>' : '') + '</div>' +
@@ -796,8 +796,8 @@
       '<div class="sb" id="kp-cont" style="margin:6px 2px">' + Object.keys(marc).length + ' escalado(s) nesta sala</div>' +
       '<div class="card" style="padding:2px 12px">' + (eq.length ? eq.map(function (x) {
         var dis = !x.temLogin, on = !!marc[x.pessoaId];
-        return '<label class="kp-row" data-nome="' + esc(String(x.nome).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln,#eceef1);cursor:' + (dis ? 'default' : 'pointer') + (dis ? ';opacity:.45' : '') + '">' +
-          '<input type="checkbox" class="kp-sel" value="' + esc(x.pessoaId) + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + ' style="width:20px;height:20px;flex:0 0 20px;accent-color:var(--pri,#2f6fd6)">' +
+        return '<label class="kp-row" data-nome="' + esc(String(x.nome).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln);cursor:' + (dis ? 'default' : 'pointer') + (dis ? ';opacity:.45' : '') + '">' +
+          '<input type="checkbox" class="kp-sel" value="' + esc(x.pessoaId) + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + ' style="width:20px;height:20px;flex:0 0 20px;accent-color:var(--pri)">' +
           av({ pessoaId: x.pessoaId, nome: x.nome }, 36) +
           '<span style="flex:1;min-width:0"><b style="font-size:14px">' + esc(x.nome) + '</b><br><span class="sb">' +
             (dis ? 'sem acesso ao app' : outra[x.pessoaId] ? 'já na sala ' + esc(outra[x.pessoaId]) + ' neste culto' : ((x.funcoes || []).map(function (f) { return f.nome; }).join(', ') || 'equipe do Kids')) + '</span></span>' +
@@ -927,14 +927,14 @@
     var pres = (b.entradas || []).filter(function (x) { return x.status === 'present'; }), sai = (b.entradas || []).filter(function (x) { return x.status === 'picked_up'; });
     h += '<div class="card" style="padding:4px 16px;margin-top:12px"><div style="font-weight:700;margin:8px 0 2px">Na sala (' + pres.length + ')</div>' +
       (pres.length ? pres.map(function (x) {
-        return '<div style="padding:9px 0;border-bottom:1px solid var(--ln,#eceef1)"><div class="nm">' + esc(x.crianca) + ' <span class="sb">' + esc(x.idade) + ' anos</span> ' +
-          (x.temAlergia ? pill('⚠ alergia', '#c0392b') : '') + (x.temRestricao ? ' ' + pill('restrição', '#c0392b') : '') + (x.situacao === 'visiting' ? ' ' + pill('visitante', '#2f6fd6') : '') + '</div>' +
-          '<div class="sb">' + (x.sala ? '<b>' + esc(x.sala) + '</b>' : '<b style="color:#c99a1a">sem sala</b>') + ' · trouxe: ' + esc(x.trazidoPor) + ' · entrou ' + hora(x.entrada) + '</div>' +
+        return '<div style="padding:9px 0;border-bottom:1px solid var(--ln)"><div class="nm">' + esc(x.crianca) + ' <span class="sb">' + esc(x.idade) + ' anos</span> ' +
+          (x.temAlergia ? pill('⚠ alergia', 'var(--g-danger)') : '') + (x.temRestricao ? ' ' + pill('restrição', 'var(--g-danger)') : '') + (x.situacao === 'visiting' ? ' ' + pill('visitante', 'var(--pri)') : '') + '</div>' +
+          '<div class="sb">' + (x.sala ? '<b>' + esc(x.sala) + '</b>' : '<b style="color:var(--g-warning-ink)">sem sala</b>') + ' · trouxe: ' + esc(x.trazidoPor) + ' · entrou ' + hora(x.entrada) + '</div>' +
           (fechado && b.evento.travado ? '' : '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn gh sm" data-k="retirarFoto" data-v="' + esc(x.id) + '">Retirar sem código</button>' +
             '<button class="btn gh sm" data-k="trocarSala" data-v="' + esc(x.id) + '">Trocar sala</button><button class="btn gh sm" data-k="cancelarEntrada" data-v="' + esc(x.id) + '">Cancelar entrada</button></div>') + '</div>';
       }).join('') : '<div class="sb" style="padding:8px 0">Nenhuma criança na sala.</div>') + '</div>';
     if (sai.length) h += '<div class="card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Já retiradas (' + sai.length + ')</div>' + sai.map(function (x) {
-      return '<div style="padding:7px 0;border-bottom:1px solid var(--ln,#eceef1)"><div class="nm">' + esc(x.crianca) + '</div><div class="sb">retirada às ' + hora(x.retirada) + ' por ' + esc(x.retiradoPor) +
+      return '<div style="padding:7px 0;border-bottom:1px solid var(--ln)"><div class="nm">' + esc(x.crianca) + '</div><div class="sb">retirada às ' + hora(x.retirada) + ' por ' + esc(x.retiradoPor) +
         (x.metodo === 'photo' ? ' · <b>sem código</b>: ' + esc(x.motivoFoto) : ' · com código') + '</div></div>';
     }).join('') + '</div>';
     return h;
@@ -961,7 +961,7 @@
       if (!x.p.temFoto) falta.push('sem foto'); if (!x.p.consentimento) falta.push('sem autorização');
       return '<div class="row' + (x.dentro || falta.length ? '' : ' cl') + '"' + (x.dentro || falta.length ? '' : ' data-k="escolherCrianca" data-v="' + esc(x.p.pessoaId) + '" style="cursor:pointer"') + '>' + foto(x.p, 36) +
         '<div class="info" style="margin-left:10px"><div class="nm">' + esc(x.p.nome) + ' <span class="sb">' + esc(x.p.idade) + ' anos</span></div><div class="sb">' + esc(x.f.nome) +
-        (x.dentro ? ' · <b>já está na sala</b>' : '') + (falta.length ? ' · <b style="color:#c99a1a">' + falta.join(', ') + '</b>' : '') + '</div></div></div>';
+        (x.dentro ? ' · <b>já está na sala</b>' : '') + (falta.length ? ' · <b style="color:var(--g-warning-ink)">' + falta.join(', ') + '</b>' : '') + '</div></div></div>';
     }).join('') + '</div>';
   }
   function escolherCrianca(pid) {
@@ -998,7 +998,7 @@
     S.ultimaEntrada = r;
     var tel = String(r.whatsapp || '').replace(/\D/g, ''), link = tel ? 'https://wa.me/55' + tel + '?text=' + encodeURIComponent(textoWhats(r)) : '';
     modal('<h2>Entrada registrada</h2><div class="nm" style="font-size:16px">' + esc(r.crianca) + '</div>' +
-      '<div style="font-size:15px;margin-top:4px">' + (r.sala ? 'Levar para a sala <b>' + esc(r.sala) + '</b>' : '<b style="color:#c99a1a">Nenhuma sala compatível aberta: escolha uma em "Trocar sala".</b>') + '</div>' +
+      '<div style="font-size:15px;margin-top:4px">' + (r.sala ? 'Levar para a sala <b>' + esc(r.sala) + '</b>' : '<b style="color:var(--g-warning-ink)">Nenhuma sala compatível aberta: escolha uma em "Trocar sala".</b>') + '</div>' +
       '<div style="font-size:48px;font-weight:900;letter-spacing:8px;text-align:center;margin:10px 0">' + esc(r.codigo) + '</div>' +
       '<div class="sb" style="text-align:center">Este código só aparece agora: imprima as etiquetas e envie pelo WhatsApp.</div>' +
       (r.temAlergia || r.temRestricao ? '<div class="aviso r">⚠ ' + (r.temAlergia ? 'Alergia' : 'Restrição') + ' na ficha.</div>' : '') +
@@ -1010,11 +1010,11 @@
   function imprimir() {
     var r = S.ultimaEntrada; if (!r) return;
     var alerta = r.temAlergia ? '⚠ ALERGIA' : r.temRestricao ? '⚠ RESTRIÇÃO' : '';
-    var css = '@page{size:62mm 29mm;margin:0}*{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}body{margin:0}' +
+    var css = '@page{size:62mm 29mm;margin:0}*{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}body{margin:0}' +   // ds-exception: etiqueta térmica impressa 62x29 mm, fonte de impressora
       '.e{width:62mm;height:29mm;padding:2mm 3mm;page-break-after:always;overflow:hidden;position:relative}' +
       '.n{font-size:15pt;font-weight:800;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '.c{position:absolute;right:3mm;bottom:2mm;font-size:20pt;font-weight:900;letter-spacing:1.5mm}' +
-      '.s{font-size:7.5pt;line-height:1.25}.a{font-size:10pt;font-weight:900;background:#000;color:#fff;display:inline-block;padding:0 1.5mm;margin-top:1mm}';
+      '.s{font-size:7.5pt;line-height:1.25}.a{font-size:10pt;font-weight:900;background:var(--g-ink);color:var(--g-on-ink);display:inline-block;padding:0 1.5mm;margin-top:1mm}';
     var quando = diaHora(r.entrada), culto = esc(r.culto || r.evento || '');
     var html = '<!doctype html><html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' +
       '<div class="e"><div class="n">' + esc(r.crianca) + '</div><div class="s">' + (r.sala ? '<b>Sala: ' + esc(r.sala) + '</b><br>' : '') + culto + '<br>' + esc(quando) + ' · resp.: ' + esc(r.trazidoPor) + '</div>' +

@@ -12,3 +12,7 @@ supabase/.temp/
 
 # Configuração local de servidores MCP
 .mcp.json
+
+# Design kit: dependências e prints da validação visual
+design/node_modules/
+design/_qa/

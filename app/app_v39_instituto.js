@@ -288,30 +288,30 @@
     var s = document.createElement('style'); s.id = 'g2i-css';
     s.textContent = [
       '#g2i-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}',
-      '#g2i-bar button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:none;border-radius:11px;background:#EEF0F4;color:#14161A;font:inherit;font-weight:700;font-size:12.5px;cursor:pointer}',
-      '#g2i-bar button.pri{background:var(--pri,#2F5BEA);color:#fff}#g2i-bar button b{background:#E5484D;color:#fff;border-radius:99px;padding:1px 7px;font-size:11px}',
-      '#g2i-bar button:focus-visible,#g2i-mod button:focus-visible{outline:2px solid var(--pri,#2F5BEA);outline-offset:2px}',
-      '#g2i-mod{position:fixed;inset:0;background:rgba(20,22,26,.45);z-index:9996;display:flex;align-items:flex-end;justify-content:center}',
-      '#g2i-mod .box{position:relative;display:flex;flex-direction:column;background:#fff;color:#14161A;width:100%;max-width:640px;max-height:92vh;overflow:hidden;border-radius:22px 22px 0 0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}',
+      '#g2i-bar button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:none;border-radius:11px;background:var(--g-cloud);color:var(--g-ink);font:inherit;font-weight:700;font-size:12.5px;cursor:pointer}',
+      '#g2i-bar button.pri{background:var(--pri);color:var(--g-on-ink)}#g2i-bar button b{background:var(--g-danger);color:var(--g-on-ink);border-radius:99px;padding:1px 7px;font-size:11px}',
+      '#g2i-bar button:focus-visible,#g2i-mod button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}',
+      '#g2i-mod{position:fixed;inset:0;background:var(--g-scrim);z-index:9996;display:flex;align-items:flex-end;justify-content:center}',
+      '#g2i-mod .box{position:relative;display:flex;flex-direction:column;background:var(--g-surface);color:var(--g-ink);width:100%;max-width:640px;max-height:92vh;overflow:hidden;border-radius:22px 22px 0 0;font:14px/1.45 var(--g-font-ui)}',
       '@media(min-width:700px){#g2i-mod{align-items:center}#g2i-mod .box{border-radius:22px}}',
       '#g2i-mod .bd{overflow:auto;padding:18px 16px}#g2i-mod h3{margin:0 0 6px;padding-right:42px;font-size:17px}',
-      '#g2i-mod .x{position:absolute;top:10px;right:10px;width:34px;height:34px;border:none;border-radius:50%;background:#EEF0F4;font-size:18px;cursor:pointer}',
-      '#g2i-mod .sb{font-size:12.5px;color:#5E6470}#g2i-mod label{display:block;font-size:12px;color:#5E6470;margin:10px 0 4px;font-weight:700}',
-      '#g2i-mod input,#g2i-mod select,#g2i-mod textarea{width:100%;box-sizing:border-box;border:1.5px solid #ECEEF1;border-radius:12px;padding:10px;font:inherit;font-size:15px;background:#fff;color:#14161A}',
-      '#g2i-mod .ln{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0F1F4}#g2i-mod .ln .i{flex:1;min-width:0}',
-      '#g2i-mod .ln .i b{display:block;font-size:13.5px}#g2i-mod .ln .i small{display:block;font-size:11.5px;color:#5E6470}',
+      '#g2i-mod .x{position:absolute;top:10px;right:10px;width:34px;height:34px;border:none;border-radius:50%;background:var(--g-cloud);font-size:18px;cursor:pointer}',
+      '#g2i-mod .sb{font-size:12.5px;color:var(--g-muted)}#g2i-mod label{display:block;font-size:12px;color:var(--g-muted);margin:10px 0 4px;font-weight:700}',
+      '#g2i-mod input,#g2i-mod select,#g2i-mod textarea{width:100%;box-sizing:border-box;border:1.5px solid var(--g-line);border-radius:12px;padding:10px;font:inherit;font-size:15px;background:var(--g-surface);color:var(--g-ink)}',
+      '#g2i-mod .ln{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--g-line)}#g2i-mod .ln .i{flex:1;min-width:0}',
+      '#g2i-mod .ln .i b{display:block;font-size:13.5px}#g2i-mod .ln .i small{display:block;font-size:11.5px;color:var(--g-muted)}',
       '#g2i-mod .ln input{width:96px;flex:0 0 96px;text-align:right}',
-      '#g2i-mod .pl{display:inline-block;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;background:#EEF0F4;color:#5E6470;margin:2px 3px 0 0}',
-      '#g2i-mod .pl.v{background:#E7F7EF;color:#16A36A}#g2i-mod .pl.a{background:#FFF5DC;color:#8A5A00}#g2i-mod .pl.r{background:#FDECEC;color:#C2262B}#g2i-mod .pl.d{background:#EAF0FF;color:#2F5BEA}',
-      '#g2i-mod .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#g2i-mod .chips button{height:32px;padding:0 11px;border:none;border-radius:99px;background:#EEF0F4;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}',
-      '#g2i-mod .chips button.on{background:#14161A;color:#fff}',
+      '#g2i-mod .pl{display:inline-block;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;background:var(--g-cloud);color:var(--g-muted);margin:2px 3px 0 0}',
+      '#g2i-mod .pl.v{background:var(--g-cloud);color:var(--g-success-ink)}#g2i-mod .pl.a{background:var(--g-warning-soft);color:var(--g-warning-ink)}#g2i-mod .pl.r{background:var(--g-cloud);color:var(--g-danger)}#g2i-mod .pl.d{background:var(--pri-s);color:var(--pri)}',
+      '#g2i-mod .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#g2i-mod .chips button{height:32px;padding:0 11px;border:none;border-radius:99px;background:var(--g-cloud);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}',
+      '#g2i-mod .chips button.on{background:var(--g-ink);color:var(--g-on-ink)}',
       '#g2i-mod .ft{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}',
-      '#g2i-mod .ft button,#g2i-mod .bt{height:40px;padding:0 16px;border:none;border-radius:12px;background:var(--pri,#2F5BEA);color:#fff;font:inherit;font-weight:800;cursor:pointer}',
-      '#g2i-mod .bt.s{background:#EEF0F4;color:#14161A}#g2i-mod .bt.r{background:#FDECEC;color:#C2262B}#g2i-mod .bt.sm{height:32px;padding:0 11px;font-size:12.5px}',
-      '#g2i-mod .card{border:1px solid #ECEEF1;border-radius:14px;padding:12px;margin:10px 0}#g2i-mod .err{color:#E5484D;font-size:13px;min-height:1em;margin-top:8px}',
-      '#g2i-mod .vazio{color:#9AA1AC;text-align:center;padding:18px 6px}','#g2i-mod .gr2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}',
-      '#g2i-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:10000;background:#14161A;color:#fff;padding:11px 16px;border-radius:14px;max-width:90vw;display:none;font:13.5px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;border-left:4px solid #C9930A}',
-      '@media (prefers-color-scheme:dark){#g2i-mod .box{background:#1d2026;color:#eceef1}#g2i-mod input,#g2i-mod select,#g2i-mod textarea{background:#14161A;color:#eceef1;border-color:#2a2e36}}'
+      '#g2i-mod .ft button,#g2i-mod .bt{height:40px;padding:0 16px;border:none;border-radius:12px;background:var(--pri);color:var(--g-on-ink);font:inherit;font-weight:800;cursor:pointer}',
+      '#g2i-mod .bt.s{background:var(--g-cloud);color:var(--g-ink)}#g2i-mod .bt.r{background:var(--g-cloud);color:var(--g-danger)}#g2i-mod .bt.sm{height:32px;padding:0 11px;font-size:12.5px}',
+      '#g2i-mod .card{border:1px solid var(--g-line);border-radius:14px;padding:12px;margin:10px 0}#g2i-mod .err{color:var(--g-danger);font-size:13px;min-height:1em;margin-top:8px}',
+      '#g2i-mod .vazio{color:var(--g-muted);text-align:center;padding:18px 6px}','#g2i-mod .gr2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}',
+      '#g2i-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:10000;background:var(--g-ink);color:var(--g-on-ink);padding:11px 16px;border-radius:14px;max-width:90vw;display:none;font:13.5px var(--g-font-ui);border-left:4px solid var(--g-warning)}',
+      ''   /* DS-1: modo escuro só via data-theme, depois de homologar o tema claro (DESIGN.md §11) */
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -664,7 +664,7 @@
     if (!l.length) return '<div class="vazio">Nenhuma despesa com esta busca.</div>';
     return l.map(function (d) {
       var s = ST_DESP[d.status] || ['', d.status], on = d.id === CP.despesaId, tit = resumoItens(d);
-      return '<div class="ln" style="cursor:pointer;border-radius:10px;padding:9px 8px;' + (on ? 'background:#EAF0FF;border:1.5px solid #2F5BEA' : '') + '" data-i="cpEsc" data-v="' + esc(d.id) + '" role="button" tabindex="0">' +
+      return '<div class="ln" style="cursor:pointer;border-radius:10px;padding:9px 8px;' + (on ? 'background:var(--pri-s);border:1.5px solid var(--pri)' : '') + '" data-i="cpEsc" data-v="' + esc(d.id) + '" role="button" tabindex="0">' +
         '<div class="i"><b>' + esc(d.fornecedor || 'Sem fornecedor') + ' · ' + brl(d.valor) + '</b><small>' + esc([d.numero, d.descricao].filter(Boolean).join(' · ')) + '</small>' +
         (tit ? '<small>Itens: ' + esc(tit) + '</small>' : '<small>Sem itens informados: escolha os produtos na entrada.</small>') +
         '<small>emissão ' + (d.emissao ? dataBR(d.emissao) : '—') + ' · Instituto' + (d.cnpj ? ' · CNPJ ' + esc(cnpjFmt(d.cnpj)) : '') + (d.entradas ? ' · ' + d.entradas + ' entrada(s) já ligada(s)' : '') + '</small></div>' +
@@ -682,10 +682,10 @@
         '<div><label for="cp-lote-' + i + '">Lote' + (reqL ? ' *' : ' (opcional)') + '</label><input id="cp-lote-' + i + '" value="' + esc(it.lote) + '"></div></div>' +
         '<label for="cp-validade-' + i + '">Validade' + (far ? ' *' : ' (opcional)') + '</label><input id="cp-validade-' + i + '" type="date" value="' + esc(it.validade) + '">';
       if (it.fixo) {
-        return '<div style="border-bottom:1px solid #F0F1F4;padding:8px 0 10px"><b>' + esc(it.desc) + '</b>' +
+        return '<div style="border-bottom:1px solid var(--g-line);padding:8px 0 10px"><b>' + esc(it.desc) + '</b>' +
           '<div class="sb">comprado ' + fq(it.comprada) + ' ' + esc(it.unidade) + ' · já recebido ' + fq(it.recebido) + ' · <b>falta ' + fq(it.restante) + '</b>' + (it.valorUnit > 0 ? ' · ' + brl(it.valorUnit) + ' cada' : '') + '</div>' + campos + '</div>';
       }
-      return '<div style="border-bottom:1px solid #F0F1F4;padding:6px 0 10px"><label for="cp-produtoId-' + i + '">Produto *</label><div style="display:flex;gap:8px"><select id="cp-produtoId-' + i + '" style="flex:1">' + opt(prods, it.produtoId, 'Escolha…') + '</select>' +
+      return '<div style="border-bottom:1px solid var(--g-line);padding:6px 0 10px"><label for="cp-produtoId-' + i + '">Produto *</label><div style="display:flex;gap:8px"><select id="cp-produtoId-' + i + '" style="flex:1">' + opt(prods, it.produtoId, 'Escolha…') + '</select>' +
         (CP.itens.length > 1 ? '<button type="button" class="bt r sm" data-i="cpRem" data-v="' + i + '" aria-label="Remover item ' + (i + 1) + '">×</button>' : '') + '</div>' + campos + '</div>';
     }).join('');
   }

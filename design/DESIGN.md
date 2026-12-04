@@ -1,0 +1,212 @@
+# 2Gather — DESIGN.md (Design System v1.3 · Ink + Coral)
+
+> **Especificação obrigatória** de interface do 2Gather.
+> **Alvo visual:** `reference/board-dashboard.png`, `board-mobile.png`, `board-site.png` e `board-brand.png`, recortados do brand board aprovado.
+> **Implementação de referência:** `tokens.css` e `reference/dashboard.html`, `mobile.html`, `site.html` e `components.html`.
+> **Validação:** `VALIDACAO_VISUAL.md` + `scripts/`.
+> Ordem de precedência em caso de conflito: **regras deste documento → reference/*.html → board-*.png**.
+> Não invente estilo. Se algo não existe aqui, copie de `reference/` ou crie em `tokens.css` e registre na seção 12.
+
+---
+
+## 1. Regras inegociáveis
+
+1. **Só tokens.** Nenhuma cor HEX/rgb, fonte, raio ou sombra literal fora de `tokens.css`. Use `var(--g-*)` e classes `.g-*`.
+2. **Duas fontes:**
+   - **Manrope** (600, 700 e 800): logotipo, títulos e números de KPI.
+   - **Inter** (400, 500 e 600): todo o resto.
+   - Em qualquer declaração, a **primeira** fonte da pilha deve ser `var(--g-font-display)`, `var(--g-font-ui)`, `Manrope` ou `Inter`. Fallbacks do sistema depois dela são permitidos (ex.: `'Inter', system-ui, sans-serif`).
+   - As duas fontes precisam ser carregadas pelo `<link>` do Google Fonts (ver topo do `tokens.css`) em **toda** página.
+3. **Fundos:**
+   - Área de conteúdo do app desktop e site: `--g-canvas` #F7F6F2.
+   - Sidebar e tiles: `--g-cloud` #F0EEE9.
+   - Cards: branco.
+   - Página inteira no mobile: branca.
+4. **Cards = borda 1px `--g-line` + sombra quase invisível.** É o visual do board. Proibido usar sombras grandes em cards.
+5. **Coral é acento:**
+   - Coral em ≤10% da tela.
+   - Um botão primário por área.
+   - O botão primário coral tem **texto Ink**, nunca branco.
+6. **Texto coral pequeno usa `--g-coral-deep`** (#B9381E). Texto coral grande (≥24px bold) pode usar `--g-coral-600`. `--g-coral` puro só em fundos, ícones e formas.
+7. **Ícones** no estilo Lucide: traço 1,6, `stroke="currentColor"`, cantos arredondados. Copie os SVGs de `reference/`.
+8. **Proibido:** gradientes (exceto `.g-skeleton`), glassmorphism, emojis como ícones, sombras coloridas e cores fora da paleta.
+9. **O logo é sempre o componente `.g-logo`** (SVG do símbolo inline + texto em Manrope). Não use `<img src="logo-*.svg">` enquanto o vetor final não existir.
+10. **Não alterar:** `chamar(...)`, RPCs, SQL, RLS, nomes de campos, validações ou permissões. A mudança é só de markup, CSS e textos de interface.
+
+## 2. Marca
+
+| Uso | Como |
+|---|---|
+| Logo na interface | `<a class="g-logo">` + SVG do símbolo + `<span class="g-logo__word">2Gather</span>` (copiar de `reference/dashboard.html`) |
+| Negativo (fundo Ink) | `.g-logo.g-logo--negative` (símbolo coral + texto branco) |
+| Tamanhos | Sidebar e site: 24–26px (`font-size`). Mobile: 24px. Hero/capas: `.g-logo--lg` 40px |
+| Símbolo isolado | `assets/symbol-{ink,coral,white}.svg` |
+| Favicon / PWA | `assets/favicon.svg`, `app-icon-{1024,512,192,180,32}.png` |
+
+O símbolo é composto por duas formas iguais giradas 180° que formam o "2". O path está em `reference/*.html`.
+**⚠️ Vetor provisório.** Quando o designer entregar o vetor final, substitua apenas o `path` e os arquivos, mantendo os mesmos nomes.
+
+## 3. Cores
+
+| Token | HEX | Onde aparece no board |
+|---|---|---|
+| `--g-ink` | #1B1F3B | Títulos, valores, barras do gráfico, ícone do cabeçalho, botão secundário |
+| `--g-coral` | #FF6B4A | CTA, ícones dos KPIs, símbolo negativo, ícones de lista |
+| `--g-coral-600` | #E8492A | "+ 32%" grande, hover |
+| `--g-coral-deep` | #B9381E | Deltas "↑ 12%", links, label ativo do bottom nav |
+| `--g-coral-soft` | #FFE7E1 | Item ativo do menu, fundo do ícone de lista |
+| `--g-lavender` | #C9C3F2 | Card "Organizar / Conectar / Fazer acontecer", avatar |
+| `--g-canvas` | #F7F6F2 | Fundo do conteúdo/site |
+| `--g-cloud` | #F0EEE9 | Sidebar, tiles e itens de lista no mobile |
+| `--g-graphite` | #2B2A33 | Texto |
+| `--g-muted` | #6B6A75 | Subtítulos, labels |
+| `--g-line` | #E8E5DE | Bordas e divisores |
+| Gráficos | `--g-chart-1..4`: #1B1F3B, #FFA48F, #DCD7F7, #B3AAEE | Barras **todas Ink**. Rosca: Ink, coral claro, lavanda clara, lavanda |
+
+## 4. Tipografia
+
+| Elemento | Estilo |
+|---|---|
+| Hero do site | Manrope 800, 60/62, −0,04em |
+| Título de página (app) `.g-h2` | Manrope 800, 28/34 |
+| Saudação mobile ("Olá, Ana!") | Manrope 800, 30/36 |
+| Título de card `.g-card__title` | Inter 600, 16/24, Ink |
+| Valor KPI | Manrope 800, 28/34 (mobile 24/30), números tabulares |
+| Corpo | Inter 400, 16/24 |
+| Menu lateral | Inter 400, 15px (ativo 500) |
+| Subtítulo e label | Inter 400, 14/20, muted |
+| Legenda e eixo | Inter 400, 12/16, muted |
+
+## 5. Medidas (medidas no board)
+
+| Item | Valor |
+|---|---|
+| Sidebar | 232px, fundo cloud, sem borda, padding 28/16 |
+| Item de menu | altura 44, raio 10, ícone 20, gap 12 |
+| Topbar | 72px, busca com borda branca (até 640px) + sino à direita. **Sem botão na topbar do painel** |
+| Conteúdo | padding 28/32, máximo 1240px |
+| Ícone do cabeçalho de página | 52×52, raio 12, Ink, ícone branco 24 |
+| Gap entre cards | 16px |
+| Card | raio 14, padding 20, borda 1px |
+| Ícone KPI | 28px coral, **sem fundo**, 14px acima do valor |
+| Delta KPI | seta ↑ + %, coral-deep, Inter 600 14, 12px abaixo do label |
+| Botão | 44px (sm 38, lg 52), raio 10, Inter 600 15 |
+| Input/select | 44px, raio 10, borda 1px; select compacto 40px |
+| Tile mobile | cloud, raio 14, padding 16, mínimo 112px, ícone Ink 28 |
+| Item de lista mobile | cloud, raio 14, padding 12, ícone 44 coral-soft com ícone coral |
+| Bottom nav | 68px, **4 itens: Início, Pessoas, Eventos, Mais**. Ativo: ícone preenchido Ink + label coral-deep |
+
+## 6. Shell do app
+
+```
+.g-app
+ ├─ aside.g-sidebar  → .g-logo · nav (.g-nav-item / .is-active) · .g-sidebar__user (rodapé)
+ └─ main.g-main
+     ├─ header.g-topbar  → .g-search · .g-topbar__actions (sino)
+     ├─ .g-mobile-head   → .g-logo + avatar (só ≤768px; obrigatório em TODAS as telas)
+     └─ .g-content       → .g-page-head · grids
+nav.g-bottomnav (só ≤768px)
+```
+
+**Menu na ordem do board:**
+1. Visão geral
+2. Pessoas
+3. Grupos
+4. Eventos
+5. Comunicações
+6. Financeiro
+7. Tarefas
+8. Relatórios
+9. Configurações
+
+Módulos adicionais (Instituto, Cultos, Ministérios, Cursos) entram antes de Relatórios, respeitando os perfis. **Esconda** o que o perfil não pode ver; não desabilite.
+
+**Faixas de largura:**
+- **≥1101px:** 4 KPIs por linha e gráficos lado a lado.
+- **769–1100px:** 2 KPIs por linha e gráficos empilhados.
+- **≤768px:**
+  - sidebar e topbar somem;
+  - aparecem o cabeçalho mobile e o bottom nav;
+  - fundo branco;
+  - modal vira bottom sheet.
+
+## 7. Padrões de página
+
+| Tipo | Estrutura | Referência |
+|---|---|---|
+| **Painel desktop** | Page head (ícone + título + subtítulo / select de período) → 4 KPIs → gráfico de barras + rosca | `dashboard.html` |
+| **Início mobile** | Saudação → 2×2 tiles → "Próximos eventos / Ver todos" → lista | `mobile.html` |
+| **Lista** | Page head com primário "Novo …" → busca + filtros + abas de status → `.g-table-wrap`. No mobile cada linha vira `.g-list__item` | `components.html` |
+| **Formulário** | Page head → `.g-card` por seção (H3) → `.g-grid--2` → rodapé com Cancelar (outline) + Salvar (secondary) | `components.html` |
+| **Detalhe** | Card de cabeçalho (avatar lg, nome, badges, ações) → `.g-tabs` → cards | `components.html` |
+| **Chamada** | Lista com `.g-check` (alvo 44px) + contador + primário fixo "Registrar presença" | — |
+| **Financeiro** | KPIs (Entradas, Saídas, Saldo, A pagar) → tabela `.is-num`. Vermelho só para atraso ou erro | — |
+| **Vazio / Carregando** | `.g-empty` com 1 primário / `.g-skeleton` no formato do conteúdo | `components.html` |
+| **Site** | Nav → hero 2 colunas (texto + bento) → faixa branca com 3 benefícios | `site.html` |
+
+## 8. Mapa de status (badges)
+
+| Status | Badge |
+|---|---|
+| Ativo | success |
+| Em visita | warning |
+| Pendente, Aguardando aprovação | coral |
+| Encerrado, Inativo | neutral |
+| Estornado, Atrasado, Erro | danger |
+| Papéis (Líder, Supervisor, Pastor) | lavender |
+
+## 9. Tom de voz
+
+- Use "você", frases curtas e verbos de ação.
+- Botões: "Salvar", "Registrar presença", "Promover". Nunca "OK" ou "Submeter".
+- Sucesso: "Pronto! Presença registrada."
+- Erro: "Faltou o telefone. Pode completar para continuarmos?"
+- Vazio: "Seu grupo ainda não tem encontros. Que tal criar o primeiro?"
+- Prefira "pessoa" a "usuário" ou "registro". Não mostre códigos de erro.
+
+## 10. Acessibilidade
+
+- Contraste AA. As regras 5 e 6 já garantem isso.
+- Foco visível com anel coral.
+- Alvo de toque ≥44px.
+- Label sempre visível.
+- Botão só com ícone precisa de `aria-label`.
+- Ícone decorativo com `aria-hidden`.
+- Respeitar `prefers-reduced-motion`.
+
+## 11. Modo escuro
+
+Use `<html data-theme="dark">`. Implemente somente depois de homologar o tema claro.
+
+## 12. Divergências intencionais do board (não "corrigir")
+
+| Board | Kit | Motivo |
+|---|---|---|
+| Deltas "↑ 12%" em coral claro | `--g-coral-deep` | O coral puro tem contraste 2,8:1 e reprova AA |
+| Fotos reais no site e avatar | Placeholders `.ref-photo` | Inserir fotos reais da comunidade |
+| Valores da rosca (38/24/20/16 ≈ 98%) | 38/24/20/18 = 100% | Consistência de dados |
+| Logotipo desenhado pela IA | `.g-logo` (Manrope 800) | Aguardando o vetor final do designer |
+| Busca global no topo | Sem busca no topo | O app não tem busca global; as buscas ficam em cada tela (Pessoas, GCs...) |
+| Bottom nav com 4 itens fixos | 4 ou 5 itens, os primeiros do menu do perfil | Menus seguem as permissões: o que o perfil não acessa some (regra do projeto) |
+| Inputs 15px | 16px no celular | Abaixo de 16px o iOS dá zoom ao focar o campo |
+| Cor única Coral | `--pri` = cor da igreja, padrão `--g-coral-deep` | A cor de destaque é configurável por igreja (regra do projeto); sem cor própria, vale a marca |
+| Tudo no padrão do app | Documentos impressos (receita, prontuário, etiqueta) em Arial preto e branco | Saem em papel/impressora térmica; marcados com `ds-exception` |
+| Rótulo "Painel" | "Início" | Nome do menu já usado pelos usuários; mudar só com decisão do Diogo |
+
+## 13. Adições da v1.3 (implantação no app)
+
+Componentes novos em `tokens.css`, todos com tokens:
+- `button.g-nav-item` e `.g-sidebar__nav`: o menu do app é gerado em JS com `<button>`.
+- `.g-count`: contador numérico (pendências) no menu e no sino.
+- `.g-apphead` (+ `__logo`, `__back`, `__user`): topbar no desktop; até 768px vira o `.g-mobile-head` fixo.
+- `.g-menu`: menu da conta (avatar no topo).
+- `.g-page-head__ctx` / `__img`: contexto da página (igreja/GC) com imagem.
+- `.g-greet`, `button.g-tile`, `.g-tile__badge`, `.is-soon`, `.g-tiles--auto`: Início com os módulos.
+- `.g-bottomnav button`: espelho do menu lateral (até 5 itens).
+- `.g-fab`, `.g-auth*` (login e cadastro), `.g-alert*`, `.g-loading`.
+- Tokens: `--g-scrim`, `--g-hover`, `--g-line-strong`, `--g-on-ink`, `--g-on-coral`, `--g-neutral-soft`, `--g-warning-ink`, `--g-lavender-ink`, `--g-success-ink`, `--g-danger-ink`.
+- Badges e alertas de sucesso/perigo usam `--g-success-ink` / `--g-danger-ink` no texto (contraste AA ≥ 4,5:1).
+
+**Camada de transição `design/legacy.css`.** Dá o visual Ink + Coral às classes antigas geradas pelo JS (`.card`, `.btn`, `.pill`, `.tabs`, `.modal`...), só com tokens. Cada tela migrada para `.g-*` deixa de depender dela; o arquivo sai na Etapa 7 (varredura final), quando nenhuma tela usar mais as classes antigas.
+
+**Exceções explícitas.** Uma linha que precisa de valor literal (cor que a igreja grava, documento impresso, `meta theme-color`, canvas) leva o comentário `ds-exception: <motivo>`. O `check-tokens.sh` ignora a linha e lista todas as exceções no fim, para revisão.

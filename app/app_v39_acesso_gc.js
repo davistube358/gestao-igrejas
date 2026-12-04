@@ -20,7 +20,7 @@
   }
   function aviso(campo, id, txt) {
     var a = document.getElementById(id);
-    if (!a) { a = document.createElement('div'); a.id = id; a.style.cssText = 'font-size:12px;color:#888;margin:6px 0 2px'; a.textContent = txt; campo.parentNode.insertBefore(a, campo.nextSibling); }
+    if (!a) { a = document.createElement('div'); a.id = id; a.style.cssText = 'font-size:12px;color:var(--g-muted);margin:6px 0 2px'; a.textContent = txt; campo.parentNode.insertBefore(a, campo.nextSibling); }
     return a;
   }
   function aplicar(funcao, gc, idAviso, extra) {

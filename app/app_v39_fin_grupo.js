@@ -90,11 +90,11 @@
         '<td style="text-align:right">' + moeda(e.superavit) + '</td><td style="text-align:right">' + moeda(e.repassesEnviados) + ' / ' + moeda(e.repassesRecebidos) + '</td>' +
         '<td style="text-align:right">' + moeda(e.caixaFinal) + '</td></tr>';
     });
-    h += '<tr style="font-weight:700;border-top:2px solid var(--cc,#ddd)"><td>Consolidado</td><td>' + esc((R.entidade || {}).raiz ? cnpjFmt(R.entidade.raiz) + '…' : '') + '</td>' +
+    h += '<tr style="font-weight:700;border-top:2px solid var(--cc)"><td>Consolidado</td><td>' + esc((R.entidade || {}).raiz ? cnpjFmt(R.entidade.raiz) + '…' : '') + '</td>' +
       '<td style="text-align:right">' + moeda(C.receitas) + '</td><td style="text-align:right">' + moeda(C.despesas) + '</td><td style="text-align:right">' + moeda(C.superavit) + '</td>' +
       '<td style="text-align:right">eliminados</td><td style="text-align:right">' + moeda(C.caixaFinal) + '</td></tr></tbody></table></div>';
     h += '<div class="g2f-mut" style="margin-top:6px">Repasses entre estabelecimentos no período: enviados ' + moeda(C.repassesEnviados) + ', recebidos ' + moeda(C.repassesRecebidos) +
-      '. Não são receita nem despesa e se anulam no consolidado.' + (Math.abs(Number(C.repassesEmTransito || 0)) > 0.004 ? ' <b style="color:#C2262B">Diferença de ' + moeda(C.repassesEmTransito) + ' (repasse em trânsito ou lançado só de um lado).</b>' : '') + '</div>';
+      '. Não são receita nem despesa e se anulam no consolidado.' + (Math.abs(Number(C.repassesEmTransito || 0)) > 0.004 ? ' <b style="color:var(--g-danger)">Diferença de ' + moeda(C.repassesEmTransito) + ' (repasse em trânsito ou lançado só de um lado).</b>' : '') + '</div>';
     var cats = R.categorias || [];
     if (cats.length) {
       h += '<div style="overflow-x:auto;margin-top:10px"><table class="g2f-tab" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left">Conta contábil</th><th style="text-align:left">Categoria</th>' +

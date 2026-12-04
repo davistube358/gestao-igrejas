@@ -43,10 +43,10 @@
     try { history.replaceState(null, document.title, location.pathname + (qs ? '?' + qs : '')); } catch (e) { /* sem history */ }
   }
 
-  var CSS_OV = 'position:fixed;inset:0;z-index:99999;background:#f5f7fb;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,Segoe UI,sans-serif';
-  var CSS_BOX = 'width:min(460px,100%);background:#fff;border-radius:24px;padding:28px;box-shadow:0 12px 40px rgba(0,0,0,.10)';
-  var CSS_IN = 'box-sizing:border-box;width:100%;padding:14px;border:1px solid #ccd3df;border-radius:12px;margin-bottom:16px;font-size:16px';
-  var CSS_BTN = 'width:100%;padding:14px;border:0;border-radius:12px;background:#111827;color:#fff;font-weight:800;cursor:pointer;font-size:15px';
+  var CSS_OV = 'position:fixed;inset:0;z-index:99999;background:var(--g-cloud);display:flex;align-items:center;justify-content:center;padding:20px;font-family:var(--g-font-ui)';
+  var CSS_BOX = 'width:min(460px,100%);background:var(--g-surface);border-radius:24px;padding:28px;box-shadow:var(--g-shadow-lg)';
+  var CSS_IN = 'box-sizing:border-box;width:100%;padding:14px;border:1px solid var(--g-line);border-radius:12px;margin-bottom:16px;font-size:16px';
+  var CSS_BTN = 'width:100%;padding:14px;border:0;border-radius:12px;background:var(--pri);color:var(--g-on-ink);font-weight:800;cursor:pointer;font-size:15px';
 
   function overlay(html) {
     var o = document.getElementById('v39-recovery-overlay');
@@ -56,7 +56,7 @@
   }
   function fechar() { var o = document.getElementById('v39-recovery-overlay'); if (o) o.remove(); window.G2_LINK_EMAIL_ATIVO = false; }
   function aviso(titulo, texto, cor) {
-    var o = overlay('<h2 style="margin:0 0 10px">' + titulo + '</h2><p style="margin:0 0 22px;color:' + (cor || '#596273') + ';line-height:1.5">' + texto + '</p>' +
+    var o = overlay('<h2 style="margin:0 0 10px">' + titulo + '</h2><p style="margin:0 0 22px;color:' + (cor || 'var(--g-muted)') + ';line-height:1.5">' + texto + '</p>' +
       '<button type="button" id="v39-rec-login" style="' + CSS_BTN + '">Ir para o login</button>');
     o.querySelector('#v39-rec-login').addEventListener('click', function () { fechar(); location.replace(location.pathname + location.search); });
   }
@@ -70,12 +70,12 @@
   function formSenha(client) {
     if (aberto) return; aberto = true;
     var o = overlay('<form id="v39-recovery-form"><h2 style="margin:0 0 8px">Definir nova senha</h2>' +
-      '<p style="margin:0 0 22px;color:#596273">O link foi validado. Digite e confirme a nova senha.</p>' +
+      '<p style="margin:0 0 22px;color:var(--g-muted)">O link foi validado. Digite e confirme a nova senha.</p>' +
       '<label style="display:block;font-weight:700;margin-bottom:6px" for="v39-new-password">Nova senha</label>' +
       '<input id="v39-new-password" type="password" autocomplete="new-password" required minlength="8" style="' + CSS_IN + '">' +
       '<label style="display:block;font-weight:700;margin-bottom:6px" for="v39-confirm-password">Confirmar nova senha</label>' +
       '<input id="v39-confirm-password" type="password" autocomplete="new-password" required minlength="8" style="' + CSS_IN + '">' +
-      '<div id="v39-recovery-msg" role="status" style="min-height:22px;color:#b42318;margin-bottom:10px"></div>' +
+      '<div id="v39-recovery-msg" role="status" style="min-height:22px;color:var(--g-danger);margin-bottom:10px"></div>' +
       '<button id="v39-recovery-submit" type="submit" style="' + CSS_BTN + '">Salvar nova senha</button></form>');
     var form = o.querySelector('form'), msg = o.querySelector('#v39-recovery-msg'), btn = o.querySelector('#v39-recovery-submit');
     setTimeout(function () { var i = o.querySelector('#v39-new-password'); if (i) i.focus(); }, 50);
@@ -89,7 +89,7 @@
         var ur = await client.auth.updateUser({ password: a });
         if (ur.error) throw ur.error;
         await sair(client);
-        aviso('Senha alterada ✓', 'Pronto. Agora entre com o seu usuário e a senha nova.', '#067647');
+        aviso('Senha alterada ✓', 'Pronto. Agora entre com o seu usuário e a senha nova.', 'var(--g-success)');
       } catch (err) {
         console.error('[2Gather][senha]', err);
         var t = String((err && err.message) || '');
@@ -101,7 +101,7 @@
   }
   async function confirmado(client) {
     await sair(client);
-    aviso('E-mail confirmado ✓', 'Obrigado! Agora a liderança da igreja vai analisar o seu cadastro. Quando o acesso for liberado, você recebe um e-mail e já pode entrar com o usuário e a senha que criou.', '#067647');
+    aviso('E-mail confirmado ✓', 'Obrigado! Agora a liderança da igreja vai analisar o seu cadastro. Quando o acesso for liberado, você recebe um e-mail e já pode entrar com o usuário e a senha que criou.', 'var(--g-success)');
   }
 
   async function iniciar() {
@@ -113,7 +113,7 @@
     if (!TEM) return;
     consumir();   // daqui em diante o token é usado uma vez só
     if (P.error) {
-      aviso('Link inválido ou expirado', 'Este link não vale mais. Na tela de login, toque em "Esqueci a senha ou o usuário" para receber outro, ou entre normalmente se já confirmou.', '#b42318');
+      aviso('Link inválido ou expirado', 'Este link não vale mais. Na tela de login, toque em "Esqueci a senha ou o usuário" para receber outro, ou entre normalmente se já confirmou.', 'var(--g-danger)');
       return;
     }
     var tipo = P.type;
@@ -136,7 +136,7 @@
       setTimeout(function () { if (!aberto) confirmado(client); }, 400);
     } catch (err) {
       console.error('[2Gather][link do e-mail]', err);
-      aviso('Link inválido ou expirado', 'Este link não vale mais ou já foi usado. Na tela de login, toque em "Esqueci a senha ou o usuário" para receber outro. Se era a confirmação do cadastro, tente entrar: o app oferece reenviar o e-mail.', '#b42318');
+      aviso('Link inválido ou expirado', 'Este link não vale mais ou já foi usado. Na tela de login, toque em "Esqueci a senha ou o usuário" para receber outro. Se era a confirmação do cadastro, tente entrar: o app oferece reenviar o e-mail.', 'var(--g-danger)');
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar, { once: true }); else iniciar();
