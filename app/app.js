@@ -43,6 +43,18 @@ function lsSet(k, v) {
 function lsDel(k) { try { if (STORE_OK) localStorage.removeItem(k); delete MEM[k]; } catch (e) {} }
 function lerJSON(k, def) { var v = lsGet(k); if (!v) return def; try { return JSON.parse(v); } catch (e) { return def; } }
 
+/** DS-1: valor de um token do Design Kit (para canvas/Leaflet, que não leem var(--g-*)) */
+/** DS-1: classe de badge do kit a partir da cor de status usada pelos módulos (DESIGN.md §8) */
+function gBadgeCls(cor) {
+  var c = String(cor || '');
+  if (/danger|vermelho/.test(c)) return 'g-badge--danger';
+  if (/warning|amarelo/.test(c)) return 'g-badge--warning';
+  if (/success|verde/.test(c)) return 'g-badge--success';
+  if (/lavender/.test(c)) return 'g-badge--lavender';
+  if (/coral|--pri/.test(c)) return 'g-badge--coral';
+  return 'g-badge--neutral';
+}
+function gTok(n) { try { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); } catch (e) { return ''; } }
 var K_CFG = 'gcbv5_cfg', K_DB = 'gcbv5_db', K_FOTOS = 'gcbv5_fotos';
 var cfg = lerJSON(K_CFG, {});
 cfg.url = MODO_PWA ? URL_PADRAO : (cfg.url || URL_PADRAO);
@@ -306,7 +318,7 @@ function msgTravaLgpd(cod) {
     : 'Esta pessoa tem o tratamento restrito (LGPD): o cadastro não pode ser alterado.');
 }
 function avisoTravaLgpd(p) {
-  var c = travaLgpd(p); return c ? '<div class="aviso r" style="margin:8px 0;font-size:12.5px;line-height:1.5">' + esc(msgTravaLgpd(c)) + '</div>' : '';
+  var c = travaLgpd(p); return c ? '<div class="g-alert g-alert--danger" style="margin:8px 0;font-size:12.5px;line-height:1.5">' + esc(msgTravaLgpd(c)) + '</div>' : '';
 }
 function podeAlterarPessoa(p) {
   if (!p) return editaPessoas() || pode('visitantes');
@@ -326,7 +338,7 @@ function podeFotoPessoa(p) {
   return podeAlterarPessoa(p);
 }
 function avisoSoLeitura(p) {
-  return '<div class="aviso" style="margin:8px 0;font-size:12.5px;line-height:1.5">Somente <b>secretaria, pastor ou master</b> alteram os dados deste cadastro' +
+  return '<div class="g-alert g-alert--warning" style="margin:8px 0;font-size:12.5px;line-height:1.5">Somente <b>secretaria, pastor ou master</b> alteram os dados deste cadastro' +
     (p && p.criadoPor === eu().id ? ' (o prazo de ' + EDICAO_HORAS + ' horas para corrigir o seu cadastro terminou)' : '') + '.</div>';
 }
 /* tipo do GC e sexo vindos do banco podem estar em inglês ou abreviados */
@@ -378,6 +390,12 @@ function visitasDe(p) { var n = 0; ENC(p.gcId).forEach(function (e) { if (e.pres
 function souLiderDe(g) { return papel() === 'lider' && !!g && g.liderId === eu().id; }
 function podeEditarGC(g) { return ehGestor() || souLiderDe(g); }
 function fotoGC(id) { var f = fotos[id]; return f && f.data ? f.data : LOGO; }
+/* DS-4: imagem do topo da página só quando identifica algo (logo da igreja ou ícone do GC). O ícone padrão do 2Gather não
+   aparece de novo logo abaixo do logo da barra superior. */
+function ehLogo2G(src) { src = String(src || ''); return !src || src === LOGO_PADRAO || src.slice(-ICONE_2G.length) === ICONE_2G; }
+function pintarHImg(src) { var im = $('h-img'); if (!im) return; im.src = src; im.classList.toggle('hide', ehLogo2G(src)); }
+/* DS-4: GC sem foto/ícone próprio mostra um ícone neutro no cartão, em vez de repetir o logo do 2Gather em cada GC */
+function fotoPropriaGC(id) { var ic = fotos[id + '#ic'], f = fotos[id]; return (f && f.data) || (ic && ic.data) || ''; }
 /** Ícone do GC (barra superior e listas): ícone próprio → foto do GC → ícone da igreja. */
 function iconeGC(id) { var ic = fotos[id + '#ic']; if (ic && ic.data) return ic.data; return fotoGC(id); }
 
@@ -449,15 +467,15 @@ function blocoFinanceiro(gcIds, titulo) {
   var atual = soma(meses[5]), ant = soma(meses[4]), por = meses.map(soma), mx = 1;
   por.forEach(function (x) { if (x.tot > mx) mx = x.tot; });
   var varia = ant.tot ? (atual.tot - ant.tot) / ant.tot : null;
-  return '<div class="sec">' + titulo + '</div><div class="card">' +
+  return '<h2 class="g-section-title">' + titulo + '</h2><div class="g-card">' +
     '<div class="kpis" style="margin-bottom:6px">' +
     '<div class="kpi dk"><div class="v" style="font-size:20px">' + moeda(atual.tot) + '</div><div class="l">Total em ' + nomeMes(meses[5]) + '</div></div>' +
     '<div class="kpi"><div class="v" style="font-size:20px">' + (varia === null ? '—' : (varia >= 0 ? '+' : '') + Math.round(varia * 100) + '%') + '</div><div class="l">vs. ' + nomeMes(meses[4]) + ' (' + moedaCurta(ant.tot) + ')</div></div>' +
     '<div class="kpi"><div class="v" style="font-size:18px">' + moeda(atual.diz) + '</div><div class="l">Dízimos no mês</div></div>' +
     '<div class="kpi"><div class="v" style="font-size:18px">' + moeda(atual.ofe) + '</div><div class="l">Ofertas no mês</div></div></div>' +
     '<div class="spark" style="margin-top:24px">' + por.map(function (x, i) {
-      return '<div style="height:' + Math.max(3, x.tot / mx * 100) + '%;' + (x.tot ? '' : 'background:#e5e5e5') + '"><b>' + (x.tot ? moedaCurta(x.tot).replace('R$ ', '') : '') + '</b><u>' + nomeMes(meses[i]) + '</u></div>';
-    }).join('') + '</div><div style="font-size:11px;color:#999">Valores lançados na tela Chamada de cada encontro.</div></div>';
+      return '<div style="height:' + Math.max(3, x.tot / mx * 100) + '%;' + (x.tot ? '' : 'background:var(--g-cloud)') + '"><b>' + (x.tot ? moedaCurta(x.tot).replace('R$ ', '') : '') + '</b><u>' + nomeMes(meses[i]) + '</u></div>';
+    }).join('') + '</div><div style="font-size:11px;color:var(--g-muted)">Valores lançados na tela Chamada de cada encontro.</div></div>';
 }
 /* ───────── sexo, tipo de GC e endereço ───────── */
 var TIPOS_GC = ['Homens', 'Mulheres', 'Jovens e adolescentes'];
@@ -550,7 +568,7 @@ function aplicarCep(prefixo) {
   var campoAtivo = document.activeElement;
   var d = soDigitos(campo.value);
   if (d.length !== 8) { if (info) info.textContent = ''; return; }
-  if (info) { info.style.color = '#999'; info.textContent = 'Consultando CEP...'; }
+  if (info) { info.style.color = 'var(--g-muted)'; info.textContent = 'Consultando CEP...'; }
   buscarCep(d).then(function (r) {
     if (soDigitos(campo.value) !== d) return;
     if (r.bairro && $(prefixo + '-bairro')) { $(prefixo + '-bairro').value = bairroDaLista(r.bairro) || r.bairro; bairroSync(prefixo); bairroTravar(prefixo, true); }   // BAI-1: nome dos Correios, sem digitação
@@ -558,14 +576,14 @@ function aplicarCep(prefixo) {
     if (prefixo === 'v' && lvModoCad === 'membro') setTimeout(lvAtualizarGC, 0);
     if (r.logradouro && $(prefixo + '-endereco') && !$(prefixo + '-endereco').value.trim()) $(prefixo + '-endereco').value = r.logradouro + ($(prefixo + '-numero') ? '' : ', ');
     if (info) {
-      info.style.color = '#1f6b40';
+      info.style.color = 'var(--g-success)';
       info.textContent = 'CEP encontrado: ' + [r.bairro, r.cidade].filter(Boolean).join(' · ') +
         (r.bairro ? '' : ' — esta cidade usa CEP único; ' + dicaBuscaBairro(prefixo));
     }
     if (!r.bairro) { cepSemBairro(prefixo, false); return; }
     if (campoAtivo && document.body.contains(campoAtivo) && typeof campoAtivo.focus === 'function') campoAtivo.focus();
   }).catch(function (e) {
-    if (info) { info.style.color = '#a12424'; info.textContent = e.message + ' ' + dicaBuscaBairro(prefixo); }
+    if (info) { info.style.color = 'var(--g-danger)'; info.textContent = e.message + ' ' + dicaBuscaBairro(prefixo); }
     cepSemBairro(prefixo, true);
   });
 }
@@ -687,20 +705,20 @@ function blocoMapa(gcIds, titulo, opts) {
   mapaOpts = opts || {};
   var d = dadosBairros(gcIds, mapaOpts.semGC), tot = d.lista.reduce(function (s2, x) { return s2 + x.n; }, 0);
   mapaGcs = gcIds;
-  var h = '<div class="sec">' + titulo + '</div><div class="card" style="padding:10px">';
-  if (!d.lista.length) return h + '<div class="empty">Preencha <b>bairro e cidade</b> no cadastro das pessoas para ver o mapa.</div></div>';
+  var h = '<h2 class="g-section-title">' + titulo + '</h2><div class="g-card" style="padding:10px">';
+  if (!d.lista.length) return h + '<div class="g-empty">Preencha <b>bairro e cidade</b> no cadastro das pessoas para ver o mapa.</div></div>';
   var cids = {}; d.lista.forEach(function (x) { cids[chaveCidade(x.cidade)] = 1; });
   var multiCidade = Object.keys(cids).length > 1;
-  h += '<div id="mapa-calor" style="height:280px;border-radius:12px;overflow:hidden;background:#eef0f2;position:relative;z-index:1"><div class="empty" style="padding-top:110px">Carregando mapa...</div></div>' +
-    (mapaOpts.gcs ? '<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:#555;margin:8px 2px 0">' +
-      '<span style="width:12px;height:12px;border-radius:50%;background:#111;border:2px solid var(--dourado);display:inline-block"></span>local dos GCs (' + gcsNoMapa(gcIds).length + ')</div>' : '') +
-    '<div style="display:flex;align-items:center;gap:8px;font-size:10.5px;color:#888;margin:8px 2px 10px"><span>menos</span>' +
-    '<span style="flex:1;height:7px;border-radius:5px;background:linear-gradient(90deg,#3b82f6,#22c55e,#facc15,#f97316,#dc2626)"></span><span>mais frequentadores</span></div>';
+  h += '<div id="mapa-calor" style="height:280px;border-radius:12px;overflow:hidden;background:var(--g-cloud);position:relative;z-index:1"><div class="g-empty" style="padding-top:110px">Carregando mapa...</div></div>' +
+    (mapaOpts.gcs ? '<div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--g-muted);margin:8px 2px 0">' +
+      '<span style="width:12px;height:12px;border-radius:50%;background:var(--g-ink);border:2px solid var(--dourado);display:inline-block"></span>local dos GCs (' + gcsNoMapa(gcIds).length + ')</div>' : '') +
+    '<div style="display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--g-muted);margin:8px 2px 10px"><span>menos</span>' +
+    '<span style="flex:1;display:flex;height:8px;border-radius:var(--g-r-full);overflow:hidden">' + ['--g-chart-3', '--g-chart-4', '--g-chart-2', '--g-coral', '--g-coral-deep'].map(function (k) { return '<i style="flex:1;background:var(' + k + ')"></i>'; }).join('') + '</span><span>mais frequentadores</span></div>';
   h += d.lista.slice(0, 8).map(function (x) {
-    return '<div class="fun"><div class="t"><span>' + esc(x.bairro) + (multiCidade ? ' <span style="color:#999;font-weight:500">· ' + esc(x.cidade) + '</span>' : '') + '</span><span>' + x.n + ' · ' + pct(x.n / tot) + '</span></div><div class="bar"><i style="width:' + (x.n / d.lista[0].n * 100) + '%"></i></div></div>';
+    return '<div class="fun"><div class="t"><span>' + esc(x.bairro) + (multiCidade ? ' <span style="color:var(--g-muted);font-weight:500">· ' + esc(x.cidade) + '</span>' : '') + '</span><span>' + x.n + ' · ' + pct(x.n / tot) + '</span></div><div class="bar"><i style="width:' + (x.n / d.lista[0].n * 100) + '%"></i></div></div>';
   }).join('');
-  if (d.lista.length > 8) h += '<div style="font-size:11px;color:#999">+ ' + (d.lista.length - 8) + ' outro(s) bairro(s)</div>';
-  if (d.semBairro) h += '<div style="font-size:11px;color:#a87700;margin-top:6px">' + d.semBairro + ' pessoa(s) sem bairro no cadastro não aparecem no mapa.</div>';
+  if (d.lista.length > 8) h += '<div style="font-size:11px;color:var(--g-muted)">+ ' + (d.lista.length - 8) + ' outro(s) bairro(s)</div>';
+  if (d.semBairro) h += '<div style="font-size:11px;color:var(--g-warning-ink);margin-top:6px">' + d.semBairro + ' pessoa(s) sem bairro no cadastro não aparecem no mapa.</div>';
   return h + '</div>';
 }
 function carregarLeaflet() {
@@ -770,9 +788,9 @@ function desenharMapa() {
     if (pts.length) {
       L.heatLayer(pts.map(function (x) { return [geo[x.chave][0], geo[x.chave][1], 0.35 + 0.65 * x.n / mx]; }),
         { radius: 38, blur: 28, minOpacity: 0.45, maxZoom: 15, max: 1,
-          gradient: { 0.2: '#3b82f6', 0.45: '#22c55e', 0.65: '#facc15', 0.82: '#f97316', 1: '#dc2626' } }).addTo(m);
+          gradient: { 0.2: gTok('--g-chart-3'), 0.45: gTok('--g-chart-4'), 0.65: gTok('--g-chart-2'), 0.82: gTok('--g-coral'), 1: gTok('--g-coral-deep') } }).addTo(m);   // DS-1: mapa de calor com a paleta de gráficos do kit
       pts.forEach(function (x) {
-        L.circleMarker(geo[x.chave], { radius: 5, color: '#111', weight: 1, fillColor: '#fff', fillOpacity: 0.9 })
+        L.circleMarker(geo[x.chave], { radius: 5, color: gTok('--g-ink'), weight: 1, fillColor: gTok('--g-surface'), fillOpacity: 0.9 })
           .bindTooltip('<b>' + esc(x.bairro) + '</b><br>' + x.n + ' frequentador(es)').addTo(m);
       });
     }
@@ -782,7 +800,7 @@ function desenharMapa() {
       var k = x.chave, n = usados[k] = (usados[k] || 0) + 1, c = geo[k];
       var pos = [c[0] + (n - 1) * 0.0012, c[1] + (n - 1) * 0.0012];
       L.marker(pos, { icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11],
-        html: '<div style="width:22px;height:22px;border-radius:50%;background:#111;border:3px solid #E0AC2E;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>' }) })
+        html: '<div style="width:22px;height:22px;border-radius:50%;background:var(--g-ink);border:3px solid var(--g-warning);box-shadow:var(--g-shadow)"></div>' }) })
         .bindTooltip('<b>' + esc(x.g.nome) + '</b><br>' + esc(x.g.tipoGC || '') + (x.g.liderNome ? ' · ' + esc(x.g.liderNome) : '') + '<br>' + esc(x.bairro)).addTo(m);
     });
     var todos = pts.map(function (x) { return geo[x.chave]; }).concat(gOk.map(function (x) { return geo[x.chave]; }));
@@ -794,7 +812,7 @@ function desenharMapa() {
     }
   }).catch(function (err) {
     window.__mapaErro = String(err && (err.stack || err.message) || err);
-    el.innerHTML = '<div class="empty" style="padding-top:100px">Mapa indisponível sem internet.<br>A lista de bairros abaixo continua válida.</div>';
+    el.innerHTML = '<div class="g-empty" style="padding-top:100px">Mapa indisponível sem internet.<br>A lista de bairros abaixo continua válida.</div>';
   });
 }
 function proximoEncontro(g) {
@@ -1128,7 +1146,7 @@ function entrar() {
    (a Edge confere usuário e senha de novo antes de reenviar). */
 function v39BotaoReenviar(u, s) {
   var err = $('l-erro'); if (!err || $('l-reenviar')) return;
-  var b = document.createElement('button'); b.id = 'l-reenviar'; b.type = 'button'; b.className = 'btn gh';
+  var b = document.createElement('button'); b.id = 'l-reenviar'; b.type = 'button'; b.className = 'g-btn g-btn--outline';
   b.style.cssText = 'width:100%;margin-top:8px'; b.textContent = 'Reenviar e-mail de confirmação';
   err.parentNode.insertBefore(b, err.nextSibling);
   var limpar = function () { if (b.parentNode) b.remove(); };
@@ -1348,8 +1366,8 @@ function render() {
   guardarRascunhos();
   validarContexto();
   var g = cfg.modo === 'gc' ? gcPor(cfg.gcAtual) : null;
-  $('h-img').src = g ? iconeGC(g.id) : LOGO;
-  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lvcasas: 'Lar de Vida', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', conta: 'Configurações', mais: 'Configurações' };
+  pintarHImg(g ? iconeGC(g.id) : LOGO);
+  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', conta: 'Configurações', mais: 'Configurações' };
   $('h-tit').textContent = TIT[cfg.aba] ? TIT[cfg.aba] : cfg.modo === 'lv' ? igrNome() : cfg.aba === 'config' ? 'Configurações' : cfg.aba === 'cultos' ? 'Cultos e eventos' : cfg.aba === 'membros' ? 'Cadastro de pessoas' : cfg.aba === 'cursos' ? 'Treinamentos/Reuniões' : cfg.modo === 'ger' ? igrNome() : (g ? g.nome : 'Meu GC');
   $('h-papel').textContent = PAPEL_NOME[papel()] || '';
   var raizes = abasAtuais().map(function (a) { return a.id; }), naRaiz = raizes.indexOf(cfg.aba) >= 0 && !cursoAberto;
@@ -1358,17 +1376,25 @@ function render() {
   var abas = abasAtuais(), abaNav = raizes.indexOf(cfg.aba) >= 0 ? cfg.aba : (navStack.length ? (navStack[0].aba && raizes.indexOf(navStack[0].aba) >= 0 ? navStack[0].aba : inicioId()) : inicioId());
   $('nav').innerHTML = abas.map(function (a) {
     var nb = a.id === 'avisos' ? (cfg.modo === 'lv' ? alertasNaoLidos(null).length : badgeAvisos()) + muralNovos() : a.id === 'alertas' ? alertasNaoLidos(null).length + lvBadgeGC() + muralNovos() : 0;
-    var bdg = nb ? '<span class="bdg">' + nb + '</span>' : '';
-    return '<button data-a="nav" data-v="' + a.id + '" class="' + (abaNav === a.id ? 'on' : '') + '">' +
-      '<svg viewBox="0 0 24 24">' + a.ic + '</svg>' + a.nome + bdg + '</button>';
+    var bdg = nb ? '<span class="bdg g-count">' + nb + '</span>' : '';
+    return '<button type="button" data-a="nav" data-v="' + a.id + '" class="g-nav-item' + (abaNav === a.id ? ' is-active on" aria-current="page' : '') + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' + a.ic + '</svg>' + a.nome + bdg + '</button>';
   }).join('');
+  /* DS-1 (Design Kit Ink + Coral): ícone do cabeçalho da página = ícone da aba atual; logo da barra lateral volta ao Início */
+  var abaIc = abas.filter(function (a) { return a.id === abaNav; })[0];
+  /* DS-6: tela de um módulo (GCs, Cultos, Treinamentos...) mostra o ícone do módulo, não o da aba raiz (antes, quase tudo ficava com a casinha do Início) */
+  var modIc = cfg.aba === 'novo' ? { ic: IC_GC } : cfg.aba === 'config' ? abas.filter(function (a) { return a.id === 'conta' || a.id === 'mais'; })[0] : null;
+  if (!modIc && cfg.aba !== abaNav) { try { modIc = modulosDisponiveis().filter(function (m) { return m.id === cfg.aba; })[0]; } catch (e) { modIc = null; } }
+  if (modIc) abaIc = modIc;
+  if ($('h-ico')) $('h-ico').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (abaIc ? abaIc.ic : IC_INICIO) + '</svg>';
+  if ($('g-side-logo')) $('g-side-logo').setAttribute('data-v', inicioId());
   var f = {
     bi: rBI, gcs: rGCs, novo: rNovoGC, usuarios: rUsuarios, conta: rConta,
     painel: rPainel, pessoas: rPessoas, chamada: rChamada, alertas: rAlertas, mais: rMaisGC,
     lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, instpac: rInstPac, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, inicio: rInicio, lvmeus: rLVMeus, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos, ministerios: rMinisterios
   }[cfg.aba];
   if (cfg.modo === 'gc' && !g) {
-    $('main').innerHTML = '<div class="empty">' + (db.gcs.length ? 'Você ainda não está vinculado a um GC. Fale com a liderança.' : 'Carregando dados do GC...') + '</div>';
+    $('main').innerHTML = '<div class="g-empty">' + (db.gcs.length ? 'Você ainda não está vinculado a um GC. Fale com a liderança.' : 'Carregando dados do GC...') + '</div>';
   } else $('main').innerHTML = f ? f() : '';
   if (cfg.aba === 'usuarios') carregarUsuarios();
   if (cfg.aba === 'ministerios' && window.G2_MIN) setTimeout(function () { G2_MIN.montar(); }, 0);   // MIN-1
@@ -1430,14 +1456,14 @@ function mesesDoPeriodo(P, minimo) {
 function barraPeriodo() {
   var P = periodoBI(), hj = hoje(), mesesOp = mesesAtras(13).reverse();
   var tabs = [['mes', 'Mês'], ['3m', 'Últimos 3 meses'], ['ano', 'Ano ' + hj.slice(0, 4)], ['per', 'Período']];
-  return '<div class="card" style="padding:10px 12px;position:sticky;top:66px;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.08)">' +
+  return '<div class="g-card" style="padding:10px 12px;position:sticky;top:66px;z-index:30;box-shadow:var(--g-shadow)">' +
     '<div class="tabs" style="margin-bottom:6px">' + tabs.map(function (t) {
       return '<button data-a="perModo" data-v="' + t[0] + '" class="' + (perBI.modo === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-    (perBI.modo === 'mes' ? '<select id="per-mes">' + mesesOp.map(function (m) {
+    (perBI.modo === 'mes' ? '<select id="per-mes" aria-label="Mês">' + mesesOp.map(function (m) {
         return '<option value="' + m + '"' + ((perBI.mes || hj.slice(0, 7)) === m ? ' selected' : '') + '>' + MESES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4) + (m === hj.slice(0, 7) ? ' (atual)' : '') + '</option>'; }).join('') + '</select>' : '') +
     (perBI.modo === 'per' ? '<div class="g2"><div><label style="margin-top:0">De</label><input id="per-de" type="date" value="' + esc(P.de) + '"></div>' +
       '<div><label style="margin-top:0">Até</label><input id="per-ate" type="date" value="' + esc(P.ate) + '"></div></div>' : '') +
-    '<div style="font-size:11.5px;color:#777;margin-top:6px">Período: <b style="color:#222">' + esc(P.rot) + '</b> · comparando com ' + esc(P.antRot) + '</div></div>';
+    '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">Período: <b style="color:var(--g-ink)">' + esc(P.rot) + '</b> · comparando com ' + esc(P.antRot) + '</div></div>';
 }
 
 /* ── central de avisos (gerenciador) ── */
@@ -1446,13 +1472,13 @@ function badgeAvisos() {
 }
 function rAvisos() {
   var ids = GCSativos().map(function (g) { return g.id; }), h = '', n = 0;
-  if (ehAdmin() && db.pendentes) { n++; h += '<div class="aviso r" data-a="aba" data-v="usuarios" style="cursor:pointer"><b>' + db.pendentes + ' cadastro(s) aguardando sua validação.</b> Toque para revisar.</div>'; }
-  if (pode('lvDirecionar') && lvFila().length) { n++; h += '<div class="aviso" data-a="aba" data-v="lv" style="cursor:pointer"><b>' + lvFila().length + ' visitante(s) da igreja sem GC.</b> Toque para direcionar.</div>'; }
+  if (ehAdmin() && db.pendentes) { n++; h += '<div class="g-alert g-alert--danger" data-a="aba" data-v="usuarios" style="cursor:pointer"><b>' + db.pendentes + ' cadastro(s) aguardando sua validação.</b> Toque para revisar.</div>'; }
+  if (pode('lvDirecionar') && lvFila().length) { n++; h += '<div class="g-alert g-alert--warning" data-a="aba" data-v="lv" style="cursor:pointer"><b>' + lvFila().length + ' visitante(s) da igreja sem GC.</b> Toque para direcionar.</div>'; }
   var atr = PES().filter(lvAtrasada).length;
-  if (atr) { n++; h += '<div class="aviso r" data-a="aba" data-v="lv" style="cursor:pointer"><b>' + atr + ' visita(s) do Lar de Vida atrasada(s).</b></div>'; }
+  if (atr) { n++; h += '<div class="g-alert g-alert--danger" data-a="aba" data-v="lv" style="cursor:pointer"><b>' + atr + ' visita(s) do Lar de Vida atrasada(s).</b></div>'; }
   var al = blocoAlertas(null, true); if (al) n++;
   h = blocoNotif() + h + blocoMinhasEscalas() + al;
-  if (!n) h += '<div class="card"><div class="empty" style="padding:8px">Nenhum aviso para você agora. 🙌</div></div>';
+  if (!n) h += '<div class="g-card"><div class="g-empty" style="padding:8px">Nenhum aviso para você agora. 🙌</div></div>';
   return h + blocoMural();
 }
 
@@ -1467,20 +1493,20 @@ function modulosDisponiveis() {
   /* INICIO-1: cada módulo aparece para quem tem a permissão, em qualquer modo (gestor, GC ou voluntário). As mesmas regras de
      abasExtras() decidem se a tela abre; antes, Cultos, Instituto, Financeiro e Treinamentos só apareciam no modo gestor. */
   var m = [], ger = cfg.modo === 'ger', lv = cfg.modo === 'lv';
-  if (ger) m.push({ id: 'gcs', nome: 'GCs', ic: IC_GC, cor: '#2f6fd6' });
-  else if (cfg.modo === 'gc') m.push({ id: 'chamada', nome: 'Encontros', ic: IC_ENC, cor: '#2f6fd6' });
-  if (pode('visitantes')) m.push({ id: 'lvnovo', nome: 'Visitantes', ic: IC_VIS, cor: '#a87700' });
-  if (ger && pode('lvDirecionar')) m.push({ id: 'lv', nome: 'Lar de Vida', ic: IC_LAR, cor: '#1f9d63' });
-  else if (cfg.modo === 'gc') m.push({ id: 'lar', nome: 'Lar de Vida', ic: IC_LAR, cor: '#1f9d63' });
-  else if (lv && pode('lvVisitas')) m.push({ id: 'lvcasas', nome: 'Lar de Vida', ic: IC_LAR, cor: '#1f9d63' });
-  if (temCultos()) m.push({ id: 'cultos', nome: 'Cultos', ic: IC_CULTO, cor: '#7a4fd6' });
-  if (temInst()) m.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST, cor: '#E5484D' });
-  if (pode('consulta') && cfg.modo !== 'gc') m.push({ id: 'membros', nome: 'Membros', ic: IC_MEM, cor: '#d6572f' });
-  else if (cfg.modo === 'gc') m.push({ id: 'pessoas', nome: 'Pessoas', ic: IC_MEM, cor: '#d6572f' });
-  if (podeFin()) m.push({ id: 'financeiro', nome: 'Financeiro', ic: IC_FIN, cor: '#c99a1a' });
-  if (temCursos()) m.push({ id: 'cursos', nome: 'Treinamentos', ic: IC_CURSO, cor: '#0f8a8a' });
-  if (ger) m.push({ id: 'relatorios', nome: 'Relatórios', ic: IC_REL, cor: '#5E6470' });
-  m.push(window.G2_MIN ? { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, cor: '#d6457a' } : { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, cor: '#9aa0a6', breve: true });   // MIN-1
+  if (ger) m.push({ id: 'gcs', nome: 'GCs', ic: IC_GC });
+  else if (cfg.modo === 'gc') m.push({ id: 'chamada', nome: 'Encontros', ic: IC_ENC });
+  if (pode('visitantes')) m.push({ id: 'lvnovo', nome: 'Visitantes', ic: IC_VIS });
+  if (ger && pode('lvDirecionar')) m.push({ id: 'lv', nome: 'Lar de Vida', ic: IC_LAR });
+  else if (cfg.modo === 'gc') m.push({ id: 'lar', nome: 'Lar de Vida', ic: IC_LAR });
+  else if (lv && pode('lvVisitas')) m.push({ id: 'lvcasas', nome: 'Lar de Vida', ic: IC_LAR });
+  if (temCultos()) m.push({ id: 'cultos', nome: 'Cultos', ic: IC_CULTO });
+  if (temInst()) m.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST });
+  if (pode('consulta') && cfg.modo !== 'gc') m.push({ id: 'membros', nome: 'Membros', ic: IC_MEM });
+  else if (cfg.modo === 'gc') m.push({ id: 'pessoas', nome: 'Pessoas', ic: IC_MEM });
+  if (podeFin()) m.push({ id: 'financeiro', nome: 'Financeiro', ic: IC_FIN });
+  if (temCursos()) m.push({ id: 'cursos', nome: 'Treinamentos', ic: IC_CURSO });
+  if (ger) m.push({ id: 'relatorios', nome: 'Relatórios', ic: IC_REL });
+  m.push(window.G2_MIN ? { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN } : { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, breve: true });   // MIN-1
   m.forEach(function (x) {
     if (x.id === 'lv') x.n = lvFila().length;
     if (x.id === 'lar') x.n = lvBadgeGC();
@@ -1491,34 +1517,35 @@ var IC_VIS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9
 /* INICIO-1: tela Início do modo voluntário. Topo: o resumo do culto e o botão "Cadastrar visitante" (quem cadastra visitantes);
    depois, os módulos que a pessoa pode usar (Ministérios, Cultos, Instituto, Lar de Vida, Pessoas...). */
 function rInicio() {
+  /* DS-1 · Início no padrão do kit (mobile.html): saudação + grade de tiles com os módulos que o perfil pode abrir */
   var h = pode('visitantes') ? inicioVoluntario()
-    : '<div class="ini-ola">Olá' + (pri(eu().nome) ? ', ' + esc(pri(eu().nome)) : '') + '!</div><div class="ini-sub">Escolha um módulo para começar.</div>';
-  return h + '<div class="sec">Módulos</div>' + blocoModulos();
+    : '<h2 class="g-greet">Olá' + (pri(eu().nome) ? ', ' + esc(pri(eu().nome)) : '') + '!</h2><p class="g-muted">Que bom te ver por aqui. Escolha um módulo para começar.</p>';
+  return h + '<div class="g-section-head" style="margin-top:24px"><h3 class="g-card__title">Módulos</h3></div>' + blocoModulos();
 }
 function blocoModulos() {
-  return '<div class="mods">' + modulosDisponiveis().map(function (x) {
-    return '<button class="mod' + (x.breve ? ' breve' : '') + '" data-a="modulo" data-v="' + x.id + '">' +
-      '<span class="mi" style="background:' + x.cor + '1a;color:' + x.cor + '"><svg viewBox="0 0 24 24">' + x.ic + '</svg></span>' +
-      '<span class="mn">' + x.nome + '</span>' + (x.breve ? '<span class="mb">em breve</span>' : x.n ? '<span class="mn-b">' + x.n + '</span>' : '') + '</button>';
+  return '<div class="g-tiles g-tiles--auto">' + modulosDisponiveis().map(function (x) {
+    return '<button type="button" class="g-tile' + (x.breve ? ' is-soon' : '') + '" data-a="modulo" data-v="' + x.id + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' + x.ic + '</svg><span class="g-tile__label">' + x.nome + '</span>' +
+      (x.breve ? '<span class="g-badge g-badge--neutral g-tile__badge">em breve</span>' : x.n ? '<span class="g-count g-tile__badge" aria-label="' + x.n + ' pendente(s)">' + x.n + '</span>' : '') + '</button>';
   }).join('') + '</div>';
 }
 function abrirModulo(id) {
   if (id === 'ministerios' && !window.G2_MIN) {   // MIN-1: com o módulo carregado, abre a aba
-    return abrirModal('<h2>Ministérios</h2><div class="aviso" style="margin-top:8px"><b>Em construção.</b> Este módulo vai reunir os ministérios da igreja ' +
+    return abrirModal('<h2 class="g-h2">Ministérios</h2><div class="g-alert g-alert--warning" style="margin-top:8px"><b>Em construção.</b> Este módulo vai reunir os ministérios da igreja ' +
       '(louvor, infantil, mídia, recepção, intercessão…), com equipes, escalas e avisos — no mesmo modelo da escala dos encontros do GC.</div>' +
-      '<div class="gap"></div><button class="btn pr" data-a="fechar">Entendi</button>');
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-a="fechar">Entendi</button>');
   }
 
   irAba(id);
 }
 
 /* MIN-1: a tela de Ministérios é desenhada pelo app_v39_ministerios.js */
-function rMinisterios() { return window.G2_MIN ? G2_MIN.html() : '<div class="empty">Carregando ministérios…</div>'; }
+function rMinisterios() { return window.G2_MIN ? G2_MIN.html() : '<div class="g-empty">Carregando ministérios…</div>'; }
 function rBI() {
   var gcs = GCSativos(), ids = gcs.map(function (g) { return g.id; }), h = inicioGestor();
-  if (pode('relFin') || pode('usuarios')) h += '<div class="sec">Visão geral da igreja</div>' + barraPeriodo() + blocoVisaoIgreja(gcs, true);
+  if (pode('relFin') || pode('usuarios')) h += '<h2 class="g-section-title">Visão geral da igreja</h2>' + barraPeriodo() + blocoVisaoIgreja(gcs, true);
   else h += graficoGCSemanas(ids, 'Presença nos GCs — últimas 8 semanas');
-  h += '<div class="gap"></div><button class="btn gh" data-a="aba" data-v="relatorios">Ver todos os relatórios e indicadores</button>';
+  h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="aba" data-v="relatorios">Ver todos os relatórios e indicadores</button>';
   return h;
 }
 
@@ -1530,7 +1557,7 @@ var buscaGC = '', filtroGC = 'Ativo', filtroSetorGC = '', ordemGC = 'nome';
 var IC_GCX = { lider: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', dia: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   end: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', setor: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 12l9 4 9-4M3 17l9 4 9-4"/>',
   busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' };
-function icx(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC_GCX[k] + '</svg>'; }
+function icx(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC_GCX[k] + '</svg>'; }
 function gcxSetores() { var S = window.G2_SETORES; return S && typeof S.lista === 'function' ? S.lista() : []; }
 function gcxStatusOk(g, f) { return f === 'todos' || (f === 'Ativo' ? g.status !== 'Inativo' : g.status === 'Inativo'); }
 function rGCs() {
@@ -1555,14 +1582,15 @@ function rGCs() {
   // resumo do que está na tela (status + setor + busca)
   var sAtivos = 0, sMed = 0, sTp = 0, sTm = 0, sAl = 0;
   lst.forEach(function (g) { var m = M[g.id]; sAtivos += m.ativos; sMed += m.media; sTp += m.tp; sTm += m.tm; sAl += m.alertas; });
-  var h = '<div class="gcx">';
-  h += '<div class="gcx-sum"><div><b>' + lst.length + '</b><span>GC' + (lst.length === 1 ? '' : 's') + '</span></div><div><b>' + sAtivos + '</b><span>pessoas ativas</span></div>' +
-    '<div><b>' + (sTm ? pct(sTp / sTm) : '—') + '</b><span>presença</span></div><div class="' + (sAl ? 'al' : '') + '"><b>' + sAl + '</b><span>alertas</span></div></div>';
-  h += '<div class="gcx-bar"><label class="gcx-busca">' + icx('busca') + '<input id="busca-gc" type="search" autocomplete="off" placeholder="Buscar GC, bairro ou líder..." value="' + esc(buscaGC) + '"></label>' +
-    (pode('rede') ? '<button class="btn gcx-novo" data-a="aba" data-v="novo">+ Cadastrar novo GC</button>' : '') + '</div>';
-  h += '<div class="gcx-chips">' + [['Ativo', 'Ativos'], ['Inativo', 'Inativos'], ['todos', 'Todos']].map(function (x) {
-    var n = base.filter(function (g) { return gcxStatusOk(g, x[0]); }).length;
-    return '<button data-a="filtroGC" data-v="' + x[0] + '" class="' + (filtroGC === x[0] ? 'on' : '') + '">' + x[1] + ' <i>' + n + '</i></button>'; }).join('') + '</div>';
+  var h = '<div class="gcx-v2" data-gc-list>';   // DS-1 Etapa 2: markup .g-* (mesmos filtros, ordenação, métricas e ações)
+  var kpi = function (v, rot, cls) { return '<div class="g-card g-kpi' + (cls ? ' ' + cls : '') + '"><div class="g-kpi__value">' + v + '</div><div class="g-kpi__label">' + rot + '</div></div>'; };
+  h += '<div class="g-grid g-grid--4 g-grid--kpis" style="margin-bottom:16px">' + kpi(lst.length, 'GC' + (lst.length === 1 ? '' : 's')) + kpi(sAtivos, 'pessoas ativas') +
+    kpi(sTm ? pct(sTp / sTm) : '—', 'presença') + kpi(sAl, 'alertas', sAl ? 'is-alert' : '') + '</div>';
+  h += '<div class="g-toolbar" style="align-items:center"><label class="g-search" style="flex:1 1 280px">' + icx('busca') + '<input id="busca-gc" class="g-input" type="search" autocomplete="off" aria-label="Buscar GC" placeholder="Buscar GC, bairro ou líder..." value="' + esc(buscaGC) + '"></label>' +
+    (pode('rede') ? '<button type="button" class="g-btn g-btn--primary g-hide-mobile" data-a="aba" data-v="novo">+ Cadastrar novo GC</button>' : '') + '</div>';
+  h += '<div class="g-chips" role="group" aria-label="Situação">' + [['Ativo', 'Ativos'], ['Inativo', 'Inativos'], ['todos', 'Todos']].map(function (x) {
+    var n = base.filter(function (g) { return gcxStatusOk(g, x[0]); }).length, on = filtroGC === x[0];
+    return '<button type="button" data-a="filtroGC" data-v="' + x[0] + '" aria-pressed="' + on + '" class="g-chip' + (on ? ' is-active on' : '') + '">' + x[1] + ' <span class="g-chip__n">' + n + '</span></button>'; }).join('') + '</div>';
   var comGC = setores.filter(function (s) { return todos.some(function (g) { return g.setorId === s.id; }); });
   var semSetor = todos.some(function (g) { return !g.setorId; });
   var foraDoMeu = meus.length && todos.some(function (g) { return meus.indexOf(g.setorId) < 0; });
@@ -1571,34 +1599,37 @@ function rGCs() {
     if (foraDoMeu) op.push(['__meu__', meus.length > 1 ? 'Meus setores' : 'Meu setor']);
     comGC.forEach(function (s) { op.push([s.id, s.nome]); });
     if (semSetor && ehDecisor()) op.push(['__sem__', 'Sem setor']);
-    h += '<div class="gcx-chips gcx-setor">' + icx('setor') + op.map(function (x) {
-      return '<button data-a="filtroSetorGC" data-v="' + esc(x[0]) + '" class="' + (filtroSetorGC === x[0] ? 'on' : '') + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+    h += '<div class="g-chips" role="group" aria-label="Setor">' + icx('setor') + op.map(function (x) {
+      var on = filtroSetorGC === x[0];
+      return '<button type="button" data-a="filtroSetorGC" data-v="' + esc(x[0]) + '" aria-pressed="' + on + '" class="g-chip' + (on ? ' is-active on' : '') + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
   }
-  h += '<div class="gcx-ord"><span>' + lst.length + ' de ' + todos.length + '</span><label>Ordenar <select id="gcx-ordem">' +
+  h += '<div class="g-listbar"><span class="g-sm g-muted">' + lst.length + ' de ' + todos.length + '</span><label for="gcx-ordem">Ordenar <select id="gcx-ordem" class="g-select g-select--compact">' +
     opts([['nome', 'Nome'], ['alertas', 'Mais alertas'], ['presenca', 'Menor presença'], ['proximo', 'Próximo encontro']], ordemGC) + '</select></label></div>';
-  if (!lst.length) return h + '<div class="card"><div class="empty">Nenhum GC encontrado.' + (buscaGC || filtroSetorGC ? '<br>Limpe a busca ou o filtro de setor.' : pode('rede') ? '<br>Use <b>+ Cadastrar novo GC</b> para cadastrar.' : '') + '</div></div></div>';
-  h += '<div class="gcx-grid">';
+  if (!lst.length) return h + '<div class="g-card"><div class="g-empty"><div class="g-empty__art">' + icx('lider') + '</div><h3 class="g-h3">Nenhum GC encontrado.</h3>' +
+    (buscaGC || filtroSetorGC ? '<p class="g-sm">Limpe a busca ou o filtro de setor.</p>' : pode('rede') ? '<p class="g-sm">Use <b>+ Cadastrar novo GC</b> para cadastrar.</p>' : '') + '</div></div></div>';
+  h += '<div class="g-cards">';
   lst.forEach(function (g) {
     var m = M[g.id], prox = proximoEncontro(g), pr = m.pres, faixa = faixaTexto(g);
-    var cor = pr === null ? 'var(--tx3)' : pr >= 0.7 ? 'var(--verde)' : pr >= 0.4 ? '#C98A00' : 'var(--vermelho)';
+    var tom = pr === null ? '' : pr >= 0.7 ? 'is-good' : pr >= 0.4 ? 'is-mid' : 'is-low';
     var temDia = g.diaSemana !== '' && g.diaSemana != null;
-    h += '<div class="gccard gcx-card" data-a="abrirGC" data-v="' + esc(g.id) + '">' +
-      '<div class="gcx-top"><span class="gcx-ft" style="background-image:url(\'' + fotoGC(g.id) + '\')"></span><div class="gcx-tt"><h4>' + esc(g.nome) + '</h4>' +
-      '<div class="gcx-tags"><span class="pill ' + (g.status === 'Inativo' ? 'p-cinza' : g.status === 'Multiplicado' ? 'p-dour' : 'p-verde') + '">' + esc(g.status || 'Ativo') + '</span>' +
-      (g.tipoGC ? '<span class="pill p-dour">' + esc(g.tipoGC) + (faixa ? ' · ' + faixa : '') + '</span>' : '') + '</div></div></div>' +
-      '<div class="gcx-pres" title="Presença nos últimos encontros"><i style="width:' + (pr === null ? 0 : Math.round(pr * 100)) + '%;background:' + cor + '"></i></div>' +
-      '<div class="bd">' +
-      '<div class="ln g2-setor-ln">' + icx('setor') + '<span><b>Setor:</b> ' + (g.setorNome ? esc(g.setorNome) : '<span style="color:#a87700">sem setor</span>') + '</span></div>' +
-      '<div class="ln">' + icx('lider') + '<span><b>Líder:</b> ' + esc(g.liderNome || 'não definido') + (g.coLider ? ' · ' + esc(g.coLider) : '') + '</span></div>' +
-      '<div class="ln">' + icx('dia') + '<span><b>Encontros:</b> ' + (temDia ? DIAS[+g.diaSemana] + (g.horario ? ', ' + esc(g.horario) : '') + (g.frequencia ? ' · ' + esc(g.frequencia) : '') : 'dia não definido') +
-        (prox ? ' <span class="gcx-prox">próximo ' + br(prox) + '</span>' : '') + '</span></div>' +
-      '<div class="ln">' + icx('end') + '<span><b>Endereço:</b> ' + esc([g.endereco, g.bairro, g.cidade].filter(Boolean).join(' · ') || 'não informado') + '</span></div>' +
-      '<div class="mini"><div><b>' + m.ativos + '</b><span>ativos</span></div><div><b>' + num1(m.media) + '</b><span>média</span></div>' +
-      '<div><b style="color:' + (pr === null ? '' : cor) + '">' + (pr === null ? '—' : pct(pr)) + '</b><span>presença</span></div><div><b style="color:' + (m.alertas ? 'var(--vermelho)' : '') + '">' + m.alertas + '</b><span>alertas</span></div></div>' +
-      '<div class="acoes"><button class="btn pr sm" data-a="abrirGC" data-v="' + esc(g.id) + '">Abrir GC</button><button class="btn gh sm" data-a="editarGC" data-v="' + esc(g.id) + '">Editar</button></div></div></div>';
+    h += '<div class="g-card" data-gc-card data-a="abrirGC" data-v="' + esc(g.id) + '">' +
+      '<div style="display:flex;gap:14px;align-items:center">' + (fotoPropriaGC(g.id) ? '<span class="g-photo" style="background-image:url(\'' + fotoPropriaGC(g.id) + '\')" aria-hidden="true"></span>'
+        : '<span class="g-photo g-photo--empty" aria-hidden="true">' + icx('lider') + '</span>') + '<div style="min-width:0"><h3 class="g-h3" style="margin:0">' + esc(g.nome) + '</h3>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><span class="g-badge ' + (g.status === 'Inativo' ? 'g-badge--neutral' : g.status === 'Multiplicado' ? 'g-badge--lavender' : 'g-badge--success') + '">' + esc(g.status || 'Ativo') + '</span>' +
+      (g.tipoGC ? '<span class="g-badge g-badge--coral">' + esc(g.tipoGC) + (faixa ? ' · ' + faixa : '') + '</span>' : '') + '</div></div></div>' +
+      '<div class="g-progress ' + tom + '" title="Presença nos últimos encontros" role="img" aria-label="Presença ' + (pr === null ? 'sem dados' : pct(pr)) + '"><i style="width:' + (pr === null ? 0 : Math.round(pr * 100)) + '%"></i></div>' +
+      '<div class="g-card__body g-stack" style="margin-top:0">' +
+      '<div class="g-meta-line g2-setor-ln">' + icx('setor') + '<span><b>Setor:</b> ' + (g.setorNome ? esc(g.setorNome) : '<span style="color:var(--g-warning-ink)">sem setor</span>') + '</span></div>' +
+      '<div class="g-meta-line">' + icx('lider') + '<span><b>Líder:</b> ' + esc(g.liderNome || 'não definido') + (g.coLider ? ' · ' + esc(g.coLider) : '') + '</span></div>' +
+      '<div class="g-meta-line">' + icx('dia') + '<span><b>Encontros:</b> ' + (temDia ? DIAS[+g.diaSemana] + (g.horario ? ', ' + esc(g.horario) : '') + (g.frequencia ? ' · ' + esc(g.frequencia) : '') : 'dia não definido') +
+        (prox ? ' <span class="g-badge g-badge--coral">próximo ' + br(prox) + '</span>' : '') + '</span></div>' +
+      '<div class="g-meta-line">' + icx('end') + '<span><b>Endereço:</b> ' + esc([g.endereco, g.bairro, g.cidade].filter(Boolean).join(' · ') || 'não informado') + '</span></div></div>' +
+      '<div class="g-stats"><div><b>' + m.ativos + '</b><span>ativos</span></div><div><b>' + num1(m.media) + '</b><span>média</span></div>' +
+      '<div class="' + tom + '"><b>' + (pr === null ? '—' : pct(pr)) + '</b><span>presença</span></div><div class="' + (m.alertas ? 'is-alert' : '') + '"><b>' + m.alertas + '</b><span>alertas</span></div></div>' +
+      '<div class="g-actions"><button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="abrirGC" data-v="' + esc(g.id) + '">Abrir GC</button><button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="editarGC" data-v="' + esc(g.id) + '">Editar</button></div></div>';
   });
   h += '</div>';
-  if (pode('rede')) h += '<button class="fab gcx-fab" data-a="aba" data-v="novo" aria-label="Cadastrar novo GC"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>';
+  if (pode('rede')) h += '<button type="button" class="g-fab g-show-mobile" data-a="aba" data-v="novo" aria-label="Cadastrar novo GC"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   return h + '</div>';
 }
 
@@ -1606,7 +1637,7 @@ function rGCs() {
 var gcForm = null, fotoNova = null, iconeGCNovo = null;
 function rNovoGC() {
   if (!gcForm || gcForm.id) { gcForm = { cidade: 'Matão/SP', status: 'Ativo', frequencia: 'Semanal', supervisorId: papel() === 'supervisor' ? eu().id : '' }; fotoNova = null; }
-  return '<div class="card"><h3>Cadastrar novo GC</h3>' + formGC(gcForm) + '<div style="height:16px"></div><button class="btn pr" data-a="salvarGC">Salvar GC</button></div>';
+  return formGC(gcForm) + '<div class="g-actions g-actions--form"><button class="g-btn g-btn--primary g-btn--lg" data-a="salvarGC">Salvar GC</button></div>';
 }
 function opts(lista, sel) { return lista.map(function (o) { var v = o[0], t = o[1]; return '<option value="' + esc(v) + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); }
 function formGC(g, restrito) {
@@ -1618,21 +1649,21 @@ function formGC(g, restrito) {
   var candidatos = eq.filter(function (u) { return u.papel === 'discipulo' || u.papel === 'lider'; });
   var blocoDisc = candidatos.length ? candidatos.map(function (u) {
     var outro = u.gcId && u.gcId !== g.id && discSel.indexOf(u.id) < 0 ? ' · ' + esc(gcNome(u.gcId)) : '';
-    return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid #f2f2f2;font-size:13.5px;color:#222;font-weight:600">' +
+    return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid var(--g-line);font-size:13.5px;color:var(--g-ink);font-weight:600">' +
       '<input type="checkbox" class="g-disc" value="' + esc(u.id) + '" style="width:20px;height:20px;flex:0 0 20px"' + (discSel.indexOf(u.id) >= 0 ? ' checked' : '') + '>' +
-      '<span style="flex:1">' + esc(u.nome) + '<span style="color:#999;font-weight:500;font-size:11.5px"> · ' + esc(PAPEL_NOME[u.papel]) + outro + '</span></span></label>';
-  }).join('') : '<div style="font-size:12px;color:#999;padding:8px 0">Nenhum discípulo aprovado ainda. Eles aparecem aqui depois que o cadastro deles for validado.</div>';
+      '<span style="flex:1">' + esc(u.nome) + '<span style="color:var(--g-muted);font-weight:500;font-size:11.5px"> · ' + esc(PAPEL_NOME[u.papel]) + outro + '</span></span></label>';
+  }).join('') : '<div class="g-hint" style="padding:8px 0">Nenhum discípulo aprovado ainda. Eles aparecem aqui depois que o cadastro deles for validado.</div>';
   var souSup = papel() === 'supervisor';
   var foto = fotoNova ? fotoNova : (g.id && fotos[g.id] ? fotos[g.id].data : '');
-  return '<label>Foto do GC</label><div class="fotoprev" data-a="escolherFoto" id="g-fotoprev" style="' + (foto ? 'background-image:url(\'' + foto + '\');border:none;color:transparent' : '') + '">Toque para escolher uma foto</div>' +
-    (foto ? '<div style="text-align:right;margin-top:6px"><span class="pill p-cinza" data-a="removerFoto" style="cursor:pointer">remover foto</span></div>' : '') +
+  return '<div class="g-steps"><section class="g-card g-step"><h3 class="g-h3 g-step__t">Identificação</h3><div class="g-field-label">Foto do GC</div><div class="fotoprev" data-a="escolherFoto" id="g-fotoprev" style="' + (foto ? 'background-image:url(\'' + foto + '\');border:none;color:transparent' : '') + '">Toque para escolher uma foto</div>' +
+    (foto ? '<div style="text-align:right;margin-top:6px"><button type="button" class="g-btn g-btn--ghost g-btn--sm g-btn--danger-text" data-a="removerFoto">Remover foto</button></div>' : '') +
     blocoIconeGC(g) +
     '<label>Nome do GC *</label><input id="g-nome" value="' + esc(g.nome) + '" placeholder="Ex.: GC Jardim Paraíso">' +
     (restrito ? '<div class="g2"><div><label>Status</label><input value="' + esc(g.status || 'Ativo') + '" disabled></div>'
               : '<div class="g2"><div><label>Status</label><select id="g-status">' + opts([['Ativo', 'Ativo'], ['Inativo', 'Inativo'], ['Multiplicado', 'Multiplicado']], g.status || 'Ativo') + '</select></div>') +
     '<div><label>Data de início</label><input id="g-inicio" type="date" value="' + esc(g.inicio) + '"></div></div>' +
-    '<div class="sec" style="margin-left:0">Endereço</div>' +
-    '<label>CEP <span style="font-weight:500;color:#aaa">(opcional)</span></label><input id="g-cep" name="gc-postal-code" autocomplete="postal-code" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(g.cep)) + '">' +
+    '</section><section class="g-card g-step"><h3 class="g-h3 g-step__t">Endereço e público</h3>' +
+    '<label>CEP <span style="font-weight:500;color:var(--g-muted)">(opcional)</span></label><input id="g-cep" name="gc-postal-code" autocomplete="postal-code" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(g.cep)) + '">' +
     '<div id="g-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
     '<label>Rua e número</label><input id="g-endereco" value="' + esc(g.endereco) + '" placeholder="Rua das Flores, 120">' +
     '<div class="g2"><div>' + campoBairro('g', g.bairro, false, '') + '</div>' +
@@ -1644,25 +1675,26 @@ function formGC(g, restrito) {
                 opts([['', 'Misto (rapazes e moças)'], ['Feminino', 'Somente moças'], ['Masculino', 'Somente rapazes']], g.sexoGC || '') + '</select></div>' +
                 '<div class="g2"><div><label>Idade mínima</label><input id="g-idmin" type="number" min="0" max="120" inputmode="numeric" value="' + esc(g.idadeMin) + '" placeholder="opcional"></div>' +
                 '<div><label>Idade máxima</label><input id="g-idmax" type="number" min="0" max="120" inputmode="numeric" value="' + esc(g.idadeMax) + '" placeholder="opcional"></div></div>' +
-                '<div style="font-size:11px;color:#999;margin-top:4px">Visitantes são indicados ao GC do mesmo sexo. A faixa etária, quando preenchida, também é considerada. ' +
+                '<div class="g-hint">Visitantes são indicados ao GC do mesmo sexo. A faixa etária, quando preenchida, também é considerada. ' +
                 'GC de jovens sem faixa usa até ' + IDADE_JOVENS + ' anos.</div>') +
-    '<div class="sec" style="margin-left:0">Encontros</div>' +
+    '</section><section class="g-card g-step"><h3 class="g-h3 g-step__t">Encontros</h3>' +
     '<div class="g2"><div><label>Dia da semana</label><select id="g-dia">' + opts([['', '—']].concat(DIAS.map(function (d, i) { return [String(i), d]; })), g.diaSemana) + '</select></div>' +
     '<div><label>Horário</label><input id="g-horario" type="time" value="' + esc(g.horario) + '"></div></div>' +
     '<label>Frequência</label><select id="g-freq">' + opts([['Semanal', 'Semanal'], ['Quinzenal', 'Quinzenal'], ['Mensal', 'Mensal']], g.frequencia || 'Semanal') + '</select>' +
-    '<div class="sec" style="margin-left:0">Liderança</div>' +
-    (restrito ? '<div class="aviso" style="margin-bottom:4px">Líder: <b>' + esc(g.liderNome || '—') + '</b><br>Discípulos: ' + esc(g.discipulosNomes || '—') +
+    '</section><section class="g-card g-step"><h3 class="g-h3 g-step__t">Liderança</h3>' +
+    (restrito ? '<div class="g-alert g-alert--info" style="margin-bottom:4px">Líder: <b>' + esc(g.liderNome || '—') + '</b><br>Discípulos: ' + esc(g.discipulosNomes || '—') +
                 '<br>Supervisor: ' + esc(g.supervisorNome || '—') + '<br><span style="font-size:11px">Liderança, status e exclusão do GC são definidos pelo supervisor ou pastor.</span></div>'
     : '<label>Líder (acessa o app com este GC)</label><select id="g-lider">' + opts(lideres, g.liderId) + '</select>' +
     '<input type="hidden" id="g-lidernome" value="' + esc(g.liderNome) + '">' +
-    '<label>Discípulos com acesso ao app</label><div style="border:1.5px solid #e2e2e2;border-radius:11px;padding:2px 10px;max-height:230px;overflow-y:auto">' + blocoDisc + '</div>' +
-    '<div style="font-size:11px;color:#999;margin-top:5px">Ao entrar, líder e discípulos marcados já caem direto neste GC.</div>') +
+    '<div class="g-field-label" id="g-disc-rot">Discípulos com acesso ao app</div><div class="g-checklist" role="group" aria-labelledby="g-disc-rot">' + blocoDisc + '</div>' +
+    '<div class="g-hint">Ao entrar, líder e discípulos marcados já caem direto neste GC.</div>') +
     '<div class="g2"><div><label>Co-líder / auxiliar</label><input id="g-colider" value="' + esc(g.coLider) + '"></div>' +
     '<div><label>Anfitrião (casa)</label><input id="g-anfitriao" value="' + esc(g.anfitriao) + '"></div></div>' +
     (restrito ? '' : souSup ? '<label>Supervisor</label><input value="' + esc(eu().nome) + ' (você)" disabled><input type="hidden" id="g-sup" value="' + esc(eu().id) + '">'
             : '<label>Supervisor</label><select id="g-sup">' + opts(sups, g.supervisorId) + '</select>') +
     '<label>Telefone de contato</label><input id="g-fone" type="tel" value="' + esc(g.fone) + '">' +
-    '<label>Observações</label><textarea id="g-obs" rows="2">' + esc(g.obs) + '</textarea>';
+    '<label>Observações</label><textarea id="g-obs" rows="2">' + esc(g.obs) + '</textarea>' +
+    '</section></div>';
 }
 var CAMPOS_LIDER = ['cep', 'nome', 'endereco', 'bairro', 'cidade', 'referencia', 'diaSemana', 'horario', 'frequencia', 'inicio', 'coLider', 'anfitriao', 'fone', 'obs'];
 function lerFormGC() {
@@ -1752,10 +1784,9 @@ function editarGC(id) {
   var g = gcPor(id); if (!g || !podeEditarGC(g)) return;
   var restrito = !ehGestor();
   gcForm = {}; for (var k in g) gcForm[k] = g[k]; gcForm._restrito = restrito; fotoNova = null; iconeGCNovo = null;
-  abrirModal('<h2>' + (restrito ? 'Dados do meu GC' : 'Editar GC') + '</h2>' + formGC(gcForm, restrito) +
-    '<div style="height:16px"></div><button class="btn pr" data-a="salvarGCmodal">Salvar alterações</button><div class="gap"></div>' +
-    '<button class="btn gh" data-a="fechar">Cancelar</button><div class="gap"></div>' +
-    (ehAdmin() && !restrito ? '<button class="btn dg" data-a="excluirGC" data-v="' + esc(id) + '">Excluir GC</button>' : ''));
+  abrirModal('<h2 class="g-h2">' + (restrito ? 'Dados do meu GC' : 'Editar GC') + '</h2>' + formGC(gcForm, restrito) +
+    '<div class="g-actions g-actions--form">' + (ehAdmin() && !restrito ? '<button class="g-btn g-btn--danger" data-a="excluirGC" data-v="' + esc(id) + '" style="margin-right:auto">Excluir GC</button>' : '') +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button><button class="g-btn g-btn--primary" data-a="salvarGCmodal">Salvar alterações</button></div>');
 }
 function excluirGC(id) {
   var g = gcPor(id); if (!g) return;
@@ -1795,11 +1826,11 @@ function processarIcone(file, lado, pronto) {
 }
 function blocoIconeGC(g) {
   var ic = iconeGCNovo === '__remover__' ? '' : (iconeGCNovo || (g.id && fotos[g.id + '#ic'] ? fotos[g.id + '#ic'].data : ''));
-  return '<label>Ícone do GC <span style="font-weight:500;color:#aaa">(opcional)</span></label>' +
+  return '<label>Ícone do GC <span style="font-weight:500;color:var(--g-muted)">(opcional)</span></label>' +
     '<div style="display:flex;gap:12px;align-items:center"><div class="fotoprev" data-a="escolherIconeGC" id="g-iconeprev" style="height:72px;width:72px;flex:0 0 72px;border-radius:18px;background-size:cover;font-size:10px;padding:4px;' +
     (ic ? 'background-image:url(\'' + ic + '\');border:none;color:transparent' : '') + '">Escolher</div>' +
-    '<div style="font-size:11px;color:#999;line-height:1.45">Aparece na barra superior quando alguém está neste GC. Sem ícone, usa a foto do GC ou o ícone da igreja.' +
-    '<div id="g-iconerem" class="' + (ic ? '' : 'hide') + '" style="margin-top:6px"><span class="pill p-cinza" data-a="removerIconeGC" style="cursor:pointer">remover ícone</span></div></div></div>';
+    '<div style="font-size:11px;color:var(--g-muted);line-height:1.45">Aparece na barra superior quando alguém está neste GC. Sem ícone, usa a foto do GC ou o ícone da igreja.' +
+    '<div id="g-iconerem" class="' + (ic ? '' : 'hide') + '" style="margin-top:6px"><span class="g-badge g-badge--neutral" data-a="removerIconeGC" style="cursor:pointer">remover ícone</span></div></div></div>';
 }
 function pintarIconeGC(url) {
   var p = $('g-iconeprev'); if (!p) return;
@@ -1854,52 +1885,52 @@ function papeisPermitidos() {
 function gcsOpts(sel) { return opts([['', '— sem GC —']].concat(GCS().map(function (g) { return [g.id, g.nome]; })), sel); }
 function avisoServidor() {
   if (servidorV === null || servidorV >= SERVIDOR_ESPERADO) return '';
-  return '<div class="aviso r"><b>Servidor desatualizado (v' + servidorV + ').</b> Este app precisa do Código.gs v' + SERVIDOR_ESPERADO +
+  return '<div class="g-alert g-alert--danger"><b>Servidor desatualizado (v' + servidorV + ').</b> Este app precisa do Código.gs v' + SERVIDOR_ESPERADO +
     '. Cole o código novo, rode “Configurar / migrar” e publique uma <b>Nova versão</b> da implantação — sem isso, alterações podem não ser gravadas.</div>';
 }
 function rUsuarios() {
-  if (!ehAdmin()) return '<div class="empty">Sem permissão.</div>';
+  if (!ehAdmin()) return '<div class="g-empty">Sem permissão.</div>';
   if (servidorV !== null && servidorV < SERVIDOR_ESPERADO) return avisoServidor();
-  if (!usuariosCache) return '<div class="card"><div class="empty">Carregando usuários...</div></div>';
+  if (!usuariosCache) return '<div class="g-card"><div class="g-empty">Carregando usuários...</div></div>';
   var pend = usuariosCache.filter(function (u) { return u.status === 'pendente'; });
-  var h = '<div class="sec">Aguardando validação (' + pend.length + ')</div>';
-  if (!pend.length) h += '<div class="card"><div class="empty">Nenhum cadastro pendente. 🙌</div></div>';
+  var h = '<h2 class="g-section-title">Aguardando validação (' + pend.length + ')</h2>';
+  if (!pend.length) h += '<div class="g-card"><div class="g-empty">Nenhum cadastro pendente. 🙌</div></div>';
   pend.forEach(function (u) {
     var papelSug = u.papelSolicitado === 'pastor' && papel() !== 'master' ? 'lider' : (u.papelSolicitado || 'discipulo');
-    h += '<div class="card"><div class="row" style="padding-top:0">' + avatarU(u) + '<div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
+    h += '<div class="g-card"><div class="row" style="padding-top:0">' + avatarU(u) + '<div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
       '<div class="sb">@' + esc(u.usuario) + (u.fone ? ' · ' + esc(u.fone) : '') + (u.email ? ' · ' + esc(u.email) : '') + '<br>Pediu: <b>' + esc(PAPEL_NOME[u.papelSolicitado] || '—') + '</b> em <b>' + esc(u.gcSolicitado ? gcNome(u.gcSolicitado) : 'nenhum GC') + '</b> · ' + dataHoraLocal(u.criadoEm) + '</div>' +
       (u.obs ? '<div class="sb" style="font-style:italic">"' + esc(u.obs) + '"</div>' : '') + '</div></div>' +
       '<div class="g2"><div><label>Nível de acesso</label><select id="ap-papel-' + u.id + '">' + opts(papeisPermitidos(), papelSug) + '</select></div>' +
       '<div><label>GC</label><select id="ap-gc-' + u.id + '">' + gcsOpts(u.gcSolicitado) + '</select></div></div><div class="gap"></div>' +
-      '<div class="acoes"><button class="btn vd sm" data-a="aprovar" data-v="' + u.id + '">Aprovar</button><button class="btn dg sm" data-a="recusar" data-v="' + u.id + '">Recusar</button></div>' +
-      (papel() === 'master' ? '<div class="acoes" style="margin-top:7px"><button class="btn gh sm" data-a="corrigirUsuario" data-v="' + u.id + '">Corrigir dados</button>' +
-        '<button class="btn gh sm" data-a="excluirUsuario" data-v="' + u.id + '" style="color:var(--vermelho)">Excluir</button></div>' : '') + '</div>';
+      '<div class="acoes"><button class="g-btn g-btn--secondary g-btn--sm" data-a="aprovar" data-v="' + u.id + '">Aprovar</button><button class="g-btn g-btn--danger g-btn--sm" data-a="recusar" data-v="' + u.id + '">Recusar</button></div>' +
+      (papel() === 'master' ? '<div class="acoes" style="margin-top:7px"><button class="g-btn g-btn--outline g-btn--sm" data-a="corrigirUsuario" data-v="' + u.id + '">Corrigir dados</button>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" data-a="excluirUsuario" data-v="' + u.id + '" style="color:var(--vermelho)">Excluir</button></div>' : '') + '</div>';
   });
   var ativos = usuariosCache.filter(function (u) { return u.status !== 'pendente'; });
   var ordem = { master: 0, pastor: 1, supervisor: 2, lider: 3, discipulo: 4, secretaria: 5, tesouraria: 6, profissional: 7, voluntario: 8, voluntarioLV: 8, voluntarioInst: 8 };
   ativos.sort(function (a, b) { return (ordem[a.papel] || 9) - (ordem[b.papel] || 9) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
-  h += '<div class="sec">Usuários (' + ativos.length + ')</div><div class="card">';
+  h += '<h2 class="g-section-title">Usuários (' + ativos.length + ')</h2><div class="g-card">';
   h += ativos.length ? ativos.map(function (u) {
     var st = u.status === 'ativo' ? '' : '<span class="pill ' + (u.status === 'recusado' ? 'p-cinza' : 'p-vermelho') + '">' + esc(u.status) + '</span>';
     return '<div class="row cl" data-a="editarUsuario" data-v="' + u.id + '">' + avatarU(u) + '<div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
       '<div class="sb">@' + esc(u.usuario) + ' · ' + (u.gcId ? esc(gcNome(u.gcId)) : 'todos os GCs') + (u.ultimoAcesso ? ' · último acesso ' + dataHoraLocal(u.ultimoAcesso) : '') + '</div></div>' +
-      (st || '<span class="pill p-preto">' + esc(PAPEL_NOME[u.papel] || '—') + (u.acessos && Object.keys(u.acessos).length ? ' +' : '') + '</span>') + '</div>';
-  }).join('') : '<div class="empty">Nenhum usuário.</div>';
-  h += '</div><div class="card" style="font-size:12px;line-height:1.6;color:#555"><b>Níveis de acesso</b><br>' +
+      (st || '<span class="g-badge g-badge--lavender">' + esc(PAPEL_NOME[u.papel] || '—') + (u.acessos && Object.keys(u.acessos).length ? ' +' : '') + '</span>') + '</div>';
+  }).join('') : '<div class="g-empty">Nenhum usuário.</div>';
+  h += '</div><div class="g-card" style="font-size:12px;line-height:1.6;color:var(--g-muted)"><b>Níveis de acesso</b><br>' +
     '<b>Master</b> e <b>Pastor</b>: acesso completo, validam cadastros (só o master concede master/pastor).<br>' +
     '<b>Supervisor</b>: painel da rede, cadastro e edição de GCs, acesso a todos os GCs.<br>' +
     '<b>Líder</b>: o próprio GC, completo; libera as visitas do Lar de Vida.<br><b>Discípulo</b>: o próprio GC — chamada e visitas do Lar de Vida.<br>' +
     '<b>Secretaria</b>: cultos e eventos, cadastro de visitantes e recados.<br><b>Tesouraria</b>: valores dos cultos e relatório financeiro.<br>' +
     '<b>Voluntário</b>: só cadastra visitantes no horário do culto liberado. <b>Voluntário Lar de Vida</b>: também visita as casas que o líder liberar. <b>Voluntário Instituto</b>: agenda atendimentos, sem ver os nomes dos pacientes.<br>' +
     '<b>Profissional de saúde</b>: vê apenas a própria agenda, os nomes dos pacientes e o prontuário — nem o master nem o pastor têm acesso a esses dados.<br>' +
-    '<span style="color:#888">Toque num usuário para ajustar acessos individuais (o “+” indica ajustes).</span></div>';
+    '<span style="color:var(--g-muted)">Toque num usuário para ajustar acessos individuais (o “+” indica ajustes).</span></div>';
   if (logCache.length) {
-    h += '<div class="sec">Atividade recente</div><div class="card">' + logCache.slice(0, 25).map(function (l) {
-      return '<div class="row" style="padding:7px 0"><div class="info"><div class="sb" style="margin:0"><b style="color:#333">@' + esc(l.usuario) + '</b> · ' + esc(l.acao) + (l.detalhe ? ' · ' + esc(l.detalhe) : '') + '</div></div><span style="font-size:10.5px;color:#aaa;white-space:nowrap">' + dataHoraLocal(l.data) + '</span></div>';
+    h += '<h2 class="g-section-title">Atividade recente</h2><div class="g-card">' + logCache.slice(0, 25).map(function (l) {
+      return '<div class="row" style="padding:7px 0"><div class="info"><div class="sb" style="margin:0"><b style="color:var(--g-ink)">@' + esc(l.usuario) + '</b> · ' + esc(l.acao) + (l.detalhe ? ' · ' + esc(l.detalhe) : '') + '</div></div><span style="font-size:10.5px;color:var(--g-muted);white-space:nowrap">' + dataHoraLocal(l.data) + '</span></div>';
     }).join('') + '</div>';
   }
-  if (papel() === 'master') h += '<button class="btn pr" data-a="auditoria">Registro de auditoria</button><div class="gap"></div>';
-  h += '<button class="btn gh" data-a="recarregarUsuarios">Atualizar lista</button>';
+  if (papel() === 'master') h += '<button class="g-btn g-btn--primary" data-a="auditoria">Registro de auditoria</button><div class="gap"></div>';
+  h += '<button class="g-btn g-btn--outline" data-a="recarregarUsuarios">Atualizar lista</button>';
   return h;
 }
 function salvarUsuarioSrv(dados, msg) {
@@ -1920,34 +1951,34 @@ function editarUsuario(id) {
   var proprio = u.id === eu().id, bloqueado = u.papel === 'master' && papel() !== 'master';
   var papeis = papeisPermitidos();
   if (!papeis.some(function (x) { return x[0] === u.papel; }) && u.papel) papeis.unshift([u.papel, PAPEL_NOME[u.papel]]);
-  abrirModal('<h2>' + esc(u.nome) + '</h2><div class="sb" style="font-size:12.5px;color:#888">@' + esc(u.usuario) + (u.fone ? ' · ' + esc(u.fone) : '') + (u.email ? ' · ' + esc(u.email) : '') + '</div>' +
-    (u.aprovadoPor ? '<div style="font-size:11.5px;color:#999;margin-top:4px">Aprovado por @' + esc(u.aprovadoPor) + ' em ' + dataHoraLocal(u.aprovadoEm) + '</div>' : '') +
-    (bloqueado ? '<div class="aviso" style="margin-top:12px">Somente o master pode alterar outro master.</div>' :
+  abrirModal('<h2 class="g-h2">' + esc(u.nome) + '</h2><div class="g-sm g-muted">@' + esc(u.usuario) + (u.fone ? ' · ' + esc(u.fone) : '') + (u.email ? ' · ' + esc(u.email) : '') + '</div>' +
+    (u.aprovadoPor ? '<div style="font-size:11.5px;color:var(--g-muted);margin-top:4px">Aprovado por @' + esc(u.aprovadoPor) + ' em ' + dataHoraLocal(u.aprovadoEm) + '</div>' : '') +
+    (bloqueado ? '<div class="g-alert g-alert--warning" style="margin-top:12px">Somente o master pode alterar outro master.</div>' :
     '<label>Nível de acesso</label><select id="eu-papel"' + (proprio ? ' disabled' : '') + '>' + opts(papeis, u.papel) + '</select>' +
     '<label>GC vinculado</label><select id="eu-gc">' + gcsOpts(u.gcId) + '</select>' +
     '<label>Situação</label><select id="eu-status"' + (proprio ? ' disabled' : '') + '>' + opts([['ativo', 'Ativo'], ['bloqueado', 'Bloqueado'], ['recusado', 'Recusado']], u.status) + '</select>' +
-    (u.papel === 'master' ? '<div class="aviso" style="margin-top:12px">O nível <b>Master</b> tem acesso total a todas as ações, independentemente dos acessos marcados.</div>'
+    (u.papel === 'master' ? '<div class="g-alert g-alert--warning" style="margin-top:12px">O nível <b>Master</b> tem acesso total a todas as ações, independentemente dos acessos marcados.</div>'
       : blocoAcessos(u, proprio || (u.papel === 'pastor' && papel() !== 'master'))) +
-    '<div style="height:16px"></div><button class="btn pr" data-a="salvarUsuario" data-v="' + u.id + '">Salvar</button><div class="gap"></div>' +
-    '<button class="btn gh" data-a="redefinirSenha" data-v="' + u.id + '">Redefinir senha</button><div class="gap"></div>' +
-    (proprio ? '' : '<button class="btn gh" data-a="encerrarSessoes" data-v="' + u.id + '">Encerrar sessões (desconectar dos aparelhos)</button><div class="gap"></div>')) +
-    '<div style="font-size:11px;color:#999;margin:2px 0 10px">' + (u.consentEm ? 'Aceitou a política de privacidade em ' + dataHoraLocal(u.consentEm) : 'Ainda não aceitou a política de privacidade.') + '</div>' +
-    (papel() === 'master' ? '<div class="sec" style="margin-left:0">Cadastro (somente master)</div>' +
-      '<button class="btn gh" data-a="corrigirUsuario" data-v="' + u.id + '">Corrigir nome, usuário, telefone ou e-mail</button><div class="gap"></div>' +
-      (proprio ? '' : '<button class="btn dg" data-a="excluirUsuario" data-v="' + u.id + '">Excluir usuário</button><div class="gap"></div>') : '') +
-    '<button class="btn gh" data-a="fechar">Fechar</button>');
+    '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="salvarUsuario" data-v="' + u.id + '">Salvar</button><div class="gap"></div>' +
+    '<button class="g-btn g-btn--outline" data-a="redefinirSenha" data-v="' + u.id + '">Redefinir senha</button><div class="gap"></div>' +
+    (proprio ? '' : '<button class="g-btn g-btn--outline" data-a="encerrarSessoes" data-v="' + u.id + '">Encerrar sessões (desconectar dos aparelhos)</button><div class="gap"></div>')) +
+    '<div style="font-size:11px;color:var(--g-muted);margin:2px 0 10px">' + (u.consentEm ? 'Aceitou a política de privacidade em ' + dataHoraLocal(u.consentEm) : 'Ainda não aceitou a política de privacidade.') + '</div>' +
+    (papel() === 'master' ? '<h2 class="g-section-title" style="margin-left:0">Cadastro (somente master)</h2>' +
+      '<button class="g-btn g-btn--outline" data-a="corrigirUsuario" data-v="' + u.id + '">Corrigir nome, usuário, telefone ou e-mail</button><div class="gap"></div>' +
+      (proprio ? '' : '<button class="g-btn g-btn--danger" data-a="excluirUsuario" data-v="' + u.id + '">Excluir usuário</button><div class="gap"></div>') : '') +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
 }
 function corrigirUsuario(id) {
   var u = (usuariosCache || []).filter(function (x) { return x.id === id; })[0]; if (!u) return;
-  abrirModal('<h2>Corrigir cadastro</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(PAPEL_NOME[u.papel] || 'Pendente') + ' · ' + esc(u.status) + '</div>' +
+  abrirModal('<h2 class="g-h2">Corrigir cadastro</h2><div class="g-sm g-muted">' + esc(PAPEL_NOME[u.papel] || 'Pendente') + ' · ' + esc(u.status) + '</div>' +
     '<label>Nome completo *</label><input id="cu-nome" value="' + esc(u.nome) + '">' +
     '<label>Usuário de acesso *</label><input id="cu-usuario" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(u.usuario) + '">' +
-    '<div id="cu-senhawrap" class="hide"><div class="aviso" style="margin:10px 0 0">Ao trocar o usuário de acesso é preciso definir uma <b>senha nova</b>. Informe a pessoa.</div>' +
+    '<div id="cu-senhawrap" class="hide"><div class="g-alert g-alert--warning" style="margin:10px 0 0">Ao trocar o usuário de acesso é preciso definir uma <b>senha nova</b>. Informe a pessoa.</div>' +
     '<label>Nova senha (mín. 6)</label><input id="cu-senha" type="text" autocomplete="off"></div>' +
     '<div class="g2"><div><label>WhatsApp</label><input id="cu-fone" type="tel" inputmode="numeric" value="' + esc(u.fone) + '"></div>' +
     '<div><label>E-mail</label><input id="cu-email" type="email" autocapitalize="none" value="' + esc(u.email) + '"></div></div>' +
-    '<div style="height:16px"></div><button class="btn pr" data-a="salvarCorrecao" data-v="' + esc(id) + '" data-orig="' + esc(u.usuario) + '">Salvar correção</button><div class="gap"></div>' +
-    '<button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="salvarCorrecao" data-v="' + esc(id) + '" data-orig="' + esc(u.usuario) + '">Salvar correção</button><div class="gap"></div>' +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function salvarCorrecao(id, btn) {
   var orig = btn.getAttribute('data-orig'), login = $('cu-usuario').value.trim().toLowerCase(), d = { id: id, nome: $('cu-nome').value.trim(), usuario: login, fone: $('cu-fone').value.trim(), email: $('cu-email').value.trim() };
@@ -2001,27 +2032,27 @@ function redefinirSenha(id) {
 /* conta */
 function blocoConta() {
   var u = eu(), v39 = cfg.token === 'supabase-v39';
-  return '<div class="card"><div class="row" style="padding-top:0"><div class="fp-click" ' + (u.pessoaId ? 'data-a="fotoDireta" data-v="' + esc(u.pessoaId) + '"' : '') + '>' + avatarU(u) + (u.pessoaId ? '<span>📷</span>' : '') + '</div><div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
+  return '<div class="g-card"><div class="row" style="padding-top:0"><div class="fp-click" ' + (u.pessoaId ? 'data-a="fotoDireta" data-v="' + esc(u.pessoaId) + '"' : '') + '>' + avatarU(u) + (u.pessoaId ? '<span aria-label="Trocar foto">' + SVG_CAMERA + '</span>' : '') + '</div><div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
     '<div class="sb">@' + esc(u.usuario) + ' · ' + esc(PAPEL_NOME[u.papel] || '') + (u.gcId ? ' · ' + esc(gcNome(u.gcId)) : '') + '</div></div></div>' +
-    (pode('config') ? '<button class="btn pr" data-a="aba" data-v="config">Configurações da igreja</button><div class="gap"></div>' : '') +
-    (ehAdmin() ? (v39 ? '<button class="btn gh" data-a="abrirPedidosAcesso">Cadastros aguardando liberação</button><div class="gap"></div>'
-      : '<button class="btn gh" data-a="aba" data-v="usuarios">Usuários e acessos' + (db.pendentes ? ' · <b style="color:var(--vermelho)">' + db.pendentes + ' aguardando</b>' : '') + '</button><div class="gap"></div>') : '') +
-    (podeFin() && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="financeiro">Consolidado financeiro</button><div class="gap"></div>' : '') +
-    (temCultos() && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="cultos">Cultos e eventos</button><div class="gap"></div>' : '') +
-    (temCursos() && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="cursos">Treinamentos/Reuniões</button><div class="gap"></div>' : '') +
-    (temInst() && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="instituto">Instituto</button><div class="gap"></div>' : '') +
-    (pode('consulta') && cfg.modo !== 'ger' ? '<button class="btn gh" data-a="aba" data-v="membros">Consultar cadastro de pessoas</button><div class="gap"></div>' : '') +
-    (!pwaInstalado() ? '<button class="btn pr" data-a="pwaInstalar">Instalar o app neste aparelho</button><div class="gap"></div>' : '') +
-    '<button class="btn gh" data-a="verPolitica">Política de privacidade</button></div>' +
-    '<div class="card" style="font-size:12.5px;color:var(--tx2,#5E6470);line-height:1.55;display:flex;gap:10px;align-items:center">' +
-      '<span style="flex:0 0 30px;height:30px;border-radius:50%;background:var(--pri);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">' + esc(ini(u.nome || '?')) + '</span>' +
+    (pode('config') ? '<button class="g-btn g-btn--primary" data-a="aba" data-v="config">Configurações da igreja</button><div class="gap"></div>' : '') +
+    (ehAdmin() ? (v39 ? '<button class="g-btn g-btn--outline" data-a="abrirPedidosAcesso">Cadastros aguardando liberação</button><div class="gap"></div>'
+      : '<button class="g-btn g-btn--outline" data-a="aba" data-v="usuarios">Usuários e acessos' + (db.pendentes ? ' · <b style="color:var(--vermelho)">' + db.pendentes + ' aguardando</b>' : '') + '</button><div class="gap"></div>') : '') +
+    (podeFin() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="financeiro">Consolidado financeiro</button><div class="gap"></div>' : '') +
+    (temCultos() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="cultos">Cultos e eventos</button><div class="gap"></div>' : '') +
+    (temCursos() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="cursos">Treinamentos/Reuniões</button><div class="gap"></div>' : '') +
+    (temInst() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="instituto">Instituto</button><div class="gap"></div>' : '') +
+    (pode('consulta') && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="membros">Consultar cadastro de pessoas</button><div class="gap"></div>' : '') +
+    (!pwaInstalado() ? '<button class="g-btn g-btn--secondary" data-a="pwaInstalar">Instalar o app neste aparelho</button><div class="gap"></div>' : '') +
+    '<button class="g-btn g-btn--outline" data-a="verPolitica">Política de privacidade</button></div>' +
+    '<div class="g-card" style="font-size:12.5px;color:var(--tx2);line-height:1.55;display:flex;gap:10px;align-items:center">' +
+      '<span style="flex:0 0 30px;height:30px;border-radius:50%;background:var(--pri);color:var(--g-on-ink);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">' + esc(ini(u.nome || '?')) + '</span>' +
       '<span>Sincronizar, trocar a senha e sair do app ficam no botão com as suas iniciais, no canto superior direito.</span></div>' +
     '<div class="meta">' + esc(igrNome()) + ' · 2Gather · versão v39 · SYNC-V39-22</div>';
 }
 function rConta() { return blocoConta(); }
 function trocarSenha() {
-  abrirModal('<h2>Trocar senha</h2><label>Senha atual</label><input id="ts-a" type="password"><label>Nova senha</label><input id="ts-n" type="password">' +
-    '<label>Confirmar nova senha</label><input id="ts-c" type="password"><div style="height:16px"></div><button class="btn pr" data-a="confirmarSenha">Salvar nova senha</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+  abrirModal('<h2 class="g-h2">Trocar senha</h2><label>Senha atual</label><input id="ts-a" type="password"><label>Nova senha</label><input id="ts-n" type="password">' +
+    '<label>Confirmar nova senha</label><input id="ts-c" type="password"><div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="confirmarSenha">Salvar nova senha</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function confirmarSenha() {
   var a = $('ts-a').value, n = $('ts-n').value, c = $('ts-c').value, us = eu().usuario;
@@ -2032,9 +2063,9 @@ function confirmarSenha() {
     .catch(function (e) { toast(e.message, 4000); }).then(function () { carregando(false); });
 }
 function servidor() {
-  abrirModal('<h2>Servidor de dados</h2><div style="font-size:12.5px;color:#777;line-height:1.5;margin-top:4px">URL do App da Web do Apps Script (termina em /exec). Só altere se a liderança pedir.</div>' +
+  abrirModal('<h2 class="g-h2">Servidor de dados</h2><div style="font-size:12.5px;color:var(--g-muted);line-height:1.5;margin-top:4px">URL do App da Web do Apps Script (termina em /exec). Só altere se a liderança pedir.</div>' +
     '<label>URL</label><textarea id="sv-url" rows="3" style="font-size:12px">' + esc(cfg.url) + '</textarea><div style="height:14px"></div>' +
-    '<button class="btn pr" data-a="salvarServidor">Salvar e testar</button><div class="gap"></div><button class="btn gh" data-a="padraoServidor">Voltar ao padrão</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<button class="g-btn g-btn--primary" data-a="salvarServidor">Salvar e testar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="padraoServidor">Voltar ao padrão</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function salvarServidor(url) {
   url = (url || $('sv-url').value).trim();
@@ -2051,18 +2082,18 @@ function salvarServidor(url) {
 function gcA() { return cfg.gcAtual; }
 function rPainel() {
   var id = gcA(), m = metricas(id), g = gcPor(id), h = '';
-  if (!g) return '<div class="empty">GC não encontrado.</div>';
+  if (!g) return '<div class="g-empty">GC não encontrado.</div>';
   var lidera = pode('gcEvento') || pode('lvLiberar');
   // GC_PERM_1: o participante do GC vê o mesmo painel do líder (o início dele continua o do discípulo: escalas e casas do Lar de Vida)
   if (!lidera && !podeGC(id, 'encontros')) return inicioDiscipulo(g) + blocoCursosHoje();     // sem vínculo com o GC: início enxuto
   h += (lidera ? inicioLider(g) : inicioDiscipulo(g)) + blocoCursosHoje();
-  h += '<div class="sec">Indicadores do GC</div>';
+  h += '<h2 class="g-section-title">Indicadores do GC</h2>';
   if (pode('lvLiberar')) h += blocoOrganograma();
-  if (podeGC(id, 'dadosGC')) h += '<button class="btn gh" data-a="editarGC" data-v="' + esc(id) + '" style="margin-bottom:12px">Editar dados do GC</button>';
+  if (podeGC(id, 'dadosGC')) h += '<button class="g-btn g-btn--outline" data-a="editarGC" data-v="' + esc(id) + '" style="margin-bottom:12px">Editar dados do GC</button>';
   // GC-ACESSOS-2: acessos dos participantes saíram do painel do GC; ficam em Configurações › Usuários › ficha › "No GC".
   var prox = proximoEncontro(g);
-  if (prox) h += '<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px"><div style="width:6px;align-self:stretch;background:var(--dourado);border-radius:4px"></div><div style="flex:1"><div style="font-size:11px;color:#888;font-weight:700">PRÓXIMO ENCONTRO</div><div style="font-weight:800">' +
-    DIAS[parseData(prox).getDay()] + ', ' + br(prox) + (g.horario ? ' às ' + esc(g.horario) : '') + '</div>' + (g.endereco ? '<div style="font-size:11.5px;color:#888">' + esc(g.endereco) + '</div>' : '') + '</div></div>';
+  if (prox) h += '<div class="g-card" style="display:flex;align-items:center;gap:12px;padding:12px 14px"><div style="width:6px;align-self:stretch;background:var(--dourado);border-radius:4px"></div><div style="flex:1"><div style="font-size:11px;color:var(--g-muted);font-weight:700">PRÓXIMO ENCONTRO</div><div style="font-weight:800">' +
+    DIAS[parseData(prox).getDay()] + ', ' + br(prox) + (g.horario ? ' às ' + esc(g.horario) : '') + '</div>' + (g.endereco ? '<div style="font-size:11.5px;color:var(--g-muted)">' + esc(g.endereco) + '</div>' : '') + '</div></div>';
   h += '<div class="kpis">' + kpi(m.ativos, 'Pessoas ativas', 'dk') + kpi(num1(m.media), 'Média de presentes') +
     kpi(m.pres === null ? '—' : pct(m.pres), '% de presença') + kpi(m.vcom ? pct(m.vret / m.vcom) : '—', 'Retorno do visitante') +
     kpi(m.novos, 'Novos no mês') + kpi(m.alertas, 'Com 2+ faltas', 'al') + '</div>';
@@ -2071,13 +2102,13 @@ function rPainel() {
   h += blocoMapa([id], 'Onde estão os frequentadores');
   if (podeGC(id, 'valores') || pode('relFin')) h += blocoFinanceiro([id], 'Dízimos e ofertas');
   var pes = PES(id), t = pes.length || 1;
-  h += '<div class="sec">Jornada do Membro</div><div class="card">' + ETAPAS.map(function (e) { return barra(e, pes.filter(function (p) { return p.jornada === e; }).length, t); }).join('') + '</div>';
+  h += '<h2 class="g-section-title">Jornada do Membro</h2><div class="g-card">' + ETAPAS.map(function (e) { return barra(e, pes.filter(function (p) { return p.jornada === e; }).length, t); }).join('') + '</div>';
   var encs = encOrd(id);
-  var cs = [['Em dia', 'emdia', 'var(--verde)'], ['Atenção — 1 falta', 'atencao', 'var(--amarelo)'], ['Contatar — 2+ faltas', 'contatar', 'var(--vermelho)'], ['Visitantes em visita', 'visita', 'var(--azul)'], ['Inativos', 'inativo', '#bbb']];
-  h += '<div class="sec">Situação do cuidado</div><div class="card">' + cs.map(function (c) {
+  var cs = [['Em dia', 'emdia', 'var(--verde)'], ['Atenção — 1 falta', 'atencao', 'var(--amarelo)'], ['Contatar — 2+ faltas', 'contatar', 'var(--vermelho)'], ['Visitantes em visita', 'visita', 'var(--azul)'], ['Inativos', 'inativo', 'var(--g-muted)']];
+  h += '<h2 class="g-section-title">Situação do cuidado</h2><div class="g-card">' + cs.map(function (c) {
     return barra('<i class="dot" style="background:' + c[2] + '"></i>' + c[0], pes.filter(function (p) { return statusDe(p, encs).s === c[1]; }).length, t, c[2]); }).join('') + '</div>';
   var cl = (function () { var m = {}; pes.forEach(function (p) { if (p.canal) m[p.canal] = (m[p.canal] || 0) + 1; }); return Object.keys(m).map(function (k) { return [k, m[k]]; }); })().sort(function (a, b) { return b[1] - a[1]; });
-  h += '<div class="sec">Como conheceram / receberam o convite</div><div class="card">' + (cl.length ? cl.map(function (x) { return barra(x[0], x[1], t); }).join('') : '<div class="empty">Cadastre pessoas para ver os canais.</div>') + '</div>';
+  h += '<h2 class="g-section-title">Como conheceram / receberam o convite</h2><div class="g-card">' + (cl.length ? cl.map(function (x) { return barra(x[0], x[1], t); }).join('') : '<div class="g-empty">Cadastre pessoas para ver os canais.</div>') + '</div>';
   return h;
 }
 
@@ -2097,11 +2128,11 @@ function rPessoas() {
     '<input id="busca-p" placeholder="Buscar nome, telefone ou bairro" value="' + esc(buscaP) + '" autocomplete="off"></div>';
   h += '<div class="chips">' + [['todos', 'Todos'], ['Membro', 'Membros'], ['Visitante', 'Visitantes'], ['inativos', 'Inativos']].map(function (x) {
     return '<button data-a="filtroP" data-v="' + x[0] + '" class="' + (filtroP === x[0] ? 'on' : '') + '">' + x[1] + ' <span>' + cont[x[0]] + '</span></button>'; }).join('') + '</div>';
-  if (!l.length) return h + '<div class="card"><div class="empty">Nenhuma pessoa encontrada.</div></div>' + fabPessoa();
+  if (!l.length) return h + '<div class="g-card"><div class="g-empty">Nenhuma pessoa encontrada.</div></div>' + fabPessoa();
   var grupos = {}, ordem = [];
   l.forEach(function (p) { var k = normalizar(p.nome).charAt(0).toUpperCase() || '#'; if (!grupos[k]) { grupos[k] = []; ordem.push(k); } grupos[k].push(p); });
   h += '<div class="lista-pes">' + ordem.map(function (k) {
-    return '<div class="grp"><div class="letra">' + k + '</div><div class="card lp">' + grupos[k].map(function (p) {
+    return '<div class="grp"><div class="letra">' + k + '</div><div class="g-card lp">' + grupos[k].map(function (p) {
       var st = statusDe(p, encs), s2 = statsDe(p, encs);
       var pill = { emdia: ['p-verde', 'em dia'], atencao: ['p-amarelo', '1 falta'], contatar: ['p-vermelho', st.faltas + ' faltas'], inativo: ['p-cinza', String(p.status).toLowerCase()],
                    visita: ['p-dour', 'visitante ' + visitasDe(p) + '/' + VISITAS_PARA_ATIVO] }[st.s] || ['p-cinza', ''];
@@ -2114,8 +2145,7 @@ function rPessoas() {
   return h + '<div class="meta">' + l.length + ' pessoa(s) · o cadastro do GC não dá acesso ao app</div>' + fabPessoa();
 }
 function fabPessoa() { return editaPessoas() ? '<button class="fab" data-a="novaPessoa" title="Cadastrar pessoa"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>' : ''; }
-var CORES_AV = ['#2F5BEA', '#16A36A', '#7C5CFA', '#F06A3A', '#0E9C9C', '#C9930A', '#DB2777', '#5E6470'];
-function corAvatar(nome) { var h = 0, t = String(nome || ''); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return 'background:' + CORES_AV[h % CORES_AV.length] + ';color:#fff'; }
+function corAvatar(nome) { return 'background:var(--g-lavender);color:var(--g-ink)'; }   // DS-1: avatar com iniciais = lavanda + Ink (DESIGN.md §3)
 var editP = null;
 var ctxPessoa = {};
 function abrirPessoa(id, ctx) {
@@ -2127,8 +2157,8 @@ function abrirPessoa(id, ctx) {
   var g = function (k, d) { return esc(p ? (p[k] || '') : (d || '')); };
   var end = separarBairroCidade(p ? p.bairro : '', p ? p.cidade : '');
   fotoNovaP = null; fpAlvo = { pid: id || '', direto: false };
-  abrirModal('<h2>' + (p ? (ro ? esc(p.nome) : 'Editar pessoa') : (ctx.addChamada ? 'Visitante — 1ª visita' : 'Nova pessoa')) + '</h2>' +
-    (p && p.origem ? '<span class="pill p-dour">' + esc(p.origem) + '</span>' : '') + (p ? lvResumoPill(p) + pillIgreja(p) : '') + (p && travaLgpd(p) ? avisoTravaLgpd(p) : p && ro && editaPessoas() ? avisoSoLeitura(p) : '') +
+  abrirModal('<h2 class="g-h2">' + (p ? (ro ? esc(p.nome) : 'Editar pessoa') : (ctx.addChamada ? 'Visitante — 1ª visita' : 'Nova pessoa')) + '</h2>' +
+    (p && p.origem ? '<span class="g-badge g-badge--coral">' + esc(p.origem) + '</span>' : '') + (p ? lvResumoPill(p) + pillIgreja(p) : '') + (p && travaLgpd(p) ? avisoTravaLgpd(p) : p && ro && editaPessoas() ? avisoSoLeitura(p) : '') +
     (ro ? '' : campoFotoPessoa(id || '')) +
     '<label>Nome completo *</label><input id="f-nome" value="' + g('nome') + '"' + dis + '>' +
     '<label>Como gostaria de ser chamado(a) / apelido</label><input id="f-apelido" value="' + g('apelido') + '" placeholder="Ex.: Juninho, Dona Cida"' + dis + '>' +
@@ -2137,14 +2167,14 @@ function abrirPessoa(id, ctx) {
     '<div class="g2"><div><label>WhatsApp</label><input id="f-fone" type="tel" inputmode="numeric" value="' + g('fone') + '"' + dis + '></div>' +
     '<div><label>Nascimento</label><input id="f-nasc" type="date" value="' + g('nasc') + '"' + dis + '></div></div>' +
     campoSexo('f', p, dis, false) +
-    '<div class="g2"><div><label>CEP <span style="font-weight:500;color:#aaa">(opcional)</span></label><input id="f-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(p ? p.cep : '')) + '"' + dis + '></div>' +
+    '<div class="g2"><div><label>CEP <span style="font-weight:500;color:var(--g-muted)">(opcional)</span></label><input id="f-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(p ? p.cep : '')) + '"' + dis + '></div>' +
     '<div><label>1ª participação</label><input id="f-prim" type="date" value="' + g('prim', ctx.prim || hoje()) + '"' + dis + '></div></div>' +
     '<div id="f-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
     camposEndereco('f', p, dis) +
     '<div class="g2"><div>' + campoBairro('f', end.bairro, false, dis) + '</div>' +
     '<div><label>Cidade</label><input id="f-cidade" value="' + esc(end.cidade || (p ? '' : cidadePadrao(ctx.gcId))) + '" placeholder="Ex.: Matão/SP"' + dis + '></div></div>' +
-    '<div style="font-size:11px;color:#999;margin-top:4px">Bairro e cidade definem a posição no mapa de calor.</div>' +
-    (p && p.status === 'Em visita' ? '<div style="font-size:11.5px;color:#8a5b00;margin-top:6px">' + visitasDe(p) + ' de ' + VISITAS_PARA_ATIVO + ' visitas — passa para Ativo automaticamente na ' + VISITAS_PARA_ATIVO + 'ª presença.</div>' : '') +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">Bairro e cidade definem a posição no mapa de calor.</div>' +
+    (p && p.status === 'Em visita' ? '<div style="font-size:11.5px;color:var(--g-warning-ink);margin-top:6px">' + visitasDe(p) + ' de ' + VISITAS_PARA_ATIVO + ' visitas — passa para Ativo automaticamente na ' + VISITAS_PARA_ATIVO + 'ª presença.</div>' : '') +
     '<label>Etapa da jornada</label><select id="f-jornada"' + disS + '>' + opts(ETAPAS.map(function (e) { return [e, e]; }), p ? (p.jornada || (p.status === 'Instituto' ? 'Instituto' : '')) : JV()) + '</select>' +
     campoCanal('f', p, dis) +
     camposIgrejaVisita('f', p, dis) +
@@ -2152,11 +2182,11 @@ function abrirPessoa(id, ctx) {
     '<div><label>Discipulador</label><input id="f-disc" value="' + g('disc') + '"' + dis + '></div></div>' +
     (ehGestor() ? '<label>GC</label><select id="f-gc">' + opts(GCS().map(function (x) { return [x.id, x.nome]; }), p ? p.gcId : gcA()) + '</select>' : '') +
     camposConsent('f', p, dis) +
-    (auxiliosInstituto(p) ? '<div class="aviso" style="margin:12px 0 0;font-size:12.5px;line-height:1.5;background:#EAF0FF;border-left-color:#2F5BEA;color:#1d3d9e"><b>' + esc(auxiliosInstituto(p)) + '</b><br><span style="font-size:11px">Atualizado automaticamente pelas entregas, atendimentos e cursos do Instituto.</span></div>' : '') +
+    (auxiliosInstituto(p) ? '<div class="g-alert g-alert--warning" style="margin:12px 0 0;font-size:12.5px;line-height:1.5;background:var(--pri-s);border-left-color:var(--pri);color:var(--pri)"><b>' + esc(auxiliosInstituto(p)) + '</b><br><span style="font-size:11px">Atualizado automaticamente pelas entregas, atendimentos e cursos do Instituto.</span></div>' : '') +
     '<label>Observações</label><textarea id="f-obs" rows="2"' + dis + '>' + g('obs') + '</textarea><div style="height:16px"></div>' +
-    (ro ? '' : '<button class="btn pr" data-a="salvarPessoa">Salvar</button><div class="gap"></div>') +
-    (p && !ro ? '<button class="btn dg" data-a="excluirPessoa">Excluir pessoa</button><div class="gap"></div>' : '') +
-    '<button class="btn gh" data-a="fechar">' + (ro ? 'Fechar' : 'Cancelar') + '</button>');
+    (ro ? '' : '<button class="g-btn g-btn--primary" data-a="salvarPessoa">Salvar</button><div class="gap"></div>') +
+    (p && !ro ? '<button class="g-btn g-btn--danger" data-a="excluirPessoa">Excluir pessoa</button><div class="gap"></div>' : '') +
+    '<button class="g-btn g-btn--outline" data-a="fechar">' + (ro ? 'Fechar' : 'Cancelar') + '</button>');
 }
 function salvarPessoa(forcar) {
   var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
@@ -2235,20 +2265,20 @@ function rChamada() {
   var id = gcA(), d = dataChamada(), e = achaEnc(id, d);
   var topo = blocoMinhasEscalas() + listaEncontros(id, d);
   if (!e) {
-    return topo + '<div class="card"><h3>' + (d === hoje() ? 'Nenhum encontro criado para hoje' : 'Nenhum encontro em ' + brCompleto(d)) + '</h3>' +
-      '<div style="font-size:13px;color:#666;line-height:1.55">A chamada fica vinculada ao encontro criado pelo líder do GC e abre só no dia e no horário do encontro.</div>' +
-      (podeGC(id, 'abrir') ? '<div class="gap"></div><button class="btn pr" data-a="encEditar" data-v="' + esc(d) + '">Criar encontro em ' + br(d) + '</button>' : '') +
+    return topo + '<div class="g-card"><h3 class="g-h3" style="margin:0">' + (d === hoje() ? 'Nenhum encontro criado para hoje' : 'Nenhum encontro em ' + brCompleto(d)) + '</h3>' +   // DS-1 Etapa 2
+      '<p class="g-card__body">A chamada fica vinculada ao encontro criado pelo líder do GC e abre só no dia e no horário do encontro.</p>' +
+      (podeGC(id, 'abrir') ? '<div class="g-actions"><button type="button" class="g-btn g-btn--primary" data-a="encEditar" data-v="' + esc(d) + '">Criar encontro em ' + br(d) + '</button></div>' : '') +
       '<input type="hidden" id="ch-data" value="' + d + '"></div>';
   }
   topo += cartaoEncontro(e);
   if (e.id) {   // TRAVA-1
     carregarTravas('gc', [e.id]);
     var bt = blocoTrava('gc', e.id, e.data > hoje());
-    if (bt) topo += '<div class="card" style="padding:10px 14px">' + bt + '</div>';
+    if (bt) topo += '<div class="g-card" style="padding:12px 16px">' + bt + '</div>';
     if (travado('gc', e.id)) return topo + '<div class="trv-ro">' + corpoChamada(id, d, e) + '</div>';
   }
   if (!podeChamada(e)) {
-    return topo + '<div class="card" style="border-left:5px solid var(--vermelho)"><h3>Chamada fechada</h3><div style="font-size:13px;color:#666;line-height:1.55">' +
+    return topo + '<div class="g-card is-closed"><h3 class="g-h3" style="margin:0">Chamada fechada</h3><div class="g-card__body">' +
       (e.data > hoje() ? 'Este encontro ainda não aconteceu. A chamada abre ' + textoJanelaGC(e) + '.'
         : e.data === hoje() ? 'A chamada abre ' + textoJanelaGC(e) + '.' : 'O horário da chamada deste encontro já terminou. Só o líder pode lançar presenças de encontros passados.') +
       '</div><input type="hidden" id="ch-data" value="' + d + '"></div>';
@@ -2282,31 +2312,33 @@ function corpoChamada(id, d, e) {
   var lf = filtroCh === 'membros' ? l.filter(function (p) { return !(p.status === 'Em visita' || p.tipo === 'Visitante'); })
     : filtroCh === 'visitantes' ? l.filter(function (p) { return p.status === 'Em visita' || p.tipo === 'Visitante'; })
     : filtroCh === 'sem' ? l.filter(function (p) { return !(e && e.presencas[p.id]); }) : l;
-  var prog = '<div class="card ch-prog"><div class="ch-l"><span id="ch-marc">' + marc + ' de ' + tot + ' marcados</span><span id="ch-pres" style="color:var(--verde)">' + pres + ' presente(s)</span></div>' +
-    '<div class="prog"><i id="ch-bar" style="width:' + (tot ? Math.round(marc / tot * 100) : 0) + '%"></i></div>' +
-    (podeGC(id, 'chamada') && tot && marc < tot ? '<button class="btn gh sm" data-a="chTodosP" style="margin-top:10px;width:100%">Marcar todos sem registro como presentes</button>' : '') + '</div>' +
-    '<div class="chips">' + [['todos', 'Todos', tot], ['membros', 'Membros', tot - visit], ['visitantes', 'Visitantes', visit], ['sem', 'Sem marcar', tot - marc]].map(function (x) {
-      return '<button data-a="filtroCh" data-v="' + x[0] + '" class="' + (filtroCh === x[0] ? 'on' : '') + '">' + x[1] + ' <span>' + x[2] + '</span></button>'; }).join('') + '</div>';
+  var prog = '<div class="g-card" style="margin-bottom:16px"><div class="g-split"><span id="ch-marc">' + marc + ' de ' + tot + ' marcados</span><span id="ch-pres" style="color:var(--g-success-ink)">' + pres + ' presente(s)</span></div>' +
+    '<div class="g-progress g-progress--lg" role="img" aria-label="Chamada marcada"><i id="ch-bar" style="width:' + (tot ? Math.round(marc / tot * 100) : 0) + '%"></i></div>' +
+    (podeGC(id, 'chamada') && tot && marc < tot ? '<button type="button" class="g-btn g-btn--outline g-btn--sm g-btn--wrap" data-a="chTodosP" style="margin-top:12px;width:100%">Marcar todos sem registro como presentes</button>' : '') + '</div>' +
+    '<div class="g-chips" role="group" aria-label="Filtro da chamada">' + [['todos', 'Todos', tot], ['membros', 'Membros', tot - visit], ['visitantes', 'Visitantes', visit], ['sem', 'Sem marcar', tot - marc]].map(function (x) {
+      var on = filtroCh === x[0];
+      return '<button type="button" data-a="filtroCh" data-v="' + x[0] + '" aria-pressed="' + on + '" class="g-chip' + (on ? ' is-active on' : '') + '">' + x[1] + ' <span class="g-chip__n">' + x[2] + '</span></button>'; }).join('') + '</div>';
   /* GC-CHAMADA-2: tema, pregador, dízimos, ofertas e recados ficam só em "Editar encontro e escala" (mesma permissão).
      Quem não edita o encontro continua vendo tema, pregador e recados aqui, só leitura. */
   var dadosEnc = '<input type="hidden" id="ch-data" value="' + d + '">' +
     (!edE && (tema || preg || rec)
-      ? '<div class="sec">Dados do encontro · ' + br(d) + '</div><div class="card" style="font-size:12.5px;line-height:1.5">' +
+      ? '<h2 class="g-section-title">Dados do encontro · ' + br(d) + '</h2><div class="g-card g-card__body" style="margin-top:0">' +
         (tema ? '<div><b>Tema:</b> ' + esc(tema) + '</div>' : '') + (preg ? '<div><b>Pregador:</b> ' + esc(preg) + '</div>' : '') +
         (rec ? '<div style="white-space:pre-line;margin-top:4px"><b>Recados:</b> ' + esc(rec) + '</div>' : '') + '</div>'
       : '');
-  var h = '<div class="sec">Presença</div>' + prog + '<div class="card ch-lista">' + (lf.length ? '' : '') ;
+  var h = '<h2 class="g-section-title">Presença</h2>' + prog + '<div class="g-card" style="padding-top:6px;padding-bottom:16px">';
   var corpoLista = lf.length ? lf.map(function (p) {
     var m = (e && e.presencas[p.id]) || '';
-    var etiqueta = p.status === 'Em visita' ? '<span class="pill p-dour">' + (p.prim === d ? '1ª visita' : 'visita ' + Math.min(visitasDe(p) + (m === 'P' ? 0 : 1), VISITAS_PARA_ATIVO) + '/' + VISITAS_PARA_ATIVO) + '</span>'
-      : (p.tipo === 'Visitante' ? '<span class="pill p-dour">visitante</span>' : '');
-    return '<div class="chamada">' + avatarP(p) + '<div class="nm2"><b>' + esc(p.apelido ? p.apelido + ' · ' + p.nome : p.nome) + '</b>' + etiqueta + '</div>' +
-      '<div class="tg">' + ['P', 'F', 'J'].map(function (x) { return '<button class="' + x.toLowerCase() + (m === x ? ' on' : '') + '" data-a="marcar" data-v="' + esc(p.id) + '" data-m="' + x + '">' + x + '</button>'; }).join('') +
-      '<button class="rm" data-a="remChamada" data-v="' + esc(p.id) + '" title="Tirar da chamada deste dia">×</button></div></div>';
-  }).join('') : '<div class="empty">' + (l.length ? 'Ninguém neste filtro.' : 'Ninguém na lista deste encontro.') + '</div>';
-  h += corpoLista + '<button class="btn gh" data-a="addChamada" style="margin-top:10px">+ Adicionar visitante ou pessoa</button></div>';
-  h += '<button class="btn" data-a="salvarChamada">Salvar chamada</button>' + dadosEnc + '<div class="gap"></div>';
-  h += '<div class="meta">P = presente · F = falta · J = justificada · × tira da lista do dia<br>Visitante entra sozinho só na 1ª visita. Nas próximas, use “Adicionar pessoa”.<br>Com ' + VISITAS_PARA_ATIVO + ' presenças o visitante passa para Ativo.</div>';
+    var etiqueta = p.status === 'Em visita' ? '<span class="g-badge g-badge--coral">' + (p.prim === d ? '1ª visita' : 'visita ' + Math.min(visitasDe(p) + (m === 'P' ? 0 : 1), VISITAS_PARA_ATIVO) + '/' + VISITAS_PARA_ATIVO) + '</span>'
+      : (p.tipo === 'Visitante' ? '<span class="g-badge g-badge--coral">visitante</span>' : '');
+    var nome = p.apelido ? p.apelido + ' · ' + p.nome : p.nome, NM = { P: 'presente', F: 'falta', J: 'falta justificada' };
+    return '<div class="g-attend">' + avatarP(p) + '<div class="g-attend__name"><b>' + esc(nome) + '</b>' + etiqueta + '</div>' +
+      '<div class="g-seg" role="group" aria-label="Presença de ' + esc(nome) + '">' + ['P', 'F', 'J'].map(function (x) { return '<button type="button" class="' + x.toLowerCase() + (m === x ? ' on' : '') + '" aria-label="' + NM[x] + '" data-a="marcar" data-v="' + esc(p.id) + '" data-m="' + x + '">' + x + '</button>'; }).join('') +
+      '<button type="button" class="rm" data-a="remChamada" data-v="' + esc(p.id) + '" title="Tirar da chamada deste dia" aria-label="Tirar ' + esc(nome) + ' da chamada deste dia">×</button></div></div>';
+  }).join('') : '<div class="g-empty" style="padding:24px 8px">' + (l.length ? 'Ninguém neste filtro.' : 'Ninguém na lista deste encontro.') + '</div>';
+  h += '<div class="g-attend-list">' + corpoLista + '</div><button type="button" class="g-btn g-btn--outline" data-a="addChamada" style="margin-top:12px;width:100%">+ Adicionar visitante ou pessoa</button></div>';
+  h += '<div class="g-actions"><button type="button" class="g-btn g-btn--primary g-btn--lg" data-a="salvarChamada" style="width:100%">Salvar chamada</button></div>' + dadosEnc;
+  h += '<p class="g-help" style="margin-top:16px">P = presente · F = falta · J = justificada · × tira da lista do dia<br>Visitante entra sozinho só na 1ª visita. Nas próximas, use “Adicionar pessoa”.<br>Com ' + VISITAS_PARA_ATIVO + ' presenças o visitante passa para Ativo.</p>';
   return h;
 }
 function encontroAtual(criar) {
@@ -2351,10 +2383,10 @@ function incluirNaChamada(pid, marcarP) {
 var buscaAdd = '';
 function abrirAddChamada() {
   buscaAdd = '';
-  abrirModal('<h2>Adicionar à chamada</h2><div style="font-size:12.5px;color:#777;margin:2px 0 10px">Encontro de ' + br(($('ch-data') && $('ch-data').value) || dataChamada()) + '</div>' +
-    '<button class="btn" data-a="novoVisitanteChamada">+ Cadastrar visitante novo (1ª visita)</button>' +
-    '<input id="busca-add" placeholder="Buscar pessoa já cadastrada..." style="margin:12px 0 6px">' +
-    '<div id="lista-add"></div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+  abrirModal('<h2 class="g-h2" style="margin:0 0 4px">Adicionar à chamada</h2><div class="g-sm g-muted" style="margin-bottom:16px">Encontro de ' + br(($('ch-data') && $('ch-data').value) || dataChamada()) + '</div>' +
+    '<button type="button" class="g-btn g-btn--primary" data-a="novoVisitanteChamada" style="width:100%">+ Cadastrar visitante novo (1ª visita)</button>' +
+    '<label class="g-search" style="margin:12px 0 8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="busca-add" class="g-input" aria-label="Buscar pessoa" placeholder="Buscar pessoa já cadastrada..."></label>' +
+    '<div id="lista-add" class="g-list"></div><button type="button" class="g-btn g-btn--outline" data-a="fechar" style="width:100%;margin-top:16px">Fechar</button>');
   pintarAdd();
 }
 function pintarAdd() {
@@ -2365,9 +2397,9 @@ function pintarAdd() {
     .sort(function (a, b) { var va = a.status === 'Em visita' ? 0 : 1, vb = b.status === 'Em visita' ? 0 : 1; return va - vb || a.nome.localeCompare(b.nome, 'pt-BR'); });
   el.innerHTML = cand.length ? cand.map(function (p) {
     var sub = p.status === 'Em visita' ? 'Visitante · ' + visitasDe(p) + ' de ' + VISITAS_PARA_ATIVO + ' visitas' : esc(p.tipo) + ' · ' + esc(p.status);
-    return '<div class="row cl" data-a="incluirChamada" data-v="' + esc(p.id) + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) +
-      (p.apelido ? ' <span style="color:#a87700;font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div><div class="sb">' + sub + '</div></div><span class="pill p-verde">+ incluir</span></div>';
-  }).join('') : '<div class="empty">Todos já estão na chamada deste dia.</div>';
+    return '<button type="button" class="g-list__item" data-a="incluirChamada" data-v="' + esc(p.id) + '">' + avatarP(p) + '<span class="g-list__body"><span class="g-list__title" style="display:block">' + esc(p.nome) +
+      (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</span><span class="g-list__meta">' + sub + '</span></span><span class="g-badge g-badge--success">+ incluir</span></button>';
+  }).join('') : '<div class="g-empty" style="padding:24px 8px">Todos já estão na chamada deste dia.</div>';
 }
 function v39Uuid(x) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(x || '')); }
 var v39SemListaPessoas = false;   // SYNC-V39-27: true depois que o banco recusa v39_list_people por perfil (vale até recarregar a página)
@@ -2880,9 +2912,9 @@ function linhaContato(p, tipo, encs) {
   var s = statusDe(p, encs), st = statsDe(p, encs);
   var sub = tipo === 'aniversario' ? 'Faz ' + (new Date().getFullYear() - parseInt(p.nasc.slice(0, 4), 10)) + ' anos dia ' + p.nasc.slice(8, 10)
     : s.faltas + ' falta' + (s.faltas > 1 ? 's seguidas' : '') + ' · ' + (st.mar ? pct(st.pct) + ' presença' : '—');
-  return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:#a87700;font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div><div class="sb">' + sub + '</div></div>' +
+  return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div><div class="sb">' + sub + '</div></div>' +
     (l ? '<a class="wa" href="' + l + '" target="_blank" rel="noopener"' + (tipo === 'contatar' ? ' data-a="faltaEnviar" data-v="' + esc((p.gcId || gcA()) + '|' + p.id) + '"' : '') + '>' +
-      (tipo === 'contatar' && faltaDe(p.gcId || gcA(), p.id) ? 'Reenviar' : 'Enviar') + '</a>' : '<span class="pill p-cinza">sem nº</span>') + '</div>';
+      (tipo === 'contatar' && faltaDe(p.gcId || gcA(), p.id) ? 'Reenviar' : 'Enviar') + '</a>' : '<span class="g-badge g-badge--neutral">sem nº</span>') + '</div>';
 }
 /* ── GC-FALTAS-1: mensagem de faltas registrada no banco, justificativa ou retorno, Lar de Vida automático (GC_FALTAS_LV_1) ──
    app.v39_gc_absence_contact registra o envio; com 21 dias sem presença o banco cria o Lar de Vida para o discípulo/voluntário
@@ -2909,7 +2941,7 @@ function blocoFaltas(gcId, soLar) {
   var l = FALTAS.itens.filter(function (f) { return (!gcId || f.gcId === gcId) && (!soLar || f.lvCriado); });
   var ab = l.filter(faltaAberta), fe = l.filter(function (f) { return !faltaAberta(f); });
   if (!l.length) return '';
-  var h = '<div class="sec">' + (soLar ? 'Vindos das faltas no GC' : 'Acompanhamento das faltas') + '</div><div class="card">';
+  var h = '<h2 class="g-section-title">' + (soLar ? 'Vindos das faltas no GC' : 'Acompanhamento das faltas') + '</h2><div class="g-card">';
   h += ab.length ? ab.map(function (f) {
     var s = faltaSituacao(f);
     var sub = (f.status === 'contacting'
@@ -2917,10 +2949,10 @@ function blocoFaltas(gcId, soLar) {
         : (f.lvCriado ? (f.lvResponsavel ? 'Lar de Vida com ' + esc(f.lvResponsavel) : 'Lar de Vida aguardando responsável') : 'Já estava em Lar de Vida') + (f.encaminhadoEm ? ' desde ' + dataBR(f.encaminhadoEm) : '')) +
       ' · última presença ' + (f.ultimaPresenca ? br(f.ultimaPresenca) : '—') + (gcId ? '' : ' · ' + esc(f.gcNome || ''));
     return '<div class="row"><div class="info"><div class="nm">' + esc(f.nome) + ' <span class="pill ' + s[0] + '">' + s[1] + '</span></div><div class="sb">' + sub + '</div>' +
-      '<div style="display:flex;gap:7px;margin-top:7px;flex-wrap:wrap"><button class="btn gh sm" data-a="faltaJust" data-v="' + esc(f.id) + '">Justificou</button>' +
-      '<button class="btn gh sm" data-a="faltaVoltou" data-v="' + esc(f.id) + '">Voltou ao GC</button></div></div></div>';
-  }).join('') : '<div class="empty">Nenhum acompanhamento aberto.</div>';
-  if (fe.length) h += '<div style="font-size:11.5px;color:#888;margin-top:10px;line-height:1.5"><b>Encerrados nos últimos 30 dias:</b><br>' +
+      '<div style="display:flex;gap:7px;margin-top:7px;flex-wrap:wrap"><button class="g-btn g-btn--outline g-btn--sm" data-a="faltaJust" data-v="' + esc(f.id) + '">Justificou</button>' +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-a="faltaVoltou" data-v="' + esc(f.id) + '">Voltou ao GC</button></div></div></div>';
+  }).join('') : '<div class="g-empty">Nenhum acompanhamento aberto.</div>';
+  if (fe.length) h += '<div style="font-size:11.5px;color:var(--g-muted);margin-top:10px;line-height:1.5"><b>Encerrados nos últimos 30 dias:</b><br>' +
     fe.map(function (f) { return esc(f.nome) + ' · ' + esc(f.motivo || '') + ' (' + dataBR(f.encerradoEm) + ')'; }).join('<br>') + '</div>';
   return h + '</div>';
 }
@@ -2954,19 +2986,19 @@ function faltaResponder(id, tipo) {
   }).then(function () { carregando(false); });
 }
 function rAlertas() {
-  var id = gcA(), encs = encOrd(id), pes = PES(id), topo = blocoNotif() + blocoMinhasEscalas() + blocoAlertas(null, false) + blocoMural() + '<div class="sec">Cuidado do GC</div>' + blocoLVResumo([id], true);
+  var id = gcA(), encs = encOrd(id), pes = PES(id), topo = blocoNotif() + blocoMinhasEscalas() + blocoAlertas(null, false) + blocoMural() + '<h2 class="g-section-title">Cuidado do GC</h2>' + blocoLVResumo([id], true);
   var c = pes.filter(function (p) { return statusDe(p, encs).s === 'contatar'; }).sort(function (a, b) { return statusDe(b, encs).faltas - statusDe(a, encs).faltas; });
   var a = pes.filter(function (p) { return statusDe(p, encs).s === 'atencao'; });
   var mes = new Date().getMonth() + 1;
   var an = pes.filter(function (p) { return p.status === 'Ativo' && p.nasc && parseInt(p.nasc.slice(5, 7), 10) === mes; })
     .sort(function (x, y) { return parseInt(x.nasc.slice(8, 10), 10) - parseInt(y.nasc.slice(8, 10), 10); });
   carregarFaltas(false);   // GC-FALTAS-1
-  return topo + '<div class="card" style="border-left:5px solid var(--vermelho)"><h3>Quem precisa de contato</h3><div style="font-size:13px;color:#666;line-height:1.5">Duas ou mais faltas seguidas. Toque em <b>Enviar</b> para abrir o WhatsApp com a mensagem pronta.' +
+  return topo + '<div class="g-card" style="border-left:5px solid var(--vermelho)"><h3>Quem precisa de contato</h3><div style="font-size:13px;color:var(--g-muted);line-height:1.5">Duas ou mais faltas seguidas. Toque em <b>Enviar</b> para abrir o WhatsApp com a mensagem pronta.' +
     (cfg.token === 'supabase-v39' ? ' O envio fica registrado: se a pessoa passar de 21 dias sem presença, ela vai para o Lar de Vida de um discípulo do GC. Quando ela justificar ou voltar, informe em <b>Acompanhamento das faltas</b>.' : '') + '</div></div>' +
-    '<div class="card">' + (c.length ? c.map(function (p) { return linhaContato(p, 'contatar', encs); }).join('') : '<div class="empty">Ninguém com 2 faltas seguidas. 🙌</div>') + '</div>' +
+    '<div class="g-card">' + (c.length ? c.map(function (p) { return linhaContato(p, 'contatar', encs); }).join('') : '<div class="g-empty">Ninguém com 2 faltas seguidas. 🙌</div>') + '</div>' +
     blocoFaltas(id, false) +
-    '<div class="sec">Atenção — 1 falta</div><div class="card">' + (a.length ? a.map(function (p) { return linhaContato(p, 'atencao', encs); }).join('') : '<div class="empty">Ninguém nesta lista.</div>') + '</div>' +
-    '<div class="sec">Aniversariantes do mês</div><div class="card">' + (an.length ? an.map(function (p) { return linhaContato(p, 'aniversario', encs); }).join('') : '<div class="empty">Nenhum aniversariante neste mês.</div>') + '</div>';
+    '<h2 class="g-section-title">Atenção — 1 falta</h2><div class="g-card">' + (a.length ? a.map(function (p) { return linhaContato(p, 'atencao', encs); }).join('') : '<div class="g-empty">Ninguém nesta lista.</div>') + '</div>' +
+    '<h2 class="g-section-title">Aniversariantes do mês</h2><div class="g-card">' + (an.length ? an.map(function (p) { return linhaContato(p, 'aniversario', encs); }).join('') : '<div class="g-empty">Nenhum aniversariante neste mês.</div>') + '</div>';
 }
 function rMaisGC() {
   var id = gcA(), g = gcPor(id) || {}, h = '';
@@ -2977,19 +3009,19 @@ function rMaisGC() {
     '<div class="ln"><b>Endereço:</b> ' + esc([g.endereco, g.bairro, g.cidade].filter(Boolean).join(' · ') || '—') + (g.referencia ? ' (' + esc(g.referencia) + ')' : '') + '</div>' +
     (g.discipulosNomes ? '<div class="ln"><b>Discípulos:</b> ' + esc(g.discipulosNomes) + '</div>' : '') +
     (g.supervisorNome ? '<div class="ln"><b>Supervisor:</b> ' + esc(g.supervisorNome) + '</div>' : '') +
-    (podeEditarGC(g) ? '<div class="gap"></div><button class="btn gh sm" data-a="editarGC" data-v="' + esc(id) + '">Editar dados do GC</button>' : '') + '</div></div>';
+    (podeEditarGC(g) ? '<div class="gap"></div><button class="g-btn g-btn--outline g-btn--sm" data-a="editarGC" data-v="' + esc(id) + '">Editar dados do GC</button>' : '') + '</div></div>';
   if (!ehGestor() && GCS().length > 1) {
-    h += '<div class="sec">Meus GCs</div><div class="card">' + GCS().map(function (x) {
+    h += '<h2 class="g-section-title">Meus GCs</h2><div class="g-card">' + GCS().map(function (x) {
       return '<div class="row cl" data-a="trocarGC" data-v="' + esc(x.id) + '"><img class="av" src="' + iconeGC(x.id) + '"><div class="info"><div class="nm">' + esc(x.nome) + '</div></div>' +
-        (x.id === id ? '<span class="pill p-dour">atual</span>' : '<span class="pill p-cinza">abrir</span>') + '</div>'; }).join('') + '</div>';
+        (x.id === id ? '<span class="g-badge g-badge--coral">atual</span>' : '<span class="g-badge g-badge--neutral">abrir</span>') + '</div>'; }).join('') + '</div>';
   }
   var es = encOrd(id).slice().reverse().slice(0, 15);
-  h += '<div class="sec">Histórico de encontros</div><div class="card">' + (es.length ? es.map(function (e) {
+  h += '<h2 class="g-section-title">Histórico de encontros</h2><div class="g-card">' + (es.length ? es.map(function (e) {
     return '<div class="row"><div class="info"><div class="nm">' + br(e.data) + ' — ' + (esc(e.tema) || 'sem tema') + '</div><div class="sb">' + presentes(e) + ' presente(s)' + (e.anfitriao ? ' · pregação de ' + esc(e.anfitriao) : '') +
       ((valor(e.dizimo) + valor(e.oferta)) ? ' · ' + moeda(valor(e.dizimo) + valor(e.oferta)) : '') + '</div></div></div>';
-  }).join('') : '<div class="empty">Nenhum encontro registrado.</div>') + '</div>';
-  if (editaPessoas()) h += '<div class="sec">Dados</div><div class="card"><button class="btn gh" data-a="csv">Exportar pessoas (.csv)</button></div>';
-  h += '<div class="sec">Minha conta</div>' + blocoConta();
+  }).join('') : '<div class="g-empty">Nenhum encontro registrado.</div>') + '</div>';
+  if (editaPessoas()) h += '<h2 class="g-section-title">Dados</h2><div class="g-card"><button class="g-btn g-btn--outline" data-a="csv">Exportar pessoas (.csv)</button></div>';
+  h += '<h2 class="g-section-title">Minha conta</h2>' + blocoConta();
   return h;
 }
 function exportarCSV() {
@@ -3030,9 +3062,9 @@ function lvAtrasada(p) { var pz = lvPrazo(p); return !!pz && pz < hoje(); }
 function lvPrazoPill(p) {
 var pz = lvPrazo(p); if (!pz) return '';
 var dias = diasEntre(parseData(hoje()), parseData(pz));
-if (dias < 0) return '<span class="pill p-vermelho">visita atrasada ' + (-dias) + ' dia(s)</span>';
-if (dias <= 2) return '<span class="pill p-amarelo">' + (dias === 0 ? 'visitar hoje' : 'visitar até ' + br(pz)) + '</span>';
-return '<span class="pill p-cinza">próxima visita até ' + br(pz) + '</span>';
+if (dias < 0) return '<span class="g-badge g-badge--danger">visita atrasada ' + (-dias) + ' dia(s)</span>';
+if (dias <= 2) return '<span class="g-badge g-badge--warning">' + (dias === 0 ? 'visitar hoje' : 'visitar até ' + br(pz)) + '</span>';
+return '<span class="g-badge g-badge--neutral">próxima visita até ' + br(pz) + '</span>';
 }
 function lvCasasDe(uid) { return PES().filter(function (p) { return p.lvStatus === 'acompanhando' && p.lvDiscipuloId === uid; }); }
 function discipulosDoGC(g) {
@@ -3064,23 +3096,23 @@ function alertasNaoLidos(gcIds) {
 function blocoAlertas(gcIds, mostrarGC) {
   var l = alertasNaoLidos(gcIds);
   if (!l.length) return '';
-  return '<div class="card" style="border-left:5px solid var(--azul);background:#f2f6ff">' +
+  return '<div class="g-card" style="border-left:5px solid var(--azul);background:var(--g-cloud)">' +
     '<h3 style="margin-bottom:6px">🔔 Avisos (' + l.length + ')</h3>' + l.map(function (a) {
       return '<div class="row" style="align-items:flex-start"><div class="info"><div class="nm" style="white-space:normal;font-weight:600;font-size:13.5px">' + esc(a.mensagem) + '</div>' +
         '<div class="sb">' + (mostrarGC ? esc(gcNome(a.gcId)) + ' · ' : '') + 'registrado por ' + esc(a.criadoPor || '—') + ' · ' + dataHoraLocal(a.criadoEm) + '</div></div>' +
-        '<button class="btn gh sm" data-a="lerAlerta" data-v="' + esc(a.id) + '">Ciente</button></div>';
-    }).join('') + '<div style="font-size:11px;color:#777;margin-top:6px">Aproveite para dar as boas-vindas e reforçar o convite para o próximo culto.</div></div>';
+        '<button class="g-btn g-btn--outline g-btn--sm" data-a="lerAlerta" data-v="' + esc(a.id) + '">Ciente</button></div>';
+    }).join('') + '<div style="font-size:11px;color:var(--g-muted);margin-top:6px">Aproveite para dar as boas-vindas e reforçar o convite para o próximo culto.</div></div>';
 }
 function lerAlerta(id) {
   (db.alertas || []).forEach(function (a) { if (a.id === id) a.lido = true; });
   salvarDB(); render();
   chamar('lerAlerta', { id: id }).catch(function () {});
 }
-function pillIgreja(p) { return p.visitaIgrejaEm ? ' <span class="pill" style="background:#e8efff;color:#2f5fbf">visitou a igreja ' + br(p.visitaIgrejaEm) + '</span>' : ''; }
+function pillIgreja(p) { return p.visitaIgrejaEm ? ' <span class="pill" style="background:var(--pri-s);color:var(--pri)">visitou a igreja ' + br(p.visitaIgrejaEm) + '</span>' : ''; }
 function lvResumoPill(p) {
 if (p.lvStatus === 'acompanhando') return ' <span class="pill ' + (lvAtrasada(p) ? 'p-vermelho' : 'p-verde') + '">Lar de Vida ' + lvVis(p).length + '/' + LV_SEMANAS + '</span>';
-if (p.lvStatus === 'pendente') return ' <span class="pill p-amarelo">Lar de Vida: aguardando</span>';
-if (p.lvStatus === 'encerrado') return ' <span class="pill p-cinza">Lar de Vida: ' + esc(p.lvResultado || 'encerrado') + '</span>';
+if (p.lvStatus === 'pendente') return ' <span class="g-badge g-badge--warning">Lar de Vida: aguardando</span>';
+if (p.lvStatus === 'encerrado') return ' <span class="g-badge g-badge--neutral">Lar de Vida: ' + esc(p.lvResultado || 'encerrado') + '</span>';
 return '';
 }
 function camposIgrejaVisita(px, p, dis) {
@@ -3088,7 +3120,7 @@ var fi = p ? (p.frequentaIgreja || 'Não') : 'Não', av = p ? (p.aceitaVisita ||
 return '<div class="g2"><div><label>Frequenta alguma igreja?</label><select id="' + px + '-freqig"' + dis + '>' + opts([['Não', 'Não'], ['Sim', 'Sim']], fi) + '</select></div>' +
   '<div><label>Aceita visita em casa?</label><select id="' + px + '-aceita"' + dis + '>' + opts([['Não', 'Não'], ['Sim', 'Sim']], av) + '</select></div></div>' +
   '<div id="' + px + '-igrejawrap" class="' + (fi === 'Sim' ? '' : 'hide') + '"><label>Qual igreja?</label><input id="' + px + '-igreja" value="' + esc(p ? p.igrejaQual : '') + '"' + dis + '></div>' +
-  '<div style="font-size:11px;color:#999;margin-top:4px">Quem aceita visita entra no Lar de Vida: um discípulo do GC visita a casa por ' + LV_SEMANAS + ' semanas.</div>';
+  '<div class="g-hint">Quem aceita visita entra no Lar de Vida: um discípulo do GC visita a casa por ' + LV_SEMANAS + ' semanas.</div>';
 }
 function lvSituacaoTexto(p) {
 if (!p.gcId) return ['p-amarelo', 'aguardando direcionamento'];
@@ -3159,13 +3191,13 @@ return c;
 function blocoLVResumo(gcIds, doGC) {
 var c = lvContagem(gcIds), fila = doGC ? 0 : lvFila().length;
 if (!c.ac && !c.ag && !c.enc && !fila) return '';
-return '<div class="sec">Lar de Vida</div><div class="card" data-a="aba" data-v="' + (doGC ? 'lar' : 'lv') + '" style="cursor:pointer">' +
+return '<h2 class="g-section-title">Lar de Vida</h2><div class="g-card" data-a="aba" data-v="' + (doGC ? 'lar' : 'lv') + '" style="cursor:pointer">' +
   '<div class="mini" style="margin:0 0 8px">' +
   '<div><b>' + c.ac + '</b><span>em visita</span></div>' +
   '<div><b>' + (doGC ? c.ag : c.ag + fila) + '</b><span>aguardando</span></div>' +
   '<div><b style="color:' + (c.at ? 'var(--vermelho)' : '') + '">' + c.at + '</b><span>atrasadas</span></div>' +
   '<div><b>' + c.fic + '/' + c.enc + '</b><span>ficaram</span></div></div>' +
-  '<div style="font-size:11.5px;color:#888">Toque para abrir o Lar de Vida</div></div>';
+  '<div style="font-size:11.5px;color:var(--g-muted)">Toque para abrir o Lar de Vida</div></div>';
 }
 
 /* ── cards de acompanhamento ── */
@@ -3174,7 +3206,7 @@ var v = lvVis(p), sem = lvSemanaAtual(p), h = '';
 for (var i = 0; i < LV_SEMANAS; i++) {
   var x = v[i];
   var cor = x ? (x.realizada === 'Sim' ? (x.estava === 'Sim' ? 'var(--verde)' : 'var(--amarelo)') : 'var(--vermelho)')
-              : (i < sem - 1 ? '#f3caca' : '#e5e5e5');
+              : (i < sem - 1 ? 'var(--g-danger)' : 'var(--g-muted)');
   h += '<span title="Semana ' + (i + 1) + '" style="flex:1;height:9px;border-radius:5px;background:' + cor + '"></span>';
 }
 return '<div style="display:flex;gap:4px;margin:10px 0 6px">' + h + '</div>';
@@ -3185,21 +3217,21 @@ var end = separarBairroCidade(p.bairro, p.cidade);
 var pill = atr ? ['p-vermelho', 'atrasada'] : n >= LV_SEMANAS ? ['p-verde', 'encerrar'] : ['p-dour', 'visita ' + (n + 1) + '/' + LV_SEMANAS];
 var f = fone(p.fone);
 var wa = f ? 'https://wa.me/' + (f.length <= 11 ? '55' : '') + f + '?text=' + encodeURIComponent('Oi, ' + nomeChamado(p) + '! Aqui é ' + pri(eu().nome) + ', do ' + gcNome(p.gcId) + '. Posso passar aí essa semana para te visitar?') : '';
-var h = '<div class="card lvc' + (atr ? ' atr' : '') + '"><div class="row" style="padding:0;border:none">' +
-  '' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:#a87700;font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
+var h = '<div class="g-card lvc' + (atr ? ' atr' : '') + '"><div class="row" style="padding:0;border:none">' +
+  '' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
   '<div class="sb">Discípulo: <b>' + esc(p.lvDiscipuloNome || '—') + '</b> · início ' + br(p.lvInicio) + ' · ' + n + ' de ' + LV_SEMANAS + ' visitas</div></div>' +
   (lvPrazo(p) ? lvPrazoPill(p) : '<span class="pill ' + pill[0] + '">' + pill[1] + '</span>') + '</div>' + lvDots(p) +
-  '<div class="sb" style="font-size:11.5px;color:#777;line-height:1.5">' + esc([enderecoTexto(p), end.cidade].filter(Boolean).join(' · ') || 'endereço não informado') +
+  '<div class="sb" style="font-size:11.5px;color:var(--g-muted);line-height:1.5">' + esc([enderecoTexto(p), end.cidade].filter(Boolean).join(' · ') || 'endereço não informado') +
   (p.origem ? ' · ' + esc(p.origem) : '') + '</div>' +
-  (ult ? '<div style="font-size:12px;color:#555;margin-top:6px;line-height:1.5"><b>Última:</b> ' + br(ult.data) + ' — ' +
+  (ult ? '<div style="font-size:12px;color:var(--g-muted);margin-top:6px;line-height:1.5"><b>Última:</b> ' + br(ult.data) + ' — ' +
     (ult.realizada === 'Sim' ? 'realizada' + (ult.estava === 'Sim' ? ', pessoa em casa' : ', pessoa não estava') : 'não realizada') +
     (ult.obs ? ' · <i>"' + esc(ult.obs) + '"</i>' : '') + '</div>' : '') +
   '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">';
-if (podeRegistrar && n < LV_SEMANAS) h += '<button class="btn sm" data-a="lvRegistrar" data-v="' + esc(p.id) + '">Registrar visita ' + (n + 1) + '</button>';
-if (podeRegistrar && n >= LV_SEMANAS) h += '<button class="btn vd sm" data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar acompanhamento</button>';
-if (gere && n < LV_SEMANAS) h += '<button class="btn gh sm" data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar antes</button>';
-if (gere) h += '<button class="btn gh sm" data-a="lvTrocar" data-v="' + esc(p.id) + '">Trocar discípulo</button>';
-h += '<button class="btn gh sm" data-a="lvHistorico" data-v="' + esc(p.id) + '">Histórico</button>';
+if (podeRegistrar && n < LV_SEMANAS) h += '<button class="g-btn g-btn--secondary g-btn--sm" data-a="lvRegistrar" data-v="' + esc(p.id) + '">Registrar visita ' + (n + 1) + '</button>';
+if (podeRegistrar && n >= LV_SEMANAS) h += '<button class="g-btn g-btn--secondary g-btn--sm" data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar acompanhamento</button>';
+if (gere && n < LV_SEMANAS) h += '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar antes</button>';
+if (gere) h += '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvTrocar" data-v="' + esc(p.id) + '">Trocar discípulo</button>';
+h += '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvHistorico" data-v="' + esc(p.id) + '">Histórico</button>';
 if (wa) h += '<a class="wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>';
 return h + '</div></div>';
 }
@@ -3222,31 +3254,31 @@ var ac = pes.filter(function (p) { return p.lvStatus === 'acompanhando'; })
 var ag = lvAguardando(id), enc = pes.filter(function (p) { return p.lvStatus === 'encerrado'; })
   .sort(function (a, b) { return String(b.lvEncerradoEm).localeCompare(String(a.lvEncerradoEm)); });
 var minhas = ac.filter(function (p) { return p.lvDiscipuloId === me; });
-var h = (gere && !pode('lvVisitas') ? '<div class="aviso">O registro das visitas é feito pelo discípulo responsável por cada casa. Aqui você acompanha o andamento, libera novas casas e troca discípulos.</div>' : '') +
+var h = (gere && !pode('lvVisitas') ? '<div class="g-alert g-alert--warning">O registro das visitas é feito pelo discípulo responsável por cada casa. Aqui você acompanha o andamento, libera novas casas e troca discípulos.</div>' : '') +
     '<div class="kpis">' + kpi(c.ac, 'Casas em acompanhamento', 'dk') + kpi(c.ag, 'Aguardando liberação') +
   kpi(c.at, 'Visitas atrasadas', c.at ? 'al' : '') + kpi(c.enc ? c.fic + '/' + c.enc : '—', 'Ficaram no GC/igreja') + '</div>';
 carregarFaltas(false); h += blocoFaltas(id, true);   // GC-FALTAS-1: Lar de Vida aberto pelas faltas no GC
 if (minhas.length || pode('lvVisitas')) {
-  h += '<div class="sec">Minhas casas · ' + minhas.length + ' de ' + LV_CASAS + '</div>';
+  h += '<h2 class="g-section-title">Minhas casas · ' + minhas.length + ' de ' + LV_CASAS + '</h2>';
   h += minhas.length ? minhas.map(function (p) { return lvCard(p, pode('lvVisitas'), gere); }).join('')
-    : '<div class="card"><div class="empty">Nenhuma casa liberada para você ainda.<br>O líder do GC libera as visitas por aqui.</div></div>';
+    : '<div class="g-card"><div class="g-empty">Nenhuma casa liberada para você ainda.<br>O líder do GC libera as visitas por aqui.</div></div>';
 }
 if (gere) {
   var ds = discipulosDoGC(g);
   h += '<div class="sec">Aguardando liberação (' + ag.length + ')</div>';
-  if (!ds.length && ag.length) h += '<div class="aviso">Este GC ainda não tem discípulos no cadastro. Peça ao supervisor para incluí-los em <b>Editar GC</b>.</div>';
+  if (!ds.length && ag.length) h += '<div class="g-alert g-alert--warning">Este GC ainda não tem discípulos no cadastro. Peça ao supervisor para incluí-los em <b>Editar GC</b>.</div>';
   h += ag.length ? ag.map(function (p) {
     var end = separarBairroCidade(p.bairro, p.cidade);
-    return '<div class="card"><div class="row" style="padding:0;border:none">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) +
-      (p.apelido ? ' <span style="color:#a87700;font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
+    return '<div class="g-card"><div class="row" style="padding:0;border:none">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) +
+      (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
       '<div class="sb">' + esc([enderecoTexto(p), end.cidade].filter(Boolean).join(' · ') || 'endereço não informado') + (p.fone ? ' · ' + esc(p.fone) : '') + '</div></div>' +
       (p.origem ? '<span class="pill p-dour">' + esc(p.origem) + '</span>' : '') + '</div>' +
-      (p.frequentaIgreja === 'Sim' ? '<div style="font-size:11.5px;color:#888;margin-top:6px">Frequenta: ' + esc(p.igrejaQual || 'outra igreja') + '</div>' : '') +
-      (p.direcionadoPor ? '<div style="font-size:11.5px;color:#888;margin-top:4px">Direcionado por ' + esc(p.direcionadoPor) + ' em ' + br(p.direcionadoEm) + '</div>' : '') +
+      (p.frequentaIgreja === 'Sim' ? '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">Frequenta: ' + esc(p.igrejaQual || 'outra igreja') + '</div>' : '') +
+      (p.direcionadoPor ? '<div style="font-size:11.5px;color:var(--g-muted);margin-top:4px">Direcionado por ' + esc(p.direcionadoPor) + ' em ' + br(p.direcionadoEm) + '</div>' : '') +
       '<div class="g2"><div><label>Discípulo</label><select id="lvd-' + esc(p.id) + '">' + opcoesDiscipulos(g, '', '') + '</select></div>' +
       '<div><label>Início das visitas</label><input type="date" id="lvi-' + esc(p.id) + '" value="' + hoje() + '"></div></div><div class="gap"></div>' +
-      '<button class="btn pr sm" data-a="lvLiberar" data-v="' + esc(p.id) + '">Liberar visitas</button></div>';
-  }).join('') : '<div class="card"><div class="empty">Ninguém aguardando. Quem marcar “aceita visita” no cadastro aparece aqui.</div></div>';
+      '<button class="g-btn g-btn--primary g-btn--sm" data-a="lvLiberar" data-v="' + esc(p.id) + '">Liberar visitas</button></div>';
+  }).join('') : '<div class="g-card"><div class="g-empty">Ninguém aguardando. Quem marcar “aceita visita” no cadastro aparece aqui.</div></div>';
 }
 /* LV-PERM-1 (03/12/2026): quem não libera casas vê só as suas ("Minhas casas"). A fila "Aguardando o líder liberar" e
    "Outras casas do GC" saíram para quem não é líder: o banco (LV_PERM_1) também deixou de enviar essas casas. O líder vê todas. */
@@ -3254,13 +3286,13 @@ var outros = gere ? ac : [];
 if (outros.length) h += '<div class="sec">Em acompanhamento (' + outros.length + ')</div>' +
   outros.map(function (p) { return lvCard(p, p.lvDiscipuloId === me && pode('lvVisitas'), gere); }).join('');
 if (gere && discipulosDoGC(g).length) {
-  h += '<div class="sec">Casas por discípulo</div><div class="card">' + discipulosDoGC(g).map(function (d) {
+  h += '<div class="sec">Casas por discípulo</div><div class="g-card">' + discipulosDoGC(g).map(function (d) {
     var n = lvCasasDe(d.id).length;
     return barra(esc(d.nome), n + '/' + LV_CASAS, 0).replace('width:0%', 'width:' + (n / LV_CASAS * 100) + '%' + (n >= LV_CASAS ? ';background:var(--vermelho)' : ''));
   }).join('') + '</div>';
 }
 if (enc.length) {
-  h += '<div class="sec">Encerrados (' + enc.length + ')</div><div class="card">' + enc.slice(0, 15).map(function (p) {
+  h += '<div class="sec">Encerrados (' + enc.length + ')</div><div class="g-card">' + enc.slice(0, 15).map(function (p) {
     var real = lvVis(p).filter(function (x) { return x.realizada === 'Sim'; }).length;
     return '<div class="row cl" data-a="lvHistorico" data-v="' + esc(p.id) + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
       '<div class="sb">' + br(p.lvEncerradoEm) + ' · ' + real + ' de ' + LV_SEMANAS + ' visitas realizadas · ' + esc(p.lvDiscipuloNome || '') + '</div></div>' +
@@ -3287,10 +3319,10 @@ toast('Visitas liberadas para ' + pri(p.lvDiscipuloNome) + ' ✓ — 1ª visita 
 function lvTrocar(pid) {
 var p = pessoaPor(pid), g = gcPor(p ? p.gcId : '');
 if (!p) return;
-abrirModal('<h2>Trocar discípulo</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(p.nome) + ' · atual: ' + esc(p.lvDiscipuloNome || '—') + '</div>' +
+abrirModal('<h2 class="g-h2">Trocar discípulo</h2><div class="g-sm g-muted">' + esc(p.nome) + ' · atual: ' + esc(p.lvDiscipuloNome || '—') + '</div>' +
   '<label>Novo discípulo</label><select id="lv-novo">' + opcoesDiscipulos(g, p.lvDiscipuloId, p.id) + '</select>' +
-  '<div style="font-size:11.5px;color:#888;margin-top:6px">As visitas já registradas continuam no histórico.</div><div style="height:14px"></div>' +
-  '<button class="btn pr" data-a="lvConfirmarTroca" data-v="' + esc(pid) + '">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+  '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">As visitas já registradas continuam no histórico.</div><div style="height:14px"></div>' +
+  '<button class="g-btn g-btn--primary" data-a="lvConfirmarTroca" data-v="' + esc(pid) + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function lvConfirmarTroca(pid) {
 var p = pessoaPor(pid), sel = $('lv-novo').value, g = gcPor(p.gcId);
@@ -3302,13 +3334,13 @@ salvarDB(); fechar(); render(); sincAuto(); toast('Discípulo alterado ✓');
 function lvRegistrar(pid) {
 var p = pessoaPor(pid); if (!p) return;
 var n = lvVis(p).length + 1;
-abrirModal('<h2>Visita ' + n + ' de ' + LV_SEMANAS + '</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(p.nome) + ' · ' + esc(separarBairroCidade(p.bairro, p.cidade).bairro) + '</div>' +
+abrirModal('<h2 class="g-h2">Visita ' + n + ' de ' + LV_SEMANAS + '</h2><div class="g-sm g-muted">' + esc(p.nome) + ' · ' + esc(separarBairroCidade(p.bairro, p.cidade).bairro) + '</div>' +
   '<label>Data da visita</label><input type="date" id="lv-data" value="' + hoje() + '">' +
   '<label>A visita foi realizada?</label><select id="v-real">' + opts([['Sim', 'Sim'], ['Não', 'Não']], 'Sim') + '</select>' +
   '<div id="lv-estavawrap"><label>A pessoa estava em casa?</label><select id="lv-estava">' + opts([['Sim', 'Sim'], ['Não', 'Não']], 'Sim') + '</select></div>' +
   '<label>Observações</label><textarea id="lv-obs" rows="3" placeholder="Como foi a conversa, pedidos de oração, motivo de não ter acontecido, próximos passos..."></textarea>' +
-  '<div style="height:14px"></div><button class="btn pr" data-a="lvSalvarVisita" data-v="' + esc(pid) + '">Registrar visita</button><div class="gap"></div>' +
-  '<button class="btn gh" data-a="fechar">Cancelar</button>');
+  '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvSalvarVisita" data-v="' + esc(pid) + '">Registrar visita</button><div class="gap"></div>' +
+  '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function lvSalvarVisita(pid) {
 var p = pessoaPor(pid); if (!p) return;
@@ -3323,15 +3355,15 @@ else { render(); toast('Visita ' + v.length + ' de ' + LV_SEMANAS + ' registrada
 function lvEncerrar(pid) {
 var p = pessoaPor(pid); if (!p) return;
 var v = lvVis(p), real = v.filter(function (x) { return x.realizada === 'Sim'; }).length, estava = v.filter(function (x) { return x.estava === 'Sim'; }).length;
-abrirModal('<h2>Encerrar Lar de Vida</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(p.nome) + '</div>' +
+abrirModal('<h2 class="g-h2">Encerrar Lar de Vida</h2><div class="g-sm g-muted">' + esc(p.nome) + '</div>' +
   '<div class="mini"><div><b>' + v.length + '</b><span>registros</span></div><div><b>' + real + '</b><span>realizadas</span></div>' +
   '<div><b>' + estava + '</b><span>em casa</span></div><div><b>' + br(p.lvInicio) + '</b><span>início</span></div></div>' +
-  (v.length < LV_SEMANAS ? '<div class="aviso">Ainda faltam ' + (LV_SEMANAS - v.length) + ' visita(s). Encerre antes só se o acompanhamento não puder continuar.</div>' : '') +
+  (v.length < LV_SEMANAS ? '<div class="g-alert g-alert--warning">Ainda faltam ' + (LV_SEMANAS - v.length) + ' visita(s). Encerre antes só se o acompanhamento não puder continuar.</div>' : '') +
   '<label>A pessoa permaneceu na igreja / no GC?</label><select id="v-res">' +
   opts([['Ficou', 'Sim — passar status de visitante para Ativo'], ['Não ficou', 'Não'], ['Mudou-se', 'Mudou-se'], ['Desistiu', 'Pediu para não receber mais visitas']], 'Ficou') + '</select>' +
   '<label>Observação final</label><textarea id="lv-obsfim" rows="2"></textarea><div style="height:14px"></div>' +
-  '<button class="btn pr" data-a="lvConfirmarEncerrar" data-v="' + esc(pid) + '">Encerrar acompanhamento</button><div class="gap"></div>' +
-  '<button class="btn gh" data-a="fechar">Cancelar</button>');
+  '<button class="g-btn g-btn--primary" data-a="lvConfirmarEncerrar" data-v="' + esc(pid) + '">Encerrar acompanhamento</button><div class="gap"></div>' +
+  '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function lvConfirmarEncerrar(pid) {
 var p = pessoaPor(pid); if (!p) return;
@@ -3345,17 +3377,17 @@ toast(res === 'Ficou' ? nomeChamado(p) + ' agora está Ativo ✓' : 'Acompanhame
 function lvHistorico(pid) {
 var p = pessoaPor(pid); if (!p) return;
 var v = lvVis(p);
-abrirModal('<h2>' + esc(p.nome) + '</h2><div style="margin:4px 0 8px">' + (p.origem ? '<span class="pill p-dour">' + esc(p.origem) + '</span>' : '') + lvResumoPill(p) + '</div>' +
-  '<div class="sb" style="font-size:12.5px;color:#777;line-height:1.6">GC: ' + esc(gcNome(p.gcId)) + ' · Discípulo: ' + esc(p.lvDiscipuloNome || '—') +
+abrirModal('<h2 class="g-h2">' + esc(p.nome) + '</h2><div style="margin:4px 0 8px">' + (p.origem ? '<span class="g-badge g-badge--coral">' + esc(p.origem) + '</span>' : '') + lvResumoPill(p) + '</div>' +
+  '<div class="sb" style="font-size:12.5px;color:var(--g-muted);line-height:1.6">GC: ' + esc(gcNome(p.gcId)) + ' · Discípulo: ' + esc(p.lvDiscipuloNome || '—') +
   (p.lvLiberadoPor ? '<br>Liberado por ' + esc(p.lvLiberadoPor) + ' · início ' + brCompleto(p.lvInicio) : '') +
   (p.direcionadoPor ? '<br>Direcionado por ' + esc(p.direcionadoPor) + ' em ' + brCompleto(p.direcionadoEm) : '') + '</div>' +
-  lvDots(p) + '<div class="card" style="box-shadow:none;border:1px solid #eee">' + (v.length ? v.map(function (x) {
+  lvDots(p) + '<div class="g-card" style="box-shadow:none;border:1px solid var(--g-line)">' + (v.length ? v.map(function (x) {
     return '<div class="row" style="align-items:flex-start"><div class="av" style="font-size:12px">' + x.sem + 'ª</div><div class="info"><div class="nm" style="white-space:normal">' + br(x.data) + ' — ' +
       (x.realizada === 'Sim' ? 'realizada' + (x.estava === 'Sim' ? ', em casa' : ', não estava') : 'não realizada') + '</div>' +
       '<div class="sb">' + (x.obs ? esc(x.obs) + '<br>' : '') + 'por ' + esc(x.por || '') + '</div></div></div>';
-  }).join('') : '<div class="empty">Nenhuma visita registrada ainda.</div>') + '</div>' +
-  (p.lvStatus === 'encerrado' ? '<div class="aviso">Encerrado em ' + brCompleto(p.lvEncerradoEm) + ' · resultado: <b>' + esc(p.lvResultado) + '</b>' + (p.lvObsFinal ? '<br>' + esc(p.lvObsFinal) : '') + '</div>' : '') +
-  '<button class="btn gh" data-a="fechar">Fechar</button>');
+  }).join('') : '<div class="g-empty">Nenhuma visita registrada ainda.</div>') + '</div>' +
+  (p.lvStatus === 'encerrado' ? '<div class="g-alert g-alert--warning">Encerrado em ' + brCompleto(p.lvEncerradoEm) + ' · resultado: <b>' + esc(p.lvResultado) + '</b>' + (p.lvObsFinal ? '<br>' + esc(p.lvObsFinal) : '') + '</div>' : '') +
+  '<button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
 }
 
 /* ── aba Lar de Vida do Gerenciador (supervisor, pastor, master) ── */
@@ -3363,54 +3395,54 @@ var filtroLvFila = 'todos';   // GCS-2: supervisor pode ver só os visitantes en
 function rLVGer() {
 var fila = lvFila(), gcs = GCSativos(), c = lvContagem(gcs.map(function (g) { return g.id; }));
 var nomeUsr = {}; (db.equipe || []).forEach(function (u) { nomeUsr[u.id] = u.nome; });
-var h = '<button class="btn" data-a="lvNovoModal">+ Cadastrar visitante da igreja</button><div class="gap"></div>' +
+var h = '<button class="g-btn g-btn--secondary" data-a="lvNovoModal">+ Cadastrar visitante da igreja</button><div class="gap"></div>' +
   '<div class="kpis">' + kpi(fila.length, 'Visitantes da igreja sem GC', fila.length ? 'al' : 'dk') + kpi(c.ac, 'Casas em acompanhamento') +
   kpi(c.ag, 'Aguardando o líder liberar') + kpi(c.at, 'Visitas atrasadas', c.at ? 'al' : '') + '</div>';
 var doPastor = fila.filter(function (p) { return p.supRespId === PASTOR; });
-if (ehDecisor() && doPastor.length) h += '<div class="aviso r"><b>' + doPastor.length + ' visitante(s) na fila do pastor</b> — sem GC compatível, GC sem supervisor ou devolvidos pelo supervisor. Decida o GC abaixo.</div>';
+if (ehDecisor() && doPastor.length) h += '<div class="g-alert g-alert--danger"><b>' + doPastor.length + ' visitante(s) na fila do pastor</b> — sem GC compatível, GC sem supervisor ou devolvidos pelo supervisor. Decida o GC abaixo.</div>';
 var meusFila = ehDecisor() ? fila : fila.filter(function (p) { return p.supRespId && p.supRespId === eu().id; });
 var chipsFila = !ehDecisor() && meusFila.length < fila.length;
 if (chipsFila && filtroLvFila === 'meus') fila = meusFila;
-h += '<div class="sec">' + (ehDecisor() ? 'Direcionar ao GC (' + fila.length + ')' : 'Encaminhados a você (' + fila.length + ')') + '</div>';
+h += '<h2 class="g-section-title">' + (ehDecisor() ? 'Direcionar ao GC (' + fila.length + ')' : 'Encaminhados a você (' + fila.length + ')') + '</h2>';
 if (chipsFila) h += '<div class="gcx-chips">' + [['todos', 'Todos', lvFila().length], ['meus', 'Só os encaminhados a mim', meusFila.length]].map(function (x) {
   return '<button data-a="filtroLvFila" data-v="' + x[0] + '" class="' + (filtroLvFila === x[0] ? 'on' : '') + '">' + x[1] + ' <i>' + x[2] + '</i></button>'; }).join('') + '</div>';
-if (!fila.length) h += '<div class="card"><div class="empty">' + (ehDecisor() ? 'Nenhum visitante da igreja aguardando direcionamento.' : 'Nenhum visitante encaminhado a você agora.<br>Os visitantes chegam aqui sozinhos quando o GC compatível mais próximo é um dos seus.') + '</div></div>';
+if (!fila.length) h += '<div class="g-card"><div class="g-empty">' + (ehDecisor() ? 'Nenhum visitante da igreja aguardando direcionamento.' : 'Nenhum visitante encaminhado a você agora.<br>Os visitantes chegam aqui sozinhos quando o GC compatível mais próximo é um dos seus.') + '</div></div>';
 fila.sort(function (a, b) { return (a.supRespId === PASTOR ? 0 : 1) - (b.supRespId === PASTOR ? 0 : 1) || (a.aceitaVisita === 'Sim' ? 0 : 1) - (b.aceitaVisita === 'Sim' ? 0 : 1) || String(a.prim).localeCompare(String(b.prim)); });
 fila.forEach(function (p) {
   var end = separarBairroCidade(p.bairro, p.cidade), opG = opcoesGCDirecionar(p, p.gcSugeridoId);
-  var enc = p.supRespId === PASTOR ? '<div class="aviso r" style="margin:10px 0 0"><b>Fila do pastor:</b> ' + esc(p.filaMotivo || 'decisão do pastor') + '</div>'
-    : p.supRespId ? '<div style="font-size:12px;color:#1f6b40;margin-top:6px"><b>Encaminhado a:</b> ' + esc(p.supRespNome || 'supervisor') + (p.gcSugeridoId ? ' · GC sugerido: ' + esc(gcNome(p.gcSugeridoId)) : '') + '</div>'
-    : '<div style="font-size:12px;color:#999;margin-top:6px">Encaminhamento em cálculo — sincronize.</div>';
-  h += '<div class="card"><div class="row" style="padding:0;border:none">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) +
-    (p.apelido ? ' <span style="color:#a87700;font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
+  var enc = p.supRespId === PASTOR ? '<div class="g-alert g-alert--danger" style="margin:10px 0 0"><b>Fila do pastor:</b> ' + esc(p.filaMotivo || 'decisão do pastor') + '</div>'
+    : p.supRespId ? '<div style="font-size:12px;color:var(--g-success-ink);margin-top:6px"><b>Encaminhado a:</b> ' + esc(p.supRespNome || 'supervisor') + (p.gcSugeridoId ? ' · GC sugerido: ' + esc(gcNome(p.gcSugeridoId)) : '') + '</div>'
+    : '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Encaminhamento em cálculo — sincronize.</div>';
+  h += '<div class="g-card"><div class="row" style="padding:0;border:none">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) +
+    (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
     '<div class="sb">' + esc(p.sexo || 'sexo não informado') + (idadeDe(p) !== null ? ' · ' + idadeDe(p) + ' anos' : '') + ' · ' +
       esc([enderecoTexto(p), end.cidade].filter(Boolean).join(' · ') || 'endereço não informado') + (p.fone ? ' · ' + esc(p.fone) : '') + '</div></div>' +
     '<span class="pill ' + (p.aceitaVisita === 'Sim' ? 'p-verde' : 'p-cinza') + '">' + (p.aceitaVisita === 'Sim' ? 'aceita visita' : 'sem visita') + '</span></div>' +
-    (+p.visitasIgreja >= 2 ? '<div style="margin-top:6px"><span class="pill p-vermelho">' + p.visitasIgreja + ' visitas ao culto sem GC</span></div>' : '') +
-    '<div style="font-size:11.5px;color:#888;margin-top:6px;line-height:1.5">' + esc(p.origem || 'visita igreja') + ' · cadastrado em ' + br(p.prim) +
+    (+p.visitasIgreja >= 2 ? '<div style="margin-top:6px"><span class="g-badge g-badge--danger">' + p.visitasIgreja + ' visitas ao culto sem GC</span></div>' : '') +
+    '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px;line-height:1.5">' + esc(p.origem || 'visita igreja') + ' · cadastrado em ' + br(p.prim) +
     (p.criadoPor && nomeUsr[p.criadoPor] ? ' por ' + esc(nomeUsr[p.criadoPor]) : '') +
     (p.frequentaIgreja === 'Sim' ? ' · frequenta ' + esc(p.igrejaQual || 'outra igreja') : '') + (p.obs ? '<br><i>"' + esc(p.obs) + '"</i>' : '') + '</div>' +
-    (p.matchId ? '<div class="aviso" style="margin:10px 0 0;border-left-color:var(--azul);background:#f2f6ff;color:#23427f">Possível cadastro já existente: <b>' + esc(p.matchInfo || '') + '</b>' +
-      '<div style="display:flex;gap:7px;margin-top:8px;flex-wrap:wrap"><button class="btn pr sm" data-a="lvVincularFila" data-v="' + esc(p.id) + '">É a mesma pessoa — avisar o GC</button>' +
-      '<button class="btn gh sm" data-a="lvNaoEMesma" data-v="' + esc(p.id) + '">Não é</button></div></div>' : '') +
+    (p.matchId ? '<div class="g-alert g-alert--warning" style="margin:10px 0 0;border-left-color:var(--azul);background:var(--g-cloud);color:var(--pri)">Possível cadastro já existente: <b>' + esc(p.matchInfo || '') + '</b>' +
+      '<div style="display:flex;gap:7px;margin-top:8px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-a="lvVincularFila" data-v="' + esc(p.id) + '">É a mesma pessoa — avisar o GC</button>' +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvNaoEMesma" data-v="' + esc(p.id) + '">Não é</button></div></div>' : '') +
     enc +
     '<label>GC (compatíveis pelo sexo e idade, mais próximos primeiro)</label><select id="lvg-' + esc(p.id) + '">' + opG.html + '</select>' +
-    (!opG.comp ? '<div style="font-size:11.5px;color:#a87700;margin-top:5px">' + (!p.sexo ? 'Sexo não informado — edite o cadastro.' : ehDecisor() ? 'Nenhum GC compatível. Escolha uma exceção ou cadastre o GC adequado.' : 'Nenhum dos seus GCs é compatível — devolva ao pastor.') + '</div>' : '') +
+    (!opG.comp ? '<div style="font-size:11.5px;color:var(--g-warning-ink);margin-top:5px">' + (!p.sexo ? 'Sexo não informado — edite o cadastro.' : ehDecisor() ? 'Nenhum GC compatível. Escolha uma exceção ou cadastre o GC adequado.' : 'Nenhum dos seus GCs é compatível — devolva ao pastor.') + '</div>' : '') +
     '<div class="gap"></div>' +
-    '<div class="acoes"><button class="btn pr sm" data-a="lvDirecionar" data-v="' + esc(p.id) + '">Direcionar</button>' +
-    '<button class="btn gh sm" data-a="lvEditar" data-v="' + esc(p.id) + '">Editar cadastro</button></div>' +
-    (!ehDecisor() ? '<div class="gap"></div><button class="btn dg sm" data-a="lvDevolver" data-v="' + esc(p.id) + '" style="width:100%">Devolver ao pastor</button>'
-      : p.supRespId === PASTOR && p.filaMotivo && /^Devolvido/.test(p.filaMotivo) ? '<div class="gap"></div><button class="btn gh sm" data-a="lvReencaminhar" data-v="' + esc(p.id) + '" style="width:100%">Reencaminhar automaticamente</button>' : '') + '</div>';
+    '<div class="acoes"><button class="g-btn g-btn--primary g-btn--sm" data-a="lvDirecionar" data-v="' + esc(p.id) + '">Direcionar</button>' +
+    '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvEditar" data-v="' + esc(p.id) + '">Editar cadastro</button></div>' +
+    (!ehDecisor() ? '<div class="gap"></div><button class="g-btn g-btn--danger g-btn--sm" data-a="lvDevolver" data-v="' + esc(p.id) + '" style="width:100%">Devolver ao pastor</button>'
+      : p.supRespId === PASTOR && p.filaMotivo && /^Devolvido/.test(p.filaMotivo) ? '<div class="gap"></div><button class="g-btn g-btn--outline g-btn--sm" data-a="lvReencaminhar" data-v="' + esc(p.id) + '" style="width:100%">Reencaminhar automaticamente</button>' : '') + '</div>';
 });
-h += '<div class="sec">Lar de Vida por GC</div><div class="card" style="padding:8px 10px;overflow-x:auto">';
+h += '<h2 class="g-section-title">Lar de Vida por GC</h2><div class="g-card" style="padding:8px 10px;overflow-x:auto">';
 h += gcs.length ? '<table class="tbl"><tr><th>GC</th><th style="text-align:right">Aguard.</th><th style="text-align:right">Visitas</th><th style="text-align:right">Atras.</th><th style="text-align:right">Ficaram</th></tr>' +
   gcs.map(function (g) {
     var x = lvContagem([g.id]);
-    return '<tr class="cl" data-a="lvAbrirGC" data-v="' + esc(g.id) + '"><td><b>' + esc(g.nome) + '</b><div style="font-size:10.5px;color:#999">' + discipulosDoGC(g).length + ' discípulo(s)</div></td>' +
-      '<td class="n">' + x.ag + '</td><td class="n">' + x.ac + '</td><td class="n" style="color:' + (x.at ? 'var(--vermelho)' : '#999') + '">' + x.at + '</td>' +
+    return '<tr class="cl" data-a="lvAbrirGC" data-v="' + esc(g.id) + '"><td><b>' + esc(g.nome) + '</b><div style="font-size:10.5px;color:var(--g-muted)">' + discipulosDoGC(g).length + ' discípulo(s)</div></td>' +
+      '<td class="n">' + x.ag + '</td><td class="n">' + x.ac + '</td><td class="n" style="color:' + (x.at ? 'var(--vermelho)' : 'var(--g-muted)') + '">' + x.at + '</td>' +
       '<td class="n">' + (x.enc ? x.fic + '/' + x.enc : '—') + '</td></tr>';
-  }).join('') + '</table><div style="font-size:10.5px;color:#999;margin-top:8px">Toque num GC para abrir o Lar de Vida dele.</div>'
-  : '<div class="empty">Nenhum GC.</div>';
+  }).join('') + '</table><div style="font-size:10.5px;color:var(--g-muted);margin-top:8px">Toque num GC para abrir o Lar de Vida dele.</div>'
+  : '<div class="g-empty">Nenhum GC.</div>';
 return h + '</div>';
 }
 function lvDirecionar(pid) {
@@ -3458,33 +3490,35 @@ salvarDB(); sincronizar(false); toast('Reencaminhando ao supervisor do GC compat
 function lvForm(p) {
 var g = function (k, d) { return esc(p ? (p[k] || '') : (d || '')); };
 var end = separarBairroCidade(p ? p.bairro : '', p ? p.cidade : '');
-return campoFotoPessoa(p ? p.id : '') + '<label>Nome completo *</label><input id="v-nome" value="' + g('nome') + '">' +
+return '<div class="g-steps"><section class="g-card g-step"><h3 class="g-h3 g-step__t"><span class="g-step__n" aria-hidden="true">1</span>Quem é</h3>' +   // DS-5: cadastro em 2 passos (todos os campos visíveis)
+  campoFotoPessoa(p ? p.id : '') + '<label>Nome completo *</label><input id="v-nome" value="' + g('nome') + '">' +
   '<label>Como gostaria de ser chamado(a) / apelido</label><input id="v-apelido" value="' + g('apelido') + '" placeholder="Ex.: Juninho, Dona Cida">' +
   '<div class="g2"><div><label>WhatsApp</label><input id="v-fone" type="tel" inputmode="numeric" value="' + g('fone') + '"></div>' +
   '<div><label>Nascimento</label><input id="v-nasc" type="date" value="' + g('nasc') + '"></div></div>' +
   campoSexo('v', p, '', true) +
-  '<div style="font-size:11px;color:#999;margin-top:4px">Define o GC indicado: masculino → GC de homens, feminino → GC de mulheres.</div>' +
-  '<label>CEP <span style="font-weight:500;color:#aaa">(opcional)</span></label><input id="v-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(p ? p.cep : '')) + '">' +
+  '<div class="g-hint">Define o GC indicado: masculino → GC de homens, feminino → GC de mulheres.</div>' +
+  '</section><section class="g-card g-step"><h3 class="g-h3 g-step__t"><span class="g-step__n" aria-hidden="true">2</span>Onde mora e como chegou</h3>' +
+  '<label>CEP <span style="font-weight:500;color:var(--g-muted)">(opcional)</span></label><input id="v-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(p ? p.cep : '')) + '">' +
   '<div id="v-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
   camposEndereco('v', p, '') +
   '<div class="g2"><div>' + campoBairro('v', end.bairro, true, '') + '</div>' +
   '<div><label>Cidade</label><input id="v-cidade" value="' + esc(end.cidade || cidadeIgreja()) + '"></div></div>' +
-  '<div style="font-size:11px;color:#999;margin-top:4px">O bairro é usado para encaminhar ao GC mais próximo.</div>' +
+  '<div class="g-hint">O bairro é usado para encaminhar ao GC mais próximo.</div>' +
   camposIgrejaVisita('v', p, '') +
   campoCanal('v', p, '') +
   '<div>' +
   '<div><label>Convidado por</label><input id="v-conv" value="' + g('conv') + '"></div></div>' +
   camposConsent('v', p, '') +
-  '<label>Observações</label><textarea id="v-obs" rows="2" placeholder="Pedido de oração, melhor horário para visita...">' + g('obs') + '</textarea>';
+  '<label>Observações</label><textarea id="v-obs" rows="2" placeholder="Pedido de oração, melhor horário para visita...">' + g('obs') + '</textarea></section></div>';
 }
 function lvAbrirForm(pid) {
 var p = pid ? pessoaPor(pid) : null;
 if (p && travaLgpd(p)) return toast(msgTravaLgpd(travaLgpd(p)), 5500);                        // QA63R-04
 if (p && !podeAlterarPessoa(p)) return toast('Somente secretaria, pastor ou master alteram este cadastro. Quem cadastrou pode corrigir nas primeiras ' + EDICAO_HORAS + ' horas.', 5500);
 lvModoCad = 'visitante';
-abrirModal('<h2>' + (p ? 'Editar visitante' : 'Visitante da igreja') + '</h2><span class="pill p-dour">visita igreja</span>' + lvForm(p) +
-  '<div style="height:16px"></div><button class="btn pr" data-a="' + (p ? 'lvSalvarEd' : 'lvSalvarNovo') + '" data-v="' + esc(pid || '') + '">Salvar</button>' +
-  '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+abrirModal('<h2 class="g-h2">' + (p ? 'Editar visitante' : 'Visitante da igreja') + '</h2><span class="g-badge g-badge--warning">visita igreja</span>' + lvForm(p) +
+  '<div class="g-actions g-actions--form"><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>' +
+  '<button class="g-btn g-btn--primary" data-a="' + (p ? 'lvSalvarEd' : 'lvSalvarNovo') + '" data-v="' + esc(pid || '') + '">Salvar</button></div>');
 }
 var lvPendente = null;
 function lvSalvarForm(pid, forcar) {
@@ -3505,27 +3539,27 @@ if (!pid && !forcar && $('v-nome')) {
     if (!r.itens || !r.itens.length) { lvPendente = campos; lvSalvarForm(null, true); return; }
     lvPendente = campos;
     if (campos._modo === 'membro') {
-      abrirModal('<h2>Esta pessoa já está cadastrada?</h2><div style="font-size:13px;color:#555;line-height:1.5;margin:4px 0 10px">Encontramos cadastro parecido com <b>' + esc(campos['v-nome']) + '</b>:</div>' +
+      abrirModal('<h2 class="g-h2">Esta pessoa já está cadastrada?</h2><div style="font-size:13px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">Encontramos cadastro parecido com <b>' + esc(campos['v-nome']) + '</b>:</div>' +
         r.itens.map(function (x) {
-          return '<div class="card" style="box-shadow:none;border:1.5px solid #e2e2e2"><div class="nm" style="font-weight:800">' + esc(x.nome) + '</div>' +
-            '<div class="sb" style="font-size:12px;color:#777;margin-top:3px">' + esc(x.gc) + (x.lider ? ' · líder ' + esc(x.lider) : '') + ' · ' + esc(x.tipo) + ' · ' + esc(x.status) +
+          return '<div class="g-card" style="box-shadow:none;border:1.5px solid var(--g-line)"><div class="nm" style="font-weight:800">' + esc(x.nome) + '</div>' +
+            '<div class="sb" style="font-size:12px;color:var(--g-muted);margin-top:3px">' + esc(x.gc) + (x.lider ? ' · líder ' + esc(x.lider) : '') + ' · ' + esc(x.tipo) + ' · ' + esc(x.status) +
             (x.mesmoFone ? ' · <b style="color:var(--verde)">mesmo telefone</b>' : '') + '</div></div>';
         }).join('') +
-        '<div class="aviso">Se for a mesma pessoa, ela já está na base e não precisa de novo cadastro.</div>' +
-        (r.itens.some(function (x) { return x.forte; }) ? '' : '<button class="btn gh" data-a="lvForcarNovo">Não é — cadastrar e direcionar mesmo assim</button><div class="gap"></div>') +
-        '<button class="btn pr" data-a="fechar">É a mesma pessoa — não cadastrar</button>');
+        '<div class="g-alert g-alert--warning">Se for a mesma pessoa, ela já está na base e não precisa de novo cadastro.</div>' +
+        (r.itens.some(function (x) { return x.forte; }) ? '' : '<button class="g-btn g-btn--outline" data-a="lvForcarNovo">Não é — cadastrar e direcionar mesmo assim</button><div class="gap"></div>') +
+        '<button class="g-btn g-btn--primary" data-a="fechar">É a mesma pessoa — não cadastrar</button>');
       return;
     }
     var forte = r.itens.some(function (x) { return x.forte; });
-    abrirModal('<h2>Esta pessoa já está cadastrada?</h2>' +
-      '<div style="font-size:13px;color:#555;line-height:1.5;margin:4px 0 10px">Encontramos ' + (r.itens.length > 1 ? 'cadastros parecidos' : 'um cadastro parecido') +
+    abrirModal('<h2 class="g-h2">Esta pessoa já está cadastrada?</h2>' +
+      '<div style="font-size:13px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">Encontramos ' + (r.itens.length > 1 ? 'cadastros parecidos' : 'um cadastro parecido') +
       ' com <b>' + esc(campos['v-nome']) + '</b>' + (campos['v-fone'] ? ' (' + esc(campos['v-fone']) + ')' : '') + ':</div>' +
       blocoCorrespondencias(r.itens, function (x) {
-        return (x.visitaIgrejaEm ? '<div style="font-size:11.5px;color:#2f5fbf;margin-top:4px">1ª visita ao culto em ' + br(x.visitaIgrejaEm) + '</div>' : '') +
-          '<div class="gap"></div><button class="btn pr sm" data-a="lvVincular" data-v="' + esc(x.id) + '">É esta pessoa — registrar ' + ((x.visitasIgreja || 0) + 1) + 'ª visita ao culto</button>';
-      }) +      (forte ? '<div class="aviso r">Há um cadastro igual (mesmo nome e telefone/nascimento). Registre a visita no cadastro existente — não é possível cadastrar de novo.</div>'
-             : '<button class="btn gh" data-a="lvForcarNovo">Não é — cadastrar como novo visitante</button><div class="gap"></div>') +
-      '<button class="btn gh" data-a="fechar">Voltar ao formulário</button>');
+        return (x.visitaIgrejaEm ? '<div style="font-size:11.5px;color:var(--pri);margin-top:4px">1ª visita ao culto em ' + br(x.visitaIgrejaEm) + '</div>' : '') +
+          '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--sm" data-a="lvVincular" data-v="' + esc(x.id) + '">É esta pessoa — registrar ' + ((x.visitasIgreja || 0) + 1) + 'ª visita ao culto</button>';
+      }) +      (forte ? '<div class="g-alert g-alert--danger">Há um cadastro igual (mesmo nome e telefone/nascimento). Registre a visita no cadastro existente — não é possível cadastrar de novo.</div>'
+             : '<button class="g-btn g-btn--outline" data-a="lvForcarNovo">Não é — cadastrar como novo visitante</button><div class="gap"></div>') +
+      '<button class="g-btn g-btn--outline" data-a="fechar">Voltar ao formulário</button>');
   }).catch(function () { carregando(false); lvPendente = campos; lvSalvarForm(null, true); });
   return;
 }
@@ -3607,12 +3641,12 @@ function msgBloqueioCadastro() {
   return 'Novos cadastros bloqueados: não há culto ou evento liberado para hoje.';
 }
 function cabecalhoEvento(ev) {
-  return '<div style="background:var(--preto);color:#fff;border-radius:14px;padding:12px 14px;margin-bottom:12px;border-left:5px solid var(--dourado)">' +
-    '<div style="font-size:10.5px;letter-spacing:1px;color:var(--dourado);font-weight:800">CADASTRO REFERENTE AO ' + esc((ev.tipo || 'Culto').toUpperCase()) + '</div>' +
-    '<div style="font-size:17px;font-weight:800;margin-top:3px">' + esc(ev.titulo) + '</div>' +
-    '<div style="font-size:12px;color:#ccc;margin-top:2px">' + DIAS[parseData(ev.data).getDay()] + ', ' + brCompleto(ev.data) +
+  return '<div class="g-card g-card--ink is-live">' +
+    '<div class="g-eyebrow">Cadastro referente ao ' + esc((ev.tipo || 'Culto').toLowerCase()) + '</div>' +
+    '<div class="g-h3" style="margin-top:2px">' + esc(ev.titulo) + '</div>' +
+    '<div class="g-sm" style="margin-top:2px">' + DIAS[parseData(ev.data).getDay()] + ', ' + brCompleto(ev.data) +
     (ev.inicio ? ' · ' + esc(ev.inicio) + (ev.fim ? '–' + esc(ev.fim) : '') : '') + (ev.pregador ? ' · ' + esc(ev.pregador) : '') + '</div>' +
-    '<div style="font-size:11px;color:#aaa;margin-top:4px">' + textoJanela(ev) + '</div></div>';
+    '<div class="g-sm" style="margin-top:4px;opacity:.85">' + textoJanela(ev) + '</div></div>';
 }
 function gcSelectHtml() {
   var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
@@ -3621,8 +3655,8 @@ function gcSelectHtml() {
   var html = op.html;
   if (lvGCManual && atual) html = html.replace(/ selected/g, '').replace('value="' + atual + '"', 'value="' + atual + '" selected');
   return '<label>GC de destino *</label><select id="v-gc">' + html + '</select>' +
-    '<div style="font-size:11px;color:#999;margin-top:4px">Indicados pelo sexo e pela idade, com o mais próximo do bairro primeiro. ' +
-    (!p.sexo ? '<b style="color:#a87700">Informe o sexo para ver os GCs indicados.</b>' : '') + '</div>';
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">Indicados pelo sexo e pela idade, com o mais próximo do bairro primeiro. ' +
+    (!p.sexo ? '<b style="color:var(--g-warning-ink)">Informe o sexo para ver os GCs indicados.</b>' : '') + '</div>';
 }
 function lvAtualizarGC() {
   var w = $('v-gcwrap'); if (!w) return;
@@ -3634,41 +3668,41 @@ function lvAtualizarGC() {
   buscarGeo(itens).then(function (mudou) { if (mudou && $('v-gcwrap')) $('v-gcwrap').innerHTML = gcSelectHtml(); });
 }
 function rLVNovo() {
-var topo = lvModoCad === 'visitante' && pode('visitantes') ? inicioVoluntario() : '';
-var h = topo + '<div class="tabs" id="lv-tabs">' + [['visitante', 'Visitante do culto'], ['membro', 'Membro sem GC']].map(function (x) {
-  return '<button data-a="lvModo" data-v="' + x[0] + '" class="' + (lvModoCad === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+var topo = lvModoCad === 'visitante' && pode('visitantes') ? inicioVoluntario(true) : '';
+var h = topo + '<div class="g-tabs" role="tablist" id="lv-tabs">' + [['visitante', 'Visitante do culto'], ['membro', 'Membro sem GC']].map(function (x) {
+  return '<button type="button" role="tab" aria-selected="' + (lvModoCad === x[0]) + '" data-a="lvModo" data-v="' + x[0] + '" class="g-tab' + (lvModoCad === x[0] ? ' is-active on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
 if (lvModoCad === 'membro') {
-  return h + '<div class="aviso">Cadastre aqui quem <b>já frequenta a igreja</b> e ainda <b>não está em um GC</b>. O sistema analisa sexo, idade e endereço, ' +
+  return h + '<div class="g-alert g-alert--warning">Cadastre aqui quem <b>já frequenta a igreja</b> e ainda <b>não está em um GC</b>. O sistema analisa sexo, idade e endereço, ' +
     'sugere o GC mais compatível e envia ao supervisor desse GC, que analisa e libera. Não depende do horário do culto.</div>' +
-    '<div class="card"><h3>Membro da igreja sem GC</h3>' + lvForm(null) +
-    '<div style="height:16px"></div><button class="btn pr" data-a="lvSalvarNovo">Salvar e enviar ao supervisor</button></div>';
+    '<h2 class="g-section-title">Membro da igreja sem GC</h2>' + lvForm(null) +
+    '<div class="g-actions g-actions--form"><button class="g-btn g-btn--primary g-btn--lg" data-a="lvSalvarNovo">Salvar e enviar ao supervisor</button></div>';
 }
 var st = situacaoCadastro();
 if (st.s !== 'aberto' && modoVisitante()) {
   var hojeL = eventosHoje();
-  return h + '<div class="card" style="border-left:5px solid var(--vermelho)"><h3>Novos cadastros bloqueados</h3>' +
-    '<div style="font-size:13.5px;color:#7a2020;line-height:1.55;font-weight:600">' + esc(msgBloqueioCadastro()) + '</div>' +
-    '<div style="font-size:12.5px;color:#666;line-height:1.55;margin-top:6px">O cadastro de visitantes só funciona no dia e dentro do horário do culto ou evento liberado pela liderança.</div>' +
-    (hojeL.length ? '<div class="sec" style="margin-left:0">Cultos de hoje</div>' + hojeL.map(function (x) {
+  return h + '<div class="g-card is-closed"><h3 class="g-h3">Novos cadastros bloqueados</h3>' +
+    '<div class="g-alert g-alert--danger">' + esc(msgBloqueioCadastro()) + '</div>' +
+    '<div class="g-sm g-muted" style="margin-top:var(--g-s2)">O cadastro de visitantes só funciona no dia e dentro do horário do culto ou evento liberado pela liderança.</div>' +
+    (hojeL.length ? '<div class="g-eyebrow" style="margin-top:var(--g-s4)">Cultos de hoje</div>' + hojeL.map(function (x) {
       return '<div class="row"><div class="info"><div class="nm">' + esc(x.titulo) + (x.inicio ? ' · ' + esc(x.inicio) + (x.fim ? '–' + esc(x.fim) : '') : '') + '</div><div class="sb">' + textoJanela(x) + '</div></div></div>';
     }).join('') : '') + '</div>' +
-    '<div class="meta">Membros que já frequentam a igreja e não estão em GC podem ser cadastrados a qualquer hora na aba <b>Membro sem GC</b>.</div>';
+    '<div class="g-note">Membros que já frequentam a igreja e não estão em GC podem ser cadastrados a qualquer hora na aba <b>Membro sem GC</b>.</div>';
 }
 var ev = st.ev;
-return h + (ev ? cabecalhoEvento(ev) : '<div class="aviso">Nenhum culto liberado agora — o cadastro ficará sem culto de referência.</div>') +
-  '<div class="aviso">O cadastro recebe a marcação <b>“visita igreja”</b> e segue para o supervisor direcionar ao GC mais próximo do bairro. Quem aceitar visita entra no Lar de Vida.</div>' +
-  '<div class="card"><h3>Novo visitante' + (ev ? ' — ' + esc(ev.titulo) : '') + '</h3>' + lvForm(null) +
-  '<div style="height:16px"></div><button class="btn pr" data-a="lvSalvarNovo">Salvar visitante</button></div>';
+return h + (ev ? cabecalhoEvento(ev) : '<div class="g-alert g-alert--warning">Nenhum culto liberado agora — o cadastro ficará sem culto de referência.</div>') +
+  '<div class="g-alert g-alert--info">O cadastro recebe a marcação <b>“visita igreja”</b> e segue para o supervisor direcionar ao GC mais próximo do bairro. Quem aceitar visita entra no Lar de Vida.</div>' +
+  '<h2 class="g-section-title">Novo visitante' + (ev ? ' — ' + esc(ev.titulo) : '') + '</h2>' + lvForm(null) +
+  '<div class="g-actions g-actions--form"><button class="g-btn g-btn--primary g-btn--lg" data-a="lvSalvarNovo">Salvar visitante</button></div>';
 }
 function rLVMeus() {
 var l = PES().filter(function (p) { return p.criadoPor === eu().id; }).sort(function (a, b) { return String(b.prim).localeCompare(String(a.prim)) || a.nome.localeCompare(b.nome, 'pt-BR'); });
-var h = '<div class="sec">Meus cadastros (' + l.length + ')</div><div class="card">';
+var h = '<h2 class="g-section-title">Meus cadastros (' + l.length + ')</h2><div class="g-card">';
 h += l.length ? l.map(function (p) {
   var s = p.origem === 'membro igreja' ? ['p-verde', 'membro · ' + gcNome(p.gcId)] : lvSituacaoTexto(p), edita = !p.gcId;
   return '<div class="row' + (edita ? ' cl" data-a="lvEditar" data-v="' + esc(p.id) : '') + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
     '<div class="sb">' + br(p.prim) + (p.eventoId && eventoPor(p.eventoId) ? ' · ' + esc(eventoPor(p.eventoId).titulo) : '') + ' · ' + esc(separarBairroCidade(p.bairro, p.cidade).bairro) + ' · ' + (p.aceitaVisita === 'Sim' ? 'aceita visita' : 'sem visita') + '</div></div>' +
     '<span class="pill ' + s[0] + '">' + esc(s[1]) + '</span></div>';
-}).join('') : '<div class="empty">Você ainda não cadastrou visitantes.</div>';
+}).join('') : '<div class="g-empty">Você ainda não cadastrou visitantes.</div>';
 return h + '</div><div class="meta">Dá para editar enquanto o cadastro aguarda direcionamento. Depois, o GC assume o acompanhamento.</div>';
 }
 
@@ -3709,16 +3743,17 @@ function igrNome() { return (igr.config && igr.config.nome) || '2Gather'; }
   for (var i = 0; i < imgs.length; i++) imgs[i].setAttribute('data-orig', imgs[i].getAttribute('src'));
 })();
 /** Cor de destaque da igreja (padrão azul). Gera a versão clara para fundos. */
-var COR_PADRAO = '#2F5BEA';
-var CORES_SUGERIDAS = ['#2F5BEA', '#16A36A', '#7C3AED', '#D97706', '#DC2626', '#0F766E', '#DB2777', '#111827'];
+var COR_LEGADA = '#2F5BEA', COR_PADRAO = '#B9381E';   // ds-exception: cor salva da igreja (configuração), não é estilo · DS-1: padrão = Coral profundo da marca (texto e destaque com contraste AA)
+var CORES_SUGERIDAS = ['#B9381E', '#2F5BEA', '#16A36A', '#7C3AED', '#D97706', '#DC2626', '#0F766E', '#DB2777', '#111827'];   // ds-exception: paleta que a igreja escolhe e grava na configuração
 function corClara(hex, a) {
-  var m = String(hex).match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return '#EAF0FF';
+  var m = String(hex).match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return 'var(--pri)';
   var f = function (h) { return Math.round(parseInt(h, 16) * a + 255 * (1 - a)); };
-  return 'rgb(' + f(m[1]) + ',' + f(m[2]) + ',' + f(m[3]) + ')';
+  return 'rgb(' + f(m[1]) + ',' + f(m[2]) + ',' + f(m[3]) + ')';   // ds-exception: calcula o tom claro da cor personalizada da igreja
 }
 function aplicarCor(cor) {
-  cor = /^#[0-9a-f]{6}$/i.test(String(cor || '')) ? cor : COR_PADRAO;
   var r = document.documentElement.style;
+  /* DS-1: sem cor própria da igreja (ou com a azul que era o padrão antigo), vale a cor de destaque da marca 2Gather (design/legacy.css) */
+  if (!/^#[0-9a-f]{6}$/i.test(String(cor || '')) || String(cor).toUpperCase() === COR_LEGADA) { r.removeProperty('--pri'); r.removeProperty('--pri-s'); r.removeProperty('--pri-m'); return; }
   r.setProperty('--pri', cor); r.setProperty('--pri-s', corClara(cor, 0.12)); r.setProperty('--pri-m', corClara(cor, 0.28));
 }
 function aplicarLogo() {
@@ -3728,12 +3763,12 @@ function aplicarLogo() {
   var loginImg = igr.logo || (MODO_PWA ? (igr.icone || ICONE_2G) : '');
   for (var i = 0; i < imgs.length; i++) {
     imgs[i].src = loginImg || imgs[i].getAttribute('data-orig');
-    imgs[i].classList.toggle('lg-custom', !!loginImg);
+    imgs[i].classList.toggle('lg-custom', !!loginImg && loginImg !== ICONE_2G);   // DS-1: o ícone padrão do 2Gather não repete o logo
   }
   var temNome = !!(igr.config && igr.config.nome);
   var subs = document.querySelectorAll('.sub-lg');
-  for (var k = 0; k < subs.length; k++) subs[k].textContent = temNome ? igr.config.nome.toUpperCase() : '2GATHER';
-  if (!$('h-img').getAttribute('src') || cfg.modo !== 'gc') $('h-img').src = LOGO;
+  for (var k = 0; k < subs.length; k++) subs[k].textContent = temNome ? igr.config.nome.toUpperCase() : '';   // DS-1: sem nome próprio, o logo 2Gather já identifica
+  if (!$('h-img').getAttribute('src') || cfg.modo !== 'gc') pintarHImg(LOGO);
   // ícone da aba do navegador: o da igreja (o ícone do app instalado continua o do 2Gather)
   var links = document.querySelectorAll('link[rel="icon"]' + (MODO_PWA ? '' : ',link[rel="apple-touch-icon"]'));
   for (var j = 0; j < links.length; j++) links[j].href = igr.icone || igr.logo ? LOGO : (MODO_PWA ? 'icons/favicon-32.png' : LOGO);
@@ -3932,20 +3967,21 @@ function totalEvento(e) { return valor(e.dizimo) + valor(e.oferta) + valor(e.out
 
 /* ── aba Cultos ── */
 var filtroCulto = 'prox';
-function rCultos() {
+function rCultos() {   // DS-1 Etapa 1: markup .g-* (mesmas regras, ações e permissões)
   var evs = EVS(), h = '', ab = eventoAbertoAgora(), verValor = pode('financeiro') || pode('relFin');
-  if (ab && pode('visitantes')) h += '<div class="aviso" style="background:#effaf3;border-left-color:var(--verde);color:#1f6b40;cursor:pointer" data-a="aba" data-v="lvnovo">' +
+  if (ab && pode('visitantes')) h += '<div class="g-alert g-alert--success" role="button" tabindex="0" data-a="aba" data-v="lvnovo">' +
     '<b>Cadastro de visitantes aberto:</b> ' + esc(ab.titulo) + ' · ' + textoJanela(ab) + '. Toque para cadastrar.</div>';
   if (pode('eventos')) {
-    h += '<button class="btn" data-a="evNovo">+ Novo culto ou evento</button>';
-    if (((igr.config || {}).cultos || []).length) h += '<div class="gap"></div><button class="btn gh" data-a="evSemana">Criar os cultos fixos dos próximos 7 dias</button>';
-    h += '<div class="gap"></div>';
+    h += '<div class="g-toolbar"><button type="button" class="g-btn g-btn--primary" data-a="evNovo">+ Novo culto ou evento</button>';
+    if (((igr.config || {}).cultos || []).length) h += '<button type="button" class="g-btn g-btn--outline" data-a="evSemana">Criar os cultos fixos dos próximos 7 dias</button>';
+    h += '</div>';
   }
   var tabs = [['prox', 'Próximos'], ['real', 'Realizados']];
   if (pode('relFin')) tabs.push(['fin', 'Financeiro']);
   if (tabs.every(function (t) { return t[0] !== filtroCulto; })) filtroCulto = 'prox';
-  h += '<div class="tabs">' + tabs.map(function (t) {
-    return '<button data-a="filtroCulto" data-v="' + t[0] + '" class="' + (filtroCulto === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+  h += '<div class="g-tabs g-tabs--page" role="tablist">' + tabs.map(function (t) {
+    var on = filtroCulto === t[0];
+    return '<button type="button" role="tab" aria-selected="' + on + '" data-a="filtroCulto" data-v="' + t[0] + '" class="g-tab' + (on ? ' is-active on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
   if (filtroCulto === 'fin') return h + rRelFin();
   if (filtroCulto === 'real') h += graficoCultos('Presença nos últimos cultos e eventos');
   var agoraMs = Date.now();
@@ -3960,37 +3996,41 @@ function rCultos() {
   var l = filtroCulto === 'prox'
     ? evs.filter(function (e) { return !terminou(e); }).sort(function (a, b) { return (a.data + a.inicio) < (b.data + b.inicio) ? -1 : 1; })
     : evs.filter(function (e) { return terminou(e); }).sort(function (a, b) { return (a.data + a.inicio) < (b.data + b.inicio) ? 1 : -1; }).slice(0, 40);
-  if (!l.length) return h + '<div class="card"><div class="empty">' + (filtroCulto === 'prox' ? 'Nenhum culto ou evento agendado.' : 'Nenhum culto ou evento realizado ainda.') + '</div></div>';
+  if (!l.length) return h + '<div class="g-card"><div class="g-empty"><div class="g-empty__art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC_CULTO + '</svg></div>' +
+    '<h3 class="g-h3">' + (filtroCulto === 'prox' ? 'Nenhum culto ou evento agendado.' : 'Nenhum culto ou evento realizado ainda.') + '</h3></div></div>';
   carregarTravas('evento', l.map(function (e) { return e.id; }));   // TRAVA-1
+  h += '<div class="g-cards g-cards--wide">';   // DS-4: duas colunas no computador
   l.forEach(function (e) {
     var d = parseData(e.data), aberto = ab && ab.id === e.id, trv = travado('evento', e.id);
-    var st = aberto ? ['p-verde', 'cadastro aberto agora'] : e.liberado ? ['p-dour', 'liberado'] : ['p-cinza', 'cadastro fechado'];
-    h += '<div class="card"' + (aberto ? ' style="border-left:5px solid var(--verde)"' : '') + '>' +
-      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
-      '<div style="font-size:11px;color:#888;font-weight:800;letter-spacing:.6px">' + esc((e.tipo || 'Culto').toUpperCase()) + ' · ' + DIAS[d.getDay()].toUpperCase() + ', ' + brCompleto(e.data) +
+    var st = aberto ? ['g-badge--success', 'cadastro aberto agora'] : e.liberado ? ['g-badge--coral', 'liberado'] : ['g-badge--neutral', 'cadastro fechado'];
+    h += '<div class="g-card' + (aberto ? ' is-live' : '') + '">' +
+      '<div class="g-card__head" style="margin-bottom:0"><div style="min-width:0">' +
+      '<div class="g-eyebrow">' + esc((e.tipo || 'Culto').toUpperCase()) + ' · ' + DIAS[d.getDay()].toUpperCase() + ', ' + brCompleto(e.data) +
       (e.inicio ? ' · ' + esc(e.inicio) + (e.fim ? '–' + esc(e.fim) : '') : '') + '</div>' +
-      '<div style="font-size:16px;font-weight:800;margin-top:3px">' + esc(e.titulo) + '</div></div>' +
-      '<span class="pill ' + st[0] + '">' + st[1] + '</span></div>' +
-      '<div style="font-size:12.5px;color:#555;margin-top:6px;line-height:1.55">' +
+      '<h3 class="g-h3" style="margin:4px 0 0">' + esc(e.titulo) + '</h3></div>' +
+      '<span class="g-badge ' + st[0] + '">' + st[1] + '</span></div>' +
+      '<div class="g-card__body">' +
       (e.pregador ? '<b>Pregador:</b> ' + esc(e.pregador) + '<br>' : '') +
       (e.tituloPalavra ? '<b>Palavra:</b> ' + esc(e.tituloPalavra) + '<br>' : '') +
       (e.tema ? '<b>Tema da ministração:</b> ' + esc(e.tema) + '<br>' : '') +
       linhaContagemCulto(e) +
       (verValor && totalEvento(e) ? ' · <b>Arrecadado:</b> ' + moeda(totalEvento(e)) : '') +
-      (e.liberado ? '<br><span style="color:#888">' + textoJanela(e) + '</span>' : '') + linhaMensagem(e) + '</div>' +
-      (e.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line">' + esc(e.recados) + '</div>' : '') +
+      (e.liberado ? '<br><span class="g-muted">' + textoJanela(e) + '</span>' : '') + linhaMensagem(e) + '</div>' +
+      (e.recados ? '<div class="g-note">' + esc(e.recados) + '</div>' : '') +
       blocoTrava('evento', e.id, !terminou(e) && (e.data > hoje() || (e.data === hoje() && minStr(e.inicio) !== null && minStr(e.inicio) > agoraMin()))) +
-      '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">' +
-      '<button class="btn gh sm" data-a="evFicha" data-v="' + esc(e.id) + '">Ficha</button>' +
-      (pode('eventos') && !trv ? '<button class="btn gh sm" data-a="evEditar" data-v="' + esc(e.id) + '">Editar</button>' +
-        '<button class="btn ' + (e.liberado ? 'dg' : 'vd') + ' sm" data-a="evLiberar" data-v="' + esc(e.id) + '">' + (e.liberado ? 'Fechar cadastro' : 'Liberar cadastro') + '</button>' : '') +
-      (pode('financeiro') && !trv ? '<button class="btn gh sm" data-a="evValores" data-v="' + esc(e.id) + '">Valores e presença</button>' : '') +
-      (pode('recados') && !trv ? '<button class="btn gh sm" data-a="evRecados" data-v="' + esc(e.id) + '">Recados e tema</button>' : '') +
-    (pode('eventos') && (e.msgTexto || e.temImg) ? '<button class="btn pr sm" data-a="evMensagem" data-v="' + esc(e.id) + '">Mensagem WhatsApp</button>' : '') +
+      '<div class="g-actions">' +
+      '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evFicha" data-v="' + esc(e.id) + '">Ficha</button>' +
+      (pode('eventos') && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evEditar" data-v="' + esc(e.id) + '">Editar</button>' +
+        '<button type="button" class="g-btn ' + (e.liberado ? 'g-btn--danger' : 'g-btn--secondary') + ' g-btn--sm" data-a="evLiberar" data-v="' + esc(e.id) + '">' + (e.liberado ? 'Fechar cadastro' : 'Liberar cadastro') + '</button>' : '') +
+      (pode('financeiro') && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evValores" data-v="' + esc(e.id) + '">Valores e presença</button>' : '') +
+      (pode('recados') && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evRecados" data-v="' + esc(e.id) + '">Recados e tema</button>' : '') +
+      (pode('eventos') && (e.msgTexto || e.temImg) ? '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evMensagem" data-v="' + esc(e.id) + '">Mensagem WhatsApp</button>' : '') +
       '</div></div>';
   });
+  h += '</div>';
   return h;
 }
+
 function rRelFin() {
   var meses = mesesAtras(6), por = meses.map(function (m) {
     var r = { diz: 0, ofe: 0, out: 0, n: 0 };
@@ -4002,18 +4042,18 @@ function rRelFin() {
   var at = por[5], mx = 1; por.forEach(function (x) { if (x.tot + x.gc > mx) mx = x.tot + x.gc; });
   var h = '<div class="kpis">' + kpi(moeda(at.tot + at.gc), 'Total em ' + nomeMes(meses[5]), 'dk') + kpi(moeda(at.tot), 'Cultos e eventos (' + at.n + ')') +
     kpi(moeda(at.diz), 'Dízimos nos cultos') + kpi(moeda(at.ofe + at.out), 'Ofertas e outras') + '</div>';
-  h += '<div class="sec">Últimos 6 meses</div><div class="card"><div class="spark" style="margin-top:24px">' + por.map(function (x, i) {
+  h += '<h2 class="g-section-title">Últimos 6 meses</h2><div class="g-card"><div class="spark" style="margin-top:24px">' + por.map(function (x, i) {
     var t = x.tot + x.gc;
-    return '<div style="height:' + Math.max(3, t / mx * 100) + '%;' + (t ? '' : 'background:#e5e5e5') + '"><b>' + (t ? moedaCurta(t).replace('R$ ', '') : '') + '</b><u>' + nomeMes(meses[i]) + '</u></div>';
+    return '<div style="height:' + Math.max(3, t / mx * 100) + '%;' + (t ? '' : 'background:var(--g-cloud)') + '"><b>' + (t ? moedaCurta(t).replace('R$ ', '') : '') + '</b><u>' + nomeMes(meses[i]) + '</u></div>';
   }).join('') + '</div><table class="tbl"><tr><th>Mês</th><th style="text-align:right">Cultos</th><th style="text-align:right">GCs</th><th style="text-align:right">Total</th></tr>' +
     por.map(function (x, i) { return '<tr><td>' + nomeMes(meses[i]) + '</td><td class="n">' + moeda(x.tot) + '</td><td class="n">' + moeda(x.gc) + '</td><td class="n">' + moeda(x.tot + x.gc) + '</td></tr>'; }).reverse().join('') +
-    '</table><div style="font-size:10.5px;color:#999;margin-top:8px">GCs = valores lançados nos encontros dos GCs que você acompanha.</div></div>';
+    '</table><div style="font-size:10.5px;color:var(--g-muted);margin-top:8px">GCs = valores lançados nos encontros dos GCs que você acompanha.</div></div>';
   var mesEv = EVS().filter(function (e) { return String(e.data).slice(0, 7) === meses[5]; }).sort(function (a, b) { return a.data < b.data ? -1 : 1; });
-  h += '<div class="sec">Cultos e eventos de ' + nomeMes(meses[5]) + '</div><div class="card">' + (mesEv.length ? mesEv.map(function (e) {
+  h += '<h2 class="g-section-title">Cultos e eventos de ' + nomeMes(meses[5]) + '</h2><div class="g-card">' + (mesEv.length ? mesEv.map(function (e) {
     return '<div class="row cl" data-a="evFicha" data-v="' + esc(e.id) + '"><div class="info"><div class="nm">' + br(e.data) + ' — ' + esc(e.titulo) + '</div>' +
       '<div class="sb">Dízimos ' + moeda(valor(e.dizimo)) + ' · Ofertas ' + moeda(valor(e.oferta)) + (valor(e.outras) ? ' · Outras ' + moeda(valor(e.outras)) : '') + '</div></div>' +
       '<b style="white-space:nowrap">' + moeda(totalEvento(e)) + '</b></div>';
-  }).join('') : '<div class="empty">Nenhum culto neste mês.</div>') + '</div>';
+  }).join('') : '<div class="g-empty">Nenhum culto neste mês.</div>') + '</div>';
   return h;
 }
 
@@ -4030,11 +4070,11 @@ function evForm(e) {
     '<div><label>Término</label><input id="ev-fim" type="time" value="' + esc(e.fim) + '"></div></div>' +
     '<label>Pregador</label><input id="ev-preg" value="' + esc(e.pregador) + '">' +
     '<label>Título da palavra</label><input id="ev-palavra" value="' + esc(e.tituloPalavra) + '" placeholder="Ex.: A fé que move montanhas">' +
-    '<div class="sec" style="margin-left:0">Cadastro de visitantes</div>' +
+    '<h2 class="g-section-title" style="margin-left:0">Cadastro de visitantes</h2>' +
     '<label>Liberar cadastro de visitantes?</label><select id="ev-lib">' + opts([['false', 'Não (fechado)'], ['true', 'Sim — na janela de horário abaixo']], String(!!e.liberado)) + '</select>' +
     '<div class="g2"><div><label>Abre (min antes do início)</label><input id="ev-antes" type="number" min="0" value="' + esc(e.antes === undefined || e.antes === '' ? 60 : e.antes) + '"></div>' +
     '<div><label>Fecha (min após o término)</label><input id="ev-depois" type="number" min="0" value="' + esc(e.depois === undefined || e.depois === '' ? 120 : e.depois) + '"></div></div>' +
-    '<div style="font-size:11px;color:#999;margin-top:4px">Os voluntários só cadastram no dia do evento e dentro desta janela.</div>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">Os voluntários só cadastram no dia do evento e dentro desta janela.</div>' +
     '<label>Observações</label><textarea id="ev-obs" rows="2">' + esc(e.obs) + '</textarea>' + evFormMensagem(e);
 }
 function lerEvForm() {
@@ -4077,12 +4117,12 @@ function salvarEventoSrv(ev, msg) {
   }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
 }
 function evNovo() { msgImgNova = null;
-  abrirModal('<h2>Novo culto ou evento</h2>' + evForm(null) + '<div style="height:16px"></div><button class="btn pr" data-a="evSalvar">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+  abrirModal('<h2 class="g-h2">Novo culto ou evento</h2>' + evForm(null) + '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="evSalvar">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function evEditar(id) { msgImgNova = null;
   var e = eventoPor(id); if (!e) return;
-  abrirModal('<h2>Editar culto/evento</h2>' + evForm(e) + '<div style="height:16px"></div><button class="btn pr" data-a="evSalvar" data-v="' + esc(id) + '">Salvar</button><div class="gap"></div>' +
-    '<button class="btn gh" data-a="fechar">Cancelar</button><div class="gap"></div><button class="btn dg" data-a="evExcluir" data-v="' + esc(id) + '">Excluir</button>');
+  abrirModal('<h2 class="g-h2">Editar culto/evento</h2>' + evForm(e) + '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="evSalvar" data-v="' + esc(id) + '">Salvar</button><div class="gap"></div>' +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button><div class="gap"></div><button class="g-btn g-btn--danger" data-a="evExcluir" data-v="' + esc(id) + '">Excluir</button>');
 }
 function evSalvar(id) {
   var f = lerEvForm();
@@ -4121,12 +4161,12 @@ function evExcluir(id) {
 }
 function evValores(id) {
   var e = eventoPor(id); if (!e) return;
-  abrirModal('<h2>Valores e presença</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
+  abrirModal('<h2 class="g-h2">Valores e presença</h2><div class="g-sm g-muted">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
     '<div class="g2"><div><label>Dízimos (R$)</label><input id="ev-diz" inputmode="decimal" value="' + esc(campoMoeda(e.dizimo)) + '" placeholder="0,00"></div>' +
     '<div><label>Ofertas (R$)</label><input id="ev-ofe" inputmode="decimal" value="' + esc(campoMoeda(e.oferta)) + '" placeholder="0,00"></div></div>' +
     '<label>Outras entradas (R$)</label><input id="ev-out" inputmode="decimal" value="' + esc(campoMoeda(e.outras)) + '" placeholder="0,00">' +
     '<label>Pessoas presentes no culto</label><input id="ev-pres" type="number" min="0" inputmode="numeric" value="' + esc(e.presentes) + '" placeholder="contagem do culto">' +
-    '<div style="height:16px"></div><button class="btn pr" data-a="evSalvarValores" data-v="' + esc(id) + '">Salvar valores</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="evSalvarValores" data-v="' + esc(id) + '">Salvar valores</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function evSalvarValores(id) {
   var atual = eventoPor(id);
@@ -4142,27 +4182,27 @@ function evSalvarValores(id) {
 }
 function evRecados(id) {
   var e = eventoPor(id); if (!e) return;
-  abrirModal('<h2>Recados e tema</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
+  abrirModal('<h2 class="g-h2">Recados e tema</h2><div class="g-sm g-muted">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
     '<label>Tema da ministração</label><input id="ev-tema" value="' + esc(e.tema) + '">' +
     '<label>Recados</label><textarea id="ev-rec" rows="6" placeholder="Avisos, agenda da semana, pedidos de oração...">' + esc(e.recados) + '</textarea>' +
-    '<div style="height:16px"></div><button class="btn pr" data-a="evSalvarRecados" data-v="' + esc(id) + '">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="evSalvarRecados" data-v="' + esc(id) + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function evSalvarRecados(id) { salvarEventoSrv(eventoCompleto(id, { tema: $('ev-tema').value.trim(), recados: $('ev-rec').value.trim() }), 'Recados salvos ✓'); }
 function evFicha(id) {
   var e = eventoPor(id); if (!e) return;
   var verValor = pode('financeiro') || pode('relFin'), vis = e.visitantes || [];
-  var linha = function (r, v) { return v ? '<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #f2f2f2;font-size:13px"><span style="flex:0 0 130px;color:#888">' + r + '</span><span style="flex:1">' + v + '</span></div>' : ''; };
-  abrirModal('<h2>' + esc(e.titulo) + '</h2><div class="sb" style="font-size:12.5px;color:#888;margin-bottom:8px">' + esc(e.tipo || 'Culto') + ' · ' + DIAS[parseData(e.data).getDay()] + ', ' + brCompleto(e.data) + '</div>' +
+  var linha = function (r, v) { return v ? '<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--g-line);font-size:13px"><span style="flex:0 0 130px;color:var(--g-muted)">' + r + '</span><span style="flex:1">' + v + '</span></div>' : ''; };
+  abrirModal('<h2 class="g-h2">' + esc(e.titulo) + '</h2><div class="g-sm g-muted" style="margin-bottom:8px">' + esc(e.tipo || 'Culto') + ' · ' + DIAS[parseData(e.data).getDay()] + ', ' + brCompleto(e.data) + '</div>' +
     linha('Horário', esc([e.inicio, e.fim].filter(Boolean).join(' – '))) + linha('Pregador', esc(e.pregador)) + linha('Título da palavra', esc(e.tituloPalavra)) +
     linha('Tema da ministração', esc(e.tema)) + linha('Cadastro', e.liberado ? 'liberado · ' + textoJanela(e) : 'fechado') +
     linha('Pessoas presentes', e.presentes ? esc(e.presentes) : '') + linha('Visitantes cadastrados', String(e.nVisitantes || 0)) + linhasKidsCulto(e, linha) +
     (verValor ? linha('Dízimos', moeda(valor(e.dizimo))) + linha('Ofertas', moeda(valor(e.oferta))) + linha('Outras', moeda(valor(e.outras))) + linha('Total', '<b>' + moeda(totalEvento(e)) + '</b>') : '') +
     linha('Criado por', esc(e.criadoPor)) + linha('Observações', esc(e.obs)) +
-    (e.recados ? '<div class="sec" style="margin-left:0">Recados</div><div style="background:var(--cc);border-radius:10px;padding:10px;font-size:13px;white-space:pre-line">' + esc(e.recados) + '</div>' : '') +
-    (vis.length ? '<div class="sec" style="margin-left:0">Visitantes cadastrados (' + vis.length + ')</div><div class="card" style="box-shadow:none;border:1px solid #eee">' + vis.map(function (x) {
+    (e.recados ? '<h2 class="g-section-title" style="margin-left:0">Recados</h2><div style="background:var(--cc);border-radius:10px;padding:10px;font-size:13px;white-space:pre-line">' + esc(e.recados) + '</div>' : '') +
+    (vis.length ? '<h2 class="g-section-title" style="margin-left:0">Visitantes cadastrados (' + vis.length + ')</h2><div class="g-card" style="box-shadow:none;border:1px solid var(--g-line)">' + vis.map(function (x) {
       return '<div class="row"><div class="av">' + ini(x.nome) + '</div><div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + esc(separarBairroCidade(x.bairro).bairro || '—') +
         ' · ' + (x.aceitaVisita === 'Sim' ? 'aceita visita' : 'sem visita') + (x.gc ? ' · já no GC' : '') + '</div></div></div>'; }).join('') + '</div>' : '') +
-    '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+    '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
 }
 function evSemana() {
   var cultos = (igr.config || {}).cultos || [], d0 = parseData(hoje()), novos = [];
@@ -4219,7 +4259,7 @@ function lerCfgForm() {
   return c;
 }
 function rConfig() {
-  if (!pode('config')) return '<div class="empty">Sem permissão.</div>';
+  if (!pode('config')) return '<div class="g-empty">Sem permissão.</div>';
   if (!cfgDraft) { var b = igr.config || {}; cfgDraft = { nome: b.nome || '', cnpj: b.cnpj ? mascaraCnpj(b.cnpj) : '', razaoSocial: b.razaoSocial || '', ie: b.ie || '', im: b.im || '', fundacao: b.fundacao || '', pastorPresidente: b.pastorPresidente || '', cultos: (b.cultos || []).slice(),
     endereco: JSON.parse(JSON.stringify(b.endereco || {})), bairros: (b.bairros || []).slice(), cor: b.cor || '' };
     var ep = (b.encarregadoNome || b.encarregadoTelefone || b.encarregadoEmail) ? { nome: b.encarregadoNome || '', fone: b.encarregadoTelefone || '', email: b.encarregadoEmail || '' } : cfgEncarregadoPartes(b.encarregado);   // CONFIG-1: texto antigo vira 3 campos
@@ -4240,57 +4280,57 @@ function rConfig() {
     }).catch(function () { if (cfgDraft) cfgDraft.politica = ''; });
   }
   var c = cfgDraft, logo = logoNovo === '__remover__' ? '' : (logoNovo || igr.logo), icone = iconeNovo === '__remover__' ? '' : (iconeNovo || igr.icone);
-  return '' +
-    '<div class="card"><h3>Dados da igreja</h3>' +
+  return '<div class="g-masonry">' +   // DS-6: cartões em 2 colunas no computador
+    '<div class="g-card"><h3>Dados da igreja</h3>' +
     '<div class="g2" style="align-items:start">' +
-    '<div><label>Logo (tela de login)</label><div class="fotoprev" data-a="escolherLogo" id="cf-logoprev" style="height:120px;background-size:contain;background-color:#F0F1F4;' +
+    '<div><label>Logo (tela de login)</label><div class="fotoprev" data-a="escolherLogo" id="cf-logoprev" style="height:120px;background-size:contain;background-color:var(--g-cloud);' +
       (logo ? 'background-image:url(\'' + logo + '\');border:none;color:transparent' : '') + '">Toque para escolher</div>' +
-      (logo ? '<div style="text-align:right;margin-top:6px"><span class="pill p-cinza" data-a="removerLogo" style="cursor:pointer">remover</span></div>' : '') +
-      '<div style="font-size:10.5px;color:#999;margin-top:4px;line-height:1.4">PNG, de preferência com fundo transparente. Formato livre (horizontal ou quadrado).</div></div>' +
-    '<div><label>Ícone (barra e telas internas)</label><div class="fotoprev" data-a="escolherIcone" id="cf-iconeprev" style="height:120px;width:120px;margin:0 auto;border-radius:24px;background-size:cover;background-color:#F0F1F4;' +
+      (logo ? '<div style="text-align:right;margin-top:6px"><span class="g-badge g-badge--neutral" data-a="removerLogo" style="cursor:pointer">remover</span></div>' : '') +
+      '<div style="font-size:10.5px;color:var(--g-muted);margin-top:4px;line-height:1.4">PNG, de preferência com fundo transparente. Formato livre (horizontal ou quadrado).</div></div>' +
+    '<div><label>Ícone (barra e telas internas)</label><div class="fotoprev" data-a="escolherIcone" id="cf-iconeprev" style="height:120px;width:120px;margin:0 auto;border-radius:24px;background-size:cover;background-color:var(--g-cloud);' +
       (icone ? 'background-image:url(\'' + icone + '\');border:none;color:transparent' : '') + '">Toque para escolher</div>' +
-      (icone ? '<div style="text-align:right;margin-top:6px"><span class="pill p-cinza" data-a="removerIcone" style="cursor:pointer">remover</span></div>' : '') +
-      '<div style="font-size:10.5px;color:#999;margin-top:4px;line-height:1.4">Imagem quadrada (é recortada no centro). Aparece na barra superior, nos GCs sem foto e na aba do navegador.</div></div></div>' +
-    '<div style="font-size:11px;color:#888;margin-top:8px;line-height:1.5">Depois de salvar, o nome e as imagens da igreja passam a aparecer para todos. Sem ícone, o app usa o logo; sem os dois, usa o 2Gather.</div>' +
-    '<label>Cor da igreja</label><div class="cores">' + CORES_SUGERIDAS.map(function (k) {
-      return '<span data-a="cfCor" data-v="' + k + '" style="background:' + k + '" class="' + (String(c.cor || COR_PADRAO).toUpperCase() === k ? 'on' : '') + '"></span>';
-    }).join('') + '<input type="color" id="cf-cor" value="' + esc(c.cor || COR_PADRAO) + '" title="Outra cor"></div>' +
-    '<div style="font-size:11px;color:#888;margin-top:4px">Cor de destaque de botões, ícones e marcações para todos os usuários. Padrão: azul.</div>' +
+      (icone ? '<div style="text-align:right;margin-top:6px"><span class="g-badge g-badge--neutral" data-a="removerIcone" style="cursor:pointer">remover</span></div>' : '') +
+      '<div style="font-size:10.5px;color:var(--g-muted);margin-top:4px;line-height:1.4">Imagem quadrada (é recortada no centro). Aparece na barra superior, nos GCs sem foto e na aba do navegador.</div></div></div>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:8px;line-height:1.5">Depois de salvar, o nome e as imagens da igreja passam a aparecer para todos. Sem ícone, o app usa o logo; sem os dois, usa o 2Gather.</div>' +
+    '<div class="g-field-label" id="cf-cor-rot">Cor da igreja</div><div class="cores" role="group" aria-labelledby="cf-cor-rot" data-ds-exception="cores que a igreja pode escolher">' + CORES_SUGERIDAS.map(function (k) {
+      return '<span data-a="cfCor" data-v="' + k + '" role="button" aria-label="Cor ' + k + '" style="background:' + k + '" class="' + (String(c.cor || COR_PADRAO).toUpperCase() === k ? 'on' : '') + '"></span>';
+    }).join('') + '<input type="color" id="cf-cor" value="' + esc(c.cor || COR_PADRAO) + '" title="Outra cor" aria-label="Outra cor"></div>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">Cor de destaque de botões, ícones e marcações para todos os usuários. Padrão: azul.</div>' +
     '<label>Nome da igreja</label><input id="cf-nome" value="' + esc(c.nome) + '" placeholder="Ex.: Viver Church Matão">' +
     (cfg.token === 'supabase-v39' ? '<label>Razão social</label><input id="cf-razao" value="' + esc(c.razaoSocial) + '" placeholder="Como está no CNPJ">' : '') +
     '<div class="g2"><div><label>CNPJ</label><input id="cf-cnpj" inputmode="numeric" value="' + esc(c.cnpj) + '" placeholder="00.000.000/0000-00"></div>' +
     '<div><label>Data de fundação</label><input id="cf-fund" type="date" value="' + esc(c.fundacao) + '"></div></div>' +
     (cfg.token === 'supabase-v39' ? '<div class="g2"><div><label>Inscrição estadual</label><input id="cf-ie" value="' + esc(c.ie) + '"></div>' +
       '<div><label>Inscrição municipal</label><input id="cf-im" value="' + esc(c.im) + '"></div></div>' +
-      '<div style="font-size:11px;color:#888;margin-top:6px;line-height:1.5">Cadastro legal único: o mesmo CNPJ, razão social e endereço aparecem no Financeiro (Entidades), nos relatórios e na política de privacidade.</div>' : '') +
+      '<div style="font-size:11px;color:var(--g-muted);margin-top:6px;line-height:1.5">Cadastro legal único: o mesmo CNPJ, razão social e endereço aparecem no Financeiro (Entidades), nos relatórios e na política de privacidade.</div>' : '') +
     '<label>Pastor presidente</label><input id="cf-pastor" value="' + esc(c.pastorPresidente) + '"></div>' + blocoConfigEndereco(c) + blocoConfigInstitutos() + blocoConfigFiliais() +
-    '<div class="card"><h3>Horários de culto</h3>' + (c.cultos.length ? c.cultos.map(function (x, i) {
-      return '<div class="cf-culto" style="border:1.5px solid #eee;border-radius:12px;padding:4px 10px 10px;margin-bottom:8px">' +
+    '<div class="g-card"><h3>Horários de culto</h3>' + (c.cultos.length ? c.cultos.map(function (x, i) {
+      return '<div class="cf-culto" style="border:1.5px solid var(--g-line);border-radius:12px;padding:4px 10px 10px;margin-bottom:8px">' +
         '<div class="g2"><div><label>Dia</label><select class="cf-dia">' + opts(DIAS.map(function (d, j) { return [String(j), d]; }), x.dia) + '</select></div>' +
         '<div><label>Hora</label><input class="cf-hora" type="time" value="' + esc(x.horario) + '"></div></div>' +
         '<label>Nome do culto</label><div style="display:flex;gap:8px"><input class="cf-nomec" value="' + esc(x.nome) + '" placeholder="Culto da Família">' +
-        '<button class="btn dg sm" data-a="cfRemCulto" data-v="' + i + '" style="padding:0 14px">×</button></div></div>';
-    }).join('') : '<div class="empty" style="padding:10px">Nenhum culto fixo cadastrado.</div>') +
-    '<button class="btn gh sm" data-a="cfAddCulto">+ Adicionar horário</button>' +
-    '<div style="font-size:11px;color:#999;margin-top:8px">Usados para criar os cultos da semana com um toque, na aba Cultos.</div></div>' +
-    '<div class="card"><h3>Privacidade e LGPD</h3>' +
+        '<button class="g-btn g-btn--danger g-btn--sm" data-a="cfRemCulto" data-v="' + i + '" style="padding:0 14px">×</button></div></div>';
+    }).join('') : '<div class="g-empty" style="padding:10px">Nenhum culto fixo cadastrado.</div>') +
+    '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfAddCulto">+ Adicionar horário</button>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:8px">Usados para criar os cultos da semana com um toque, na aba Cultos.</div></div>' +
+    '<div class="g-card"><h3>Privacidade e LGPD</h3>' +
     '<label>Responsável pelos dados (encarregado) — nome</label><input id="cf-enc-nome" value="' + esc(c.encarregadoNome) + '" placeholder="Ex.: Maria Souza">' +
     '<div class="g2"><div><label>Telefone do encarregado</label><input id="cf-enc-fone" inputmode="tel" value="' + esc(c.encarregadoTelefone) + '" placeholder="(16) 99999-0000"></div>' +
     '<div><label>E-mail do encarregado</label><input id="cf-enc-email" type="email" value="' + esc(c.encarregadoEmail) + '" placeholder="dados@igreja.org"></div></div>' +
     '<label>Política de privacidade</label>' +
-    (c.politica === undefined ? '<div class="empty" style="padding:10px">Carregando...</div>'
+    (c.politica === undefined ? '<div class="g-empty" style="padding:10px">Carregando...</div>'
       : '<textarea id="cf-politica" rows="12" style="font-size:13px;line-height:1.5">' + esc(c.politica) + '</textarea>') +
-    '<div style="font-size:11px;color:#999;margin-top:6px;line-height:1.5">É um <b>modelo</b> — revise com um advogado antes de divulgar. Ao alterar o texto, todos os usuários precisarão aceitar a nova versão no próximo acesso.</div>' +
-    (cfg.token === 'supabase-v39' ? '<div style="font-size:11px;color:#999;margin-top:4px;line-height:1.5">Marcadores preenchidos com o cadastro da igreja (Financeiro › Entidades): <code>{{IGREJA_NOME}}</code> <code>{{IGREJA_CNPJ}}</code> <code>{{IGREJA_ENDERECO}}</code> <code>{{ENCARREGADO_NOME}}</code> <code>{{ENCARREGADO_EMAIL}}</code> <code>{{ENCARREGADO_TELEFONE}}</code>. Atualizar o cadastro muda o texto exibido sem nova versão.</div>' : '') +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:6px;line-height:1.5">É um <b>modelo</b> — revise com um advogado antes de divulgar. Ao alterar o texto, todos os usuários precisarão aceitar a nova versão no próximo acesso.</div>' +
+    (cfg.token === 'supabase-v39' ? '<div style="font-size:11px;color:var(--g-muted);margin-top:4px;line-height:1.5">Marcadores preenchidos com o cadastro da igreja (Financeiro › Entidades): <code>{{IGREJA_NOME}}</code> <code>{{IGREJA_CNPJ}}</code> <code>{{IGREJA_ENDERECO}}</code> <code>{{ENCARREGADO_NOME}}</code> <code>{{ENCARREGADO_EMAIL}}</code> <code>{{ENCARREGADO_TELEFONE}}</code>. Atualizar o cadastro muda o texto exibido sem nova versão.</div>' : '') +
     (c.politicaModelo || c.politicaAnterior ? '<div style="text-align:right;margin-top:6px">' +
-      (c.politicaAnterior ? '<span class="pill p-cinza" data-a="cfPoliticaAnterior" style="cursor:pointer;margin-right:6px">usar texto anterior</span>' : '') +
-      (c.politicaModelo ? '<span class="pill p-cinza" data-a="cfModeloPolitica" style="cursor:pointer">restaurar modelo</span>' : '') + '</div>' : '') +
+      (c.politicaAnterior ? '<span class="g-badge g-badge--neutral" data-a="cfPoliticaAnterior" style="cursor:pointer;margin-right:6px">usar texto anterior</span>' : '') +
+      (c.politicaModelo ? '<span class="g-badge g-badge--neutral" data-a="cfModeloPolitica" style="cursor:pointer">restaurar modelo</span>' : '') + '</div>' : '') +
     blocoPublicarPolitica(c) + blocoRestringidas() + '</div>' +
     blocoJornadaCfg() +
-    (cfg.token === 'supabase-v39' && papel() === 'master' ? '<div class="card"><h3>Perfis e acessos</h3>' +   // USUARIOS-8: perfil e acesso num lugar só (Configurações)
-      '<div style="font-size:11.5px;color:#888;line-height:1.5;margin-bottom:8px">Perfis por ministério e função, usuários e o cadastro de novos usuários ficam agora em <b>Configurações › Perfis e acessos</b>.</div>' +
-      '<button class="btn gh sm" data-a="aba" data-v="conta">Ir para Perfis e acessos</button></div>' : '') +
-    '<button class="btn pr" data-a="cfSalvar">Salvar configurações</button>';
+    (cfg.token === 'supabase-v39' && papel() === 'master' ? '<div class="g-card"><h3>Perfis e acessos</h3>' +   // USUARIOS-8: perfil e acesso num lugar só (Configurações)
+      '<div style="font-size:11.5px;color:var(--g-muted);line-height:1.5;margin-bottom:8px">Perfis por ministério e função, usuários e o cadastro de novos usuários ficam agora em <b>Configurações › Perfis e acessos</b>.</div>' +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-a="aba" data-v="conta">Ir para Perfis e acessos</button></div>' : '') +
+    '</div><div class="g-actions g-actions--form g-actions--sticky"><button class="g-btn g-btn--primary g-btn--lg" data-a="cfSalvar">Salvar configurações</button></div>';
 }
 /* CAD-IGREJA-1: esta igreja aparece no campo "Igreja" da tela Solicitar acesso? (só master; salvo à parte, na hora) */
 var cadIgr = { igreja: '', dados: null, carregando: false };
@@ -4305,16 +4345,16 @@ function blocoCadIgreja() {
       .then(function () { cadIgr.carregando = false; if (cfg.aba === 'config') render(); });
   }
   var d = cadIgr.dados, corpo;
-  if (!d) corpo = '<div class="empty" style="padding:10px">Carregando...</div>';
+  if (!d) corpo = '<div class="g-empty" style="padding:10px">Carregando...</div>';
   else if (d.erro === 'ausente') return '';   // banco sem CAD_IGREJA_1: card não aparece
-  else if (d.erro) corpo = '<div class="empty" style="padding:10px">Não foi possível carregar.</div>';
+  else if (d.erro) corpo = '<div class="g-empty" style="padding:10px">Não foi possível carregar.</div>';
   else corpo = '<div style="font-size:13.5px;font-weight:600">Aceita cadastro pela tela Solicitar acesso: <span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'sim' : 'não') + '</span></div>' +
-    '<div style="font-size:11.5px;color:#888;line-height:1.5;margin-top:6px">' + (d.temPolitica
+    '<div style="font-size:11.5px;color:var(--g-muted);line-height:1.5;margin-top:6px">' + (d.temPolitica
       ? (d.aparece ? 'Esta igreja <b>aparece</b> no campo "Igreja" do cadastro (Política de Privacidade versão ' + esc(d.versaoPolitica || '') + ').' : 'Esta igreja <b>não aparece</b> no cadastro.')
       : 'Publique a Política de Privacidade desta igreja (quadro Privacidade e LGPD) antes de aceitar cadastros.') +
     ' Com uma igreja só liberada, o campo "Igreja" fica escondido.</div>' +
-    (d.aceita || d.temPolitica ? '<button class="btn ' + (d.aceita ? 'gh' : 'pr') + ' sm" data-a="cfCadIgreja" data-v="' + (d.aceita ? 'nao' : 'sim') + '" style="margin-top:8px">' + (d.aceita ? 'Tirar do cadastro' : 'Liberar no cadastro') + '</button>' : '');
-  return '<div class="card"><h3>Cadastro de novos usuários</h3>' + corpo + '</div>';
+    (d.aceita || d.temPolitica ? '<button class="g-btn ' + (d.aceita ? 'g-btn--outline' : 'g-btn--primary') + ' g-btn--sm" data-a="cfCadIgreja" data-v="' + (d.aceita ? 'nao' : 'sim') + '" style="margin-top:8px">' + (d.aceita ? 'Tirar do cadastro' : 'Liberar no cadastro') + '</button>' : '');
+  return '<div class="g-card"><h3>Cadastro de novos usuários</h3>' + corpo + '</div>';
 }
 /* SYNC-V39-17: etapas da jornada (salvas à parte, com o botão do próprio quadro) */
 var jorDraft = null;
@@ -4328,21 +4368,21 @@ function blocoJornadaCfg() {
   if (!jorDraft) jorDraft = { etapas: ETAPAS.filter(function (e) { return e !== 'Instituto'; }).map(function (e) { return { nome: e, orig: e }; }),
     visitante: Math.max(0, ETAPAS.indexOf(JV())), promovido: Math.max(0, ETAPAS.indexOf(JP())), membro: Math.max(0, ETAPAS.indexOf(JM())) };
   var ed = JORNADA.podeEditar, d = jorDraft, opE = d.etapas.map(function (e, i) { return [String(i), e.nome || '(sem nome)']; });
-  var h = '<div class="card"><h3>Jornada da pessoa</h3><div style="font-size:11.5px;color:#888;line-height:1.5;margin-bottom:6px">Etapas usadas na ficha e nos relatórios. A etapa <b>Instituto</b> é fixa (pessoas atendidas pelo Instituto). Etapa com pessoas não pode ser excluída: renomeie ou mova as pessoas antes.</div>' +
+  var h = '<div class="g-card"><h3>Jornada da pessoa</h3><div style="font-size:11.5px;color:var(--g-muted);line-height:1.5;margin-bottom:6px">Etapas usadas na ficha e nos relatórios. A etapa <b>Instituto</b> é fixa (pessoas atendidas pelo Instituto). Etapa com pessoas não pode ser excluída: renomeie ou mova as pessoas antes.</div>' +
     d.etapas.map(function (e, i) {
       var n = (JORNADA.emUso || {})[e.orig] || 0;
-      return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="cf-jor" data-i="' + i + '" value="' + esc(e.nome) + '" maxlength="60"' + (ed ? '' : ' disabled') + ' style="flex:1">' +
-        (n ? '<span class="pill p-cinza" title="pessoas nesta etapa">' + n + '</span>' : '') +
-        (ed ? '<button class="btn gh sm" data-a="cfJorMover" data-v="' + i + '|-1" style="padding:0 10px"' + (i ? '' : ' disabled') + ' aria-label="Subir">↑</button>' +
-              '<button class="btn gh sm" data-a="cfJorMover" data-v="' + i + '|1" style="padding:0 10px"' + (i < d.etapas.length - 1 ? '' : ' disabled') + ' aria-label="Descer">↓</button>' +
-              '<button class="btn dg sm" data-a="cfJorRem" data-v="' + i + '" style="padding:0 12px"' + (n ? ' disabled title="Há pessoas nesta etapa"' : '') + ' aria-label="Excluir">×</button>' : '') + '</div>';
+      return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="cf-jor" data-i="' + i + '" aria-label="Nome da etapa ' + (i + 1) + '" value="' + esc(e.nome) + '" maxlength="60"' + (ed ? '' : ' disabled') + ' style="flex:1">' +
+        (n ? '<span class="g-badge g-badge--neutral" title="pessoas nesta etapa">' + n + '</span>' : '') +
+        (ed ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfJorMover" data-v="' + i + '|-1" style="padding:0 10px"' + (i ? '' : ' disabled') + ' aria-label="Subir">↑</button>' +
+              '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfJorMover" data-v="' + i + '|1" style="padding:0 10px"' + (i < d.etapas.length - 1 ? '' : ' disabled') + ' aria-label="Descer">↓</button>' +
+              '<button class="g-btn g-btn--danger g-btn--sm" data-a="cfJorRem" data-v="' + i + '" style="padding:0 12px"' + (n ? ' disabled title="Há pessoas nesta etapa"' : '') + ' aria-label="Excluir">×</button>' : '') + '</div>';
     }).join('') +
-    '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input value="Instituto" disabled style="flex:1"><span class="pill p-cinza">fixa</span></div>' +
-    (ed ? '<button class="btn gh sm" data-a="cfJorAdd">+ Adicionar etapa</button>' : '') +
+    '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input value="Instituto" aria-label="Etapa fixa Instituto" disabled style="flex:1"><span class="g-badge g-badge--neutral">fixa</span></div>' +
+    (ed ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfJorAdd">+ Adicionar etapa</button>' : '') +
     '<div class="g2" style="margin-top:6px"><div><label>Etapa de quem visita</label><select id="cf-jor-visitante"' + (ed ? '' : ' disabled') + '>' + opts(opE, String(d.visitante)) + '</select></div>' +
     '<div><label>Após a ' + VISITAS_PARA_ATIVO + 'ª presença</label><select id="cf-jor-promovido"' + (ed ? '' : ' disabled') + '>' + opts(opE, String(d.promovido)) + '</select></div></div>' +
     '<label>Etapa de quem é cadastrado como membro</label><select id="cf-jor-membro"' + (ed ? '' : ' disabled') + '>' + opts(opE, String(d.membro)) + '</select>' +
-    (ed ? '<div style="height:10px"></div><button class="btn gh" data-a="cfJorSalvar">Salvar etapas da jornada</button>' : '<div style="font-size:11px;color:#999;margin-top:8px">Somente master, pastor ou secretaria alteram as etapas.</div>') + '</div>';
+    (ed ? '<div style="height:10px"></div><button class="g-btn g-btn--outline" data-a="cfJorSalvar">Salvar etapas da jornada</button>' : '<div style="font-size:11px;color:var(--g-muted);margin-top:8px">Somente master, pastor ou secretaria alteram as etapas.</div>') + '</div>';
   return h;
 }
 function cfJorSalvar() {
@@ -4452,18 +4492,18 @@ function politicaModeloV1() {
    a tela do Instituto e o Financeiro mostram e editam o mesmo registro. */
 function blocoConfigInstitutos() {
   if (cfg.token !== 'supabase-v39') return '';
-  if (cfgInstitutos === null) { v39CarregarConfig(); return '<div class="card"><h3>Instituto</h3><div class="empty" style="padding:10px">Carregando...</div></div>'; }
+  if (cfgInstitutos === null) { v39CarregarConfig(); return '<div class="g-card"><h3>Instituto</h3><div class="g-empty" style="padding:10px">Carregando...</div></div>'; }
   var M = window.G2_FIN_ENT, ed = !!(M && typeof M.abrirForm === 'function');
-  return '<div class="card"><h3>Instituto</h3>' + (cfgInstitutos.length ? cfgInstitutos.map(function (e) {
+  return '<div class="g-card"><h3>Instituto</h3>' + (cfgInstitutos.length ? cfgInstitutos.map(function (e) {
       var a = e.endereco || {}, end = [[a.rua, a.numero].filter(Boolean).join(', '), a.bairro, [a.cidade, a.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ');
-      return '<div style="border:1.5px solid #eee;border-radius:12px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">' +
-        '<div><b>' + esc(e.fantasia || e.nome) + '</b>' + (e.ativa === false ? ' <span class="pill p-cinza">inativo</span>' : '') +
-        '<div style="font-size:12px;color:#666;line-height:1.5">' + esc(e.nome) + '<br>' + (e.cnpj ? 'CNPJ ' + esc(mascaraCnpj(e.cnpj)) : 'Sem CNPJ próprio (usa o da igreja)') +
+      return '<div style="border:1.5px solid var(--g-line);border-radius:12px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">' +
+        '<div><b>' + esc(e.fantasia || e.nome) + '</b>' + (e.ativa === false ? ' <span class="g-badge g-badge--neutral">inativo</span>' : '') +
+        '<div style="font-size:12px;color:var(--g-muted);line-height:1.5">' + esc(e.nome) + '<br>' + (e.cnpj ? 'CNPJ ' + esc(mascaraCnpj(e.cnpj)) : 'Sem CNPJ próprio (usa o da igreja)') +
         (e.responsavel ? ' · Responsável: ' + esc(e.responsavel) : '') + (end ? '<br>' + esc(end) : '') + '</div></div>' +
-        (ed ? '<button class="btn gh sm" data-a="cfInstEditar" data-v="' + esc(e.registroId) + '">Editar</button>' : '') + '</div></div>';
-    }).join('') : '<div class="empty" style="padding:10px">Nenhum Instituto cadastrado.</div>') +
-    (ed ? '<button class="btn gh sm" data-a="cfInstNovo">+ Instituto</button>' : '') +
-    '<div style="font-size:11px;color:#999;margin-top:8px;line-height:1.5">É o mesmo cadastro do Financeiro (Entidades) e dos documentos do Instituto (receita, prontuário). O nome de exibição e a logo dos documentos ficam na tela do Instituto.</div></div>';
+        (ed ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfInstEditar" data-v="' + esc(e.registroId) + '">Editar</button>' : '') + '</div></div>';
+    }).join('') : '<div class="g-empty" style="padding:10px">Nenhum Instituto cadastrado.</div>') +
+    (ed ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfInstNovo">+ Instituto</button>' : '') +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:8px;line-height:1.5">É o mesmo cadastro do Financeiro (Entidades) e dos documentos do Instituto (receita, prontuário). O nome de exibição e a logo dos documentos ficam na tela do Instituto.</div></div>';
 }
 function cfgInstAbrir(id) {
   var M = window.G2_FIN_ENT; if (!M || typeof M.abrirForm !== 'function') return toast('Atualize o app para editar o Instituto.', 4000);
@@ -4492,37 +4532,37 @@ function blocoConfigFiliais() {
   if (cfg.token !== 'supabase-v39') return '';
   if (cfgFiliais === null) { carregarFiliais(); return ''; }
   var F = cfgFiliais; if (F.indisponivel || F.carregando) return '';
-  if (F.erro) return '<div class="card"><h3>Filiais</h3><div class="empty" style="padding:10px">' + esc(F.erro) + '</div></div>';
+  if (F.erro) return '<div class="g-card"><h3>Filiais</h3><div class="g-empty" style="padding:10px">' + esc(F.erro) + '</div></div>';
   var atual = F.atual, mz = F.matriz || {}, naMatriz = atual === mz.id, l = F.filiais || [];
   if (!l.length && !F.podeCriar) return '';
-  var h = '<div class="card"><h3>Filiais (derivações do CNPJ)</h3>' +
-    '<div style="font-size:12.5px;color:#555;line-height:1.5;margin-bottom:8px">Matriz: <b>' + esc(mz.nome || '') + '</b>' + (mz.cnpj ? ' · CNPJ ' + esc(mascaraCnpj(mz.cnpj)) : '') +
-    (naMatriz ? ' <span class="pill p-verde">você está aqui</span>' : (mz.tenhoAcesso ? ' <button class="btn gh sm" data-a="filEntrar" data-v="' + esc(mz.id) + '">Entrar na matriz</button>' : '')) + '</div>';
+  var h = '<div class="g-card"><h3>Filiais (derivações do CNPJ)</h3>' +
+    '<div style="font-size:12.5px;color:var(--g-muted);line-height:1.5;margin-bottom:8px">Matriz: <b>' + esc(mz.nome || '') + '</b>' + (mz.cnpj ? ' · CNPJ ' + esc(mascaraCnpj(mz.cnpj)) : '') +
+    (naMatriz ? ' <span class="g-badge g-badge--success">você está aqui</span>' : (mz.tenhoAcesso ? ' <button class="g-btn g-btn--outline g-btn--sm" data-a="filEntrar" data-v="' + esc(mz.id) + '">Entrar na matriz</button>' : '')) + '</div>';
   h += l.length ? l.map(function (f) {
     var aqui = f.id === atual, ativa = f.status === 'active';
-    return '<div style="border:1.5px solid #eee;border-radius:12px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">' +
-      '<div><b>' + esc(f.nome) + '</b>' + (aqui ? ' <span class="pill p-verde">você está aqui</span>' : '') + (ativa ? '' : ' <span class="pill p-cinza">inativa</span>') +
-      '<div style="font-size:12px;color:#666;line-height:1.5">' + (f.cnpj ? 'CNPJ ' + esc(mascaraCnpj(f.cnpj)) : 'Sem CNPJ próprio') +
+    return '<div style="border:1.5px solid var(--g-line);border-radius:12px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">' +
+      '<div><b>' + esc(f.nome) + '</b>' + (aqui ? ' <span class="g-badge g-badge--success">você está aqui</span>' : '') + (ativa ? '' : ' <span class="g-badge g-badge--neutral">inativa</span>') +
+      '<div style="font-size:12px;color:var(--g-muted);line-height:1.5">' + (f.cnpj ? 'CNPJ ' + esc(mascaraCnpj(f.cnpj)) : 'Sem CNPJ próprio') +
       ([f.cidade, f.uf].filter(Boolean).length ? ' · ' + esc([f.cidade, f.uf].filter(Boolean).join('/')) : '') + (f.tenhoAcesso ? '' : ' · sem acesso') + '</div></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
-      (f.tenhoAcesso && ativa && !aqui ? '<button class="btn gh sm" data-a="filEntrar" data-v="' + esc(f.id) + '">Entrar</button>' : '') +
-      (F.podeCriar && naMatriz ? '<button class="btn gh sm" data-a="filStatus" data-v="' + esc(f.id) + '|' + (ativa ? 'inactive' : 'active') + '">' + (ativa ? 'Inativar' : 'Reativar') + '</button>' : '') +
+      (f.tenhoAcesso && ativa && !aqui ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="filEntrar" data-v="' + esc(f.id) + '">Entrar</button>' : '') +
+      (F.podeCriar && naMatriz ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="filStatus" data-v="' + esc(f.id) + '|' + (ativa ? 'inactive' : 'active') + '">' + (ativa ? 'Inativar' : 'Reativar') + '</button>' : '') +
       '</div></div></div>';
-  }).join('') : '<div class="empty" style="padding:10px">Nenhuma filial cadastrada.</div>';
-  if (F.podeCriar && naMatriz) h += '<button class="btn gh sm" data-a="filNova">+ Filial</button>';
-  return h + '<div style="font-size:11px;color:#999;margin-top:8px;line-height:1.5">Cada filial é uma igreja no 2Gather, com membros, GCs, usuários e financeiro próprios. Os masters da matriz entram em todas; os demais usuários só onde forem liberados (tela de Usuários dentro da filial).</div></div>';
+  }).join('') : '<div class="g-empty" style="padding:10px">Nenhuma filial cadastrada.</div>';
+  if (F.podeCriar && naMatriz) h += '<button class="g-btn g-btn--outline g-btn--sm" data-a="filNova">+ Filial</button>';
+  return h + '<div style="font-size:11px;color:var(--g-muted);margin-top:8px;line-height:1.5">Cada filial é uma igreja no 2Gather, com membros, GCs, usuários e financeiro próprios. Os masters da matriz entram em todas; os demais usuários só onde forem liberados (tela de Usuários dentro da filial).</div></div>';
 }
 function filNova() {
   var mz = (cfgFiliais && cfgFiliais.matriz) || {}, raiz = soDigitos(mz.cnpj || '').slice(0, 8);
-  abrirModal('<h2>Nova filial</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0">A filial é criada como outra igreja, ligada a esta matriz. Depois, entre nela para completar os dados em Configurações.</div>' +
+  abrirModal('<h2 class="g-h2">Nova filial</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0">A filial é criada como outra igreja, ligada a esta matriz. Depois, entre nela para completar os dados em Configurações.</div>' +
     '<label>Nome da filial *</label><input id="fl-nome" placeholder="Ex.: Viver Church Araraquara">' +
     '<label>Razão social</label><input id="fl-razao" placeholder="Como está no CNPJ (opcional)">' +
     '<label>CNPJ (opcional)</label><input id="fl-cnpj" inputmode="numeric" value="' + esc(raiz ? mascaraCnpj(raiz) : '') + '" placeholder="00.000.000/0002-00">' +
-    '<div style="font-size:11px;color:#888;margin-top:4px">Derivação do CNPJ da matriz: os 8 primeiros números são os mesmos' + (raiz ? ' (' + esc(mascaraCnpj(raiz)) + ')' : '') + '. Deixe só a raiz para criar sem CNPJ.</div>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">Derivação do CNPJ da matriz: os 8 primeiros números são os mesmos' + (raiz ? ' (' + esc(mascaraCnpj(raiz)) + ')' : '') + '. Deixe só a raiz para criar sem CNPJ.</div>' +
     '<label>CEP</label><input id="fl-cep" inputmode="numeric" maxlength="9" placeholder="00000-000"><div id="fl-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
     '<label>Endereço</label><input id="fl-endereco"><div class="g2"><div><label>Número</label><input id="fl-numero"></div><div><label>Bairro</label><input id="fl-bairro"></div></div>' +
     '<label>Cidade/UF</label><input id="fl-cidade" placeholder="Ex.: Araraquara/SP">' +
-    '<div style="height:12px"></div><button class="btn pr" data-a="filSalvar" style="width:100%">Criar filial</button><div class="gap"></div><button class="btn gh" data-a="fechar" style="width:100%">Cancelar</button>');
+    '<div style="height:12px"></div><button class="g-btn g-btn--primary" data-a="filSalvar" style="width:100%">Criar filial</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar" style="width:100%">Cancelar</button>');
 }
 function filPayload(get) {
   var cn = soDigitos(get('fl-cnpj')); if (cn.length === 8) cn = '';   // só a raiz pré-preenchida = sem CNPJ
@@ -4541,10 +4581,10 @@ function filSalvar() {
 }
 function filStatus(v) {
   var x = String(v || '').split('|'), f = ((cfgFiliais && cfgFiliais.filiais) || []).filter(function (y) { return y.id === x[0]; })[0]; if (!f) return;
-  abrirModal('<h2>' + (x[1] === 'inactive' ? 'Inativar' : 'Reativar') + ' filial</h2><div class="sb" style="margin:4px 0">' + esc(f.nome) + '</div>' +
-    (x[1] === 'inactive' ? '<div style="font-size:12px;color:#888;line-height:1.5">Nada é apagado. A filial deixa de aparecer para entrar até ser reativada.</div>' : '') +
+  abrirModal('<h2 class="g-h2">' + (x[1] === 'inactive' ? 'Inativar' : 'Reativar') + ' filial</h2><div class="sb" style="margin:4px 0">' + esc(f.nome) + '</div>' +
+    (x[1] === 'inactive' ? '<div style="font-size:12px;color:var(--g-muted);line-height:1.5">Nada é apagado. A filial deixa de aparecer para entrar até ser reativada.</div>' : '') +
     '<label>Motivo *</label><textarea id="fl-motivo" rows="3" placeholder="Mínimo de 10 caracteres"></textarea>' +
-    '<div style="height:12px"></div><button class="btn pr" data-a="filStatusOk" data-v="' + esc(v) + '" style="width:100%">Confirmar</button><div class="gap"></div><button class="btn gh" data-a="fechar" style="width:100%">Cancelar</button>');
+    '<div style="height:12px"></div><button class="g-btn g-btn--primary" data-a="filStatusOk" data-v="' + esc(v) + '" style="width:100%">Confirmar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar" style="width:100%">Cancelar</button>');
 }
 function filStatusOk(v) {
   var x = String(v || '').split('|'), mot = $('fl-motivo') ? $('fl-motivo').value.trim() : '';
@@ -4557,26 +4597,26 @@ function filStatusOk(v) {
 /* FIL-2: escolher a igreja (matriz ou filial) pelo menu do usuário. Só master; lista só onde há acesso ativo. */
 function abrirTrocaIgreja() {
   if (eu().papel !== 'master') return toast('Só o master troca de igreja por aqui.', 4000);
-  abrirModal('<h2>Trocar de igreja</h2><div id="ti-lista"><div class="empty" style="padding:10px">Carregando...</div></div>' +
-    '<div style="height:12px"></div><button class="btn gh" data-a="fechar" style="width:100%">Fechar</button>');
+  abrirModal('<h2 class="g-h2">Trocar de igreja</h2><div id="ti-lista"><div class="g-empty" style="padding:10px">Carregando...</div></div>' +
+    '<div style="height:12px"></div><button class="g-btn g-btn--outline" data-a="fechar" style="width:100%">Fechar</button>');
   v39RpcApp('v39_branch_list', { p_church_id: cfg.usuario.igrejaId }).then(function (r) {
     cfgFiliais = r || cfgFiliais;
     var el = $('ti-lista'); if (!el) return;
     el.innerHTML = htmlTrocaIgreja(r || {});
-  }).catch(function (e) { var el = $('ti-lista'); if (el) el.innerHTML = '<div class="empty" style="padding:10px">' + esc(filMsg(e)) + '</div>'; });
+  }).catch(function (e) { var el = $('ti-lista'); if (el) el.innerHTML = '<div class="g-empty" style="padding:10px">' + esc(filMsg(e)) + '</div>'; });
 }
 function htmlTrocaIgreja(F) {
   var atual = F.atual, mz = F.matriz || {}, itens = [];
   if (mz.id && mz.tenhoAcesso) itens.push({ id: mz.id, nome: mz.nome, cnpj: mz.cnpj, tipo: 'Matriz' });
   (F.filiais || []).forEach(function (f) { if (f.tenhoAcesso && f.status === 'active') itens.push({ id: f.id, nome: f.nome, cnpj: f.cnpj, tipo: 'Filial', local: [f.cidade, f.uf].filter(Boolean).join('/') }); });
-  if (itens.length < 2) return '<div class="empty" style="padding:10px">Você só tem acesso a esta igreja. As filiais são criadas em Configurações › Filiais.</div>';
+  if (itens.length < 2) return '<div class="g-empty" style="padding:10px">Você só tem acesso a esta igreja. As filiais são criadas em Configurações › Filiais.</div>';
   return '<div style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0 8px">Ao trocar, o app recarrega com os dados da igreja escolhida.</div>' +
     itens.map(function (x) {
       var aqui = x.id === atual;
-      return '<div style="border:1.5px solid ' + (aqui ? 'var(--pri, #2A6FDB)' : '#eee') + ';border-radius:12px;padding:8px 10px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+      return '<div style="border:1.5px solid ' + (aqui ? 'var(--pri)' : 'var(--g-line)') + ';border-radius:12px;padding:8px 10px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:center">' +
         '<div style="min-width:0"><b>' + esc(x.nome) + '</b> <span class="pill ' + (x.tipo === 'Matriz' ? 'p-dour' : 'p-verde') + '">' + x.tipo + '</span>' +
-        '<div style="font-size:12px;color:#666">' + (x.cnpj ? 'CNPJ ' + esc(mascaraCnpj(x.cnpj)) : 'Sem CNPJ próprio') + (x.local ? ' · ' + esc(x.local) : '') + '</div></div>' +
-        (aqui ? '<span class="pill p-verde">você está aqui</span>' : '<button class="btn pr sm" data-a="filEntrar" data-v="' + esc(x.id) + '">Entrar</button>') + '</div>';
+        '<div style="font-size:12px;color:var(--g-muted)">' + (x.cnpj ? 'CNPJ ' + esc(mascaraCnpj(x.cnpj)) : 'Sem CNPJ próprio') + (x.local ? ' · ' + esc(x.local) : '') + '</div></div>' +
+        (aqui ? '<span class="g-badge g-badge--success">você está aqui</span>' : '<button class="g-btn g-btn--primary g-btn--sm" data-a="filEntrar" data-v="' + esc(x.id) + '">Entrar</button>') + '</div>';
     }).join('');
 }
 /** Troca a igreja da sessão (matriz/filial): só sem alterações pendentes; limpa os dados locais e recarrega com o perfil daquela igreja. */
@@ -4604,12 +4644,12 @@ function blocoPublicarPolitica(c) {
   if (!podePublicarPolitica() || c.politica === undefined) return '';
   var novaV = c.politicaNovaV !== undefined && c.politicaNovaV !== '' ? c.politicaNovaV : proximaVersaoPolitica(c.politicaVersao);
   return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--cc)">' +
-    '<div style="font-size:12px;color:#555;line-height:1.5">' + (c.politicaVersao && c.politicaFonte === 'supabase'
+    '<div style="font-size:12px;color:var(--g-muted);line-height:1.5">' + (c.politicaVersao && c.politicaFonte === 'supabase'
       ? 'Versão vigente: <b>' + esc(c.politicaVersao) + '</b>' + (c.politicaPublicadaEm ? ' · publicada em ' + dataHoraLocal(c.politicaPublicadaEm) : '')
       : 'Nenhuma versão publicada no Supabase ainda (o texto acima é o anterior/modelo).') + '</div>' +
     '<label>Nova versão</label><input id="cf-politica-versao" value="' + esc(novaV) + '" placeholder="Ex.: 2" maxlength="40">' +
-    '<div style="font-size:11px;color:#999;margin:6px 0 8px;line-height:1.5">Publica o texto acima como nova versão. A versão publicada não pode ser alterada depois, e todos os usuários aceitarão no próximo acesso. "Salvar configurações" não publica a política.</div>' +
-    '<button class="btn gh" data-a="lgpdPublicar">Publicar nova versão da política</button></div>';
+    '<div style="font-size:11px;color:var(--g-muted);margin:6px 0 8px;line-height:1.5">Publica o texto acima como nova versão. A versão publicada não pode ser alterada depois, e todos os usuários aceitarão no próximo acesso. "Salvar configurações" não publica a política.</div>' +
+    '<button class="g-btn g-btn--outline" data-a="lgpdPublicar">Publicar nova versão da política</button></div>';
 }
 function lgpdPublicar() {
   var txt = $('cf-politica') ? $('cf-politica').value : '', ver = $('cf-politica-versao') ? $('cf-politica-versao').value.trim() : '';
@@ -4641,13 +4681,13 @@ function htmlRestringidas() {
   if (restrLgpd.estado !== 'ok') return '';
   var l = restrLgpd.itens;
   return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--cc)"><b style="font-size:13px">Pessoas restringidas</b>' +
-    '<div style="font-size:11px;color:#999;margin:4px 0 8px;line-height:1.5">Pessoas com o tratamento restrito a pedido do titular. Retirar a restrição traz a pessoa de volta às listas; prontuário e receitas não mudam e o acesso ao app não é reativado.</div>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin:4px 0 8px;line-height:1.5">Pessoas com o tratamento restrito a pedido do titular. Retirar a restrição traz a pessoa de volta às listas; prontuário e receitas não mudam e o acesso ao app não é reativado.</div>' +
     (l.length ? l.map(function (x) {
       return '<div class="row" style="padding:8px 0;align-items:flex-start"><div class="info"><div class="nm">' + esc(x.nome || 'Pessoa') + '</div>' +
         '<div class="sb" style="margin:0">Restringida em ' + (dataHoraLocal(x.restritoEm) || '—') + ' · status anterior: ' + esc(lgpdStatusTxt(x.statusAnterior)) + '</div>' +
         (x.motivo ? '<div class="sb" style="margin:0">Motivo do pedido: ' + esc(x.motivo) + '</div>' : '') + '</div>' +
-        '<button class="btn gh sm" data-a="lgpdRetirarRestricao" data-v="' + esc(x.pessoaId) + '">Retirar restrição</button></div>';
-    }).join('') : '<div class="empty" style="padding:10px">Nenhuma pessoa restringida.</div>') + '</div>';
+        '<button class="g-btn g-btn--outline g-btn--sm" data-a="lgpdRetirarRestricao" data-v="' + esc(x.pessoaId) + '">Retirar restrição</button></div>';
+    }).join('') : '<div class="g-empty" style="padding:10px">Nenhuma pessoa restringida.</div>') + '</div>';
 }
 function carregarRestringidas(forcar) {
   if (!window.G2_LGPD || typeof G2_LGPD.restringidas !== 'function') return Promise.resolve();
@@ -4688,22 +4728,22 @@ function blocoEncontroHoje(g) {
   var e = garantirEncontroHoje(g);
   if (!e) {
     if (g && podeGC(g.id, 'abrir') && hojeEhEncontro(g))
-      return '<div class="card" style="border-left:5px solid var(--amarelo)"><b>Hoje é dia de encontro.</b><div style="font-size:12.5px;color:#666;margin-top:4px;line-height:1.5">Crie o encontro (tema, escala) para liberar a chamada aos discípulos.</div>' +
-        '<div class="gap"></div><button class="btn pr sm" data-a="encEditar" data-v="' + esc(hoje()) + '">Criar encontro de hoje</button></div>';
+      return '<div class="g-card" style="border-left:5px solid var(--amarelo)"><b>Hoje é dia de encontro.</b><div style="font-size:12.5px;color:var(--g-muted);margin-top:4px;line-height:1.5">Crie o encontro (tema, escala) para liberar a chamada aos discípulos.</div>' +
+        '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--sm" data-a="encEditar" data-v="' + esc(hoje()) + '">Criar encontro de hoje</button></div>';
     return '';
   }
   var falta = [];
   if (!e.anfitriao) falta.push('pregador'); if (!e.tema) falta.push('tema');
-  return '<div class="card" style="border-left:5px solid var(--dourado)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">' +
-    '<div><div style="font-size:11px;color:#888;font-weight:800;letter-spacing:.6px">ENCONTRO DE HOJE' + (e.horario ? ' · ' + esc(e.horario) : '') + '</div>' +
-    '<div style="font-size:13px;color:#444;margin-top:4px;line-height:1.55">' +
+  return '<div class="g-card" style="border-left:5px solid var(--dourado)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">' +
+    '<div><div style="font-size:11px;color:var(--g-muted);font-weight:800;letter-spacing:.6px">ENCONTRO DE HOJE' + (e.horario ? ' · ' + esc(e.horario) : '') + '</div>' +
+    '<div style="font-size:13px;color:var(--g-ink);margin-top:4px;line-height:1.55">' +
     '<b>Pregador:</b> ' + esc(e.anfitriao || '—') + '<br><b>Tema:</b> ' + esc(e.tema || '—') + '<br><b>Presentes:</b> ' + presentes(e) + '</div></div>' +
     '<span class="pill ' + (falta.length ? 'p-amarelo' : 'p-verde') + '">' + (falta.length ? 'falta ' + falta.join(' e ') : 'dados completos') + '</span></div>' +
     (e.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line"><b>Recados:</b> ' + esc(e.recados) + '</div>' : '') +
     '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap">' +
-    (podeEditarEnc(e) ? '<button class="btn pr sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' : '') +
-    (podeChamada(e) ? '<button class="btn gh sm" data-a="encChamada" data-v="' + esc(e.data) + '">Fazer chamada</button>'
-      : '<span class="pill p-cinza">chamada ' + textoJanelaGC(e) + '</span>') + '</div></div>';
+    (podeEditarEnc(e) ? '<button class="g-btn g-btn--primary g-btn--sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' : '') +
+    (podeChamada(e) ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="encChamada" data-v="' + esc(e.data) + '">Fazer chamada</button>'
+      : '<span class="g-badge g-badge--neutral">chamada ' + textoJanelaGC(e) + '</span>') + '</div></div>';
 }
 function encEditar(data) {
   var g = gcPor(gcA()), e = achaEnc(gcA(), data);
@@ -4712,7 +4752,7 @@ function encEditar(data) {
   }
   var verV = podeGC(gcA(), 'valores'), abre = podeGC(gcA(), 'abrir');
   if (!e) { e = { data: data, gcId: gcA(), tema: '', anfitriao: '', presencas: {}, lista: { add: [], rem: [] }, horario: (g && g.horario) || '', recados: '', deleted: false }; db.encontros.push(e); }
-  abrirModal('<h2>Dados do encontro</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(gcNome(gcA())) + ' · ' + brCompleto(data) + '</div>' +
+  abrirModal('<h2 class="g-h2">Dados do encontro</h2><div class="g-sm g-muted">' + esc(gcNome(gcA())) + ' · ' + brCompleto(data) + '</div>' +
     '<div class="g2"><div><label>Horário</label><input id="en-hora" type="time" value="' + esc(e.horario) + '"></div>' +
     '<div><label>Pregador</label><input id="en-preg" value="' + esc(e.anfitriao) + '"></div></div>' +
     '<label>Tema / estudo</label><input id="en-tema" value="' + esc(e.tema) + '">' +
@@ -4720,8 +4760,8 @@ function encEditar(data) {
     (data > hoje() || !verV ? '<input type="hidden" id="en-diz" value=""><input type="hidden" id="en-ofe" value="">'
       : '<div class="g2"><div><label>Dízimos (R$)</label><input id="en-diz" inputmode="decimal" value="' + esc(campoMoeda(e.dizimo)) + '" placeholder="0,00"></div>' +
         '<div><label>Ofertas (R$)</label><input id="en-ofe" inputmode="decimal" value="' + esc(campoMoeda(e.oferta)) + '" placeholder="0,00"></div></div>') +
-    '<div style="height:16px"></div><button class="btn pr" data-a="encSalvar" data-v="' + esc(data) + '">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>' +
-    (data > hoje() && abre ? '<div class="gap"></div><button class="btn dg" data-a="encCancelar" data-v="' + esc(data) + '">Cancelar este encontro</button>' : ''));
+    '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="encSalvar" data-v="' + esc(data) + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>' +
+    (data > hoje() && abre ? '<div class="gap"></div><button class="g-btn g-btn--danger" data-a="encCancelar" data-v="' + esc(data) + '">Cancelar este encontro</button>' : ''));
 }
 function encSalvar(data) {
   var e = achaEnc(gcA(), data); if (!e) return;
@@ -4763,28 +4803,28 @@ function blocoVisaoIgreja(gcs, enxuto) {
     return '<br><span style="font-size:10.5px;color:' + (d >= 0 ? 'var(--verde)' : 'var(--vermelho)') + '">' + (d >= 0 ? '▲ ' : '▼ ') + Math.abs(d) + '% vs ' + esc(P.antRot) +
       ' (' + (din ? moedaCurta(b) : b) + ')</span>';
   };
-  var h = (enxuto ? '' : '<div class="sec">Visão geral da igreja</div>') + '<div class="kpis">' +
-    kpi(membrosAtivos, 'Membros ativos cadastrados' + (novosMem ? '<br><span style="font-size:10.5px;color:#bbb">' + novosMem + ' com 1ª participação no período</span>' : ''), 'dk') +
+  var h = (enxuto ? '' : '<h2 class="g-section-title">Visão geral da igreja</h2>') + '<div class="kpis">' +
+    kpi(membrosAtivos, 'Membros ativos cadastrados' + (novosMem ? '<br><span style="font-size:12px;color:var(--g-lavender)">' + novosMem + ' com 1ª participação no período</span>' : ''), 'dk') +
     kpi(vMes, 'Visitantes da igreja — ' + esc(P.rot) + comp(vMes, vAnt, false)) +
     kpi(nosGC.length, 'Pessoas em GCs') +
     kpi(verFin ? moedaCurta(eMes) : '—', (verFin ? 'Total de entradas — ' + esc(P.rot) + ' (cultos + GCs)' + comp(eMes, eAnt, true) : 'Total de entradas (sem acesso ao financeiro)')) + '</div>' +
-    '<details style="font-size:11.5px;color:#666;line-height:1.55;margin:6px 4px 0"><summary style="cursor:pointer;font-weight:700;color:#555">ⓘ Como é calculado</summary><div style="margin-top:6px">' +
+    '<details style="font-size:11.5px;color:var(--g-muted);line-height:1.55;margin:6px 4px 0"><summary style="cursor:pointer;font-weight:700;color:var(--g-muted)">ⓘ Como é calculado</summary><div style="margin-top:6px">' +
     '• <b>Período:</b> os números com período usam o filtro do topo; a comparação é com o período anterior de mesma duração.<br>' +
     '• <b>Membros ativos e Pessoas em GCs:</b> retrato de hoje (não mudam com o período).<br>' +
     '• <b>Visitantes da igreja:</b> origem “visita igreja” com 1ª participação no período. Visitantes de GC não entram.<br>' +
     '• <b>Total de entradas:</b> dízimos, ofertas e outras entradas dos cultos/eventos + valores lançados nos encontros dos GCs, no período.' +
     (semGC.length ? '<br>• Há <b>' + semGC.length + '</b> pessoa(s) ativa(s) ainda sem GC.' : '') + '</div></details>';
   // presença separada: GCs e cultos/eventos
-  h += graficoGCSemanas(ids, 'Presença nos GCs — ' + P.rot, P);
-  h += graficoCultos('Presença nos cultos e eventos — ' + P.rot, P);
+  h += '<div class="g-duo">' + '<div>' + graficoGCSemanas(ids, 'Presença nos GCs — ' + P.rot, P) + '</div>' +   // DS-4: lado a lado no computador
+    '<div>' + graficoCultos('Presença nos cultos e eventos — ' + P.rot, P) + '</div></div>';
   // GCs: membros e visitantes (só em Relatórios)
-  if (!enxuto) h += '<div class="sec">GCs — membros e visitantes</div><div class="card" style="padding:8px 10px;overflow-x:auto"><table class="tbl"><tr><th>GC</th>' +
+  if (!enxuto) h += '<h2 class="g-section-title">GCs — membros e visitantes</h2><div class="g-card" style="padding:8px 10px;overflow-x:auto"><table class="tbl"><tr><th>GC</th>' +
     '<th style="text-align:right">Membros</th><th style="text-align:right">Visitantes</th><th style="text-align:right">Lar de Vida</th></tr>' +
     gcs.map(function (g) {
       var ps = PES(g.id).filter(at), m2 = ps.filter(ehMembro).length;
       return { g: g, m: m2, v: ps.length - m2, lv: ps.filter(function (p) { return p.lvStatus === 'acompanhando'; }).length };
     }).sort(function (a, b) { return (b.m + b.v) - (a.m + a.v); }).map(function (x) {
-      return '<tr class="cl" data-a="abrirGC" data-v="' + esc(x.g.id) + '"><td><b>' + esc(x.g.nome) + '</b><div style="font-size:10.5px;color:#999">' + esc(x.g.tipoGC || '') + '</div></td>' +
+      return '<tr class="cl" data-a="abrirGC" data-v="' + esc(x.g.id) + '"><td><b>' + esc(x.g.nome) + '</b><div style="font-size:10.5px;color:var(--g-muted)">' + esc(x.g.tipoGC || '') + '</div></td>' +
         '<td class="n">' + x.m + '</td><td class="n">' + x.v + '</td><td class="n">' + x.lv + '</td></tr>';
     }).join('') + '<tr><td><b>Total</b></td><td class="n">' + nosGC.filter(ehMembro).length + '</td><td class="n">' + nosGC.filter(function (p) { return !ehMembro(p); }).length +
     '</td><td class="n">' + nosGC.filter(function (p) { return p.lvStatus === 'acompanhando'; }).length + '</td></tr></table></div>';
@@ -4796,11 +4836,11 @@ function blocoVisaoIgreja(gcs, enxuto) {
     if (p.lvStatus === 'acompanhando') ac++;
     if (p.lvStatus === 'encerrado' && P.noPer(p.lvEncerradoEm)) { enc++; if (p.lvResultado === 'Ficou') fic++; }
   });
-  h += '<div class="sec">Lar de Vida</div><div class="card"><div class="mini" style="margin:0 0 10px">' +
+  h += '<h2 class="g-section-title">Lar de Vida</h2><div class="g-card"><div class="mini" style="margin:0 0 10px">' +
     '<div><b>' + visMes + '</b><span>visitas no período</span></div><div><b>' + visitas + '</b><span>visitas (total)</span></div>' +
     '<div><b>' + ac + '</b><span>casas ativas</span></div><div><b>' + (enc ? pct(fic / enc) : '—') + '</b><span>conversão</span></div></div>' +
     barra('Acompanhamentos encerrados no período', enc, Math.max(enc, 1)) + barra('Viraram membros (ficaram)', fic, Math.max(enc, 1), 'var(--verde)') +
-    '<div style="font-size:11px;color:#999">Conversão = ficaram ÷ acompanhamentos encerrados no período. Casas ativas = hoje. ' + emCasa + ' visita(s) do período com a pessoa em casa.</div></div>';
+    '<div style="font-size:11px;color:var(--g-muted)">Conversão = ficaram ÷ acompanhamentos encerrados no período. Casas ativas = hoje. ' + emCasa + ' visita(s) do período com a pessoa em casa.</div></div>';
   }
   // arrecadação cultos + GCs
   if (pode('relFin')) {
@@ -4818,17 +4858,18 @@ function blocoVisaoIgreja(gcs, enxuto) {
     var ateAno = P.ate < hoje() ? P.ate : hoje(), ano = ateAno.slice(0, 4), anoTot = 0;
     EVS().forEach(function (e) { if (String(e.data).slice(0, 4) === ano && e.data <= ateAno) anoTot += totalEvento(e); });
     ENC().forEach(function (e) { if (String(e.data).slice(0, 4) === ano && e.data <= ateAno && ids.indexOf(e.gcId) >= 0) anoTot += valor(e.dizimo) + valor(e.oferta); });
-    h += '<div class="sec">Arrecadação — cultos e GCs</div><div class="card"><div class="kpis" style="margin-bottom:6px">' +
+    h += '<h2 class="g-section-title">Arrecadação — cultos e GCs</h2><div class="g-card"><div class="kpis" style="margin-bottom:6px">' +
       kpi(moeda(atual.t), 'Total — ' + esc(P.rot), 'dk') + kpi(moeda(anoTot), 'Acumulado ' + ano + ' até ' + br(ateAno)) +
       kpi(moeda(atual.c), 'Cultos e eventos') + kpi(moeda(atual.g), 'GCs') + '</div>' +
       '<div class="spark" style="margin-top:24px">' + por.map(function (x, i) {
-        return '<div style="height:' + Math.max(3, x.t / mx * 100) + '%;background:linear-gradient(to top,var(--dourado) ' + (x.t ? x.c / x.t * 100 : 0) + '%,#111 ' + (x.t ? x.c / x.t * 100 : 0) + '%);' +
-          (x.t ? '' : 'background:#e5e5e5') + '"><b>' + (x.t ? moedaCurta(x.t).replace('R$ ', '') : '') + '</b><u>' + nomeMes(meses[i]) + '</u></div>';
-      }).join('') + '</div><div class="leg" style="margin-top:22px"><span><i class="dot" style="background:var(--dourado)"></i>Cultos</span><span><i class="dot" style="background:#111"></i>GCs</span>' +
+        var hp = Math.max(3, x.t / mx * 100);   // DS-1: barra empilhada sem gradiente (Cultos embaixo, GCs em Ink)
+        return '<div style="height:' + hp + '%;background:var(--g-chart-1);box-shadow:inset 0 -' + (x.t ? Math.round(110 * hp / 100 * x.c / x.t) : 0) + 'px 0 var(--dourado);' +
+          (x.t ? '' : 'background:var(--g-cloud)') + '"><b>' + (x.t ? moedaCurta(x.t).replace('R$ ', '') : '') + '</b><u>' + nomeMes(meses[i]) + '</u></div>';
+      }).join('') + '</div><div class="leg" style="margin-top:22px"><span><i class="dot" style="background:var(--dourado)"></i>Cultos</span><span><i class="dot" style="background:var(--g-ink)"></i>GCs</span>' +
       (atual.pm ? '<span>Média de presentes nos cultos do período: <b>' + Math.round(atual.pm) + '</b></span>' : '') + '</div></div>';
   }
   if (!enxuto) h += blocoMapa(ids, 'Distribuição geográfica — pessoas e GCs', { semGC: true, gcs: true });
-  else if (pode('relFin')) h += '<div class="gap"></div><button class="btn gh" data-a="aba" data-v="financeiro">Abrir o consolidado financeiro</button>';
+  else if (pode('relFin')) h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="aba" data-v="financeiro">Abrir o consolidado financeiro</button>';
   return h;
 }
 
@@ -4914,8 +4955,8 @@ function corrigirGrafiaBairros() {
 /* ── configurações: endereço da igreja + lista de bairros ── */
 function blocoConfigEndereco(c) {
   var e = c.endereco || {};
-  return '<div class="card"><h3>Endereço da igreja</h3>' +
-    '<div style="font-size:11.5px;color:#888;margin-bottom:2px">A cidade da igreja é a referência para a lista de bairros e para os cadastros novos.</div>' +
+  return '<div class="g-card"><h3>Endereço da igreja</h3>' +
+    '<div style="font-size:11.5px;color:var(--g-muted);margin-bottom:2px">A cidade da igreja é a referência para a lista de bairros e para os cadastros novos.</div>' +
     '<label>CEP</label><input id="cf-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="' + esc(mascaraCep(e.cep)) + '">' +
     '<div id="cf-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
     '<label>Rua</label><input id="cf-endereco" value="' + esc(e.rua) + '">' +
@@ -4923,20 +4964,20 @@ function blocoConfigEndereco(c) {
     '<div><label>Complemento</label><input id="cf-complemento" value="' + esc(e.complemento) + '"></div></div>' +
     '<div class="g2"><div><label>Bairro</label><input id="cf-bairro" value="' + esc(e.bairro) + '"></div>' +
     '<div><label>Cidade</label><input id="cf-cidade" value="' + esc(e.cidade || 'Matão/SP') + '"></div></div></div>' +
-    '<div class="card"><h3>Bairros de ' + esc(e.cidade || 'Matão/SP') + ' (' + (c.bairros || []).length + ')</h3>' +
-    '<div style="font-size:11.5px;color:#888;line-height:1.5">Fonte: <b>Correios</b>. Com o CEP, o bairro vem dos Correios e não é digitado; sem CEP, escolhe-se desta lista. Monte a lista pelos CEPs dos cadastros e revise.</div>' +
+    '<div class="g-card"><h3>Bairros de ' + esc(e.cidade || 'Matão/SP') + ' (' + (c.bairros || []).length + ')</h3>' +
+    '<div style="font-size:11.5px;color:var(--g-muted);line-height:1.5">Fonte: <b>Correios</b>. Com o CEP, o bairro vem dos Correios e não é digitado; sem CEP, escolhe-se desta lista. Monte a lista pelos CEPs dos cadastros e revise.</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;max-height:220px;overflow-y:auto">' +
     ((c.bairros || []).length ? c.bairros.map(function (b, i) {
-      return '<span class="pill p-dour" style="font-size:12px;padding:5px 6px 5px 10px">' + esc(b) +
-        ' <b data-a="cfRemBairro" data-v="' + i + '" style="cursor:pointer;margin-left:4px;color:#8a5b00">×</b></span>';
-    }).join('') : '<div class="empty" style="padding:8px">Nenhum bairro cadastrado ainda.</div>') + '</div>' +
+      return '<span class="g-badge g-badge--coral" style="font-size:12px;padding:5px 6px 5px 10px">' + esc(b) +
+        ' <b data-a="cfRemBairro" data-v="' + i + '" style="cursor:pointer;margin-left:4px;color:var(--g-warning-ink)">×</b></span>';
+    }).join('') : '<div class="g-empty" style="padding:8px">Nenhum bairro cadastrado ainda.</div>') + '</div>' +
     '<label>Adicionar bairros (um por linha)</label><textarea id="cf-novosbairros" rows="3" placeholder="Bela Vista&#10;Centro&#10;Jardim Paraíso"></textarea>' +
     '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:8px">' +
-    '<button class="btn pr sm" data-a="cfBairrosCorreios">Montar pela base dos Correios</button>' +
-    '<button class="btn gh sm" data-a="cfAddBairros">+ Adicionar</button>' +
-    '<button class="btn gh sm" data-a="cfImportBairros">Importar dos cadastros</button>' +
-    '<button class="btn gh sm" data-a="cfCorrigirBairros">Corrigir grafia nos cadastros</button></div>' +
-    '<div style="font-size:11px;color:#999;margin-top:6px">“Montar pela base dos Correios” consulta os CEPs já cadastrados e usa o nome oficial dos Correios. Depois de salvar, “Corrigir grafia” ajusta os cadastros antigos (pelo CEP, quando houver; senão, pela lista).</div></div>';
+    '<button class="g-btn g-btn--primary g-btn--sm" data-a="cfBairrosCorreios">Montar pela base dos Correios</button>' +
+    '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfAddBairros">+ Adicionar</button>' +
+    '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfImportBairros">Importar dos cadastros</button>' +
+    '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfCorrigirBairros">Corrigir grafia nos cadastros</button></div>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:6px">“Montar pela base dos Correios” consulta os CEPs já cadastrados e usa o nome oficial dos Correios. Depois de salvar, “Corrigir grafia” ajusta os cadastros antigos (pelo CEP, quando houver; senão, pela lista).</div></div>';
 }
 function cfAddBairros() {
   cfgDraft = lerCfgForm();
@@ -4961,10 +5002,10 @@ function graficoPilha(itens, nota) {
   return '<div class="pilha">' + itens.map(function (x) {
     var t = x.m + x.v, alt = t ? Math.max(4, t / mx * 100) : 3;
     return '<div class="col" title="' + esc(x.tit || '') + '"><div class="stk" style="height:' + alt + '%">' +
-      (t ? '<i style="height:' + (x.m / t * 100) + '%;background:#111"></i><i style="height:' + (x.v / t * 100) + '%;background:var(--dourado)"></i>' : '') +
+      (t ? '<i style="height:' + (x.m / t * 100) + '%;background:var(--g-ink)"></i><i style="height:' + (x.v / t * 100) + '%;background:var(--dourado)"></i>' : '') +
       '</div><b style="bottom:calc(' + alt + '% + 2px)">' + (t ? t + (x.semConta ? '*' : '') : '') + '</b><u>' + esc(x.rot) + '</u></div>';
-  }).join('') + '</div><div class="leg" style="margin-top:20px"><span><i class="dot" style="background:#111"></i>Membros</span>' +
-    '<span><i class="dot" style="background:var(--dourado)"></i>Visitantes</span>' + (nota ? '<span style="color:#999;font-weight:500">' + nota + '</span>' : '') + '</div>';
+  }).join('') + '</div><div class="leg" style="margin-top:20px"><span><i class="dot" style="background:var(--g-ink)"></i>Membros</span>' +
+    '<span><i class="dot" style="background:var(--dourado)"></i>Visitantes</span>' + (nota ? '<span style="color:var(--g-muted);font-weight:500">' + nota + '</span>' : '') + '</div>';
 }
 /** Ordem de presença de cada pessoa (para saber se, naquele encontro, ainda era visitante). */
 function mapaPresencas() {
@@ -4999,15 +5040,15 @@ function graficoGCSemanas(gcIds, titulo, P) {
     gcsSem[s] = gcsSem[s] || {}; gcsSem[s][e.gcId] = 1;
   });
   var at = semanas[semanas.length - 1];
-  return '<div class="sec">' + titulo + '</div><div class="card">' +
+  return '<h2 class="g-section-title">' + titulo + '</h2><div class="g-card">' +
     graficoPilha(semanas.map(function (s) { var x = por[s] || { m: 0, v: 0 }; return { rot: br(s), m: x.m, v: x.v, tit: 'semana de ' + br(s) }; })) +
-    '<div style="font-size:11.5px;color:#777;margin-top:6px">GCs com chamada na última semana do gráfico: <b>' + Object.keys(gcsSem[at] || {}).length + ' de ' + gcIds.length + '</b>' +
+    '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">GCs com chamada na última semana do gráfico: <b>' + Object.keys(gcsSem[at] || {}).length + ' de ' + gcIds.length + '</b>' +
     (P && diasPeriodo(P.de, P.ate) > 112 ? ' · mostrando as últimas 16 semanas do período' : '') + '</div></div>';
 }
 function graficoGCEncontros(gcId) {
   var es = encOrd(gcId).filter(function (e) { return marcados(e); }).slice(-8), mp = mapaPresencas();
-  if (!es.length) return '<div class="sec">Presença por encontro</div><div class="card"><div class="empty">Nenhuma chamada lançada ainda.</div></div>';
-  return '<div class="sec">Presença por encontro</div><div class="card">' +
+  if (!es.length) return '<h2 class="g-section-title">Presença por encontro</h2><div class="g-card"><div class="g-empty">Nenhuma chamada lançada ainda.</div></div>';
+  return '<h2 class="g-section-title">Presença por encontro</h2><div class="g-card">' +
     graficoPilha(es.map(function (e) { var c = contaMV(e, mp); return { rot: br(e.data), m: c.m, v: c.v }; })) + '</div>';
 }
 /* ── consulta de pessoas (pastor, secretaria, master) — com filtros ── */
@@ -5059,8 +5100,8 @@ function blocoFiltrosM() {
   var gcs = [['', 'Todos'], ['__sem__', 'Sem GC']].concat(GCS().map(function (g) { return [g.id, g.nome]; }));
   var bs = listaBairros(); if (!bs.length) bs = bairrosDosCadastros().sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
   var n = contaFiltrosM();
-  var h = '<div class="card" style="padding:10px 14px"><div data-a="togFiltrosM" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer">' +
-    '<b style="font-size:13.5px">Filtros' + (n ? ' <span class="pill p-dour">' + n + ' ativo(s)</span>' : '') + '</b><span style="color:#888;font-size:12px">' + (fMAberto ? 'ocultar ▲' : 'mostrar ▼') + '</span></div>';
+  var h = '<div class="g-card" style="padding:10px 14px"><div data-a="togFiltrosM" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer">' +
+    '<b style="font-size:13.5px">Filtros' + (n ? ' <span class="g-badge g-badge--coral">' + n + ' ativo(s)</span>' : '') + '</b><span style="color:var(--g-muted);font-size:12px">' + (fMAberto ? 'ocultar ▲' : 'mostrar ▼') + '</span></div>';
   if (!fMAberto) return h + '</div>';
   var sel = function (id, rot, lista, v) { return '<div><label>' + rot + '</label><select class="fm" data-k="' + id + '">' + opts(lista, v) + '</select></div>'; };
   h += '<div class="g2">' + sel('gc', 'GC', gcs, fM.gc) + sel('bairro', 'Bairro', [['', 'Todos']].concat(bs.map(function (b) { return [b, b]; })), fM.bairro) + '</div>' +
@@ -5073,9 +5114,9 @@ function blocoFiltrosM() {
     '<div class="g2">' + sel('aceita', 'Aceita visita', [['', 'Todos'], ['Sim', 'Sim'], ['Não', 'Não']], fM.aceita) +
     sel('ordem', 'Ordenar por', [['nome', 'Nome'], ['recentes', 'Cadastro mais recente'], ['aniversario', 'Data de aniversário']], fM.ordem) + '</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:13px;font-weight:600">' +
-    '<label style="display:flex;align-items:center;gap:7px;margin:0;color:#333"><input type="checkbox" class="fm" data-k="aniv" style="width:18px;height:18px"' + (fM.aniv ? ' checked' : '') + '>Aniversariantes do mês</label>' +
-    '<label style="display:flex;align-items:center;gap:7px;margin:0;color:#333"><input type="checkbox" class="fm" data-k="semFone" style="width:18px;height:18px"' + (fM.semFone ? ' checked' : '') + '>Sem telefone</label></div>' +
-    (n ? '<div style="text-align:right;margin-top:8px"><span class="pill p-cinza" data-a="limparFiltrosM" style="cursor:pointer">limpar filtros</span></div>' : '');
+    '<label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--g-ink)"><input type="checkbox" class="fm" data-k="aniv" style="width:18px;height:18px"' + (fM.aniv ? ' checked' : '') + '>Aniversariantes do mês</label>' +
+    '<label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--g-ink)"><input type="checkbox" class="fm" data-k="semFone" style="width:18px;height:18px"' + (fM.semFone ? ' checked' : '') + '>Sem telefone</label></div>' +
+    (n ? '<div style="text-align:right;margin-top:8px"><span class="g-badge g-badge--neutral" data-a="limparFiltrosM" style="cursor:pointer">limpar filtros</span></div>' : '');
   return h + '</div>';
 }
 /* PESSOAS-USU-1 (03/12/2026): usuário de acesso ao app junto aos dados da pessoa (lista e ficha em Pessoas).
@@ -5105,29 +5146,29 @@ function textoConta(c) {
 }
 function rConsulta() {
   carregarContasPessoas();
-  if (!pode('consulta')) return '<div class="empty">Sem permissão.</div>';
+  if (!pode('consulta')) return '<div class="g-empty">Sem permissão.</div>';
   var l = pessoasConsulta(), todas = PES();
   var at = function (p) { return p.status === 'Ativo' || p.status === 'Em visita'; };
   var cnt = { todos: todas.length, membros: todas.filter(function (p) { return p.status === 'Ativo'; }).length, visitantes: todas.filter(function (p) { return p.status === 'Em visita'; }).length,
               semgc: todas.filter(function (p) { return !p.gcId && at(p); }).length, inativos: todas.filter(function (p) { return !at(p); }).length };
   var h = '<div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>' +
-    '<input id="busca-m" placeholder="Buscar nome, telefone, bairro, rua ou GC" value="' + esc(buscaM) + '" autocomplete="off"></div>';
+    '<input id="busca-m" aria-label="Buscar pessoas" placeholder="Buscar nome, telefone, bairro, rua ou GC" value="' + esc(buscaM) + '" autocomplete="off"></div>';
   h += '<div class="chips">' + [['todos', 'Todos'], ['membros', 'Membros'], ['visitantes', 'Visitantes'], ['semgc', 'Sem GC'], ['inativos', 'Inativos']].map(function (x) {
     return '<button data-a="filtroM" data-v="' + x[0] + '" class="' + (filtroM === x[0] ? 'on' : '') + '">' + x[1] + ' <span>' + cnt[x[0]] + '</span></button>'; }).join('') + '</div>';
   h += blocoFiltrosM();
-  h += '<div class="sec" style="margin-top:6px">' + l.length + ' resultado(s)' + (l.length > 150 ? ' — mostrando 150' : '') + '</div><div class="card lp">';
+  h += '<h2 class="g-section-title" style="margin-top:6px">' + l.length + ' resultado(s)' + (l.length > 150 ? ' — mostrando 150' : '') + '</h2><div class="g-card lp">';
   h += l.length ? l.slice(0, 150).map(function (p) {
     var end = separarBairroCidade(p.bairro, p.cidade), idade = idadeDe(p), st = p.gcId ? statsDe(p) : null, ult = p.gcId ? ultimaPresenca(p) : '';
     var aniv = fM.ordem === 'aniversario' && p.nasc ? ' · aniv. ' + p.nasc.slice(8, 10) + '/' + p.nasc.slice(5, 7) : '';
     return '<div class="row cl" data-a="fichaPessoa" data-v="' + esc(p.id) + '">' + avatarP(p, fotoP(p.id) ? ' data-a="verFotoPessoa" data-v="' + esc(p.id) + '" title="Ver foto" style="cursor:zoom-in"' : '') + '<div class="info">' +
-      '<div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:#a87700;font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
+      '<div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
       '<div class="sb">' + esc(p.fone || 'sem telefone') + ' · ' + esc(end.bairro || 'sem bairro') + ' · ' + esc(p.gcId ? gcNome(p.gcId) : 'sem GC') + '</div>' +
       '<div class="sb">' + (idade !== null ? idade + ' anos' : 'idade —') + aniv +
       (st && st.mar ? ' · ' + pct(st.pct) + ' presença no GC' : p.gcId ? ' · sem chamada' : '') + (ult ? ' · última ' + br(ult) : '') + '</div>' +
-      (contaDaPessoa(p) ? '<div class="sb" style="color:#5b6b8c">🔑 ' + textoConta(contaDaPessoa(p)) + '</div>' : '') + '</div>' +   // PESSOAS-USU-1
+      (contaDaPessoa(p) ? '<div class="sb" style="color:var(--pri)">🔑 ' + textoConta(contaDaPessoa(p)) + '</div>' : '') + '</div>' +   // PESSOAS-USU-1
       '<span class="pill ' + (p.status === 'Ativo' ? 'p-verde' : p.status === 'Em visita' ? 'p-dour' : 'p-cinza') + '">' + esc(p.status === 'Ativo' ? 'membro' : p.status === 'Em visita' ? 'visitante' : p.status) + '</span></div>';
-  }).join('') : '<div class="empty">Ninguém encontrado com esses filtros.</div>';
-  h += '</div><button class="btn gh" data-a="csvConsulta">Exportar resultado (.csv)</button>';
+  }).join('') : '<div class="g-empty">Ninguém encontrado com esses filtros.</div>';
+  h += '</div><button class="g-btn g-btn--outline" data-a="csvConsulta">Exportar resultado (.csv)</button>';
   return h;
 }
 function fichaPessoa(id) {
@@ -5156,7 +5197,7 @@ function fichaPessoa(id) {
     abrirModal('<div class="perfil"><div class="fp-click"' + (fotoP(p.id) ? ' data-a="verFotoPessoa" data-v="' + esc(p.id) + '" title="Ver foto"' : fotoOk ? ' data-a="fotoDireta" data-v="' + esc(p.id) + '" title="Trocar foto"' : ' style="cursor:default"') + '>' + avatarP(p) + (fotoOk ? '<span>📷</span>' : '') + '</div><h2>' + esc(p.nome) + '</h2>' +
     (p.apelido ? '<div class="apel">“' + esc(p.apelido) + '”</div>' : '') +
     '<p>' + esc([p.status === 'Em visita' ? 'Visitante' : p.status === 'Ativo' ? (p.tipo || 'Membro') : p.status, g ? g.nome : (p.gcId ? '' : 'sem GC'), p.prim ? 'desde ' + br(p.prim) : ''].filter(Boolean).join(' · ')) + '</p>' +
-    '<div class="pills">' + (p.origem ? '<span class="pill p-cinza">' + esc(p.origem) + '</span>' : '') + lvResumoPill(p) + pillIgreja(p) + '</div></div>' +
+    '<div class="pills">' + (p.origem ? '<span class="g-badge g-badge--neutral">' + esc(p.origem) + '</span>' : '') + lvResumoPill(p) + pillIgreja(p) + '</div></div>' +
     '<div class="qas">' +
       at('<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>', 'WhatsApp', f ? 'https://wa.me/' + (f.length <= 11 ? '55' : '') + f : '') +
       at('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8.1 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.8 2z"/>', 'Ligar', f ? 'tel:' + f : '') +
@@ -5166,7 +5207,7 @@ function fichaPessoa(id) {
     '<div class="stats" style="margin-top:12px">' +
       statCard('Presença no GC', s2 && s2.mar ? pct(s2.pct) : '—', s2 && s2.mar ? s2.mar + ' encontro(s) marcados' : (p.gcId ? 'sem chamada ainda' : 'sem GC'), s2 && s2.mar ? 'up' : '') +
       statCard('Visitas ao culto', +p.visitasIgreja || 0, p.visitaIgrejaEm ? '1ª em ' + br(p.visitaIgrejaEm) : 'nenhuma registrada') + '</div>' +
-    '<div class="sec">Dados</div><div class="card kvs">' +
+    '<h2 class="g-section-title">Dados</h2><div class="g-card kvs">' +
       kv('Código', esc(p.codigo || 'gerado ao sincronizar')) + kv('Telefone', esc(p.fone)) + kv('Endereço', esc([rua, end.bairro].filter(Boolean).join(' · '))) + kv('Cidade', esc(end.cidade)) +
       kv('Nascimento', p.nasc ? br(p.nasc) + (idade !== null ? ' · ' + idade + ' anos' : '') : '') + kv('Sexo', esc(p.sexo)) +
       kv('Líder do GC', esc(g ? g.liderNome : '')) + kv('Como conheceu', esc(textoCanal(p))) + kv('Convidado por', esc(p.conv)) +
@@ -5176,11 +5217,11 @@ function fichaPessoa(id) {
       (contaDaPessoa(p) ? kv('Acesso ao app', textoConta(contaDaPessoa(p))) : p.usuarioId ? kv('Acesso ao app', 'usuário vinculado') : '') +   // PESSOAS-USU-1
       kv('Uso dos dados', p.anonimizadoEm ? 'anonimizado em ' + br(String(p.anonimizadoEm).slice(0, 10))
         : p.restritoLgpd ? 'restrito a pedido do titular (prontuário/receita sob guarda legal)' : textoConsent(p)) + '</div>' +
-    (tl.length ? '<div class="sec">Jornada</div><div class="card"><div class="tl">' + tl.map(function (x) {
+    (tl.length ? '<h2 class="g-section-title">Jornada</h2><div class="g-card"><div class="tl">' + tl.map(function (x) {
       return '<div class="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></div>'; }).join('') + '</div></div>' : '') +
     (window.G2_KIDS && typeof G2_KIDS.blocoVinculos === 'function' && !p.anonimizadoEm && !p.restritoLgpd ? G2_KIDS.blocoVinculos(p.id) : '') +   // KIDS-5: família (vínculos)
-    (papel() === 'master' && !p.anonimizadoEm && !p.restritoLgpd ? '<button class="btn dg" data-a="anonimizar" data-v="' + esc(p.id) + '">Anonimizar dados (pedido do titular)</button><div class="gap"></div>' : '') +
-    '<button class="btn gh" data-a="fechar">Fechar</button>');
+    (papel() === 'master' && !p.anonimizadoEm && !p.restritoLgpd ? '<button class="g-btn g-btn--danger" data-a="anonimizar" data-v="' + esc(p.id) + '">Anonimizar dados (pedido do titular)</button><div class="gap"></div>' : '') +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
 }
 function csvConsulta() {
   var hd = ['Nome', 'Apelido', 'Status', 'Tipo', 'Telefone', 'Endereco', 'Numero', 'Complemento', 'Bairro', 'Cidade', 'CEP', 'Nascimento', 'Idade', 'Aniversario',
@@ -5209,11 +5250,11 @@ function graficoCultos(titulo, P) {
   var lim = P ? 12 : 8;
   var evs = EVS().filter(function (e) { return dentro(e) && (e.presentes || e.nVisitantes) && (!filtroTipoCulto || (e.tipo || 'Culto') === filtroTipoCulto); })
     .sort(function (a, b) { return (a.data + a.inicio) < (b.data + b.inicio) ? -1 : 1; }).slice(-lim);
-  var h = '<div class="sec">' + titulo + '</div><div class="card">';
+  var h = '<h2 class="g-section-title">' + titulo + '</h2><div class="g-card">';
   var lt = Object.keys(tipos);
   if (lt.length > 1) h += '<div class="tabs" style="margin-bottom:4px">' + [['', 'Todos']].concat(lt.map(function (t) { return [t, t]; })).map(function (x) {
     return '<button data-a="filtroTipoCulto" data-v="' + esc(x[0]) + '" class="' + (filtroTipoCulto === x[0] ? 'on' : '') + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
-  var regras = '<details style="margin-top:8px;font-size:11.5px;color:#666;line-height:1.55"><summary style="cursor:pointer;font-weight:700;color:#555">ⓘ Como é calculado</summary>' +
+  var regras = '<details style="margin-top:8px;font-size:11.5px;color:var(--g-muted);line-height:1.55"><summary style="cursor:pointer;font-weight:700;color:var(--g-muted)">ⓘ Como é calculado</summary>' +
     '<div style="margin-top:6px">' +
     '• <b>Quais entram:</b> ' + (P ? 'os cultos/eventos do período (até 12, os mais recentes)' : 'os últimos 8 cultos/eventos até hoje') + ' que têm <b>pessoas presentes</b> lançadas ou ao menos um visitante cadastrado' + (filtroTipoCulto ? ' (filtro: ' + esc(filtroTipoCulto) + ')' : '') + '.<br>' +
     '• <b>Visitantes</b> (dourado): visitantes cadastrados naquele culto, dentro da janela de horário. Cadastros excluídos não contam.<br>' +
@@ -5221,7 +5262,7 @@ function graficoCultos(titulo, P) {
     '• <b>Sem contagem de presentes</b>: a barra mostra só os visitantes e aparece com <b>*</b>.<br>' +
     '• <b>Média de presentes</b>: só dos cultos com contagem lançada.<br>' +
     '• <b>Não contam como visitante</b>: membros cadastrados em “Membro sem GC” e quem já estava num GC e foi registrado como visita à igreja.</div></details>';
-  if (!evs.length) return h + '<div class="empty">Nenhum culto com presença lançada' + (P ? ' no período' : '') + '.<br>Lance as <b>pessoas presentes</b> em Cultos → Valores e presença.</div>' + regras + '</div>';
+  if (!evs.length) return h + '<div class="g-empty">Nenhum culto com presença lançada' + (P ? ' no período' : '') + '.<br>Lance as <b>pessoas presentes</b> em Cultos → Valores e presença.</div>' + regras + '</div>';
   var semConta = false, totP = 0, nP = 0, totV = 0;
   var itens = evs.map(function (e) {
     var v = +e.nVisitantes || 0, p = parseInt(e.presentes, 10), sc = isNaN(p);
@@ -5230,7 +5271,7 @@ function graficoCultos(titulo, P) {
     return { rot: br(e.data), m: Math.max(0, p - v), v: Math.min(v, p), semConta: sc, tit: e.titulo };
   });
   h += graficoPilha(itens, semConta ? '* sem contagem de presentes' : '');
-  h += '<div style="font-size:11.5px;color:#777;margin-top:6px;line-height:1.5">Média de presentes: <b>' + (nP ? Math.round(totP / nP) : '—') + '</b> · ' +
+  h += '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px;line-height:1.5">Média de presentes: <b>' + (nP ? Math.round(totP / nP) : '—') + '</b> · ' +
     'Visitantes cadastrados nesses cultos: <b>' + totV + '</b></div>' + regras + '</div>';
   return h;
 }
@@ -5274,29 +5315,29 @@ function rCursos_v36() {
   cursoAberto = '';
   var gere = pode('cursos'), hj = hoje(), h = '';
   var hojeL = aulasHojeMinhas();
-  if (hojeL.length) h += '<div class="card" style="border-left:5px solid var(--dourado)"><h3>Chamadas de hoje</h3>' + hojeL.map(function (a) {
+  if (hojeL.length) h += '<div class="g-card" style="border-left:5px solid var(--dourado)"><h3>Chamadas de hoje</h3>' + hojeL.map(function (a) {
     var r = reuniaoPor(a.reuniaoId), n = Object.keys(a.presencas || {}).length;
     return '<div class="row cl" data-a="rnChamada" data-v="' + esc(a.id) + '"><div class="info"><div class="nm">' + esc(r.titulo) + (a.inicio ? ' · ' + esc(a.inicio) : '') + '</div>' +
       '<div class="sb">' + esc(r.local || '') + ' · ' + (r.participantes || []).length + ' participante(s)</div></div>' +
       '<span class="pill ' + (n ? 'p-verde' : 'p-amarelo') + '">' + (n ? 'chamada feita' : 'fazer chamada') + '</span></div>';
   }).join('') + '</div>';
-  if (gere) h += '<button class="btn" data-a="rnNovo">+ Novo curso, reunião ou treinamento</button><div class="gap"></div>';
+  if (gere) h += '<button class="g-btn g-btn--secondary" data-a="rnNovo">+ Novo curso, reunião ou treinamento</button><div class="gap"></div>';
   var l = REUS().filter(function (r) {
     var ult = aulasDe(r.id).slice(-1)[0], fim = ult ? ult.data : r.data;
     return filtroCurso === 'ativos' ? fim >= hj : fim < hj;
   }).sort(function (a, b) { var pa = proximaAula(a.id), pb = proximaAula(b.id); return String(pa ? pa.data : a.data).localeCompare(String(pb ? pb.data : b.data)); });
   h += '<div class="tabs">' + [['ativos', 'Em andamento'], ['encerrados', 'Encerrados']].map(function (x) {
     return '<button data-a="filtroCurso" data-v="' + x[0] + '" class="' + (filtroCurso === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
-  if (!l.length) return h + '<div class="card"><div class="empty">' + (filtroCurso === 'ativos' ? (gere ? 'Nenhum curso ou reunião em andamento.' : 'Você não é responsável por nenhuma chamada em andamento.') : 'Nenhum encerrado.') + '</div></div>';
+  if (!l.length) return h + '<div class="g-card"><div class="g-empty">' + (filtroCurso === 'ativos' ? (gere ? 'Nenhum curso ou reunião em andamento.' : 'Você não é responsável por nenhuma chamada em andamento.') : 'Nenhum encerrado.') + '</div></div>';
   l.forEach(function (r) {
     var as = aulasDe(r.id), feitas = as.filter(function (a) { return Object.keys(a.presencas || {}).length; }), prox = proximaAula(r.id);
     var tp = 0, tm = 0; feitas.forEach(function (a) { for (var k in a.presencas) { tm++; if (a.presencas[k] === 'P') tp++; } });
     var pend = gere ? (r.participantes || []).filter(function (p) { return !p.enviadoEm; }).length : 0;
-    h += '<div class="card cl" data-a="rnAbrir" data-v="' + esc(r.id) + '" style="cursor:pointer">' +
-      '<div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div style="font-size:11px;color:#888;font-weight:800;letter-spacing:.6px">' + esc((r.tipo || 'Reunião').toUpperCase()) + '</div>' +
+    h += '<div class="g-card cl" data-a="rnAbrir" data-v="' + esc(r.id) + '" style="cursor:pointer">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div style="font-size:11px;color:var(--g-muted);font-weight:800;letter-spacing:.6px">' + esc((r.tipo || 'Reunião').toUpperCase()) + '</div>' +
       '<div style="font-size:16px;font-weight:800;margin-top:2px">' + esc(r.titulo) + '</div></div>' +
-      (prox ? '<span class="pill p-dour">' + (prox.data === hj ? 'hoje' : 'próx. ' + br(prox.data)) + '</span>' : '<span class="pill p-cinza">encerrado</span>') + '</div>' +
-      '<div style="font-size:12.5px;color:#555;margin-top:6px;line-height:1.55">' + (r.tema ? '<b>Tema:</b> ' + esc(r.tema) + '<br>' : '') +
+      (prox ? '<span class="g-badge g-badge--coral">' + (prox.data === hj ? 'hoje' : 'próx. ' + br(prox.data)) + '</span>' : '<span class="g-badge g-badge--neutral">encerrado</span>') + '</div>' +
+      '<div style="font-size:12.5px;color:var(--g-muted);margin-top:6px;line-height:1.55">' + (r.tema ? '<b>Tema:</b> ' + esc(r.tema) + '<br>' : '') +
       '<b>Local:</b> ' + esc(r.local || '—') + '<br>' + quandoTexto(r) + '</div>' +
       '<div class="mini"><div><b>' + (r.participantes || []).length + '</b><span>participantes</span></div><div><b>' + feitas.length + '/' + as.length + '</b><span>chamadas</span></div>' +
       '<div><b>' + (tm ? pct(tp / tm) : '—') + '</b><span>presença</span></div><div><b style="color:' + (pend ? 'var(--vermelho)' : '') + '">' + (gere ? pend : '—') + '</b><span>convites a enviar</span></div></div></div>';
@@ -5305,33 +5346,33 @@ function rCursos_v36() {
 }
 function rCursoDetalhe(r) {
   var gere = pode(r.modulo === 'inst' ? 'institutoCursos' : 'cursos'), hj = hoje(), as = aulasDe(r.id), parts = (r.participantes || []).slice().sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
-  var h = '<button class="btn gh sm" data-a="rnVoltar" style="margin-bottom:12px">‹ ' + (r.modulo === 'inst' ? 'Cursos' : 'Treinamentos/Reuniões') + '</button>' +
-    '<div class="card"><div style="font-size:11px;color:#888;font-weight:800;letter-spacing:.6px">' + esc((r.tipo || 'Reunião').toUpperCase()) + '</div>' +
+  var h = '<button class="g-btn g-btn--outline g-btn--sm" data-a="rnVoltar" style="margin-bottom:12px">‹ ' + (r.modulo === 'inst' ? 'Cursos' : 'Treinamentos/Reuniões') + '</button>' +
+    '<div class="g-card"><div style="font-size:11px;color:var(--g-muted);font-weight:800;letter-spacing:.6px">' + esc((r.tipo || 'Reunião').toUpperCase()) + '</div>' +
     '<div style="font-size:18px;font-weight:800;margin:2px 0 6px">' + esc(r.titulo) + '</div>' +
-    '<div style="font-size:13px;color:#555;line-height:1.6">' + (r.tema ? '<b>Tema:</b> ' + esc(r.tema) + '<br>' : '') + '<b>Local:</b> ' + esc(r.local || '—') + '<br>' + quandoTexto(r) +
-    (r.responsaveis ? '<br><b>Chamada:</b> ' + esc(nomesResp(r)) : '') + (r.obs ? '<br><span style="color:#777">' + esc(r.obs) + '</span>' : '') + '</div>' +
-    (gere ? '<div class="acoes" style="margin-top:10px"><button class="btn gh sm" data-a="rnEditar" data-v="' + esc(r.id) + '">Editar</button>' +
-      '<button class="btn gh sm" data-a="rnPart" data-v="' + esc(r.id) + '">+ Participantes</button></div>' : '') + '</div>';
-  h += '<div class="sec">Datas e chamadas (' + as.length + ')</div><div class="card">' + (as.length ? as.map(function (a) {
+    '<div style="font-size:13px;color:var(--g-muted);line-height:1.6">' + (r.tema ? '<b>Tema:</b> ' + esc(r.tema) + '<br>' : '') + '<b>Local:</b> ' + esc(r.local || '—') + '<br>' + quandoTexto(r) +
+    (r.responsaveis ? '<br><b>Chamada:</b> ' + esc(nomesResp(r)) : '') + (r.obs ? '<br><span style="color:var(--g-muted)">' + esc(r.obs) + '</span>' : '') + '</div>' +
+    (gere ? '<div class="acoes" style="margin-top:10px"><button class="g-btn g-btn--outline g-btn--sm" data-a="rnEditar" data-v="' + esc(r.id) + '">Editar</button>' +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-a="rnPart" data-v="' + esc(r.id) + '">+ Participantes</button></div>' : '') + '</div>';
+  h += '<h2 class="g-section-title">Datas e chamadas (' + as.length + ')</h2><div class="g-card">' + (as.length ? as.map(function (a) {
     var n = Object.keys(a.presencas || {}).length, p = 0; for (var k in a.presencas) if (a.presencas[k] === 'P') p++;
     var futuro = a.data > hj;
     return '<div class="row cl" data-a="rnChamada" data-v="' + esc(a.id) + '"><div class="av" style="flex-direction:column;font-size:10.5px;line-height:1.1"><b style="font-size:14px">' + a.data.slice(8, 10) + '</b>' + MESES[parseData(a.data).getMonth()] + '</div>' +
       '<div class="info"><div class="nm">' + DIAS[parseData(a.data).getDay()] + (a.inicio ? ' · ' + esc(a.inicio) : '') + (a.tema ? ' — ' + esc(a.tema) : '') + '</div>' +
       '<div class="sb">' + (n ? p + ' presente(s) de ' + parts.length + (a.feitoPor ? ' · por ' + esc(a.feitoPor) : '') : futuro ? 'agendado' : 'sem chamada') + '</div></div>' +
       '<span class="pill ' + (n ? 'p-verde' : a.data === hj ? 'p-amarelo' : futuro ? 'p-cinza' : 'p-vermelho') + '">' + (n ? pct(p / Math.max(parts.length, 1)) : a.data === hj ? 'hoje' : futuro ? 'futuro' : 'pendente') + '</span></div>';
-  }).join('') : '<div class="empty">Nenhuma data gerada.</div>') + '</div>';
+  }).join('') : '<div class="g-empty">Nenhuma data gerada.</div>') + '</div>';
   var pend = parts.filter(function (p) { return !p.enviadoEm; });
-  h += '<div class="sec">Participantes (' + parts.length + ')</div>';
-  if (gere && pend.length) h += '<div class="aviso r" data-a="rnConvites" data-v="' + esc(r.id) + '" style="cursor:pointer"><b>' + pend.length + ' convite(s) ainda não enviado(s).</b> Toque para enviar pelo WhatsApp.</div>';
-  h += '<div class="card">' + (parts.length ? parts.map(function (p) {
+  h += '<h2 class="g-section-title">Participantes (' + parts.length + ')</h2>';
+  if (gere && pend.length) h += '<div class="g-alert g-alert--danger" data-a="rnConvites" data-v="' + esc(r.id) + '" style="cursor:pointer"><b>' + pend.length + ' convite(s) ainda não enviado(s).</b> Toque para enviar pelo WhatsApp.</div>';
+  h += '<div class="g-card">' + (parts.length ? parts.map(function (p) {
     var st = presencaPart(r.id, p.chave);
-    return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:#a87700;font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
+    return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
       '<div class="sb">' + (st.m ? st.p + ' de ' + st.m + ' · ' + pct(st.p / st.m) + ' presença' : 'sem chamada ainda') +
       (gere ? ' · ' + (p.enviadoEm ? 'convite enviado ' + br(p.enviadoEm.slice(0, 10)) : '<b style="color:var(--vermelho)">convite pendente</b>') : '') + '</div></div>' +
       (gere && linkWA(p.fone, '') ? '<a class="wa" data-a="rnEnviar" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" href="' + linkWA(p.fone, msgConvite(r, p)) + '" target="_blank" rel="noopener">' + (p.enviadoEm ? 'Reenviar' : 'Convidar') + '</a>'
-        : gere ? '<span class="pill p-cinza">sem nº</span>' : '') +
-      (gere ? '<button class="btn dg sm" data-a="rnRemPart" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" style="padding:6px 9px;margin-left:4px">×</button>' : '') + '</div>';
-  }).join('') : '<div class="empty">Nenhum participante. ' + (gere ? 'Toque em “+ Participantes”.' : '') + '</div>') + '</div>';
+        : gere ? '<span class="g-badge g-badge--neutral">sem nº</span>' : '') +
+      (gere ? '<button class="g-btn g-btn--danger g-btn--sm" data-a="rnRemPart" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" style="padding:6px 9px;margin-left:4px">×</button>' : '') + '</div>';
+  }).join('') : '<div class="g-empty">Nenhum participante. ' + (gere ? 'Toque em “+ Participantes”.' : '') + '</div>') + '</div>';
   return h;
 }
 function nomesResp(r) {
@@ -5354,13 +5395,13 @@ function rnForm(r) {
     '<div class="g2" style="gap:0 6px"><div><label>Início</label><input id="rn-ini" type="time" value="' + esc(r.inicio) + '"></div><div><label>Fim</label><input id="rn-fim" type="time" value="' + esc(r.fim) + '"></div></div></div>' +
     '<div id="rn-recwrap" class="' + (rec === 'unica' ? 'hide' : '') + '"><div class="g2"><div><label>Até a data</label><input id="rn-ate" type="date" value="' + esc(r.ate) + '"></div>' +
     '<div><label>ou nº de encontros</label><input id="rn-qtd" type="number" min="1" max="60" inputmode="numeric" value="' + esc(r.qtd) + '" placeholder="ex.: 8"></div></div>' +
-    '<div style="font-size:11px;color:#999;margin-top:4px">O app gera uma chamada para cada data (máximo 60). Datas sem chamada são ajustadas se você mudar a recorrência.</div></div>' +
-    '<label>Quem pode fazer a chamada (além de quem tem acesso a ' + (modDe(r) === 'inst' ? 'Cursos do Instituto' : 'Treinamentos/Reuniões') + ')</label><div style="border:1.5px solid #e2e2e2;border-radius:11px;padding:2px 10px;max-height:180px;overflow-y:auto">' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">O app gera uma chamada para cada data (máximo 60). Datas sem chamada são ajustadas se você mudar a recorrência.</div></div>' +
+    '<label>Quem pode fazer a chamada (além de quem tem acesso a ' + (modDe(r) === 'inst' ? 'Cursos do Instituto' : 'Treinamentos/Reuniões') + ')</label><div style="border:1.5px solid var(--g-line);border-radius:11px;padding:2px 10px;max-height:180px;overflow-y:auto">' +
     (eq.length ? eq.map(function (u) {
-      return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:8px 2px;border-bottom:1px solid #f2f2f2;font-size:13px;color:#222;font-weight:600">' +
+      return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:8px 2px;border-bottom:1px solid var(--g-line);font-size:13px;color:var(--g-ink);font-weight:600">' +
         '<input type="checkbox" class="rn-resp" value="' + esc(u.id) + '" style="width:19px;height:19px;flex:0 0 19px"' + (resp.indexOf(u.id) >= 0 ? ' checked' : '') + '>' +
-        '<span style="flex:1">' + esc(u.nome) + ' <span style="color:#999;font-weight:500;font-size:11px">· ' + esc(PAPEL_NOME[u.papel] || '') + '</span></span></label>';
-    }).join('') : '<div style="font-size:12px;color:#999;padding:8px 0">Nenhum usuário.</div>') + '</div>' +
+        '<span style="flex:1">' + esc(u.nome) + ' <span style="color:var(--g-muted);font-weight:500;font-size:11px">· ' + esc(PAPEL_NOME[u.papel] || '') + '</span></span></label>';
+    }).join('') : '<div style="font-size:12px;color:var(--g-muted);padding:8px 0">Nenhum usuário.</div>') + '</div>' +
     '<label>Observações (vão no convite)</label><textarea id="rn-obs" rows="2" placeholder="Ex.: traga sua Bíblia e caderno">' + esc(r.obs) + '</textarea>';
 }
 function lerRnForm() {
@@ -5372,14 +5413,14 @@ function lerRnForm() {
            recorrencia: rec, ate: rec === 'unica' ? '' : v('rn-ate'), qtd: rec === 'unica' ? '' : v('rn-qtd'), responsaveis: resp.join(','), obs: v('rn-obs') };
 }
 function rnNovo() {
-  abrirModal('<h2>' + (modCursos() === 'inst' ? 'Novo curso' : 'Nova reunião ou treinamento') + '</h2>' + rnForm(null) +
-    '<div style="font-size:11.5px;color:#888;margin-top:10px">Depois de salvar, você escolhe os participantes e envia os convites pelo WhatsApp.</div>' +
-    '<div style="height:14px"></div><button class="btn pr" data-a="rnSalvar">Salvar e escolher participantes</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+  abrirModal('<h2 class="g-h2">' + (modCursos() === 'inst' ? 'Novo curso' : 'Nova reunião ou treinamento') + '</h2>' + rnForm(null) +
+    '<div style="font-size:11.5px;color:var(--g-muted);margin-top:10px">Depois de salvar, você escolhe os participantes e envia os convites pelo WhatsApp.</div>' +
+    '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="rnSalvar">Salvar e escolher participantes</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function rnEditar(id) {
   var r = reuniaoPor(id); if (!r) return;
-  abrirModal('<h2>Editar</h2>' + rnForm(r) + '<div style="height:14px"></div><button class="btn pr" data-a="rnSalvar" data-v="' + esc(id) + '">Salvar</button><div class="gap"></div>' +
-    '<button class="btn gh" data-a="fechar">Cancelar</button><div class="gap"></div><button class="btn dg" data-a="rnExcluir" data-v="' + esc(id) + '">Excluir</button>');
+  abrirModal('<h2 class="g-h2">Editar</h2>' + rnForm(r) + '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="rnSalvar" data-v="' + esc(id) + '">Salvar</button><div class="gap"></div>' +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button><div class="gap"></div><button class="g-btn g-btn--danger" data-a="rnExcluir" data-v="' + esc(id) + '">Excluir</button>');
 }
 function salvarReuniaoSrv(dados, msg) {
   carregando(true, 'Salvando...');
@@ -5424,13 +5465,13 @@ function rnPart(id) { if ((reuniaoPor(id) || {}).modulo === 'inst') return rnPar
   var r = reuniaoPor(id); if (!r) return;
   partSel = {}; (r.participantes || []).forEach(function (p) { partSel[p.chave] = p; });
   buscaPart = '';
-  abrirModal('<h2>Participantes</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(r.titulo) + '</div>' +
+  abrirModal('<h2 class="g-h2">Participantes</h2><div class="g-sm g-muted">' + esc(r.titulo) + '</div>' +
     '<div class="g2"><div><label>Adicionar todos de um GC</label><select id="rn-gcadd"><option value="">— escolher GC —</option>' + GCS().map(function (g) { return '<option value="' + esc(g.id) + '">' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label>Adicionar líderes</label><button class="btn gh" data-a="rnAddLideres" style="padding:11px">Todos os líderes</button></div></div>' +
+    '<div><label>Adicionar líderes</label><button class="g-btn g-btn--outline" data-a="rnAddLideres" style="padding:11px">Todos os líderes</button></div></div>' +
     '<input id="busca-part" placeholder="Buscar pessoa ou usuário..." style="margin:12px 0 6px">' +
-    '<div id="rn-contsel" style="font-size:12px;color:#555;font-weight:700;margin:4px 2px 6px"></div>' +
-    '<div id="lista-part" style="max-height:42vh;overflow-y:auto;border:1.5px solid #eee;border-radius:11px;padding:0 10px"></div>' +
-    '<div style="height:14px"></div><button class="btn pr" data-a="rnSalvarPart" data-v="' + esc(id) + '">Salvar participantes</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<div id="rn-contsel" style="font-size:12px;color:var(--g-muted);font-weight:700;margin:4px 2px 6px"></div>' +
+    '<div id="lista-part" style="max-height:42vh;overflow-y:auto;border:1.5px solid var(--g-line);border-radius:11px;padding:0 10px"></div>' +
+    '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="rnSalvarPart" data-v="' + esc(id) + '">Salvar participantes</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   pintarPart();
 }
 function pintarPart() {
@@ -5438,10 +5479,10 @@ function pintarPart() {
   var q = normalizar(buscaPart), l = candidatosPart().filter(function (c) { return !q || normalizar(c.nome + ' ' + c.apelido + ' ' + c.sub).indexOf(q) >= 0; });
   var sel = l.filter(function (c) { return partSel[c.chave]; }), nao = l.filter(function (c) { return !partSel[c.chave]; });
   el.innerHTML = sel.concat(nao).slice(0, 200).map(function (c) {
-    return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid #f2f2f2;font-size:13px;color:#222;font-weight:600">' +
+    return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid var(--g-line);font-size:13px;color:var(--g-ink);font-weight:600">' +
       '<input type="checkbox" class="rn-part" value="' + esc(c.chave) + '" style="width:19px;height:19px;flex:0 0 19px"' + (partSel[c.chave] ? ' checked' : '') + '>' +
-      '<span style="flex:1;min-width:0">' + esc(c.nome) + '<span style="display:block;color:#999;font-weight:500;font-size:11px">' + esc(c.sub) + (c.fone ? '' : ' · sem telefone') + '</span></span></label>';
-  }).join('') || '<div class="empty">Ninguém encontrado.</div>';
+      '<span style="flex:1;min-width:0">' + esc(c.nome) + '<span style="display:block;color:var(--g-muted);font-weight:500;font-size:11px">' + esc(c.sub) + (c.fone ? '' : ' · sem telefone') + '</span></span></label>';
+  }).join('') || '<div class="g-empty">Ninguém encontrado.</div>';
   $('rn-contsel').textContent = Object.keys(partSel).length + ' selecionado(s)';
 }
 function partToggle(chave, on) {
@@ -5470,16 +5511,16 @@ function rnConvites(id, chaves) {
   var r = reuniaoPor(id); if (!r) return;
   var l = (r.participantes || []).filter(function (p) { return chaves ? chaves.indexOf(p.chave) >= 0 : !p.enviadoEm; });
   if (!l.length) return toast('Todos os convites já foram enviados.');
-  abrirModal('<h2>Enviar convites</h2><div style="font-size:12.5px;color:#666;line-height:1.5;margin:4px 0 10px">Toque em <b>Enviar</b> em cada pessoa: o WhatsApp abre com a mensagem pronta. ' +
+  abrirModal('<h2 class="g-h2">Enviar convites</h2><div style="font-size:12.5px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">Toque em <b>Enviar</b> em cada pessoa: o WhatsApp abre com a mensagem pronta. ' +
     'Ao voltar para o app, o convite fica marcado como enviado.</div>' +
-    '<details style="margin-bottom:10px;font-size:12px;color:#555"><summary style="cursor:pointer;font-weight:700">Ver mensagem</summary><div style="white-space:pre-line;background:var(--cc);border-radius:10px;padding:10px;margin-top:6px">' +
+    '<details style="margin-bottom:10px;font-size:12px;color:var(--g-muted)"><summary style="cursor:pointer;font-weight:700">Ver mensagem</summary><div style="white-space:pre-line;background:var(--cc);border-radius:10px;padding:10px;margin-top:6px">' +
     esc(msgConvite(r, l[0])) + '</div></details>' +
-    '<div class="card" style="box-shadow:none;border:1px solid #eee;max-height:46vh;overflow-y:auto">' + l.map(function (p) {
+    '<div class="g-card" style="box-shadow:none;border:1px solid var(--g-line);max-height:46vh;overflow-y:auto">' + l.map(function (p) {
       var w = linkWA(p.fone, msgConvite(r, p));
       return '<div class="row" id="cv-' + esc(p.chave.replace(':', '_')) + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
         '<div class="sb">' + esc(p.fone || 'sem telefone') + (p.enviadoEm ? ' · já enviado' : '') + '</div></div>' +
-        (w ? '<a class="wa" data-a="rnEnviar" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" href="' + w + '" target="_blank" rel="noopener">Enviar</a>' : '<span class="pill p-cinza">sem nº</span>') + '</div>';
-    }).join('') + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Concluir</button>');
+        (w ? '<a class="wa" data-a="rnEnviar" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" href="' + w + '" target="_blank" rel="noopener">Enviar</a>' : '<span class="g-badge g-badge--neutral">sem nº</span>') + '</div>';
+    }).join('') + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Concluir</button>');
 }
 var envioPend = {}, envioT = null;
 function rnEnviar(v) {
@@ -5488,7 +5529,7 @@ function rnEnviar(v) {
   if (r) (r.participantes || []).forEach(function (x) { if (x.chave === ch) x.enviadoEm = agora(); });
   salvarDB();
   var linha = $('cv-' + ch.replace(':', '_'));
-  if (linha) { var a = linha.querySelector('a.wa'); if (a) { a.textContent = 'Enviado ✓'; a.style.background = '#8ac9a3'; } }
+  if (linha) { var a = linha.querySelector('a.wa'); if (a) { a.textContent = 'Enviado ✓'; a.style.background = 'var(--g-success)'; } }
   (envioPend[rid] = envioPend[rid] || {})[ch] = 1;
   clearTimeout(envioT);
   envioT = setTimeout(function () {
@@ -5506,20 +5547,20 @@ function rnChamada(aid) {
   chamRn = { id: a.id, reuniaoId: r.id, presencas: JSON.parse(JSON.stringify(a.presencas || {})) };
   var parts = (r.participantes || []).slice().sort(function (x, y) { return x.nome.localeCompare(y.nome, 'pt-BR'); });
   var futuro = a.data > hoje();
-  abrirModal('<h2>Chamada</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(r.titulo) + ' · ' + DIAS[parseData(a.data).getDay()] + ', ' + brCompleto(a.data) + (a.inicio ? ' · ' + esc(a.inicio) : '') + '</div>' +
-    (futuro ? '<div class="aviso" style="margin-top:10px">Esta data ainda não chegou. A chamada pode ser lançada no dia.</div>' : '') +
+  abrirModal('<h2 class="g-h2">Chamada</h2><div class="g-sm g-muted">' + esc(r.titulo) + ' · ' + DIAS[parseData(a.data).getDay()] + ', ' + brCompleto(a.data) + (a.inicio ? ' · ' + esc(a.inicio) : '') + '</div>' +
+    (futuro ? '<div class="g-alert g-alert--warning" style="margin-top:10px">Esta data ainda não chegou. A chamada pode ser lançada no dia.</div>' : '') +
     '<label>Tema do dia</label><input id="au-tema" value="' + esc(a.tema || r.tema || '') + '">' +
-    '<div class="sec" style="margin-left:0">Presença · <span id="au-cont"></span></div>' +
-    '<div style="display:flex;gap:7px;margin-bottom:6px"><span class="pill p-verde" data-a="auTodos" data-v="P" style="cursor:pointer">todos presentes</span>' +
-    '<span class="pill p-cinza" data-a="auTodos" data-v="" style="cursor:pointer">limpar</span></div>' +
+    '<h2 class="g-section-title" style="margin-left:0">Presença · <span id="au-cont"></span></h2>' +
+    '<div style="display:flex;gap:7px;margin-bottom:6px"><span class="g-badge g-badge--success" data-a="auTodos" data-v="P" style="cursor:pointer">todos presentes</span>' +
+    '<span class="g-badge g-badge--neutral" data-a="auTodos" data-v="" style="cursor:pointer">limpar</span></div>' +
     '<div id="au-lista">' + (parts.length ? parts.map(function (p) {
       var m = chamRn.presencas[p.chave] || '';
       return '<div class="chamada"><div class="nm2"><b>' + esc(p.apelido ? p.apelido + ' · ' + p.nome : p.nome) + '</b></div><div class="tg">' + ['P', 'F', 'J'].map(function (x) {
         return '<button class="' + x.toLowerCase() + (m === x ? ' on' : '') + '" data-a="auMarcar" data-v="' + esc(p.chave) + '" data-m="' + x + '"' + (futuro ? ' disabled' : '') + '>' + x + '</button>'; }).join('') + '</div></div>';
-    }).join('') : '<div class="empty">Nenhum participante.</div>') + '</div>' +
+    }).join('') : '<div class="g-empty">Nenhum participante.</div>') + '</div>' +
     '<label>Observações</label><textarea id="au-obs" rows="2">' + esc(a.obs) + '</textarea>' +
-    '<div style="height:14px"></div>' + (futuro ? '' : '<button class="btn pr" data-a="auSalvar">Salvar chamada</button><div class="gap"></div>') +
-    '<button class="btn gh" data-a="fechar">Fechar</button>');
+    '<div style="height:14px"></div>' + (futuro ? '' : '<button class="g-btn g-btn--primary" data-a="auSalvar">Salvar chamada</button><div class="gap"></div>') +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   contarAu();
 }
 function contarAu() { var p = 0, n = 0; for (var k in chamRn.presencas) { n++; if (chamRn.presencas[k] === 'P') p++; } var el = $('au-cont'); if (el) el.textContent = p + ' presente(s), ' + n + ' marcado(s)'; }
@@ -5549,7 +5590,7 @@ function auSalvar() {
 }
 function blocoCursosHoje(mod) {
   var l = aulasHojeMinhas(mod === undefined ? '' : mod); if (!l.length) return '';
-  return '<div class="card" style="border-left:5px solid var(--azul)"><h3 style="margin-bottom:4px">' + (mod === 'inst' ? 'Cursos de hoje' : 'Treinamentos e reuniões de hoje') + '</h3>' + l.map(function (a) {
+  return '<div class="g-card" style="border-left:5px solid var(--azul)"><h3 style="margin-bottom:4px">' + (mod === 'inst' ? 'Cursos de hoje' : 'Treinamentos e reuniões de hoje') + '</h3>' + l.map(function (a) {
     var r = reuniaoPor(a.reuniaoId), n = Object.keys(a.presencas || {}).length;
     return '<div class="row cl" data-a="rnChamada" data-v="' + esc(a.id) + '"><div class="info"><div class="nm">' + esc(r.titulo) + (a.inicio ? ' · ' + esc(a.inicio) : '') + '</div>' +
       '<div class="sb">' + esc(r.local || '') + '</div></div><span class="pill ' + (n ? 'p-verde' : 'p-amarelo') + '">' + (n ? 'chamada feita' : 'fazer chamada') + '</span></div>';
@@ -5572,13 +5613,13 @@ function textoCanal(p) { if (p.canal === 'kids') return 'Kids'; if (p.canal === 
 /* ── base única: consulta antes de cadastrar no GC ── */
 function blocoCorrespondencias(itens, botoes) {
   return itens.map(function (x) {
-    return '<div class="card" style="box-shadow:none;border:1.5px solid ' + (x.forte ? 'var(--vermelho)' : '#e2e2e2') + '">' +
-      '<div class="nm" style="font-weight:800">' + esc(x.nome) + (x.apelido ? ' <span style="color:#a87700;font-weight:600">“' + esc(x.apelido) + '”</span>' : '') + '</div>' +
-      '<div class="sb" style="font-size:12px;color:#777;margin-top:3px;line-height:1.5">' + esc(x.gc) + (x.lider ? ' · líder ' + esc(x.lider) : '') +
+    return '<div class="g-card" style="box-shadow:none;border:1.5px solid ' + (x.forte ? 'var(--vermelho)' : 'var(--g-line)') + '">' +
+      '<div class="nm" style="font-weight:800">' + esc(x.nome) + (x.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(x.apelido) + '”</span>' : '') + '</div>' +
+      '<div class="sb" style="font-size:12px;color:var(--g-muted);margin-top:3px;line-height:1.5">' + esc(x.gc) + (x.lider ? ' · líder ' + esc(x.lider) : '') +
       (x.bairro ? ' · ' + esc(x.bairro) : '') + (x.fone4 ? ' · tel. final ' + esc(x.fone4) : '') +
       (x.visitasIgreja ? ' · ' + x.visitasIgreja + ' visita(s) ao culto' : '') + '</div>' +
       (x.forte ? '<div style="font-size:11.5px;color:var(--vermelho);font-weight:700;margin-top:4px">Mesmo nome e ' + (x.mesmoFone ? 'mesmo telefone' : 'mesma data de nascimento') + ' — é a mesma pessoa.</div>'
-        : x.mesmoFone ? '<div style="font-size:11.5px;color:#a87700;margin-top:4px">Mesmo telefone (pode ser alguém da família).</div>' : '') +
+        : x.mesmoFone ? '<div style="font-size:11.5px;color:var(--g-warning-ink);margin-top:4px">Mesmo telefone (pode ser alguém da família).</div>' : '') +
       botoes(x) + '</div>';
   }).join('');
 }
@@ -5591,16 +5632,16 @@ function checarAntesGC(o, seguir) {
     if (!itens.length) return seguir();
     gcPendente = { o: o, seguir: seguir };
     var forte = itens.some(function (x) { return x.forte; }), gid = o.gcId;
-    abrirModal('<h2>Esta pessoa já está na base?</h2><div style="font-size:13px;color:#555;line-height:1.5;margin:4px 0 10px">Encontramos ' +
+    abrirModal('<h2 class="g-h2">Esta pessoa já está na base?</h2><div style="font-size:13px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">Encontramos ' +
       (itens.length > 1 ? 'cadastros parecidos' : 'um cadastro parecido') + ' com <b>' + esc(o.nome) + '</b>:</div>' +
       blocoCorrespondencias(itens, function (x) {
-        if (x.gcId === gid) return '<div class="gap"></div><button class="btn gh sm" data-a="gcAbrirExistente" data-v="' + esc(x.id) + '">Já está no seu GC — abrir cadastro</button>';
-        if (!x.gcId) return '<div class="gap"></div><button class="btn pr sm" data-a="gcAssociar" data-v="' + esc(x.id) + '">É esta pessoa — associar ao ' + esc(gcNome(gid)) + '</button>';
-        return '<div class="gap"></div><button class="btn gh sm" data-a="gcAssociar" data-v="' + esc(x.id) + '">É esta pessoa — pedir transferência para o ' + esc(gcNome(gid)) + '</button>';
+        if (x.gcId === gid) return '<div class="gap"></div><button class="g-btn g-btn--outline g-btn--sm" data-a="gcAbrirExistente" data-v="' + esc(x.id) + '">Já está no seu GC — abrir cadastro</button>';
+        if (!x.gcId) return '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--sm" data-a="gcAssociar" data-v="' + esc(x.id) + '">É esta pessoa — associar ao ' + esc(gcNome(gid)) + '</button>';
+        return '<div class="gap"></div><button class="g-btn g-btn--outline g-btn--sm" data-a="gcAssociar" data-v="' + esc(x.id) + '">É esta pessoa — pedir transferência para o ' + esc(gcNome(gid)) + '</button>';
       }) +
-      (forte ? '<div class="aviso r">Há um cadastro igual (mesmo nome e telefone/nascimento). Não é possível cadastrar de novo — use o cadastro existente.</div>'
-             : '<button class="btn gh" data-a="gcForcarNovo">Não é nenhuma delas — cadastrar como nova pessoa</button><div class="gap"></div>') +
-      '<button class="btn gh" data-a="fechar">Voltar</button>');
+      (forte ? '<div class="g-alert g-alert--danger">Há um cadastro igual (mesmo nome e telefone/nascimento). Não é possível cadastrar de novo — use o cadastro existente.</div>'
+             : '<button class="g-btn g-btn--outline" data-a="gcForcarNovo">Não é nenhuma delas — cadastrar como nova pessoa</button><div class="gap"></div>') +
+      '<button class="g-btn g-btn--outline" data-a="fechar">Voltar</button>');
   }).catch(function () { carregando(false); seguir(); });     // sem internet: o servidor confere ao sincronizar
 }
 function gcAssociar(pid) {
@@ -5634,33 +5675,33 @@ function orgSoma(lista) {
 function orgChips(st, campos) {
   var rot = { part: 'participantes', gcs: 'GCs', lv: 'Lar de Vida', mem: 'membros', vis: 'visitantes', fila: 'sem GC', casas: 'casas LV' };
   return '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">' + campos.map(function (k) {
-    return '<span style="background:var(--cc);border-radius:8px;padding:3px 7px;font-size:11px;color:#555"><b style="color:#111;font-size:12.5px">' + (st[k] || 0) + '</b> ' + rot[k] + '</span>';
+    return '<span style="background:var(--cc);border-radius:8px;padding:3px 7px;font-size:11px;color:var(--g-muted)"><b style="color:var(--g-ink);font-size:12.5px">' + (st[k] || 0) + '</b> ' + rot[k] + '</span>';
   }).join('') + '</div>';
 }
 function orgNo(id, cor, titulo, sub, corpo, filhos, extraClick) {
   var aberto = !!orgAbertos[id], temFilhos = !!filhos;
   return '<div style="margin:6px 0 0">' +
-    '<div class="card" style="margin:0;padding:10px 12px;border-left:5px solid ' + cor + ';' + (temFilhos ? 'cursor:pointer' : '') + '"' + (temFilhos ? ' data-a="orgTog" data-v="' + esc(id) + '"' : '') + '>' +
+    '<div class="g-card" style="margin:0;padding:10px 12px;border-left:5px solid ' + cor + ';' + (temFilhos ? 'cursor:pointer' : '') + '"' + (temFilhos ? ' data-a="orgTog" data-v="' + esc(id) + '"' : '') + '>' +
     '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0">' +
-    '<div style="font-size:10px;letter-spacing:1px;color:#999;font-weight:800">' + sub + '</div>' +
+    '<div style="font-size:10px;letter-spacing:1px;color:var(--g-muted);font-weight:800">' + sub + '</div>' +
     '<div style="font-size:14.5px;font-weight:800;margin-top:1px">' + titulo + '</div></div>' +
-    (temFilhos ? '<span style="font-size:12px;color:#888;white-space:nowrap">' + (aberto ? '▲' : '▼') + '</span>' : '') + '</div>' + corpo +
+    (temFilhos ? '<span style="font-size:12px;color:var(--g-muted);white-space:nowrap">' + (aberto ? '▲' : '▼') + '</span>' : '') + '</div>' + corpo +
     (extraClick || '') + '</div>' +
-    (temFilhos && aberto ? '<div style="margin-left:14px;padding-left:10px;border-left:2px dashed #ddd">' + filhos() + '</div>' : '') + '</div>';
+    (temFilhos && aberto ? '<div style="margin-left:14px;padding-left:10px;border-left:2px dashed var(--g-line)">' + filhos() + '</div>' : '') + '</div>';
 }
 function orgDiscipulos(g) {
   var ds = discipulosDoGC(g);
-  if (!ds.length) return '<div style="font-size:11.5px;color:#999;padding:8px 4px">Nenhum discípulo no cadastro do GC.</div>';
+  if (!ds.length) return '<div style="font-size:11.5px;color:var(--g-muted);padding:8px 4px">Nenhum discípulo no cadastro do GC.</div>';
   return ds.map(function (d) {
     var casas = lvCasasDe(d.id).length;
-    return orgNo('d_' + g.id + '_' + d.id, '#c9c9c9', esc(d.nome), 'DISCÍPULO', orgChips({ casas: casas }, ['casas']), null);
+    return orgNo('d_' + g.id + '_' + d.id, 'var(--g-muted)', esc(d.nome), 'DISCÍPULO', orgChips({ casas: casas }, ['casas']), null);
   }).join('');
 }
 function orgGC(g) {
   var st = orgStatsGC(g);
-  return orgNo('g_' + g.id, 'var(--azul)', esc(g.liderNome || 'Líder não definido') + ' <span style="font-weight:600;color:#777;font-size:12.5px">· ' + esc(g.nome) + '</span>',
+  return orgNo('g_' + g.id, 'var(--azul)', esc(g.liderNome || 'Líder não definido') + ' <span style="font-weight:600;color:var(--g-muted);font-size:12.5px">· ' + esc(g.nome) + '</span>',
     'LÍDER · ' + esc((g.tipoGC || 'GC').toUpperCase()), orgChips(st, ['part', 'mem', 'vis', 'lv']) +
-    '<div style="text-align:right;margin-top:6px"><span class="pill p-cinza" data-a="abrirGC" data-v="' + esc(g.id) + '" style="cursor:pointer">abrir GC</span></div>',
+    '<div style="text-align:right;margin-top:6px"><span class="g-badge g-badge--neutral" data-a="abrirGC" data-v="' + esc(g.id) + '" style="cursor:pointer">abrir GC</span></div>',
     function () { return orgDiscipulos(g); });
 }
 function orgSupervisores(gcs) {
@@ -5696,13 +5737,13 @@ function blocoOrganograma() {
                  fila: PES().filter(function (p) { return !p.gcId && p.status !== 'Inativo' && !ehKids(p); }).length };
   var pastores = (db.equipe || []).filter(function (u) { return u.papel === 'pastor'; }).map(function (u) { return u.nome; });
   if (!pastores.length && igr.config && igr.config.pastorPresidente) pastores = [igr.config.pastorPresidente];
-  var corpoPastor = '<div style="font-size:11px;color:#888;font-weight:700;margin-top:8px">IGREJA</div>' +
+  var corpoPastor = '<div style="font-size:11px;color:var(--g-muted);font-weight:700;margin-top:8px">IGREJA</div>' +
       orgChips({ mem: igreja.mem, vis: igreja.vis, fila: igreja.fila }, ['mem', 'vis', 'fila']) +
-      '<div style="font-size:11px;color:#888;font-weight:700;margin-top:8px">GCs</div>' + orgChips(stGC, ['gcs', 'part', 'mem', 'lv']) +
-      '<div style="font-size:11px;color:#888;font-weight:700;margin-top:8px">CONSOLIDADO (IGREJA + GCs)</div>' + orgChips(igreja, ['part', 'mem', 'gcs', 'lv']);
+      '<div style="font-size:11px;color:var(--g-muted);font-weight:700;margin-top:8px">GCs</div>' + orgChips(stGC, ['gcs', 'part', 'mem', 'lv']) +
+      '<div style="font-size:11px;color:var(--g-muted);font-weight:700;margin-top:8px">CONSOLIDADO (IGREJA + GCs)</div>' + orgChips(igreja, ['part', 'mem', 'gcs', 'lv']);
   return h + orgNo('igreja', 'var(--dourado)', esc(igrNome()), 'IGREJA', orgChips(igreja, ['part', 'gcs', 'lv', 'mem']),
     function () {
-      return orgNo('pastor', '#111', esc(pastores.join(', ') || 'Pastor'), 'PASTOR', corpoPastor, function () { return orgSupervisores(gcs); });
+      return orgNo('pastor', 'var(--g-ink)', esc(pastores.join(', ') || 'Pastor'), 'PASTOR', corpoPastor, function () { return orgSupervisores(gcs); });
     }) + '<div style="height:6px"></div>';
 }
 
@@ -5719,20 +5760,20 @@ function evFormMensagem(e) {
   var sugest = e.data ? e.data + 'T' + (e.inicio ? (function () { var m = minStr(e.inicio) - 180; return hhmm(Math.max(m, 480)); })() : '09:00') : '';
   var img = msgImgNova && msgImgNova !== '__remover__' ? msgImgNova : (e.id && e.temImg ? (msgImgCache[e.id] || '') : '');
   if (e.id && e.temImg && !msgImgCache[e.id] && msgImgNova === null) carregarImgMsg(e.id);
-  return '<div class="sec" style="margin-left:0">Mensagem para os membros (WhatsApp)</div>' +
-    '<div style="font-size:11.5px;color:#888;line-height:1.5;margin-bottom:4px">Imagem (arte do culto) e texto do convite. Vão só para quem <b>autorizou o uso dos dados</b> e tem telefone.</div>' +
-    '<label>Imagem</label><div class="fotoprev" data-a="evEscolherImg" id="ev-msgimgprev" style="height:170px;background-size:contain;background-color:#f4f4f5;' +
+  return '<h2 class="g-section-title" style="margin-left:0">Mensagem para os membros (WhatsApp)</h2>' +
+    '<div style="font-size:11.5px;color:var(--g-muted);line-height:1.5;margin-bottom:4px">Imagem (arte do culto) e texto do convite. Vão só para quem <b>autorizou o uso dos dados</b> e tem telefone.</div>' +
+    '<label>Imagem</label><div class="fotoprev" data-a="evEscolherImg" id="ev-msgimgprev" style="height:170px;background-size:contain;background-color:var(--g-cloud);' +
       (img ? "background-image:url('" + img + "');border:none;color:transparent" : '') + '">' + (e.temImg && !img && msgImgNova === null ? 'Carregando imagem...' : 'Toque para escolher a imagem') + '</div>' +
-    '<div id="ev-msgimgrem" style="text-align:right;margin-top:6px" class="' + (img || (e.temImg && msgImgNova === null) ? '' : 'hide') + '"><span class="pill p-cinza" data-a="evRemImg" style="cursor:pointer">remover imagem</span></div>' +
+    '<div id="ev-msgimgrem" style="text-align:right;margin-top:6px" class="' + (img || (e.temImg && msgImgNova === null) ? '' : 'hide') + '"><span class="g-badge g-badge--neutral" data-a="evRemImg" style="cursor:pointer">remover imagem</span></div>' +
     '<label>Texto da mensagem</label><textarea id="ev-msgtxt" rows="5" maxlength="1000" placeholder="Ex.: Neste domingo, 19h, Culto da Família! Traga sua família e amigos. 🙏">' + esc(e.msgTexto) + '</textarea>' +
     '<div class="g2"><div><label>Para quem</label><select id="ev-msgpub">' + opts(MSG_PUBLICOS, e.msgPublico || 'membros') + '</select></div>' +
     '<div id="ev-msggcwrap" class="' + (e.msgPublico === 'gc' ? '' : 'hide') + '"><label>GC</label><select id="ev-msggc">' + opts(GCS().map(function (g) { return [g.id, g.nome]; }), e.msgGcId) + '</select></div></div>' +
     '<label>Envio programado</label><select id="ev-msgprog">' + opts([['nao', 'Não programar (enviar manualmente)'], ['sim', 'Programar envio automático']], prog ? 'sim' : 'nao') + '</select>' +
     '<div id="ev-msgquandowrap" class="' + (prog ? '' : 'hide') + '"><label>Data e hora do envio</label><input id="ev-msgquando" type="datetime-local" value="' + esc(isoLocalInput(e.msgAgendada) || sugest) + '">' +
-    '<div style="font-size:11px;color:' + (db.waApi ? '#1f6b40' : '#a87700') + ';margin-top:4px;line-height:1.45">' +
+    '<div style="font-size:11px;color:' + (db.waApi ? 'var(--g-success)' : 'var(--g-warning-ink)') + ';margin-top:4px;line-height:1.45">' +
     (db.waApi ? 'API oficial do WhatsApp configurada: o envio sai sozinho no horário (verificado a cada 10 minutos).'
               : 'A API oficial do WhatsApp ainda não está configurada: no horário, use o botão “Mensagem WhatsApp” do evento para enviar (lista de transmissão ou um a um).') + '</div></div>' +
-    (e.msgStatus ? '<div style="font-size:11.5px;color:#666;margin-top:8px">' + textoStatusMsg(e) + '</div>' : '');
+    (e.msgStatus ? '<div style="font-size:11.5px;color:var(--g-muted);margin-top:8px">' + textoStatusMsg(e) + '</div>' : '');
 }
 function textoStatusMsg(e) {
   var st = e.msgStatus;
@@ -5792,22 +5833,22 @@ function textoPessoal(e, nome) { return 'Olá, ' + (nome || '') + '! 👋\n\n' +
 function evMensagem(id) {
   var e = eventoPor(id); if (!e) return;
   msgLista = null;
-  abrirModal('<h2>Mensagem WhatsApp</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
-    (e.temImg ? '<div id="msg-prev" class="fotoprev" style="height:200px;background-size:contain;background-color:#f4f4f5;border:none;margin-top:10px;' +
+  abrirModal('<h2 class="g-h2">Mensagem WhatsApp</h2><div class="g-sm g-muted">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
+    (e.temImg ? '<div id="msg-prev" class="fotoprev" style="height:200px;background-size:contain;background-color:var(--g-cloud);border:none;margin-top:10px;' +
       (msgImgCache[id] ? "background-image:url('" + msgImgCache[id] + "')" : '') + '"></div>' : '') +
     (e.msgTexto ? '<div style="white-space:pre-line;background:var(--cc);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px">' + esc(e.msgTexto) + '</div>' : '') +
-    '<div id="msg-info" style="font-size:12.5px;color:#555;margin:10px 2px">Calculando destinatários...</div>' +
-    (e.msgStatus ? '<div style="font-size:12px;color:#666;margin-bottom:8px">' + textoStatusMsg(e) + '</div>' : '') +
-    '<div id="msg-botoes"></div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+    '<div id="msg-info" style="font-size:12.5px;color:var(--g-muted);margin:10px 2px">Calculando destinatários...</div>' +
+    (e.msgStatus ? '<div style="font-size:12px;color:var(--g-muted);margin-bottom:8px">' + textoStatusMsg(e) + '</div>' : '') +
+    '<div id="msg-botoes"></div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   if (e.temImg && !msgImgCache[id]) carregarImgMsg(id);
   chamar('msgDestinatarios', { id: id }).then(function (r) {
     msgLista = r.itens || [];
     $('msg-info').innerHTML = '<b>' + msgLista.length + '</b> pessoa(s) com autorização e telefone · ' + esc(nomePublico(e));
     $('msg-botoes').innerHTML =
-      (r.api ? '<button class="btn pr" data-a="msgApi" data-v="' + esc(id) + '">Enviar agora pela API oficial (' + msgLista.length + ')</button><div class="gap"></div>' : '') +
-      '<button class="btn" data-a="msgCompartilhar" data-v="' + esc(id) + '">Compartilhar imagem + texto (lista de transmissão)</button>' +
-      '<div style="font-size:11px;color:#888;margin:5px 2px 10px;line-height:1.45">Abre o WhatsApp com a arte e o texto prontos. Escolha a sua <b>lista de transmissão</b> (ou o grupo da igreja) e envie de uma vez.</div>' +
-      '<button class="btn gh" data-a="msgIndividual" data-v="' + esc(id) + '">Enviar um a um (texto personalizado)</button>';
+      (r.api ? '<button class="g-btn g-btn--primary" data-a="msgApi" data-v="' + esc(id) + '">Enviar agora pela API oficial (' + msgLista.length + ')</button><div class="gap"></div>' : '') +
+      '<button class="g-btn g-btn--secondary" data-a="msgCompartilhar" data-v="' + esc(id) + '">Compartilhar imagem + texto (lista de transmissão)</button>' +
+      '<div style="font-size:11px;color:var(--g-muted);margin:5px 2px 10px;line-height:1.45">Abre o WhatsApp com a arte e o texto prontos. Escolha a sua <b>lista de transmissão</b> (ou o grupo da igreja) e envie de uma vez.</div>' +
+      '<button class="g-btn g-btn--outline" data-a="msgIndividual" data-v="' + esc(id) + '">Enviar um a um (texto personalizado)</button>';
   }).catch(function (er) { $('msg-info').textContent = er.message; });
 }
 function msgApi(id) {
@@ -5851,13 +5892,13 @@ function msgPerguntarFeito(id) {
 }
 function msgIndividual(id) {
   var e = eventoPor(id); if (!e || !msgLista) return;
-  abrirModal('<h2>Enviar um a um</h2><div style="font-size:12.5px;color:#666;line-height:1.5;margin:4px 0 10px">Toque em <b>Enviar</b>: o WhatsApp abre com o texto personalizado. ' +
+  abrirModal('<h2 class="g-h2">Enviar um a um</h2><div style="font-size:12.5px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">Toque em <b>Enviar</b>: o WhatsApp abre com o texto personalizado. ' +
     (e.temImg ? 'A imagem não vai pelo link — para mandar a arte, use “Compartilhar”.' : '') + '</div>' +
-    '<div class="card" style="box-shadow:none;border:1px solid #eee;max-height:52vh;overflow-y:auto">' + (msgLista.length ? msgLista.map(function (p) {
+    '<div class="g-card" style="box-shadow:none;border:1px solid var(--g-line);max-height:52vh;overflow-y:auto">' + (msgLista.length ? msgLista.map(function (p) {
       return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' + esc(p.fone) + '</div></div>' +
         '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/' + p.fone + '?text=' + encodeURIComponent(textoPessoal(e, p.apelido || pri(p.nome))) + '" data-a="waFeito">Enviar</a></div>';
-    }).join('') : '<div class="empty">Ninguém com autorização e telefone neste público.</div>') + '</div>' +
-    '<div class="gap"></div><button class="btn pr" data-a="msgFeito" data-v="' + esc(id) + '">Concluir e marcar como enviada</button><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+    }).join('') : '<div class="g-empty">Ninguém com autorização e telefone neste público.</div>') + '</div>' +
+    '<div class="gap"></div><button class="g-btn g-btn--primary" data-a="msgFeito" data-v="' + esc(id) + '">Concluir e marcar como enviada</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
 }
 function msgFeito(id) {
   carregando(true, 'Registrando...');
@@ -5948,22 +5989,22 @@ function blocoTrava(tipo, id, futuro) {   // futuro: ainda não aconteceu (sem b
   var t = travaDe(tipo, id), nome = tipo === 'gc' ? 'encontro' : (((eventoPor(id) || {}).tipo || 'culto').toLowerCase());
   if (!t || t.status === 'cancelled') return '';
   if (t.travado) return '<div class="trv trv-on">🔒 <b>Encerrado</b> · edição travada desde ' + dataHoraTrv(t.travaEm) + '.' +
-    (ehDecisor() ? ' <button class="btn gh sm" data-a="trvReabrir" data-v="' + tipo + '|' + esc(id) + '">Reabrir</button>' : ' Para corrigir, peça ao pastor para reabrir.') + '</div>';
+    (ehDecisor() ? ' <button class="g-btn g-btn--outline g-btn--sm" data-a="trvReabrir" data-v="' + tipo + '|' + esc(id) + '">Reabrir</button>' : ' Para corrigir, peça ao pastor para reabrir.') + '</div>';
   if (t.status === 'completed') return '<div class="trv">✓ Encerrado em ' + dataHoraTrv(t.encerradoEm) + ' · ajustes até ' + dataHoraTrv(t.travaEm) + '</div>';
-  return '<div class="trv">' + (podeEncerrar(tipo) && !futuro ? '<button class="btn vd sm" data-a="trvEncerrar" data-v="' + tipo + '|' + esc(id) + '">Encerrar ' + esc(nome) + '</button> ' : '') +
+  return '<div class="trv">' + (podeEncerrar(tipo) && !futuro ? '<button class="g-btn g-btn--secondary g-btn--sm" data-a="trvEncerrar" data-v="' + tipo + '|' + esc(id) + '">Encerrar ' + esc(nome) + '</button> ' : '') +
     '<span>' + (t.reabertoEm ? 'Reaberto · ' : '') + 'trava automática em ' + dataHoraTrv(t.travaEm) + '</span></div>';
 }
 /* KIDS-3: Kids no culto — "Kids: N" separado e somado no total exibido (o número digitado não muda); criança visitante conta nos visitantes */
 function kidsDoCulto(e) { return e && window.G2_KIDS && typeof G2_KIDS.cultoKids === 'function' ? G2_KIDS.cultoKids(e.id) : null; }
 function linhaContagemCulto(e) {
   var k = kidsDoCulto(e), kv = k ? (+k.visitantes || 0) : 0, kn = k ? (+k.kids || 0) : 0, p = parseInt(e.presentes, 10);
-  return '<b>Visitantes:</b> ' + ((+e.nVisitantes || 0) + kv) + (kv ? ' <span style="color:#888">(' + kv + ' do Kids)</span>' : '') +
+  return '<b>Visitantes:</b> ' + ((+e.nVisitantes || 0) + kv) + (kv ? ' <span style="color:var(--g-muted)">(' + kv + ' do Kids)</span>' : '') +
     (e.presentes ? ' · <b>Presentes:</b> ' + esc(e.presentes) : '') + (kn ? ' · <b>Kids:</b> ' + kn + (isNaN(p) ? '' : ' · <b>Total:</b> ' + (p + kn)) : '');
 }
 function linhasKidsCulto(e, linha) {
   var k = kidsDoCulto(e); if (!k || !(+k.kids)) return '';
   var p = parseInt(e.presentes, 10);
-  return linha('Crianças no Kids', k.kids + (k.visitantes ? ' (' + k.visitantes + ' visitante' + (k.visitantes > 1 ? 's' : '') + ')' : '') + (k.faltamRetirar ? ' · <b style="color:#c0392b">' + k.faltamRetirar + ' ainda sem retirada</b>' : '')) +
+  return linha('Crianças no Kids', k.kids + (k.visitantes ? ' (' + k.visitantes + ' visitante' + (k.visitantes > 1 ? 's' : '') + ')' : '') + (k.faltamRetirar ? ' · <b style="color:var(--g-danger)">' + k.faltamRetirar + ' ainda sem retirada</b>' : '')) +
     (isNaN(p) ? '' : linha('Total com o Kids', '<b>' + (p + (+k.kids)) + '</b>'));
 }
 function trvEncerrar(v) {
@@ -5986,9 +6027,9 @@ function trvEncerrarConfirmar(tipo, id, k) {
   }).catch(function (e) { toast(msgErroTrv(e), 5000); }).then(function () { carregando(false); });
 }
 function trvReabrir(v) {
-  abrirModal('<h2>Reabrir para correção</h2><div style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0 8px">A edição fica liberada por 24 horas. O motivo fica registrado na auditoria.</div>' +
+  abrirModal('<h2 class="g-h2">Reabrir para correção</h2><div style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0 8px">A edição fica liberada por 24 horas. O motivo fica registrado na auditoria.</div>' +
     '<label>Motivo (mínimo de 10 caracteres)</label><textarea id="trv-mot" rows="3" placeholder="Ex.: faltou lançar a presença de um visitante"></textarea>' +
-    '<div style="height:14px"></div><button class="btn pr" data-a="trvReabrirOk" data-v="' + esc(v) + '">Reabrir</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="trvReabrirOk" data-v="' + esc(v) + '">Reabrir</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function trvReabrirOk(v) {
   var p = String(v).split('|'), tipo = p[0], id = p[1], motivo = ($('trv-mot') ? $('trv-mot').value : '').trim();
@@ -6013,11 +6054,11 @@ function escalaCampos(e, gcId) {
   var eq = equipeDoGC(gcId), es = (e && e.escala) || {};
   var op = [['', '— ninguém —']].concat(eq.map(function (p) { return [p.id, p.nome + (p.funcao === 'Líder' ? ' (líder)' : '')]; }));
   return '<div class="sec" style="margin-left:0">Escala do encontro</div>' +
-    '<div style="font-size:11.5px;color:#888;margin:-2px 0 4px;line-height:1.45">Quem for escalado recebe o aviso no painel do app' + (db.waApi ? ' e no WhatsApp' : '') + '.</div>' +
+    '<div style="font-size:11.5px;color:var(--g-muted);margin:-2px 0 4px;line-height:1.45">Quem for escalado recebe o aviso no painel do app' + (db.waApi ? ' e no WhatsApp' : '') + '.</div>' +
     '<div class="g2">' + FUNCOES_GC.map(function (f) {
       return '<div><label>' + f[1] + '</label><select class="es-sel" data-f="' + f[0] + '">' + opts(op, es[f[0]] || '') + '</select></div>';
     }).join('') + '</div>' +
-    (eq.length ? '' : '<div style="font-size:11.5px;color:#a87700;margin-top:6px">Nenhum discípulo vinculado a este GC ainda (cadastre em Editar GC).</div>');
+    (eq.length ? '' : '<div style="font-size:11.5px;color:var(--g-warning-ink);margin-top:6px">Nenhum discípulo vinculado a este GC ainda (cadastre em Editar GC).</div>');
 }
 function lerEscala() {
   var o = {}, sels = document.querySelectorAll('.es-sel');
@@ -6040,15 +6081,15 @@ function avisarEscalaModal(data, lista) {
   lista = lista || FUNCOES_GC.filter(function (f) { return e.escala && e.escala[f[0]]; }).map(function (f) { return { funcao: f[0], uid: e.escala[f[0]] }; });
   if (!lista.length) return toast('Ninguém escalado neste encontro.');
   var eq = equipeDoGC(e.gcId);
-  abrirModal('<h2>Avisar a escala</h2><div style="font-size:12.5px;color:#666;line-height:1.5;margin:4px 0 10px">' +
+  abrirModal('<h2 class="g-h2">Avisar a escala</h2><div style="font-size:12.5px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">' +
     (db.waApi ? 'A API do WhatsApp está ativa: o aviso já foi enviado automaticamente. Use os botões abaixo só se quiser reforçar.' :
       'O aviso já aparece no painel de cada pessoa. Toque em <b>Enviar</b> para mandar também pelo WhatsApp.') + '</div>' +
-    '<div class="card" style="box-shadow:none;border:1px solid #eee">' + lista.map(function (x) {
+    '<div class="g-card" style="box-shadow:none;border:1px solid var(--g-line)">' + lista.map(function (x) {
       var p = eq.filter(function (q) { return q.id === x.uid; })[0] || { nome: 'Pessoa', fone: '' }, f = fone(p.fone);
       var w = f ? 'https://wa.me/' + (f.length <= 11 ? '55' : '') + f + '?text=' + encodeURIComponent(textoEscala(e, x.funcao, p.nome)) : '';
       return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' + nomeFuncao(x.funcao) + '</div></div>' +
-        (w ? '<a class="wa" target="_blank" rel="noopener" href="' + w + '" data-a="waFeito">Enviar</a>' : '<span class="pill p-cinza">sem nº</span>') + '</div>';
-    }).join('') + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Concluir</button>');
+        (w ? '<a class="wa" target="_blank" rel="noopener" href="' + w + '" data-a="waFeito">Enviar</a>' : '<span class="g-badge g-badge--neutral">sem nº</span>') + '</div>';
+    }).join('') + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Concluir</button>');
 }
 /* ── aba Encontros ── */
 function statusEnc(e) {
@@ -6064,32 +6105,32 @@ function listaEncontros(id, sel) {
   var pass = todos.filter(function (e) { return e.data < hj; }).slice(-5).reverse();
   var linha = function (e) {
     var d = parseData(e.data), st = statusEnc(e), on = e.data === sel;
-    return '<div class="row cl" data-a="encSel" data-v="' + esc(e.data) + '" style="' + (on ? 'background:#fff8e6;border-radius:10px;padding-left:6px;padding-right:6px' : '') + '">' +
+    return '<div class="row cl" data-a="encSel" data-v="' + esc(e.data) + '" style="' + (on ? 'background:var(--g-warning-soft);border-radius:10px;padding-left:6px;padding-right:6px' : '') + '">' +
       '<div class="av" style="flex-direction:column;font-size:10.5px;line-height:1.1"><b style="font-size:14px">' + e.data.slice(8, 10) + '</b>' + MESES[d.getMonth()] + '</div>' +
       '<div class="info"><div class="nm">' + DIAS[d.getDay()] + (e.horario ? ' · ' + esc(e.horario) : '') + (e.tema ? ' — ' + esc(e.tema) : '') + '</div>' +
       '<div class="sb">' + (e.anfitriao ? 'Pregador: ' + esc(e.anfitriao) : 'pregador a definir') + '</div></div>' +
       '<span class="pill ' + st[0] + '">' + st[1] + '</span></div>';
   };
-  var h = '<div class="sec" style="margin-top:0">Encontros</div><div class="card">' +
-    (prox.length ? prox.map(linha).join('') : '<div class="empty" style="padding:10px">Nenhum encontro de hoje em diante.' + (podeGC(id, 'abrir') ? '' : ' O líder cria os encontros.') + '</div>') +
-    (pass.length ? '<div style="font-size:10.5px;color:#999;font-weight:800;letter-spacing:.6px;margin:10px 0 2px">ANTERIORES</div>' + pass.map(linha).join('') : '') +
-    (podeGC(id, 'abrir') ? '<div class="g2" style="margin-top:10px"><button class="btn gh" data-a="encAgendar">+ Novo encontro</button>' +
-      '<div><input type="date" id="ch-outra" max="' + hj + '" title="Encontro de outra data"></div></div>' +
-      '<div style="font-size:10.5px;color:#999;margin-top:4px">Use a data para abrir ou lançar um encontro passado.</div>' : '') + '</div>';
+  var h = '<h2 class="g-section-title" style="margin-top:0">Encontros</h2><div class="g-card">' +
+    (prox.length ? prox.map(linha).join('') : '<div class="g-empty" style="padding:10px">Nenhum encontro de hoje em diante.' + (podeGC(id, 'abrir') ? '' : ' O líder cria os encontros.') + '</div>') +
+    (pass.length ? '<div style="font-size:10.5px;color:var(--g-muted);font-weight:800;letter-spacing:.6px;margin:10px 0 2px">ANTERIORES</div>' + pass.map(linha).join('') : '') +
+    (podeGC(id, 'abrir') ? '<div class="g2" style="margin-top:10px"><button class="g-btn g-btn--outline" data-a="encAgendar">+ Novo encontro</button>' +
+      '<div><input type="date" id="ch-outra" aria-label="Encontro de outra data" max="' + hj + '" title="Encontro de outra data"></div></div>' +
+      '<div style="font-size:10.5px;color:var(--g-muted);margin-top:4px">Use a data para abrir ou lançar um encontro passado.</div>' : '') + '</div>';
   return h;
 }
 function cartaoEncontro(e) {
   var es = e.escala || {}, temEsc = FUNCOES_GC.some(function (f) { return es[f[0]]; });
-  return '<div class="card" style="border-left:5px solid var(--dourado)">' +
-    '<div style="font-size:11px;color:#888;font-weight:800;letter-spacing:.6px">' + DIAS[parseData(e.data).getDay()].toUpperCase() + ', ' + brCompleto(e.data) + (e.horario ? ' · ' + esc(e.horario) : '') + '</div>' +
-    '<div style="font-size:13px;color:#444;margin-top:6px;line-height:1.6"><b>Tema:</b> ' + esc(e.tema || '—') + '<br><b>Pregador:</b> ' + esc(e.anfitriao || '—') + '</div>' +
+  return '<div class="g-card" style="border-left:5px solid var(--dourado)">' +
+    '<div style="font-size:11px;color:var(--g-muted);font-weight:800;letter-spacing:.6px">' + DIAS[parseData(e.data).getDay()].toUpperCase() + ', ' + brCompleto(e.data) + (e.horario ? ' · ' + esc(e.horario) : '') + '</div>' +
+    '<div style="font-size:13px;color:var(--g-ink);margin-top:6px;line-height:1.6"><b>Tema:</b> ' + esc(e.tema || '—') + '<br><b>Pregador:</b> ' + esc(e.anfitriao || '—') + '</div>' +
     (temEsc ? '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">' + FUNCOES_GC.filter(function (f) { return es[f[0]]; }).map(function (f) {
       var meu = es[f[0]] === eu().id;
-      return '<span style="background:' + (meu ? '#fff1c7' : 'var(--cc)') + ';border-radius:8px;padding:4px 8px;font-size:11.5px"><b>' + f[1] + ':</b> ' + esc(nomeEquipe(e.gcId, es[f[0]]) || '—') + '</span>';
-    }).join('') + '</div>' : '<div style="font-size:11.5px;color:#999;margin-top:6px">Escala ainda não definida.</div>') +
+      return '<span style="background:' + (meu ? 'var(--g-warning-soft)' : 'var(--cc)') + ';border-radius:8px;padding:4px 8px;font-size:11.5px"><b>' + f[1] + ':</b> ' + esc(nomeEquipe(e.gcId, es[f[0]]) || '—') + '</span>';
+    }).join('') + '</div>' : '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">Escala ainda não definida.</div>') +
     (e.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line"><b>Recados:</b> ' + esc(e.recados) + '</div>' : '') +
-    (podeEditarEnc(e) && !travado('gc', e.id) ? '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap"><button class="btn pr sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' +
-      (temEsc ? '<button class="btn gh sm" data-a="avisarEscala" data-v="' + esc(e.data) + '">Avisar escala no WhatsApp</button>' : '') + '</div>' : '') + '</div>';
+    (podeEditarEnc(e) && !travado('gc', e.id) ? '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' +
+      (temEsc ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="avisarEscala" data-v="' + esc(e.data) + '">Avisar escala no WhatsApp</button>' : '') + '</div>' : '') + '</div>';
 }
 function blocoMinhasEscalas() {
   var me = eu().id, hj = hoje(), l = [];
@@ -6099,20 +6140,20 @@ function blocoMinhasEscalas() {
   });
   if (!l.length) return '';
   l.sort(function (a, b) { return a.e.data < b.e.data ? -1 : 1; });
-  return '<div class="card" style="border-left:5px solid var(--dourado);background:#fffaf0"><h3 style="margin-bottom:4px">Minhas escalas</h3>' + l.slice(0, 6).map(function (x) {
+  return '<div class="g-card" style="border-left:5px solid var(--dourado);background:var(--g-cloud)"><h3 style="margin-bottom:4px">Minhas escalas</h3>' + l.slice(0, 6).map(function (x) {
     return '<div class="row" style="padding:7px 0"><div class="info"><div class="nm">' + esc(x.f) + ' · ' + esc(gcNome(x.e.gcId)) + '</div>' +
       '<div class="sb">' + DIAS[parseData(x.e.data).getDay()] + ', ' + br(x.e.data) + (x.e.horario ? ' às ' + esc(x.e.horario) : '') + (x.e.tema ? ' · ' + esc(x.e.tema) : '') + '</div></div>' +
-      (x.e.data === hj ? '<span class="pill p-dour">hoje</span>' : '') + '</div>';
+      (x.e.data === hj ? '<span class="g-badge g-badge--coral">hoje</span>' : '') + '</div>';
   }).join('') + '</div>';
 }
 /* ── recuperar acesso ── */
 function abrirRecuperar() {
-  abrirModal('<h2>Esqueci a senha ou o usuário</h2><div style="font-size:12.5px;color:#666;line-height:1.5;margin:4px 0 6px">Informe o <b>e-mail</b> do seu cadastro (ou o seu usuário). ' +
+  abrirModal('<h2 class="g-h2">Esqueci a senha ou o usuário</h2><div style="font-size:12.5px;color:var(--g-muted);line-height:1.5;margin:4px 0 6px">Informe o <b>e-mail</b> do seu cadastro (ou o seu usuário). ' +
     (V39_SEM_APPS_SCRIPT ? 'Enviamos um <b>link para o e-mail cadastrado</b> criar uma senha nova. O pedido também fica registrado para a liderança.</div>' :
     'Vamos enviar seu usuário e uma <b>senha temporária</b>, válida por 24 horas. Ao entrar, o app pede para você criar uma senha nova.</div>') +
     '<label>E-mail ou usuário</label><input id="rc-chave" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="nome@email.com">' +
-    '<div style="height:14px"></div><button class="btn pr" data-a="recEnviar">Enviar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Voltar</button>' +
-    '<div style="font-size:11px;color:#999;margin-top:10px;line-height:1.45">Sem e-mail no cadastro? Peça à liderança para corrigir seus dados ou redefinir sua senha.</div>');
+    '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="recEnviar">Enviar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Voltar</button>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:10px;line-height:1.45">Sem e-mail no cadastro? Peça à liderança para corrigir seus dados ou redefinir sua senha.</div>');
 }
 /* APPS-SCRIPT-0 / EMAIL-1: a Edge auth 'recuperar' registra o pedido à liderança e manda o link de nova senha
    (por e-mail ou por usuário; resposta sempre igual, sem revelar se o cadastro existe). O link abre a tela
@@ -6141,16 +6182,16 @@ function recEnviar() {
       return link ? 'Se houver cadastro com esse e-mail, enviamos um link para você criar uma senha nova. Confira também a caixa de spam. O link vale por pouco tempo.' : r.msg;
     });
   }).then(function (msg) {
-    abrirModal('<h2>Verifique seu e-mail</h2><div class="ok-box">' + esc(msg) + '</div><div class="gap"></div><button class="btn pr" data-a="fechar">Entendi</button>');
+    abrirModal('<h2 class="g-h2">Verifique seu e-mail</h2><div class="ok-box">' + esc(msg) + '</div><div class="gap"></div><button class="g-btn g-btn--primary" data-a="fechar">Entendi</button>');
   }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
 }
 var senhaObrig = false;
 function verificarSenhaTemp() {
   if (!cfg.token || !cfg.usuario || !cfg.usuario.trocarSenha || senhaObrig) return;
   senhaObrig = true;
-  abrirModal('<h2>Crie sua nova senha</h2><div class="aviso" style="margin-top:6px">Você entrou com uma <b>senha temporária</b>. Para continuar, defina uma senha nova (mínimo 6 caracteres).</div>' +
+  abrirModal('<h2 class="g-h2">Crie sua nova senha</h2><div class="g-alert g-alert--warning" style="margin-top:6px">Você entrou com uma <b>senha temporária</b>. Para continuar, defina uma senha nova (mínimo 6 caracteres).</div>' +
     '<label>Nova senha</label><input id="ns-n" type="password" autocomplete="new-password"><label>Confirmar nova senha</label><input id="ns-c" type="password" autocomplete="new-password">' +
-    '<div style="height:14px"></div><button class="btn pr" data-a="salvarSenhaNova">Salvar e continuar</button><div class="gap"></div><button class="btn gh" data-a="sairSenhaTemp">Sair</button>');
+    '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="salvarSenhaNova">Salvar e continuar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="sairSenhaTemp">Sair</button>');
 }
 function salvarSenhaNova() {
   var n = $('ns-n').value, c = $('ns-c').value, us = eu().usuario;
@@ -6188,7 +6229,7 @@ function statCard(rot, val, det, cls) {
 /** Linha de lista com número/ícone colorido. */
 function linhaAtencao(n, cor, titulo, sub, chip, chipCls, acao, valor) {
   return '<div class="row' + (acao ? ' cl' : '') + '"' + (acao ? ' data-a="' + acao + '"' + (valor != null ? ' data-v="' + esc(valor) + '"' : '') : '') + '>' +
-    '<div class="av" style="background:' + cor + ';color:#fff">' + n + '</div><div class="info"><div class="nm">' + titulo + '</div><div class="sb">' + sub + '</div></div>' +
+    '<div class="av" style="background:var(--g-coral-soft);color:var(--g-coral-deep)" data-tom="' + cor + '">' + n + '</div><div class="info"><div class="nm">' + titulo + '</div><div class="sb">' + sub + '</div></div>' +
     (chip ? '<span class="pill ' + chipCls + '">' + chip + '</span>' : '') + '</div>';
 }
 function proximoCulto() {
@@ -6254,7 +6295,7 @@ function inicioGestor() {
   if (!(pode('relFin') || pode('usuarios'))) h += '<div class="stats">' + statCard('Membros ativos', ativos) + statCard('Visitantes no mês', visMes) +
     statCard('Pessoas em GCs', emGC, gcs.length + ' GC(s) ativos') +
     statCard('Lar de Vida', PES().filter(function (p) { return p.lvStatus === 'acompanhando'; }).length, atrasadas ? atrasadas + ' visita(s) atrasada(s)' : 'casas em acompanhamento', atrasadas ? 'dn' : '') + '</div>';
-  h += '<div class="sec">Módulos</div>' + blocoModulos();
+  h += '<h2 class="g-section-title">Módulos</h2>' + blocoModulos();
   // atenção
   var at = [];
   var fila = pode('lvDirecionar') ? lvFila() : [];
@@ -6263,13 +6304,13 @@ function inicioGestor() {
   var meus = fila.length - (ehDecisor() ? doPastor : 0);
   if (meus > 0) at.push(linhaAtencao(meus, 'var(--pri)', ehDecisor() ? 'Visitantes sem GC' : 'Visitantes encaminhados a você', 'direcionar ao GC', 'direcionar', 'p-dour', 'aba', 'lv'));
   if (atrasadas) at.push(linhaAtencao(atrasadas, 'var(--amarelo)', 'Visitas do Lar de Vida atrasadas', 'mais de 7 dias sem visita', 'atrasado', 'p-amarelo', 'aba', 'lv'));
-  if (ehAdmin() && db.pendentes) at.push(linhaAtencao(db.pendentes, '#14161A', 'Cadastros aguardando aprovação', 'novos usuários', 'aprovar', 'p-cinza', 'aba', 'usuarios'));
+  if (ehAdmin() && db.pendentes) at.push(linhaAtencao(db.pendentes, 'var(--g-ink)', 'Cadastros aguardando aprovação', 'novos usuários', 'aprovar', 'p-cinza', 'aba', 'usuarios'));
   var alN = alertasNaoLidos(null).length;
   if (alN) at.push(linhaAtencao(alN, 'var(--azul)', 'Avisos não lidos', 'escalas, transferências e visitas', 'ver', 'p-dour', 'nav', 'avisos'));
   var semCh = gcs.filter(function (g) { var u = encOrd(g.id).filter(function (e) { return e.data < hoje() && e.data >= isoData(new Date(Date.now() - 8 * 864e5)); }); return u.length && !u.some(marcados); }).length;
-  if (semCh) at.push(linhaAtencao(semCh, '#9AA1AC', 'GCs sem chamada na última semana', 'encontro criado sem presença lançada', '', '', 'aba', 'gcs'));
-  h += '<div class="sec">Precisa da sua atenção</div>' + (at.length ? '<div class="card" style="padding:4px 16px">' + at.join('') + '</div>'
-    : '<div class="card"><div class="empty" style="padding:6px">Tudo em dia por aqui. 🙌</div></div>');
+  if (semCh) at.push(linhaAtencao(semCh, 'var(--g-muted)', 'GCs sem chamada na última semana', 'encontro criado sem presença lançada', '', '', 'aba', 'gcs'));
+  h += '<h2 class="g-section-title">Precisa da sua atenção</h2>' + (at.length ? '<div class="g-card" style="padding:4px 16px">' + at.join('') + '</div>'
+    : '<div class="g-card"><div class="g-empty" style="padding:6px">Tudo em dia por aqui. 🙌</div></div>');
   var esc1 = minhasEscalas();
   if (esc1.length) h += blocoMinhasEscalas();
   h += blocoCursosHoje();
@@ -6288,7 +6329,7 @@ function inicioLider(g) {
     h += heroCard(quandoTxt(e.data, e.horario).toUpperCase(), esc(e.tema || 'Encontro do ' + g.nome),
       ((e.anfitriao || (e.escala && e.escala.pregador && nomeEquipe(id, e.escala.pregador))) ? 'Pregador: ' + esc(e.anfitriao || nomeEquipe(id, e.escala.pregador)) : 'pregador a definir') + (podeChamada(e) ? ' · chamada aberta' : ''), bts);
     h += '<div class="sec sec-l"><span>Escala do encontro</span>' + (FUNCOES_GC.some(function (f) { return e.escala && e.escala[f[0]]; }) ? '<a data-a="avisarEscala" data-v="' + esc(e.data) + '">Avisar no WhatsApp</a>' : '') + '</div>' +
-      '<div class="card">' + gradeEscala(e) + '</div>';
+      '<div class="g-card">' + gradeEscala(e) + '</div>';
   } else {
     h += heroCard('ENCONTROS', 'Nenhum encontro criado', podeGC(id, 'abrir') ? 'Crie o próximo encontro para liberar a chamada e montar a escala.' : 'O líder cria os encontros.', podeGC(id, 'abrir') ? [['Criar encontro', 'encAgendar', null, true]] : []);
   }
@@ -6298,23 +6339,23 @@ function inicioLider(g) {
   // cuidar esta semana
   var c = [];
   pes.filter(function (p) { return statusDe(p, encs).s === 'contatar'; }).slice(0, 4).forEach(function (p) {
-    c.push(linhaAtencao(ini(p.nome), '#F06A3A', esc(p.nome), statusDe(p, encs).faltas + ' faltas seguidas', 'contatar', 'p-vermelho', 'abrirPessoa', p.id));
+    c.push(linhaAtencao(ini(p.nome), 'var(--g-warning-ink)', esc(p.nome), statusDe(p, encs).faltas + ' faltas seguidas', 'contatar', 'p-vermelho', 'abrirPessoa', p.id));
   });
   pes.filter(function (p) { return p.status === 'Em visita'; }).slice(0, 3).forEach(function (p) {
-    c.push(linhaAtencao(ini(p.nome), '#7C5CFA', esc(p.nome), (visitasDe(p) ? 'visitante · ' + visitasDe(p) + ' presença(s)' : 'visitante novo'), 'visitante', 'p-amarelo', 'abrirPessoa', p.id));
+    c.push(linhaAtencao(ini(p.nome), 'var(--pri)', esc(p.nome), (visitasDe(p) ? 'visitante · ' + visitasDe(p) + ' presença(s)' : 'visitante novo'), 'visitante', 'p-amarelo', 'abrirPessoa', p.id));
   });
   pes.filter(function (p) { return p.status === 'Ativo' && aniversarioEm(p, 7) !== null; }).sort(function (a, b) { return aniversarioEm(a, 7) - aniversarioEm(b, 7); }).slice(0, 3).forEach(function (p) {
     var d = aniversarioEm(p, 7);
-    c.push(linhaAtencao(ini(p.nome), '#16A36A', esc(p.nome), 'aniversário ' + (d === 0 ? 'hoje 🎂' : d === 1 ? 'amanhã 🎂' : 'em ' + d + ' dias'), 'parabenizar', 'p-verde', 'abrirPessoa', p.id));
+    c.push(linhaAtencao(ini(p.nome), 'var(--g-success)', esc(p.nome), 'aniversário ' + (d === 0 ? 'hoje 🎂' : d === 1 ? 'amanhã 🎂' : 'em ' + d + ' dias'), 'parabenizar', 'p-verde', 'abrirPessoa', p.id));
   });
   var lib = pes.filter(function (p) { return p.lvStatus === 'pendente'; });
   if (pode('lvLiberar') && lib.length) c.unshift(linhaAtencao(lib.length, 'var(--verde)', 'Lar de Vida para liberar', lib.slice(0, 2).map(function (p) { return esc(nomeChamado(p)); }).join(', ') + (lib.length > 2 ? '…' : ''), 'liberar', 'p-dour', 'aba', 'lar'));
   var atr = pes.filter(lvAtrasada).length;
   if (atr) c.unshift(linhaAtencao(atr, 'var(--amarelo)', 'Visitas atrasadas no Lar de Vida', 'discípulos com prazo vencido', 'ver', 'p-amarelo', 'aba', 'lar'));
-  h += '<div class="sec">Cuidar esta semana</div>' + (c.length ? '<div class="card" style="padding:4px 16px">' + c.join('') + '</div>'
-    : '<div class="card"><div class="empty" style="padding:6px">Ninguém precisando de atenção especial agora. 🙌</div></div>');
+  h += '<h2 class="g-section-title">Cuidar esta semana</h2>' + (c.length ? '<div class="g-card" style="padding:4px 16px">' + c.join('') + '</div>'
+    : '<div class="g-card"><div class="g-empty" style="padding:6px">Ninguém precisando de atenção especial agora. 🙌</div></div>');
   h += blocoMinhasEscalas() + blocoAlertas([id], false);
-  h += '<div class="sec">Módulos</div>' + blocoModulos();
+  h += '<h2 class="g-section-title">Módulos</h2>' + blocoModulos();
   return h;
 }
 
@@ -6337,31 +6378,31 @@ function inicioDiscipulo(g) {
     h += '<div class="sec sec-l"><span>Minhas casas · Lar de Vida</span><a data-a="aba" data-v="lar">Ver todas</a></div>';
     casas.slice().sort(function (a, b) { return String(lvPrazo(a)).localeCompare(String(lvPrazo(b))); }).slice(0, 3).forEach(function (p) {
       var n = lvVis(p).length, end = separarBairroCidade(p.bairro, p.cidade);
-      h += '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b style="font-size:15px">' + esc(p.nome) + '</b>' +
+      h += '<div class="g-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b style="font-size:15px">' + esc(p.nome) + '</b>' +
         '<div style="font-size:12.5px;color:var(--tx2)">' + esc([p.endereco, end.bairro].filter(Boolean).join(' · ') || 'endereço não informado') + '</div></div>' + lvPrazoPill(p) + '</div>' +
         lvDots(p) + '<div style="display:flex;gap:8px;margin-top:6px">' +
-        (n < LV_SEMANAS ? '<button class="btn sm" style="flex:1" data-a="lvRegistrar" data-v="' + esc(p.id) + '">Registrar visita ' + (n + 1) + '</button>' : '<button class="btn vd sm" style="flex:1" data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar acompanhamento</button>') +
-        (fone(p.fone) ? '<a class="btn gh sm" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="https://wa.me/' + (fone(p.fone).length <= 11 ? '55' : '') + fone(p.fone) + '">WhatsApp</a>' : '') + '</div></div>';
+        (n < LV_SEMANAS ? '<button class="g-btn g-btn--secondary g-btn--sm" style="flex:1" data-a="lvRegistrar" data-v="' + esc(p.id) + '">Registrar visita ' + (n + 1) + '</button>' : '<button class="g-btn g-btn--secondary g-btn--sm" style="flex:1" data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar acompanhamento</button>') +
+        (fone(p.fone) ? '<a class="g-btn g-btn--outline g-btn--sm" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="https://wa.me/' + (fone(p.fone).length <= 11 ? '55' : '') + fone(p.fone) + '">WhatsApp</a>' : '') + '</div></div>';
     });
   }
   // meu GC
   var me = PES(id).filter(function (p) { return normalizar(p.nome) === normalizar(eu().nome); })[0], st = me ? statsDe(me) : null;
   var g2 = gcPor(id), px = proximoEncontro(g2);
-  h += '<div class="sec">Meu GC</div><div class="stats">' +
+  h += '<h2 class="g-section-title">Meu GC</h2><div class="stats">' +
     statCard('Minha presença', st && st.mar ? pct(st.pct) : '—', st && st.mar ? 'nos encontros lançados' : 'sem chamadas ainda', 'up') +
     statCard('Próximo encontro', e ? (e.data === hoje() ? 'Hoje' : DIAS[parseData(e.data).getDay()].slice(0, 3) + ' ' + br(e.data)) : (px ? br(px) : '—'),
       e && e.horario ? 'às ' + esc(e.horario) + (g2 && g2.endereco ? ' · ' + esc(g2.endereco) : '') : (g2 && g2.endereco ? esc(g2.endereco) : '')) + '</div>';
   if (e && !podeChamada(e)) {
-    h += '<div class="card" style="display:flex;gap:12px;align-items:center"><div class="hvolta" style="box-shadow:none;background:var(--bg)"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>' +
+    h += '<div class="g-card" style="display:flex;gap:12px;align-items:center"><div class="hvolta" style="box-shadow:none;background:var(--bg)"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>' +
       '<div><b style="font-size:14px">Chamada fechada</b><div style="font-size:12.5px;color:var(--tx2)">Abre ' + textoJanelaGC(e) + '</div></div></div>';
   }
   h += blocoAlertas([id], false);
-  h += '<div class="sec">Atalhos</div>' + blocoModulos();
+  h += '<h2 class="g-section-title">Atalhos</h2>' + blocoModulos();
   return h;
 }
 
 /* ── VOLUNTÁRIO (recepção do culto) ── */
-function inicioVoluntario() {
+function inicioVoluntario(naTelaCadastro) {
   var ev = eventoAbertoAgora(), st = situacaoCadastro(), hj = hoje(), h = '';
   var meusHoje = PES().filter(function (p) { return p.criadoPor === eu().id && (p.prim === hj || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.d === hj; }))); });
   var doCulto = ev ? PES().filter(function (p) { return p.eventoId === ev.id || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.ev === ev.id; })); }) : meusHoje;
@@ -6371,13 +6412,15 @@ function inicioVoluntario() {
     h += '<div class="big-cta" data-a="lvIrForm"><div class="bi"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div>' +
       '<div><b>Cadastrar visitante</b><span>toque para começar · leva 1 minuto</span></div></div>';
   }
-  h += '<div class="count"><div><b>' + doCulto.length + '</b><small>visitantes ' + (ev ? 'neste culto' : 'hoje') + '</small></div>' +
-    '<div><b>' + doCulto.filter(function (p) { return p.aceitaVisita === 'Sim'; }).length + '</b><small>aceitam visita</small></div>' +
-    '<div><b>' + doCulto.filter(function (p) { return +p.visitasIgreja >= 2; }).length + '</b><small>voltaram</small></div></div>';
-  h += '<div class="card cl" data-a="lvModo" data-v="membro" style="display:flex;gap:12px;align-items:center;cursor:pointer"><div class="mod" style="pointer-events:none"><span class="mi" style="width:44px;height:44px;color:var(--pri)"><svg viewBox="0 0 24 24">' + IC_PESSOAS + '</svg></span></div>' +
-    '<div style="flex:1"><b style="font-size:14px">Membro sem GC</b><div style="font-size:12.5px;color:var(--tx2)">já frequenta a igreja e quer entrar num GC</div></div><span style="color:var(--tx3);font-size:18px">›</span></div>';
+  var kpi = function (v, rot) { return '<div class="g-card g-kpi"><div class="g-kpi__value">' + v + '</div><div class="g-kpi__label">' + rot + '</div></div>'; };
+  h += '<div class="g-grid g-grid--3 g-grid--kpis" style="margin-top:var(--g-s3)">' + kpi(doCulto.length, 'visitantes ' + (ev ? 'neste culto' : 'hoje')) +
+    kpi(doCulto.filter(function (p) { return p.aceitaVisita === 'Sim'; }).length, 'aceitam visita') +
+    kpi(doCulto.filter(function (p) { return +p.visitasIgreja >= 2; }).length, 'voltaram') + '</div>';
+  /* DS-5: na tela de cadastro a aba "Membro sem GC" logo abaixo já faz o mesmo; o atalho fica só no Início */
+  if (!naTelaCadastro) h += '<div class="g-list" style="margin-top:var(--g-s3)"><button type="button" class="g-list__item" data-a="lvModo" data-v="membro"><span class="g-list__icon"><svg viewBox="0 0 24 24" aria-hidden="true">' + IC_PESSOAS + '</svg></span>' +
+    '<span class="g-list__body"><span class="g-list__title">Membro sem GC</span><span class="g-list__meta">já frequenta a igreja e quer entrar num GC</span></span><span class="g-list__chev" aria-hidden="true">›</span></button></div>';
   if (meusHoje.length) {
-    h += '<div class="sec sec-l"><span>Cadastrados hoje</span><a data-a="nav" data-v="lvmeus">Ver todos</a></div><div class="card" style="padding:4px 16px">' +
+    h += '<div class="sec sec-l"><span>Cadastrados hoje</span><a data-a="nav" data-v="lvmeus">Ver todos</a></div><div class="g-card" style="padding:4px 16px">' +
       meusHoje.slice(0, 6).map(function (p) {
         var vol = +p.visitasIgreja >= 2;
         return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' +
@@ -6404,41 +6447,41 @@ function rRelatorios() {
     tot.ativos += x.m.ativos; tot.media += x.m.media; tot.tp += x.m.tp; tot.tm += x.m.tm; tot.alertas += x.m.alertas;
     tot.novos += x.m.novos; tot.vcom += x.m.vcom; tot.vret += x.m.vret; tot.vis += x.m.visitantes;
   });
-  h += '<div class="sec">Rede de GCs</div><div class="kpis">' +
+  h += '<h2 class="g-section-title">Rede de GCs</h2><div class="kpis">' +
     kpi(gcs.length, 'GCs ativos', 'dk') + kpi(tot.ativos, 'Pessoas ativas na rede') +
     kpi(num1(tot.media), 'Presentes por semana (média)') + kpi(tot.tm ? pct(tot.tp / tot.tm) : '—', '% de presença da rede') +
     kpi(tot.vcom ? pct(tot.vret / tot.vcom) : '—', 'Retorno do visitante') + kpi(tot.novos, 'Novos no mês') +
     kpi(tot.vis, 'Visitantes ativos') + kpi(tot.alertas, 'Pessoas com 2+ faltas', 'al') + '</div>';
-  h += '<div class="sec">Comparativo por GC</div><div class="card" style="padding:8px 10px;overflow-x:auto">';
-  if (!ms.length) h += '<div class="empty">Nenhum GC cadastrado.</div>';
+  h += '<h2 class="g-section-title">Comparativo por GC</h2><div class="g-card" style="padding:8px 10px;overflow-x:auto">';
+  if (!ms.length) h += '<div class="g-empty">Nenhum GC cadastrado.</div>';
   else {
     h += '<table class="tbl"><tr><th>GC</th><th style="text-align:right">Ativos</th><th style="text-align:right">Média</th><th style="text-align:right">Pres.</th><th style="text-align:right">Alertas</th><th style="text-align:right">Última</th></tr>';
     ms.slice().sort(function (a, b) { return b.m.ativos - a.m.ativos; }).forEach(function (x) {
       var atraso = x.m.diasSem === null || x.m.diasSem > 10;
-      h += '<tr class="cl" data-a="abrirGC" data-v="' + esc(x.g.id) + '"><td><b>' + esc(x.g.nome) + '</b><div style="font-size:10.5px;color:#999">' + esc(x.g.liderNome || 'sem líder') + '</div></td>' +
+      h += '<tr class="cl" data-a="abrirGC" data-v="' + esc(x.g.id) + '"><td><b>' + esc(x.g.nome) + '</b><div style="font-size:10.5px;color:var(--g-muted)">' + esc(x.g.liderNome || 'sem líder') + '</div></td>' +
         '<td class="n">' + x.m.ativos + '</td><td class="n">' + num1(x.m.media) + '</td><td class="n">' + (x.m.pres === null ? '—' : pct(x.m.pres)) + '</td>' +
-        '<td class="n" style="color:' + (x.m.alertas ? 'var(--vermelho)' : '#999') + '">' + x.m.alertas + '</td>' +
-        '<td class="n" style="color:' + (atraso ? 'var(--vermelho)' : '#555') + '">' + (x.m.ultimo ? br(x.m.ultimo) : '—') + '</td></tr>';
+        '<td class="n" style="color:' + (x.m.alertas ? 'var(--vermelho)' : 'var(--g-muted)') + '">' + x.m.alertas + '</td>' +
+        '<td class="n" style="color:' + (atraso ? 'var(--vermelho)' : 'var(--g-muted)') + '">' + (x.m.ultimo ? br(x.m.ultimo) : '—') + '</td></tr>';
     });
-    h += '</table><div style="font-size:10.5px;color:#999;margin-top:8px;line-height:1.5">Média = presentes nas últimas 4 chamadas · Pres. = presença nas últimas 8 · Última em vermelho = mais de 10 dias sem chamada.</div>';
+    h += '</table><div style="font-size:10.5px;color:var(--g-muted);margin-top:8px;line-height:1.5">Média = presentes nas últimas 4 chamadas · Pres. = presença nas últimas 8 · Última em vermelho = mais de 10 dias sem chamada.</div>';
   }
   h += '</div>';
   var semChamada = ms.filter(function (x) { return x.m.diasSem === null || x.m.diasSem > 10; }), semLider = gcs.filter(function (g) { return !g.liderNome; });
   if (semChamada.length || semLider.length) {
-    h += '<div class="sec">Pontos de atenção</div><div class="card" style="padding:4px 16px">' +
+    h += '<h2 class="g-section-title">Pontos de atenção</h2><div class="g-card" style="padding:4px 16px">' +
       semChamada.map(function (x) { return linhaAtencao('!', 'var(--vermelho)', esc(x.g.nome), 'sem chamada há mais de 10 dias', '', '', 'abrirGC', x.g.id); }).join('') +
       semLider.map(function (g) { return linhaAtencao('!', 'var(--amarelo)', esc(g.nome), 'GC sem líder definido', '', '', 'editarGC', g.id); }).join('') + '</div>';
   }
   var pes = PES().filter(function (p) { return gcPor(p.gcId) && !gcPor(p.gcId).deleted; }), t = pes.length || 1;
-  h += '<div class="sec">Jornada do Membro — rede</div><div class="card">' +
+  h += '<h2 class="g-section-title">Jornada do Membro — rede</h2><div class="g-card">' +
     ETAPAS.map(function (e) { return barra(e, pes.filter(function (p) { return p.jornada === e; }).length, t); }).join('') + '</div>';
   h += blocoLVResumo(ids, false);
-  h += '<div class="sec">Pessoas por GC</div><div class="card">' + ms.map(function (x) { return barra(esc(x.g.nome), x.m.ativos, tot.ativos || 1); }).join('') + '</div>';
+  h += '<h2 class="g-section-title">Pessoas por GC</h2><div class="g-card">' + ms.map(function (x) { return barra(esc(x.g.nome), x.m.ativos, tot.ativos || 1); }).join('') + '</div>';
   var cl = (function () { var m = {}; PES().forEach(function (p) { if (p.canal) m[p.canal] = (m[p.canal] || 0) + 1; }); return Object.keys(m).map(function (k) { return [k, m[k]]; }); })().sort(function (a, b) { return b[1] - a[1]; });
   var tc = cl.reduce(function (s2, x) { return s2 + x[1]; }, 0) || 1;
-  h += '<div class="sec">Como conheceram / receberam o convite</div><div class="card">' + (cl.length ? cl.map(function (x) { return barra(esc(x[0]), x[1], tc); }).join('') : '<div class="empty">Sem dados ainda.</div>') + '</div>';
+  h += '<h2 class="g-section-title">Como conheceram / receberam o convite</h2><div class="g-card">' + (cl.length ? cl.map(function (x) { return barra(esc(x[0]), x[1], tc); }).join('') : '<div class="g-empty">Sem dados ainda.</div>') + '</div>';
   if (!visaoPastor) h += blocoMapa(ids, 'Mapa de calor — rede');
-  if (podeFin()) h += '<div class="gap"></div><button class="btn gh" data-a="aba" data-v="financeiro">Abrir o consolidado financeiro</button>';
+  if (podeFin()) h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="aba" data-v="financeiro">Abrir o consolidado financeiro</button>';
   return h;
 }
 
@@ -6465,7 +6508,7 @@ function varPct(a, b) {
   return (d >= 0 ? '▲ ' : '▼ ') + Math.abs(d) + '%';
 }
 function rFinanceiro() {
-  if (!podeFin()) return '<div class="card"><div class="empty">Sem acesso ao financeiro.</div></div>';
+  if (!podeFin()) return '<div class="g-card"><div class="g-empty">Sem acesso ao financeiro.</div></div>';
   var P = periodoBI(), gcs = GCSativos(), ids = gcs.map(function (g) { return g.id; });
   var a = somaFin(ids, P.noPer), b = somaFin(ids, P.noAnt);
   var ateAno = P.ate < hoje() ? P.ate : hoje(), ano = ateAno.slice(0, 4);
@@ -6481,15 +6524,15 @@ function rFinanceiro() {
     statCard('Média por culto', a.nCul ? moeda(a.cul / a.nCul) : '—', a.nCul + ' culto(s) com lançamento') + '</div>';
   // origem
   var tt = a.t || 1;
-  h += '<div class="sec">Origem das entradas</div><div class="card">' +
+  h += '<h2 class="g-section-title">Origem das entradas</h2><div class="g-card">' +
     barra('Cultos e eventos · ' + moeda(a.cul), a.cul, tt, 'var(--pri)') + barra('GCs · ' + moeda(a.gc), a.gc, tt, 'var(--tx)') +
     '<div style="height:6px"></div>' + barra('Dízimos · ' + moeda(a.diz), a.diz, tt, 'var(--verde)') + barra('Ofertas · ' + moeda(a.ofe), a.ofe, tt, 'var(--amarelo)') +
-    (a.out ? barra('Outras · ' + moeda(a.out), a.out, tt, '#7C5CFA') : '') + '</div>';
+    (a.out ? barra('Outras · ' + moeda(a.out), a.out, tt, 'var(--pri)') : '') + '</div>';
   // 12 meses
   var meses = mesesAtras(12, ateAno), por = meses.map(function (m) { return somaFin(ids, function (d) { return String(d || '').slice(0, 7) === m; }); });
   var mx = 1; por.forEach(function (x) { if (x.t > mx) mx = x.t; });
   var melhor = por.reduce(function (bi, x, i) { return x.t > por[bi].t ? i : bi; }, 0);
-  h += '<div class="sec">Últimos 12 meses</div><div class="card"><div class="fin12">' + por.map(function (x, i) {
+  h += '<h2 class="g-section-title">Últimos 12 meses</h2><div class="g-card"><div class="fin12">' + por.map(function (x, i) {
     var pc = x.t ? x.cul / x.t * 100 : 0;
     return '<div class="col' + (meses[i] === ateAno.slice(0, 7) ? ' on' : '') + '" title="' + nomeMes(meses[i]) + ': ' + moeda(x.t) + '"><b>' + (x.t ? moedaCurta(x.t).replace('R$ ', '') : '') + '</b>' +
       '<div class="bx" style="height:' + Math.max(2, x.t / mx * 100) + '%"><i style="height:' + (100 - pc) + '%"></i></div><u>' + MESES[+meses[i].slice(5, 7) - 1] + '</u></div>';
@@ -6498,14 +6541,14 @@ function rFinanceiro() {
   // por GC
   var rk = gcs.map(function (g) { return { g: g, v: a.porGC[g.id] || 0 }; }).sort(function (x, y) { return y.v - x.v; });
   var tg = a.gc || 1;
-  h += '<div class="sec">Por GC · ' + esc(P.rot) + '</div><div class="card">' + (a.gc ? rk.map(function (x) { return barra(esc(x.g.nome) + ' · ' + moeda(x.v), x.v, tg, 'var(--tx)'); }).join('')
-    : '<div class="empty">Nenhum valor lançado nos GCs no período.</div>') + '</div>';
+  h += '<h2 class="g-section-title">Por GC · ' + esc(P.rot) + '</h2><div class="g-card">' + (a.gc ? rk.map(function (x) { return barra(esc(x.g.nome) + ' · ' + moeda(x.v), x.v, tg, 'var(--tx)'); }).join('')
+    : '<div class="g-empty">Nenhum valor lançado nos GCs no período.</div>') + '</div>';
   // por tipo
   var tps = Object.keys(a.porTipo).filter(function (k) { return a.porTipo[k]; }).sort(function (x, y) { return a.porTipo[y] - a.porTipo[x]; });
-  h += '<div class="sec">Por tipo de culto/evento · ' + esc(P.rot) + '</div><div class="card">' + (tps.length ? tps.map(function (k) { return barra(esc(k) + ' · ' + moeda(a.porTipo[k]), a.porTipo[k], a.cul || 1, 'var(--pri)'); }).join('')
-    : '<div class="empty">Nenhum valor lançado nos cultos no período.</div>') + '</div>';
+  h += '<h2 class="g-section-title">Por tipo de culto/evento · ' + esc(P.rot) + '</h2><div class="g-card">' + (tps.length ? tps.map(function (k) { return barra(esc(k) + ' · ' + moeda(a.porTipo[k]), a.porTipo[k], a.cul || 1, 'var(--pri)'); }).join('')
+    : '<div class="g-empty">Nenhum valor lançado nos cultos no período.</div>') + '</div>';
   // tabela mensal
-  h += '<div class="sec">Resumo mensal</div><div class="card" style="padding:8px 10px;overflow-x:auto"><table class="tbl"><tr><th>Mês</th><th style="text-align:right">Cultos</th><th style="text-align:right">GCs</th><th style="text-align:right">Total</th></tr>' +
+  h += '<h2 class="g-section-title">Resumo mensal</h2><div class="g-card" style="padding:8px 10px;overflow-x:auto"><table class="tbl"><tr><th>Mês</th><th style="text-align:right">Cultos</th><th style="text-align:right">GCs</th><th style="text-align:right">Total</th></tr>' +
     meses.slice().reverse().map(function (m, i) { var x = por[meses.length - 1 - i]; return '<tr><td><b>' + nomeMes(m) + '</b></td><td class="n">' + moeda(x.cul) + '</td><td class="n">' + moeda(x.gc) + '</td><td class="n"><b>' + moeda(x.t) + '</b></td></tr>'; }).join('') +
     '</table></div><div class="meta">Valores lançados nos cultos/eventos (dízimos, ofertas e outras entradas) e nos encontros dos GCs.</div>';
   return h;
@@ -6523,23 +6566,23 @@ function blocoMural() {
   var l = (db.mural || []).filter(function (m) { return muralFiltro === 'todos' || m.tipo === muralFiltro; });
   var nO = (db.mural || []).filter(function (m) { return m.tipo === 'oracao'; }).length, nR = (db.mural || []).length - nO;
   var h = '<div class="sec sec-l"><span>Mural da igreja</span><span style="font-size:11.5px;color:var(--tx3);font-weight:600">apaga em 15 dias</span></div>' +
-    '<div class="card mural-novo"><div class="chips" style="margin:0 0 8px">' +
+    '<div class="g-card mural-novo"><div class="chips" style="margin:0 0 8px">' +
       '<button data-a="muralTipo" data-v="recado" class="' + (muralTipo === 'recado' ? 'on' : '') + '">💬 Recado</button>' +
       '<button data-a="muralTipo" data-v="oracao" class="' + (muralTipo === 'oracao' ? 'on' : '') + '">🙏 Pedido de oração</button></div>' +
-    '<textarea id="mural-txt" rows="3" maxlength="600" placeholder="' + (muralTipo === 'oracao' ? 'Compartilhe seu motivo de oração…' : 'Escreva um recado para a igreja…') + '"></textarea>' +
-    '<button class="btn pr" data-a="muralPostar" style="margin-top:8px">Publicar</button>' +
+    '<textarea id="mural-txt" aria-label="Mensagem do mural" rows="3" maxlength="600" placeholder="' + (muralTipo === 'oracao' ? 'Compartilhe seu motivo de oração…' : 'Escreva um recado para a igreja…') + '"></textarea>' +
+    '<button class="g-btn g-btn--primary" data-a="muralPostar" style="margin-top:8px">Publicar</button>' +
     '<div style="font-size:11px;color:var(--tx3);margin-top:6px;line-height:1.4">Todos os usuários veem o mural. Só você, o pastor ou o master podem apagar sua mensagem.</div></div>';
   h += '<div class="chips">' + [['todos', 'Todos', nO + nR], ['recado', 'Recados', nR], ['oracao', 'Oração', nO]].map(function (x) {
     return '<button data-a="muralFiltro" data-v="' + x[0] + '" class="' + (muralFiltro === x[0] ? 'on' : '') + '">' + x[1] + ' <span>' + x[2] + '</span></button>'; }).join('') + '</div>';
   h += l.length ? l.map(function (m) {
     var or = m.tipo === 'oracao';
-    return '<div class="card mural-it' + (or ? ' or' : '') + '"><div class="mh"><div class="av" style="' + corAvatar(m.autorNome) + '">' + ini(m.autorNome) + '</div>' +
+    return '<div class="g-card mural-it' + (or ? ' or' : '') + '"><div class="mh"><div class="av" style="' + corAvatar(m.autorNome) + '">' + ini(m.autorNome) + '</div>' +
       '<div class="info"><div class="nm">' + esc(m.autorNome) + (m.meu ? ' <span class="apel">(você)</span>' : '') + '</div><div class="sb">' + (or ? '🙏 pedido de oração' : '💬 recado') + ' · ' + tempoRel(m.criadoEm) + '</div></div>' +
       (m.podeApagar ? '<button class="mx" data-a="muralApagar" data-v="' + esc(m.id) + '" title="Apagar">×</button>' : '') + '</div>' +
       '<div class="mt-txt">' + esc(m.texto) + '</div>' +
       '<div class="mf">' + (or ? '<button class="orar' + (m.oreiEu ? ' on' : '') + '" data-a="muralOrar" data-v="' + esc(m.id) + '">🙏 ' + (m.oreiEu ? 'Orei' : 'Vou orar') + (m.oracoes ? ' · ' + m.oracoes : '') + '</button>' : '<span></span>') +
       '<span class="ate">some em ' + diasRestam(m.criadoEm) + ' dia(s)</span></div></div>';
-  }).join('') : '<div class="card"><div class="empty">Nenhuma mensagem ' + (muralFiltro === 'oracao' ? 'de oração ' : '') + 'no mural.</div></div>';
+  }).join('') : '<div class="g-card"><div class="g-empty">Nenhuma mensagem ' + (muralFiltro === 'oracao' ? 'de oração ' : '') + 'no mural.</div></div>';
   return h;
 }
 function muralAcao(acao, dados, ok) {
@@ -6588,9 +6631,9 @@ function marcarVistos() { var v = lerVistos(); itensNotificaveis().forEach(funct
 function blocoNotif() {
   var st = notifStatus();
   if (st === 'granted' || st === 'indisponivel') return '';
-  if (st === 'denied') return '<div class="aviso" style="font-size:12.5px">As notificações estão bloqueadas neste aparelho. Para receber os avisos na central do celular/computador, libere em <b>Configurações do navegador → Notificações</b>.</div>';
-  return '<div class="card notif-cta"><div style="flex:1"><b>Receber avisos no celular</b><div style="font-size:12.5px;color:var(--tx2);margin-top:2px">Escalas, Lar de Vida, recados e pedidos de oração aparecem na central de notificações.</div></div>' +
-    '<button class="btn sm" data-a="notifAtivar">Ativar</button></div>';
+  if (st === 'denied') return '<div class="g-alert g-alert--warning" style="font-size:12.5px">As notificações estão bloqueadas neste aparelho. Para receber os avisos na central do celular/computador, libere em <b>Configurações do navegador → Notificações</b>.</div>';
+  return '<div class="g-card notif-cta"><div style="flex:1"><b>Receber avisos no celular</b><div style="font-size:12.5px;color:var(--tx2);margin-top:2px">Escalas, Lar de Vida, recados e pedidos de oração aparecem na central de notificações.</div></div>' +
+    '<button class="g-btn g-btn--secondary g-btn--sm" data-a="notifAtivar">Ativar</button></div>';
 }
 function notifAtivar() {
   if (!notifSuportada()) return toast('Este navegador não permite notificações.' + (/iPhone|iPad/.test(navigator.userAgent) ? ' No iPhone, instale o app (Compartilhar → Adicionar à Tela de Início) e abra por ele.' : ''), 6000);
@@ -6673,16 +6716,19 @@ function processarFotoPessoa(file, pronto) {
   fr.readAsDataURL(file);
 }
 /** Campo de foto dos formulários: prévia + Tirar foto (câmera) + Galeria. */
+var SVG_CAMERA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 function campoFotoPessoa(pid) {
+  var CAM = SVG_CAMERA;
   var f = fotoNovaP && fotoNovaP !== '__remover__' ? fotoNovaP : (fotoNovaP === '__remover__' ? '' : fotoP(pid));
-  return '<label>Foto</label><div class="fp-campo"><div class="fp-prev" id="fp-prev" data-a="fpVer" title="Ver foto" style="' + (f ? "background-image:url('" + f + "')" : '') + '">' + (f ? '' : '📷') + '</div>' +
-    '<div class="fp-bts"><button class="btn gh sm" data-a="fpCam">📷 Tirar foto</button><button class="btn gh sm" data-a="fpGal">🖼️ Galeria</button>' +
-    (f ? '<button class="btn gh sm" data-a="fpRem" style="color:var(--vermelho)">Remover</button>' : '') +
-    '<div style="font-size:10.5px;color:var(--tx3);margin-top:4px;line-height:1.35">A foto aparece para quem cuida da pessoa (GC, supervisor e Lar de Vida). O uso da imagem faz parte da autorização LGPD.</div></div></div>';
+  var GAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>';
+  return '<div class="g-field-label">Foto</div><div class="fp-campo"><div class="fp-prev" id="fp-prev" data-a="fpVer" title="Ver foto" role="img" aria-label="' + (f ? 'Foto da pessoa' : 'Sem foto') + '" style="' + (f ? "background-image:url('" + f + "')" : '') + '">' + (f ? '' : CAM) + '</div>' +
+    '<div class="fp-bts"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="fpCam">' + CAM + 'Tirar foto</button><button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="fpGal">' + GAL + 'Galeria</button>' +
+    (f ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm g-btn--danger-text" data-a="fpRem">Remover</button>' : '') +
+    '<div class="g-hint">A foto aparece para quem cuida da pessoa (GC, supervisor e Lar de Vida). O uso da imagem faz parte da autorização LGPD.</div></div></div>';
 }
 function pintarFotoCampo(url) {
   var p = $('fp-prev'); if (!p) return;
-  p.style.backgroundImage = url ? "url('" + url + "')" : ''; p.textContent = url ? '' : '📷';
+  p.style.backgroundImage = url ? "url('" + url + "')" : ''; p.innerHTML = url ? '' : SVG_CAMERA;
 }
 /** Guarda a foto escolhida no formulário para o cadastro salvo (sobe depois da sincronização). */
 function aplicarFotoNova(pid) {
@@ -6697,9 +6743,9 @@ function trocarFotoDireta(pid) {
   if (pAlvo && travaLgpd(pAlvo)) return toast(msgTravaLgpd(travaLgpd(pAlvo)), 5500);       // QA63R-04
   if (pAlvo && !podeFotoPessoa(pAlvo)) return toast('Somente secretaria, pastor ou master alteram a foto deste cadastro. Quem cadastrou pode corrigir nas primeiras ' + EDICAO_HORAS + ' horas.', 5500);
   fpAlvo = { pid: pid, direto: true };
-  abrirModal('<h2>Foto</h2><div style="text-align:center;margin:10px 0">' + avatarP(pessoaPor(pid) || { id: pid, nome: eu().nome }, ' style="width:110px;height:110px;margin:0 auto;font-size:34px"') + '</div>' +
-    '<button class="btn pr" data-a="fpCam">📷 Tirar foto agora</button><div class="gap"></div><button class="btn gh" data-a="fpGal">🖼️ Escolher da galeria</button><div class="gap"></div>' +
-    (fotoP(pid) ? '<button class="btn dg" data-a="fpRem">Remover foto</button><div class="gap"></div>' : '') + '<button class="btn gh" data-a="fechar">Cancelar</button>');
+  abrirModal('<h2 class="g-h2">Foto</h2><div style="text-align:center;margin:10px 0">' + avatarP(pessoaPor(pid) || { id: pid, nome: eu().nome }, ' style="width:110px;height:110px;margin:0 auto;font-size:34px"') + '</div>' +
+    '<button class="g-btn g-btn--primary" data-a="fpCam">📷 Tirar foto agora</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fpGal">🖼️ Escolher da galeria</button><div class="gap"></div>' +
+    (fotoP(pid) ? '<button class="g-btn g-btn--danger" data-a="fpRem">Remover foto</button><div class="gap"></div>' : '') + '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function fotoEscolhida(url) {
   if (fpAlvo && fpAlvo.direto) {
@@ -6729,7 +6775,7 @@ function fpEnquadrar(img, pronto) {
     '<div class="fpc-palco" id="fpc-palco" style="width:' + S + 'px;height:' + S + 'px"><img id="fpc-img" alt="" draggable="false"><div class="fpc-mask"></div></div>' +
     '<div class="fpc-zoom"><span>−</span><input type="range" id="fpc-zoom" min="1" max="' + ZMAX + '" step="0.01" value="1" aria-label="Aproximar"><span>+</span></div>' +
     '<div class="fpc-dica">Arraste a foto para centralizar o rosto no círculo. Use o controle ou dois dedos para aproximar.</div>' +
-    '<div class="fpc-bts"><button class="btn gh" id="fpc-cancel" type="button">Cancelar</button><button class="btn pr" id="fpc-ok" type="button">Usar esta foto</button></div></div>';
+    '<div class="fpc-bts"><button class="g-btn g-btn--outline" id="fpc-cancel" type="button">Cancelar</button><button class="g-btn g-btn--primary" id="fpc-ok" type="button">Usar esta foto</button></div></div>';
   document.body.appendChild(ov);
   var el = $('fpc-img'), palco = $('fpc-palco'), zoom = $('fpc-zoom');
   el.src = img.src; el.style.width = W + 'px'; el.style.height = H + 'px';
@@ -6776,8 +6822,8 @@ function verFotoUrl(url, nome, pid) {
   var p = pid ? pessoaPor(pid) : null, troca = !!(p && podeFotoPessoa(p));
   var ov = document.createElement('div'); ov.id = 'fp-ver'; ov.className = 'fpv';
   ov.innerHTML = '<div class="fpv-box"><img alt="" src="' + url + '">' + (nome ? '<div class="fpv-nm">' + esc(nome) + '</div>' : '') +
-    '<div class="fpv-bts">' + (troca ? '<button class="btn gh" id="fpv-trocar" type="button">📷 Trocar foto</button>' : '') +
-    '<button class="btn pr" id="fpv-fechar" type="button">Fechar</button></div></div>';
+    '<div class="fpv-bts">' + (troca ? '<button class="g-btn g-btn--outline" id="fpv-trocar" type="button">Trocar foto</button>' : '') +
+    '<button class="g-btn g-btn--primary" id="fpv-fechar" type="button">Fechar</button></div></div>';
   document.body.appendChild(ov);
   ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
   $('fpv-fechar').addEventListener('click', function () { ov.remove(); });
@@ -6805,9 +6851,9 @@ function rLVVol() {
   var h = '<div class="ini-ola" style="font-size:22px">Lar de Vida</div><div class="ini-sub">Suas casas: uma visita por semana, durante ' + LV_SEMANAS + ' semanas. Registre a data, se a pessoa estava em casa e o tema.</div>' +
     '<div class="stats">' + statCard('Casas comigo', casas.length + '/' + LV_CASAS) + statCard('Visitas atrasadas', atr, atr ? 'registre o quanto antes' : 'tudo em dia', atr ? 'dn' : 'up') + '</div>';
   carregarFaltas(false); h += blocoFaltas(null, true);   // GC-FALTAS-1
-  h += '<div class="sec">Minhas casas</div>' + (casas.length ? casas.map(function (p) { return lvCard(p, true, false); }).join('')
-    : '<div class="card"><div class="empty">Nenhuma casa liberada para você ainda.<br>O líder do GC escolhe você ao liberar as visitas.</div></div>');
-  if (enc.length) h += '<div class="sec">Encerradas (' + enc.length + ')</div><div class="card lp">' + enc.map(function (p) {
+  h += '<h2 class="g-section-title">Minhas casas</h2>' + (casas.length ? casas.map(function (p) { return lvCard(p, true, false); }).join('')
+    : '<div class="g-card"><div class="g-empty">Nenhuma casa liberada para você ainda.<br>O líder do GC escolhe você ao liberar as visitas.</div></div>');
+  if (enc.length) h += '<h2 class="g-section-title">Encerradas (' + enc.length + ')</h2><div class="g-card lp">' + enc.map(function (p) {
     return '<div class="row cl" data-a="lvHistorico" data-v="' + esc(p.id) + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' + br(p.lvEncerradoEm) + ' · ' + esc(gcNome(p.gcId)) + '</div></div>' +
       '<span class="pill ' + (p.lvResultado === 'Ficou' ? 'p-verde' : 'p-cinza') + '">' + esc(p.lvResultado || '—') + '</span></div>'; }).join('') + '</div>';
   return h;
@@ -6915,9 +6961,9 @@ var ESPECIALIDADES_SUG = ['Clínica geral', 'Pediatria', 'Ginecologia', 'Cardiol
 
 /* ═════ página inicial do Instituto ═════ */
 function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if (tb0 && tb0[0] !== 'instituto') { cfg.aba = tb0[0]; salvarCfg(); setTimeout(render, 0); return ''; } }
-  if (!temInst()) return '<div class="empty">Sem acesso.</div>';
+  if (!temInst()) return '<div class="g-empty">Sem acesso.</div>';
   carregarInst();
-  if (!instD.t) return '<div class="card"><div class="empty">Carregando agendas…</div></div>';
+  if (!instD.t) return '<div class="g-card"><div class="g-empty">Carregando agendas…</div></div>';
   var h = '<div class="ini-ola" style="font-size:24px">Instituto</div><div class="ini-sub">Atendimentos de saúde, atendimento pastoral e ações sociais.</div>' + instTabs('instituto');
   var minhas = instD.agendas.filter(function (a) { return a.dono; }), hj = hoje();
   if (minhas.length) {
@@ -6926,7 +6972,7 @@ function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if 
     h += heroCard('MINHA AGENDA · HOJE', lista.length ? lista.length + ' atendimento' + (lista.length > 1 ? 's' : '') : 'Nenhum atendimento hoje',
       pend.length ? 'Próximo: ' + esc(pend[0].hora) + (pend[0].pessoaNome ? ' · ' + esc(pend[0].pessoaNome) : '') : (lista.length ? 'Todos os atendimentos de hoje foram registrados.' : 'Aproveite para revisar sua agenda da semana.'),
       [['Abrir minha agenda', 'instAbrirAgenda', minhas[0].id, true]]);
-    if (lista.length) h += '<div class="card lp">' + lista.map(function (a) { return linhaAtend(a, true); }).join('') + '</div>';
+    if (lista.length) h += '<div class="g-card lp">' + lista.map(function (a) { return linhaAtend(a, true); }).join('') + '</div>';
   }
   if ((instD.perm || {}).profissionalId && cfg.token === 'supabase-v39') {
     h += '<div class="big-cta" data-a="instPacAbrir"><div class="bi"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>' +
@@ -6951,32 +6997,32 @@ function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if 
     return '<div class="espg"><div class="espt"><b>' + esc(g.nome) + '</b><span>' + n + (g.tipo === 'pastoral' ? ' pastor(a)' : (n > 1 ? ' profissionais' : ' profissional')) + (pg ? ' · próximo livre: ' + quandoRot(pg.data, pg.hora) : '') + '</span></div>' +
       g.agendas.slice().sort(function (a, b) { return (a.profissionalNome || '').localeCompare(b.profissionalNome || '', 'pt-BR'); }).map(function (a) {
         var l = livresDoDia(a, hj), nn = slotsDoDia(a, hj).length, pl = a.ativa ? proxLivre(a) : null;
-        return '<div class="card agcard cl" data-a="instAbrirAgenda" data-v="' + esc(a.id) + '"><div class="agic ' + a.tipo + '"><svg viewBox="0 0 24 24">' + (a.tipo === 'pastoral' ? '<path d="M12 2v5M9.5 4.5h5"/><path d="M4 21V11l8-4 8 4v10"/><path d="M10 21v-5h4v5"/>' : IC_INST) + '</svg></div>' +
-          '<div class="info"><div class="nm">' + esc(a.profissionalNome || a.nome) + (a.dono ? ' <span class="pill p-verde">você</span>' : '') + (a.ativa ? '' : ' <span class="pill p-cinza">inativa</span>') + '</div>' +
+        return '<div class="g-card agcard cl" data-a="instAbrirAgenda" data-v="' + esc(a.id) + '"><div class="agic ' + a.tipo + '"><svg viewBox="0 0 24 24">' + (a.tipo === 'pastoral' ? '<path d="M12 2v5M9.5 4.5h5"/><path d="M4 21V11l8-4 8 4v10"/><path d="M10 21v-5h4v5"/>' : IC_INST) + '</svg></div>' +
+          '<div class="info"><div class="nm">' + esc(a.profissionalNome || a.nome) + (a.dono ? ' <span class="g-badge g-badge--success">você</span>' : '') + (a.ativa ? '' : ' <span class="g-badge g-badge--neutral">inativa</span>') + '</div>' +
           '<div class="sb">' + esc([String(a.nome).indexOf(a.profissionalNome || '\u0000') === 0 ? '' : a.nome, a.local, (a.duracaoMin || 30) + ' min'].filter(Boolean).join(' · ')) + '</div>' +
           '<div class="sb" style="margin-top:3px">' + (nn ? '<b style="color:' + (l.length ? 'var(--verde)' : 'var(--vermelho)') + '">' + l.length + ' livre(s) hoje</b> de ' + nn : 'sem atendimento hoje') + (pl ? ' · próximo: ' + quandoRot(pl.data, pl.hora) : '') + '</div></div><span style="color:var(--tx3);font-size:18px">›</span></div>';
       }).join('') + '</div>';
-  }).join('') : '<div class="card"><div class="empty">Nenhuma agenda cadastrada' + (instD.perm.admin ? '. Toque em “+ Adicionar profissional”.' : '.') + '</div></div>';
+  }).join('') : '<div class="g-card"><div class="g-empty">Nenhuma agenda cadastrada' + (instD.perm.admin ? '. Toque em “+ Adicionar profissional”.' : '.') + '</div></div>';
   // equipe
   if (instD.perm.admin) {
     var eq = profissionaisDe(instD.agendas);
     (instD.profissionais || []).forEach(function (p0) { if (!eq.some(function (e) { return e.id === p0.id; })) eq.push({ id: p0.id, nome: p0.nome, agendas: [], esp: p0.especialidade }); });
-    h += '<div class="sec sec-l"><span>Equipe — profissionais e pastores (' + eq.length + ')</span><a data-a="instProfForm">+ Adicionar profissional</a></div><div class="card lp">' +
+    h += '<div class="sec sec-l"><span>Equipe — profissionais e pastores (' + eq.length + ')</span><a data-a="instProfForm">+ Adicionar profissional</a></div><div class="g-card lp">' +
       (eq.length ? eq.map(function (p) {
         return '<div class="row"><div class="av" style="' + corAvatar(p.nome) + '">' + ini(p.nome) + '</div><div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' +
           (p.agendas.length ? p.agendas.map(function (a) { return esc(espNome(a)); }).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(' · ') : (p.esp ? esc(p.esp) + ' · ' : '') + '<b style="color:var(--vermelho)">sem agenda ainda</b>') + '</div></div>' +
-          '<button class="btn gh sm" data-a="instAgendaProf" data-v="' + esc(p.id) + '" title="Outra especialidade ou local para este profissional">+ agenda</button></div>';
-      }).join('') : '<div class="empty" style="padding:12px">Nenhum profissional ainda.</div>') + '</div>' +
+          '<button class="g-btn g-btn--outline g-btn--sm" data-a="instAgendaProf" data-v="' + esc(p.id) + '" title="Outra especialidade ou local para este profissional">+ agenda</button></div>';
+      }).join('') : '<div class="g-empty" style="padding:12px">Nenhum profissional ainda.</div>') + '</div>' +
       '<div style="font-size:11.5px;color:var(--tx3);margin:-4px 4px 6px;line-height:1.45">Cada profissional tem a <b>própria agenda</b> e é o único a ver os nomes dos pacientes. Várias especialidades? Cadastre quantos profissionais precisar — o agendamento já pergunta primeiro a especialidade.</div>';
   }
   // atalhos
-  h += '<div class="sec">Mais do Instituto</div><div class="mods" style="grid-template-columns:repeat(4,1fr)">' +
-    (instMostraNovoAtendido() ? '<button class="mod" data-a="instNovoAtendido"><span class="mi" style="background:#fff!important;color:#E5484D"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="mn">Novo atendido</span></button>' : '') +
-    (instD.perm && instD.perm.admin && cfg.token === 'supabase-v39' ? '<button class="mod" data-a="instIdentForm"><span class="mi" style="background:#fff!important;color:#2F5BEA"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h10M7 16h6"/></svg></span><span class="mn">Dados do Instituto</span></button>' : '') +
-    (temEstMercado() ? '<button class="mod" data-a="aba" data-v="instmercado"><span class="mi" style="background:#fff!important;color:#C9930A"><svg viewBox="0 0 24 24"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg></span><span class="mn">Mercado</span></button>' : '') +
-    (temEstFarmacia() ? '<button class="mod" data-a="aba" data-v="instfarmacia"><span class="mi" style="background:#fff!important;color:#16A36A"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3M12 12v6M9 15h6"/></svg></span><span class="mn">Farmácia</span></button>' : '') +
-    (temInstCursos() ? '<button class="mod" data-a="aba" data-v="instcursos"><span class="mi" style="background:#fff!important;color:#0F8A8A"><svg viewBox="0 0 24 24">' + IC_CURSO + '</svg></span><span class="mn">Cursos</span></button>' : '') + '</div>';
-  h += '<div class="card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:#FFF8E6"><b>Privacidade:</b> o <b>nome</b> do paciente aparece para o profissional responsável pela agenda e para a <b>secretaria</b>. O <b>motivo</b> do atendimento, a ficha e o prontuário são só do profissional. ' +
+  h += '<h2 class="g-section-title">Mais do Instituto</h2><div class="mods g-mods-auto">' +
+    (instMostraNovoAtendido() ? '<button class="mod" data-a="instNovoAtendido"><span class="mi" style="background:var(--g-surface)!important;color:var(--g-danger)"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="mn">Novo atendido</span></button>' : '') +
+    (instD.perm && instD.perm.admin && cfg.token === 'supabase-v39' ? '<button class="mod" data-a="instIdentForm"><span class="mi" style="background:var(--g-surface)!important;color:var(--pri)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h10M7 16h6"/></svg></span><span class="mn">Dados do Instituto</span></button>' : '') +
+    (temEstMercado() ? '<button class="mod" data-a="aba" data-v="instmercado"><span class="mi" style="background:var(--g-surface)!important;color:var(--g-warning-ink)"><svg viewBox="0 0 24 24"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg></span><span class="mn">Mercado</span></button>' : '') +
+    (temEstFarmacia() ? '<button class="mod" data-a="aba" data-v="instfarmacia"><span class="mi" style="background:var(--g-surface)!important;color:var(--g-success-ink)"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3M12 12v6M9 15h6"/></svg></span><span class="mn">Farmácia</span></button>' : '') +
+    (temInstCursos() ? '<button class="mod" data-a="aba" data-v="instcursos"><span class="mi" style="background:var(--g-surface)!important;color:var(--pri)"><svg viewBox="0 0 24 24">' + IC_CURSO + '</svg></span><span class="mn">Cursos</span></button>' : '') + '</div>';
+  h += '<div class="g-card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:var(--g-warning-soft)"><b>Privacidade:</b> o <b>nome</b> do paciente aparece para o profissional responsável pela agenda e para a <b>secretaria</b>. O <b>motivo</b> do atendimento, a ficha e o prontuário são só do profissional. ' +
     'Voluntários, pastor e master veem apenas “horário ocupado” e o protocolo. O <b>prontuário</b> (consultas, anamnese, receitas) é compartilhado só entre os profissionais de saúde que atendem o paciente; cada anotação pode ser marcada como <b>reservada</b>.</div>';
   return h;
 }
@@ -6992,25 +7038,25 @@ function linhaAtend(a, destaque) {
 
 /* ═════ detalhe de uma agenda (dias e horários) ═════ */
 function rInstAgenda() {
-  if (!temInst()) return '<div class="empty">Sem acesso.</div>';
+  if (!temInst()) return '<div class="g-empty">Sem acesso.</div>';
   carregarInst();
   var ag = agendaPor(instSel.agenda);
-  if (!instD.t) return '<div class="card"><div class="empty">Carregando…</div></div>';
-  if (!ag) return '<div class="card"><div class="empty">Agenda não encontrada.</div></div>';
+  if (!instD.t) return '<div class="g-card"><div class="g-empty">Carregando…</div></div>';
+  if (!ag) return '<div class="g-card"><div class="g-empty">Agenda não encontrada.</div></div>';
   // INST-9: semana de domingo a sábado, com navegação (antes: 21 dias a partir de hoje numa faixa com rolagem escondida)
   if (!instSel.ini) instSel.ini = inicioSemana(instSel.data || hoje());
   var dias = diasDesde(instSel.ini, 7), hjA = hoje();
   var sel = instSel.data && dias.indexOf(instSel.data) >= 0 ? instSel.data : (dias.indexOf(hjA) >= 0 ? hjA : dias[0]);
   instSel.data = sel;
-  var h = '<div class="card" style="padding:14px 16px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><div style="font-size:11px;color:var(--tx3);font-weight:800;letter-spacing:.6px">' +
+  var h = '<div class="g-card" style="padding:14px 16px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><div style="font-size:11px;color:var(--tx3);font-weight:800;letter-spacing:.6px">' +
     (ag.tipo === 'pastoral' ? 'AGENDA PASTORAL' : 'AGENDA DE SAÚDE') + '</div><div style="font-size:18px;font-weight:800;margin-top:2px">' + esc(ag.nome) + '</div>' +
     '<div style="font-size:12.5px;color:var(--tx2);margin-top:2px">' + esc([ag.especialidade, ag.profissionalNome, ag.local, (ag.duracaoMin || 30) + ' min por atendimento'].filter(Boolean).join(' · ')) + '</div></div>' +
-    (ag.dono ? '<span class="pill p-verde">minha agenda</span>' : '') + '</div>' +
-    ((instD.perm.admin || ag.dono) ? '<div style="margin-top:10px"><button class="btn gh sm" data-a="instAgendaForm" data-v="' + esc(ag.id) + '">Editar agenda e horários</button></div>' : '') + '</div>';
+    (ag.dono ? '<span class="g-badge g-badge--success">minha agenda</span>' : '') + '</div>' +
+    ((instD.perm.admin || ag.dono) ? '<div style="margin-top:10px"><button class="g-btn g-btn--outline g-btn--sm" data-a="instAgendaForm" data-v="' + esc(ag.id) + '">Editar agenda e horários</button></div>' : '') + '</div>';
   var ehSemanaAtual = dias.indexOf(hjA) >= 0;
-  h += '<div class="semnav"><button class="btn gh sm" data-a="instSemana" data-v="-1" aria-label="Semana anterior">‹ Anterior</button>' +
+  h += '<div class="semnav"><button class="g-btn g-btn--outline g-btn--sm" data-a="instSemana" data-v="-1" aria-label="Semana anterior">‹ Anterior</button>' +
     '<div class="semrot"><b>' + br(dias[0]) + ' a ' + brCompleto(dias[6]) + '</b>' + (ehSemanaAtual ? '<small>esta semana</small>' : '<a data-a="instSemana" data-v="0">voltar para hoje</a>') + '</div>' +
-    '<button class="btn gh sm" data-a="instSemana" data-v="1" aria-label="Próxima semana">Próxima ›</button></div>';
+    '<button class="g-btn g-btn--outline g-btn--sm" data-a="instSemana" data-v="1" aria-label="Próxima semana">Próxima ›</button></div>';
   if (instD.carregando) h += '<div style="font-size:11.5px;color:var(--tx3);margin:2px 4px">Carregando atendimentos do período…</div>';
   h += '<div class="dstrip sem">' + dias.map(function (d) {
     var n = slotsDoDia(ag, d).length, l = livresDoDia(ag, d).length, nAt = atendDe(ag.id, d).filter(function (a) { return a.status !== 'cancelado'; }).length;
@@ -7018,15 +7064,15 @@ function rInstAgenda() {
     return '<button class="dch' + (d === sel ? ' on' : '') + (n || nAt ? '' : ' off') + (d === hjA ? ' hj' : '') + '" data-a="instDia" data-v="' + d + '"><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + info + '</i></button>';
   }).join('') + '</div>';
   var slots = slotsDoDia(ag, sel), ags = atendDe(ag.id, sel), fora = ags.filter(function (a) { return a.status !== 'cancelado' && slots.indexOf(a.hora) < 0; }), canc = ags.filter(function (a) { return a.status === 'cancelado'; });
-  h += '<div class="sec">' + DIAS[parseData(sel).getDay()] + ', ' + brCompleto(sel) + '</div>';
-  if (!slots.length && !fora.length) h += '<div class="card"><div class="empty">' + ((ag.bloqueios || []).indexOf(sel) >= 0 ? 'Dia sem atendimento (folga/feriado).' : 'Sem atendimento neste dia da semana.') + '</div></div>';
+  h += '<h2 class="g-section-title">' + DIAS[parseData(sel).getDay()] + ', ' + brCompleto(sel) + '</h2>';
+  if (!slots.length && !fora.length) h += '<div class="g-card"><div class="g-empty">' + ((ag.bloqueios || []).indexOf(sel) >= 0 ? 'Dia sem atendimento (folga/feriado).' : 'Sem atendimento neste dia da semana.') + '</div></div>';
   else {
-    h += '<div class="card lp">' + slots.map(function (hr) {
+    h += '<div class="g-card lp">' + slots.map(function (hr) {
       var o = ocupanteDe(ag, sel, hr);
       if (!o) {
         var pas = passou(sel, hr), pode = podeAgendarNa(ag) && !pas && ag.ativa;
         return '<div class="row slot"><div class="av" style="background:var(--bg);color:var(--tx);font-size:12px">' + hr + '</div><div class="info"><div class="nm" style="color:' + (pas ? 'var(--tx3)' : 'var(--verde)') + '">' + (pas ? 'Encerrado' : 'Livre') + '</div></div>' +
-          (pode ? '<button class="btn sm" data-a="instAgendarSlot" data-v="' + esc(ag.id + '|' + sel + '|' + hr) + '">Agendar</button>' : '') + '</div>';
+          (pode ? '<button class="g-btn g-btn--secondary g-btn--sm" data-a="instAgendarSlot" data-v="' + esc(ag.id + '|' + sel + '|' + hr) + '">Agendar</button>' : '') + '</div>';
       }
       return linhaAtendSlot(o, ag, hr);
     }).join('') + fora.map(function (a) { return linhaAtendSlot(a, ag, a.hora); }).join('') + '</div>';
@@ -7037,14 +7083,14 @@ function rInstAgenda() {
 function linhaAtendSlot(a, ag, hr) {
   var pc = a.pessoaId ? instD.pac[a.pessoaId] : null, nome = a.pessoaNome, pend = a.status === 'agendado' || a.status === 'confirmado', hj = hoje();
   var bts = '';
-  if (ag.dono && a.data <= hj && pend) bts += '<button class="btn sm" data-a="instAtender" data-v="' + esc(a.id) + '">Atender</button><button class="btn gh sm" data-a="instStatusAt" data-v="' + esc(a.id + '|faltou') + '">Faltou</button>';
-  else if (ag.dono && (a.status === 'atendido' || a.status === 'faltou')) bts += '<button class="btn gh sm" data-a="instAtender" data-v="' + esc(a.id) + '">Anotações</button>';
+  if (ag.dono && a.data <= hj && pend) bts += '<button class="g-btn g-btn--secondary g-btn--sm" data-a="instAtender" data-v="' + esc(a.id) + '">Atender</button><button class="g-btn g-btn--outline g-btn--sm" data-a="instStatusAt" data-v="' + esc(a.id + '|faltou') + '">Faltou</button>';
+  else if (ag.dono && (a.status === 'atendido' || a.status === 'faltou')) bts += '<button class="g-btn g-btn--outline g-btn--sm" data-a="instAtender" data-v="' + esc(a.id) + '">Anotações</button>';
   if (podeAgendarNa(ag) && pend) {
-    if (a.status === 'agendado') bts += '<button class="btn gh sm" data-a="instStatusAt" data-v="' + esc(a.id + '|confirmado') + '">Confirmar</button>';
-    bts += '<button class="btn gh sm" data-a="instRemarcar" data-v="' + esc(a.id) + '">Remarcar</button><button class="btn gh sm" data-a="instStatusAt" data-v="' + esc(a.id + '|cancelado') + '" style="color:var(--vermelho)">Cancelar</button>';
+    if (a.status === 'agendado') bts += '<button class="g-btn g-btn--outline g-btn--sm" data-a="instStatusAt" data-v="' + esc(a.id + '|confirmado') + '">Confirmar</button>';
+    bts += '<button class="g-btn g-btn--outline g-btn--sm" data-a="instRemarcar" data-v="' + esc(a.id) + '">Remarcar</button><button class="g-btn g-btn--outline g-btn--sm" data-a="instStatusAt" data-v="' + esc(a.id + '|cancelado') + '" style="color:var(--vermelho)">Cancelar</button>';
   }
   return '<div class="slotb"><div class="row" style="border:none;padding-bottom:4px">' +
-    (nome ? avatarInst(pc, nome) : '<div class="av" style="background:#FFF5DC;color:#8A5A00;font-size:12px">' + esc(hr) + '</div>') +
+    (nome ? avatarInst(pc, nome) : '<div class="av" style="background:var(--g-warning-soft);color:var(--g-warning-ink);font-size:12px">' + esc(hr) + '</div>') +
     '<div class="info"><div class="nm">' + (nome ? esc(nome) : 'Horário ocupado') + ' <span style="color:var(--tx3);font-weight:600;font-size:12px">' + esc(a.hora) + '</span></div>' +
     '<div class="sb">' + esc(a.codigo) + (a.pessoaCodigo && nome ? ' · ' + esc(a.pessoaCodigo) : '') + (a.criadoPorNome ? ' · agendado por ' + esc(pri(a.criadoPorNome)) : '') + (a.motivo ? '<br><i>' + esc(String(a.motivo).slice(0, 90)) + '</i>' : '') + '</div></div>' + pillAt(a.status) + '</div>' +
     (bts ? '<div class="slotbt">' + bts + '</div>' : '') + '</div>';
@@ -7063,23 +7109,23 @@ function instFluxo() {
   var grupo = gr.filter(function (g) { return g.chave === f.esp; })[0];
   if (grupo && !f.agenda && grupo.agendas.length === 1) { f.agenda = grupo.agendas[0].id; ag = agendaPor(f.agenda); }   // só um profissional: pula
   var chips = [];
-  if (grupo && gr.length > 1) chips.push('<span class="pill p-dour" data-a="instFlVoltar" data-v="esp" style="cursor:pointer">' + esc(grupo.nome) + ' ✎</span>');
-  if (ag) chips.push('<span class="pill p-dour" data-a="instFlVoltar" data-v="agenda" style="cursor:pointer">' + esc(ag.profissionalNome || ag.nome) + ' ✎</span>');
-  if (f.data) chips.push('<span class="pill p-dour" data-a="instFlVoltar" data-v="data" style="cursor:pointer">' + brCompleto(f.data) + ' ✎</span>');
-  if (f.hora) chips.push('<span class="pill p-dour" data-a="instFlVoltar" data-v="hora" style="cursor:pointer">' + esc(f.hora) + ' ✎</span>');
-  if (f.pessoa) chips.push('<span class="pill p-verde" data-a="instFlVoltar" data-v="pessoa" style="cursor:pointer">' + esc(f.pessoa.nome) + ' ✎</span>');
+  if (grupo && gr.length > 1) chips.push('<span class="g-badge g-badge--coral" data-a="instFlVoltar" data-v="esp" style="cursor:pointer">' + esc(grupo.nome) + ' ✎</span>');
+  if (ag) chips.push('<span class="g-badge g-badge--coral" data-a="instFlVoltar" data-v="agenda" style="cursor:pointer">' + esc(ag.profissionalNome || ag.nome) + ' ✎</span>');
+  if (f.data) chips.push('<span class="g-badge g-badge--coral" data-a="instFlVoltar" data-v="data" style="cursor:pointer">' + brCompleto(f.data) + ' ✎</span>');
+  if (f.hora) chips.push('<span class="g-badge g-badge--coral" data-a="instFlVoltar" data-v="hora" style="cursor:pointer">' + esc(f.hora) + ' ✎</span>');
+  if (f.pessoa) chips.push('<span class="g-badge g-badge--success" data-a="instFlVoltar" data-v="pessoa" style="cursor:pointer">' + esc(f.pessoa.nome) + ' ✎</span>');
   if (chips.length) h += '<div style="display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px">' + chips.join('') + '</div>';
   if (f.fim) return instComprovante();
   if (!f.esp) {
     h += '<div class="sb" style="font-size:13px;margin:6px 0">1. Qual especialidade?</div>' + (gr.length ? gr.map(function (g) {
       var pg = proxLivreGrupo(g), n = g.agendas.length;
-      return '<div class="card cl" data-a="instFlEsp" data-v="' + esc(g.chave) + '" style="padding:12px 14px;box-shadow:none;background:var(--bg)"><b>' + esc(g.nome) + '</b><div class="sb" style="font-size:12px;color:var(--tx2)">' +
+      return '<div class="g-card cl" data-a="instFlEsp" data-v="' + esc(g.chave) + '" style="padding:12px 14px;box-shadow:none;background:var(--bg)"><b>' + esc(g.nome) + '</b><div class="sb" style="font-size:12px;color:var(--tx2)">' +
         n + (g.tipo === 'pastoral' ? ' pastor(a)' : (n > 1 ? ' profissionais' : ' profissional')) + (pg ? ' · próximo livre: ' + quandoRot(pg.data, pg.hora) : ' · sem horários livres') + '</div></div>';
-    }).join('') : '<div class="empty">Nenhuma agenda disponível para você.</div>');
+    }).join('') : '<div class="g-empty">Nenhuma agenda disponível para você.</div>');
   } else if (!f.agenda) {
     h += '<div class="sb" style="font-size:13px;margin:6px 0">2. ' + (grupo && grupo.tipo === 'pastoral' ? 'Com qual pastor(a)?' : 'Com qual profissional?') + '</div>' + grupo.agendas.map(function (a) {
       var pl = proxLivre(a);
-      return '<div class="card cl" data-a="instFlAgenda" data-v="' + esc(a.id) + '" style="padding:12px 14px;box-shadow:none;background:var(--bg)"><b>' + esc(a.profissionalNome || a.nome) + '</b><div class="sb" style="font-size:12px;color:var(--tx2)">' +
+      return '<div class="g-card cl" data-a="instFlAgenda" data-v="' + esc(a.id) + '" style="padding:12px 14px;box-shadow:none;background:var(--bg)"><b>' + esc(a.profissionalNome || a.nome) + '</b><div class="sb" style="font-size:12px;color:var(--tx2)">' +
         esc([a.local, (a.duracaoMin || 30) + ' min'].filter(Boolean).join(' · ')) + (pl ? ' · próximo livre: ' + quandoRot(pl.data, pl.hora) : ' · sem horários livres') + '</div></div>';
     }).join('');
   } else if (!f.data) {
@@ -7089,23 +7135,23 @@ function instFluxo() {
     }).join('') + '</div>';
   } else if (!f.hora) {
     var lv = livresDoDia(ag, f.data);
-    h += '<div class="sb" style="font-size:13px;margin:6px 0">4. Qual horário? (' + DIAS[parseData(f.data).getDay()] + ')</div>' + (lv.length ? '<div class="hgrid">' + lv.map(function (x) { return '<button data-a="instFlHora" data-v="' + x + '">' + x + '</button>'; }).join('') + '</div>' : '<div class="empty">Sem horários livres neste dia.</div>');
+    h += '<div class="sb" style="font-size:13px;margin:6px 0">4. Qual horário? (' + DIAS[parseData(f.data).getDay()] + ')</div>' + (lv.length ? '<div class="hgrid">' + lv.map(function (x) { return '<button data-a="instFlHora" data-v="' + x + '">' + x + '</button>'; }).join('') + '</div>' : '<div class="g-empty">Sem horários livres neste dia.</div>');
   } else if (!f.pessoa) {
     h += '<div class="sb" style="font-size:13px;margin:6px 0">5. Quem será atendido?</div><div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="fl-busca" placeholder="Nome ou telefone (mín. 3 letras)" autocomplete="off"></div>' +
-      '<div id="fl-res">' + resultadosBusca(f.res) + '</div><button class="btn gh" data-a="instNovoAtendido" data-v="fluxo" style="margin-top:8px">+ Cadastrar novo atendido</button>';
+      '<div id="fl-res">' + resultadosBusca(f.res) + '</div><button class="g-btn g-btn--outline" data-a="instNovoAtendido" data-v="fluxo" style="margin-top:8px">+ Cadastrar novo atendido</button>';
   } else {
     h += '<div class="sb" style="font-size:13px;margin:6px 0">6. Confirmar</div>' +
       '<label>' + (ag.tipo === 'pastoral' ? 'Assunto (opcional — só o pastor vê)' : 'Motivo da consulta (opcional — só o profissional vê)') + '</label><textarea id="fl-motivo" rows="3" maxlength="1000" placeholder="Ex.: retorno, dor, primeira consulta…">' + esc(f.motivo) + '</textarea>' +
-      (f.pessoa.autorizou === false ? '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;font-size:12.5px;color:#7a4b00"><input type="checkbox" id="fl-aut" style="width:20px;height:20px;flex:0 0 20px"> <span>Confirmo que a pessoa <b>autorizou o uso dos dados</b> (LGPD) para este atendimento.</span></label>' : '') +
-      '<div style="height:12px"></div><button class="btn pr" data-a="instFlConfirmar">Agendar atendimento</button>';
+      (f.pessoa.autorizou === false ? '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;font-size:12.5px;color:var(--g-warning-ink)"><input type="checkbox" id="fl-aut" style="width:20px;height:20px;flex:0 0 20px"> <span>Confirmo que a pessoa <b>autorizou o uso dos dados</b> (LGPD) para este atendimento.</span></label>' : '') +
+      '<div style="height:12px"></div><button class="g-btn g-btn--primary" data-a="instFlConfirmar">Agendar atendimento</button>';
   }
-  h += '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>';
+  h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>';
   abrirModal(h);
   if (ag && f.data && f.hora && !f.pessoa && $('fl-busca')) setTimeout(function () { try { $('fl-busca').focus(); } catch (e) {} }, 250);
 }
 function resultadosBusca(l) {
   if (!l || !l.length) return '<div style="font-size:12px;color:var(--tx3);padding:8px 2px">Digite para buscar. Se a pessoa ainda não tem cadastro, toque em “Cadastrar novo atendido”.</div>';
-  return '<div class="card lp" style="box-shadow:none;background:var(--bg)">' + l.map(function (x) {
+  return '<div class="g-card lp" style="box-shadow:none;background:var(--bg)">' + l.map(function (x) {
     return '<div class="row cl" data-a="instFlPessoa" data-v="' + esc(x.id) + '"><div class="av" style="' + corAvatar(x.nome) + '">' + ini(x.nome) + '</div><div class="info"><div class="nm">' + esc(x.nome) + '</div>' +
       '<div class="sb">' + esc(x.codigo) + (x.bairro ? ' · ' + esc(x.bairro) : '') + (x.fone4 ? ' · tel. final ' + esc(x.fone4) : '') + '</div></div><span class="pill ' + (x.igreja ? 'p-dour' : 'p-cinza') + '">' + (x.igreja ? 'da igreja' : 'Instituto') + '</span></div>';
   }).join('') + '</div>';
@@ -7139,10 +7185,10 @@ function textoComprovante(c) {
 }
 function instComprovante() {
   var c = instFl.fim;
-  abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:#fff;width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Agendado!</h2><p>Protocolo <b>' + esc(c.codigo) + '</b></p></div>' +
-    '<div class="card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Com</span><b>' + esc(c.agenda) + '</b></div><div class="kv"><span>Quando</span><b>' + DIAS[parseData(c.data).getDay()] + ', ' + brCompleto(c.data) + ' · ' + esc(c.hora) + '</b></div>' +
+  abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:var(--g-on-ink);width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Agendado!</h2><p>Protocolo <b>' + esc(c.codigo) + '</b></p></div>' +
+    '<div class="g-card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Com</span><b>' + esc(c.agenda) + '</b></div><div class="kv"><span>Quando</span><b>' + DIAS[parseData(c.data).getDay()] + ', ' + brCompleto(c.data) + ' · ' + esc(c.hora) + '</b></div>' +
     (c.local ? '<div class="kv"><span>Local</span><b>' + esc(c.local) + '</b></div>' : '') + '<div class="kv"><span>Atendido</span><b>' + esc(c.pessoaNome) + '</b></div></div>' +
-    '<div class="gap"></div><button class="btn pr" data-a="instCompartilhar">Enviar comprovante (WhatsApp)</button><div class="gap"></div><button class="btn gh" data-a="instNovoAg">Novo agendamento</button><div class="gap"></div><button class="btn gh" data-a="fechar">Concluir</button>');
+    '<div class="gap"></div><button class="g-btn g-btn--primary" data-a="instCompartilhar">Enviar comprovante (WhatsApp)</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="instNovoAg">Novo agendamento</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Concluir</button>');
 }
 function instCompartilhar() {
   var t = textoComprovante(instFl.fim);
@@ -7174,8 +7220,8 @@ function instRemFluxo() {
   if (!f.data) h += '<div class="sb" style="font-size:13px;margin:10px 0 6px">Escolha o novo dia</div><div class="dstrip" style="flex-wrap:wrap">' + proximosDias(28).filter(function (d) { return livresDoDia(ag, d).length; }).map(function (d) {
     return '<button class="dch" data-a="instRemDia" data-v="' + d + '"><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + livresDoDia(ag, d).length + ' livres</i></button>'; }).join('') + '</div>';
   else h += '<div class="sb" style="font-size:13px;margin:10px 0 6px">' + DIAS[parseData(f.data).getDay()] + ', ' + brCompleto(f.data) + ' — escolha o horário</div><div class="hgrid">' + livresDoDia(ag, f.data).map(function (x) { return '<button data-a="instRemHora" data-v="' + x + '">' + x + '</button>'; }).join('') + '</div>' +
-    '<button class="btn gh sm" data-a="instRemDia" data-v="" style="margin-top:8px">‹ outro dia</button>';
-  abrirModal(h + '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<button class="g-btn g-btn--outline g-btn--sm" data-a="instRemDia" data-v="" style="margin-top:8px">‹ outro dia</button>';
+  abrirModal(h + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function instRemConfirmar(hora) {
   carregando(true, 'Remarcando...');
@@ -7193,22 +7239,22 @@ function instCdTela() {
   var c = instCd, h = '<h2>Cadastro de atendido</h2>';
   if (c.igreja === null) {
     h += '<div class="sb" style="font-size:13.5px;margin:8px 0 12px;line-height:1.5">A pessoa <b>já faz parte da igreja</b>? Se sim, vamos localizar o cadastro dela e vincular pelo código — sem duplicar.</div>' +
-      '<div class="opt"><button class="btn pr" data-a="instCdIgreja" data-v="1">Sim, é da igreja</button><button class="btn gh" data-a="instCdIgreja" data-v="0">Não</button></div>';
+      '<div class="opt"><button class="g-btn g-btn--primary" data-a="instCdIgreja" data-v="1">Sim, é da igreja</button><button class="g-btn g-btn--outline" data-a="instCdIgreja" data-v="0">Não</button></div>';
   } else if (c.igreja === true) {
     h += '<div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="cd-busca" placeholder="Nome ou telefone" autocomplete="off"></div><div id="cd-res">' + resultadosBuscaCd(c.res) +
-      '</div><button class="btn gh sm" data-a="instCdIgreja" data-v="0" style="margin-top:8px">Não encontrei — cadastrar como novo</button>';
+      '</div><button class="g-btn g-btn--outline g-btn--sm" data-a="instCdIgreja" data-v="0" style="margin-top:8px">Não encontrei — cadastrar como novo</button>';
   } else {
-    h += '<div class="aviso" style="margin:6px 0 4px;font-size:12.5px">Pessoa <b>fora da igreja</b>: será criado um cadastro novo, com código próprio, visível só ao Instituto.</div>' + campoFotoPessoa('') +
+    h += '<div class="g-alert g-alert--warning" style="margin:6px 0 4px;font-size:12.5px">Pessoa <b>fora da igreja</b>: será criado um cadastro novo, com código próprio, visível só ao Instituto.</div>' + campoFotoPessoa('') +
       '<label>Nome completo *</label><input id="i-nome" autocomplete="off"><div class="g2"><div><label>WhatsApp</label><input id="i-fone" type="tel" inputmode="numeric" placeholder="(16) 99999-0000"></div>' +
       '<div><label>Nascimento</label><input id="i-nasc" type="date"></div></div><div class="g2"><div><label>Sexo</label><select id="i-sexo"><option value="">—</option><option>Feminino</option><option>Masculino</option></select></div><div>' + campoBairro('i', '', false, '') + '</div></div>' +
       '<label>Cidade</label><input id="i-cidade" value="' + esc(cidadeIgreja()) + '">' + camposConsent('i', null, '').replace('A pessoa autorizou o uso dos dados pela igreja?', 'A pessoa autorizou o uso dos dados e da imagem?') +
-      '<div style="height:12px"></div><button class="btn pr" data-a="instCdSalvar">Cadastrar atendido</button>';
+      '<div style="height:12px"></div><button class="g-btn g-btn--primary" data-a="instCdSalvar">Cadastrar atendido</button>';
   }
-  abrirModal(h + '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+  abrirModal(h + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function resultadosBuscaCd(l) {
   if (!l || !l.length) return '<div style="font-size:12px;color:var(--tx3);padding:8px 2px">Digite ao menos 3 letras do nome ou 4 dígitos do telefone.</div>';
-  return '<div class="card lp" style="box-shadow:none;background:var(--bg)">' + l.map(function (x) {
+  return '<div class="g-card lp" style="box-shadow:none;background:var(--bg)">' + l.map(function (x) {
     return '<div class="row cl" data-a="instCdEscolher" data-v="' + esc(x.id) + '"><div class="av" style="' + corAvatar(x.nome) + '">' + ini(x.nome) + '</div><div class="info"><div class="nm">' + esc(x.nome) + '</div>' +
       '<div class="sb">' + esc(x.codigo) + (x.bairro ? ' · ' + esc(x.bairro) : '') + (x.fone4 ? ' · tel. final ' + esc(x.fone4) : '') + '</div></div><span class="pill ' + (x.igreja ? 'p-dour' : 'p-cinza') + '">' + (x.igreja ? 'da igreja' : 'Instituto') + '</span></div>';
   }).join('') + '</div>';
@@ -7253,24 +7299,24 @@ function instAtender(id) {
   var quando = brCompleto(a.data) + (a.hora ? ' às ' + a.hora : '');
   abrirModal('<div class="perfil" style="padding-top:0"><div id="pr-foto" style="display:flex;justify-content:center">' + avatarInst(pc, pc.nome, 72) + '</div><h2 style="font-size:19px">' + esc(pc.nome) + '</h2>' +
     '<p>' + esc([pc.codigo, pc.idade !== null && pc.idade !== undefined ? pc.idade + ' anos' : '', pc.sexo, pc.bairro].filter(Boolean).join(' · ')) + '</p>' +
-    '<div class="pills">' + pillAt(a.status) + '<span class="pill p-cinza">consulta ' + esc(quando) + '</span>' + (pc.igreja ? '<span class="pill p-dour">membro/visitante da igreja</span>' : '') + '</div></div>' +
+    '<div class="pills">' + pillAt(a.status) + '<span class="g-badge g-badge--neutral">consulta ' + esc(quando) + '</span>' + (pc.igreja ? '<span class="g-badge g-badge--coral">membro/visitante da igreja</span>' : '') + '</div></div>' +
     '<div id="pr-contato">' + instContatoHtml(pc.fone) + '</div>' +
-    '<div class="aviso" style="margin:10px 0 4px;font-size:12px;line-height:1.45">\uD83D\uDD12 Prontuário <b>cifrado</b>. ' + (modo === 'past' ? 'As anotações pastorais ficam <b>somente com você</b>.' : 'Visível só para <b>profissionais de saúde</b> que atendem este paciente; secretaria, voluntários, pastor e master não têm acesso. Marque como <b>reservada</b> o que só você deve ver.') + '</div>' +
+    '<div class="g-alert g-alert--warning" style="margin:10px 0 4px;font-size:12px;line-height:1.45">\uD83D\uDD12 Prontuário <b>cifrado</b>. ' + (modo === 'past' ? 'As anotações pastorais ficam <b>somente com você</b>.' : 'Visível só para <b>profissionais de saúde</b> que atendem este paciente; secretaria, voluntários, pastor e master não têm acesso. Marque como <b>reservada</b> o que só você deve ver.') + '</div>' +
     (a.motivo ? '<div style="background:var(--bg);border-radius:12px;padding:9px 12px;font-size:12.5px;margin:8px 0"><b>Motivo informado no agendamento:</b><br>' + esc(a.motivo) + '</div>' : '') +
-    '<div id="pr-corpo"><div class="empty" style="padding:14px">Abrindo o prontuário…</div></div>');
+    '<div id="pr-corpo"><div class="g-empty" style="padding:14px">Abrindo o prontuário…</div></div>');
   var semPres = function (msg) {
     if (!$('pr-corpo')) return;
-    $('pr-corpo').innerHTML = '<div class="aviso" style="font-size:12.5px;line-height:1.5">' + msg + '</div><div style="height:10px"></div>' +
-      (a.data <= hoje() && a.status !== 'atendido' ? '<button class="btn pr" data-a="instRegSalvar" data-v="' + esc(a.id + '|1') + '">Marcar como atendido</button><div class="gap"></div>' : '') +
-      (a.data <= hoje() && (a.status === 'agendado' || a.status === 'confirmado') ? '<button class="btn gh" data-a="instStatusAt" data-v="' + esc(a.id + '|faltou') + '" style="color:var(--vermelho)">Registrar falta</button><div class="gap"></div>' : '') +
-      '<button class="btn gh" data-a="fechar">Fechar</button>';
+    $('pr-corpo').innerHTML = '<div class="g-alert g-alert--warning" style="font-size:12.5px;line-height:1.5">' + msg + '</div><div style="height:10px"></div>' +
+      (a.data <= hoje() && a.status !== 'atendido' ? '<button class="g-btn g-btn--primary" data-a="instRegSalvar" data-v="' + esc(a.id + '|1') + '">Marcar como atendido</button><div class="gap"></div>' : '') +
+      (a.data <= hoje() && (a.status === 'agendado' || a.status === 'confirmado') ? '<button class="g-btn g-btn--outline" data-a="instStatusAt" data-v="' + esc(a.id + '|faltou') + '" style="color:var(--vermelho)">Registrar falta</button><div class="gap"></div>' : '') +
+      '<button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>';
   };
   if (v39 && !window.G2_PRONT) return semPres('<b>Módulo do prontuário não carregado.</b> Publique o arquivo <b>app_v39_inst_prontuario.js</b> (PRONT-2) e atualize a página. Por enquanto você registra só a presença do paciente.');
   instContatoCarregar(a.pessoaId); instFotoNaFicha(a.pessoaId, pc.nome);
   chamar('instProntuarioDe', { pessoaId: a.pessoaId }).then(function (r) {
     if (r.semProntuario) return semPres('<b>Prontuário ainda não liberado neste servidor.</b> As anotações só serão gravadas depois que a cifra for ativada (INST_S15). Por enquanto você registra a presença do paciente.');
     instPrDesenhar(a, ag, pc, r);
-  }).catch(function (e) { if ($('pr-corpo')) $('pr-corpo').innerHTML = '<div class="aviso r">' + esc(e.message) + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>'; });
+  }).catch(function (e) { if ($('pr-corpo')) $('pr-corpo').innerHTML = '<div class="g-alert g-alert--danger">' + esc(e.message) + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>'; });
 }
 /* foto do atendido: baixada pelo módulo do Instituto (só para quem pode ver: equipe do Instituto ou o profissional que atende) e guardada só na memória */
 function instFotoNaFicha(pid, nome) {
@@ -7299,12 +7345,12 @@ function instPrCardHist(e, i) {
   var R = PRONT_ROT[instModoItem(e)];
   var linhas = PRONT_CAMPOS.map(function (c) { return e[c[1]] && R[c[0]] ? '<div style="font-size:12.5px;margin-top:4px;white-space:pre-line"><b>' + esc(R[c[0]].split(' — ')[0]) + ':</b> ' + esc(e[c[1]]) + '</div>' : ''; }).join('');
   var temRec = !!String(e.receita || '').trim() && R.rc;
-  return '<div class="card" style="box-shadow:none;background:var(--bg);padding:10px 12px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:12px;color:var(--tx3);font-weight:800">' + brCompleto(e.data) + (e.hora ? ' · ' + esc(e.hora) : '') + '</span>' +
+  return '<div class="g-card" style="box-shadow:none;background:var(--bg);padding:10px 12px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:12px;color:var(--tx3);font-weight:800">' + brCompleto(e.data) + (e.hora ? ' · ' + esc(e.hora) : '') + '</span>' +
     '<span class="pill ' + (e.meu ? 'p-verde' : 'p-cinza') + '">' + (e.meu ? 'você' : esc(e.profissional || 'outro profissional')) + (e.especialidade && !e.meu ? ' · ' + esc(e.especialidade) : '') + '</span>' +
-    (e.reservado ? '<span class="pill p-dour">reservada</span>' : '') + '</div>' + linhas +
+    (e.reservado ? '<span class="g-badge g-badge--coral">reservada</span>' : '') + '</div>' + linhas +
     (e.retorno ? '<div style="font-size:12px;color:var(--tx2);margin-top:4px">Retorno sugerido: ' + brCompleto(e.retorno) + '</div>' : '') +
-    '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn gh sm" data-a="instPrImprimir" data-v="h|' + i + '">Imprimir / PDF</button>' +
-    (e.meu && temRec ? '<button class="btn gh sm" data-a="instPrImprimir" data-v="r|' + i + '">Reimprimir ' + (R.rcTit && /orienta/i.test(R.rcTit) ? 'orientações' : 'receita') + ' (2ª via)</button>' : '') + '</div></div>';
+    '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="g-btn g-btn--outline g-btn--sm" data-a="instPrImprimir" data-v="h|' + i + '">Imprimir / PDF</button>' +
+    (e.meu && temRec ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="instPrImprimir" data-v="r|' + i + '">Reimprimir ' + (R.rcTit && /orienta/i.test(R.rcTit) ? 'orientações' : 'receita') + ' (2ª via)</button>' : '') + '</div></div>';
 }
 function instPrDesenhar(a, ag, pc, r) {
   var R = PRONT_ROT[instPr.modo], itens = r.itens || [], atual = itens.filter(function (e) { return e.agendamentoId === a.id; })[0] || {}, hist = itens.filter(function (e) { return e.agendamentoId !== a.id; });
@@ -7319,18 +7365,18 @@ function instPrDesenhar(a, ag, pc, r) {
     PRONT_CAMPOS.map(campo).join('') +
     '<label>Retorno sugerido em</label><input id="pr-r" type="date" value="' + esc(atual.retorno || '') + '">' +
     (instPr.modo !== 'past' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:12.5px"><input type="checkbox" id="pr-res" style="width:auto"' + (atual.reservado ? ' checked' : '') + '><span><b>Reservada</b>: só eu vejo esta anotação' + (instPr.modo === 'psi' ? ' <span style="color:var(--tx3)">(recomendado para sessões de psicologia)</span>' : '') + '</span></label>' : '') +
-    '<div style="height:12px"></div>' + (podeMarcar ? '<button class="btn pr" data-a="instRegSalvar" data-v="' + esc(a.id + '|1') + '">Salvar e marcar como atendido</button><div class="gap"></div>' : '') +
-    '<button class="btn ' + (a.status === 'atendido' ? 'pr' : 'gh') + '" data-a="instRegSalvar" data-v="' + esc(a.id + '|0') + '">Salvar anotações</button><div class="gap"></div>' +
-    '<div style="display:grid;grid-template-columns:1fr' + (R.rc ? ' 1fr' : '') + ';gap:8px"><button class="btn gh" data-a="instPrImprimir" data-v="atual">Imprimir / PDF da consulta</button>' + (R.rc ? '<button class="btn gh" data-a="instPrImprimir" data-v="receita">Imprimir ' + esc(instPr.modo === 'psi' ? 'orientações' : 'receita') + '</button>' : '') + '</div>' +
-    (a.data <= hoje() && (a.status === 'agendado' || a.status === 'confirmado') ? '<div class="gap"></div><button class="btn gh" data-a="instStatusAt" data-v="' + esc(a.id + '|faltou') + '" style="color:var(--vermelho)">Registrar falta</button>' : '') +
-    '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>';
+    '<div style="height:12px"></div>' + (podeMarcar ? '<button class="g-btn g-btn--primary" data-a="instRegSalvar" data-v="' + esc(a.id + '|1') + '">Salvar e marcar como atendido</button><div class="gap"></div>' : '') +
+    '<button class="g-btn ' + (a.status === 'atendido' ? 'g-btn--primary' : 'g-btn--outline') + '" data-a="instRegSalvar" data-v="' + esc(a.id + '|0') + '">Salvar anotações</button><div class="gap"></div>' +
+    '<div style="display:grid;grid-template-columns:1fr' + (R.rc ? ' 1fr' : '') + ';gap:8px"><button class="g-btn g-btn--outline" data-a="instPrImprimir" data-v="atual">Imprimir / PDF da consulta</button>' + (R.rc ? '<button class="g-btn g-btn--outline" data-a="instPrImprimir" data-v="receita">Imprimir ' + esc(instPr.modo === 'psi' ? 'orientações' : 'receita') + '</button>' : '') + '</div>' +
+    (a.data <= hoje() && (a.status === 'agendado' || a.status === 'confirmado') ? '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="instStatusAt" data-v="' + esc(a.id + '|faltou') + '" style="color:var(--vermelho)">Registrar falta</button>' : '') +
+    '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>';
   var h = '<div class="chips" role="tablist" style="margin:6px 0"><button type="button" role="tab" data-a="instPrTab" data-v="nova" class="on">Consulta de hoje</button><button type="button" role="tab" data-a="instPrTab" data-v="hist">Prontuário · ' + hist.length + '</button></div>' +
     '<div id="pr-nova">' + f + '</div>' +
     '<div id="pr-hist" class="hide">' + (hist.length
       ? '<div class="sb" style="font-size:12px;color:var(--tx2);margin:2px 0 8px">Consultas anteriores deste paciente' + (instPr.clinico ? ' feitas por profissionais de saúde do Instituto' : ' feitas por você') + ', da mais recente para a mais antiga.</div>' +
-        '<button class="btn pr" data-a="instPrImprimir" data-v="tudo" style="margin-bottom:8px">Imprimir / salvar PDF do prontuário completo</button>' + hist.map(function (e, i) { return instPrCardHist(e, i, R); }).join('')
-      : '<div class="empty" style="padding:14px">Nenhuma consulta anterior registrada.</div>') +
-    '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button></div>';
+        '<button class="g-btn g-btn--primary" data-a="instPrImprimir" data-v="tudo" style="margin-bottom:8px">Imprimir / salvar PDF do prontuário completo</button>' + hist.map(function (e, i) { return instPrCardHist(e, i, R); }).join('')
+      : '<div class="g-empty" style="padding:14px">Nenhuma consulta anterior registrada.</div>') +
+    '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button></div>';
   if ($('pr-corpo')) $('pr-corpo').innerHTML = h;
 }
 function instPrTab(v) {
@@ -7359,12 +7405,12 @@ function instPrBlocos(R, e) {
 }
 /** tipo: receita | consulta | prontuario. ident = dados do INSTITUTO. assinante = {nome, especialidade, registro}. */
 function instPrDoc(tipo, pc, consultas, ident, via, assinante) {
-  var css = 'body{font:13px/1.5 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:22px}h1{font-size:18px;margin:0}.top{display:flex;align-items:center;gap:14px;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:10px}' +
-    '.top img{max-height:64px;max-width:170px;object-fit:contain}.top .id{flex:1}.top .id b{font-size:16px;display:block}.sm{font-size:11px;color:#555}.tit{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0 10px}' +
-    '.via{border:2px solid #111;border-radius:6px;padding:2px 10px;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.5px}' +
-    '.pac{background:#f3f4f6;padding:8px 10px;border-radius:6px;margin-bottom:10px}.cons{margin-bottom:16px;page-break-inside:avoid}.cons h2{font-size:14px;margin:0 0 4px;border-bottom:1px solid #999;padding-bottom:3px}' +
-    '.sec{margin:7px 0}.sec b{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;color:#444}.sec div{white-space:pre-wrap}' +
-    '.ass{margin-top:48px;width:300px;border-top:1px solid #111;padding-top:4px;font-size:11.5px}.rod{margin-top:22px;font-size:10px;color:#666;border-top:1px solid #ccc;padding-top:6px;line-height:1.5}@page{margin:12mm}';
+  var css = 'body{font:13px/1.5 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:22px}h1{font-size:18px;margin:0}.top{display:flex;align-items:center;gap:14px;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:10px}' +   // ds-exception: documento impresso (receita/prontuário) em preto e branco, fora do app
+    '.top img{max-height:64px;max-width:170px;object-fit:contain}.top .id{flex:1}.top .id b{font-size:16px;display:block}.sm{font-size:11px;color:var(--g-muted)}.tit{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0 10px}' +   // ds-exception: documento impresso (receita/prontuário) em preto e branco, fora do app
+    '.via{border:2px solid #111;border-radius:6px;padding:2px 10px;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.5px}' +   // ds-exception: documento impresso (receita/prontuário) em preto e branco, fora do app
+    '.pac{background:#f3f4f6;padding:8px 10px;border-radius:6px;margin-bottom:10px}.cons{margin-bottom:16px;page-break-inside:avoid}.cons h2{font-size:14px;margin:0 0 4px;border-bottom:1px solid #999;padding-bottom:3px}' +   // ds-exception: documento impresso (receita/prontuário) em preto e branco, fora do app
+    '.sec{margin:7px 0}.sec b{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;color:#444}.sec div{white-space:pre-wrap}' +   // ds-exception: documento impresso (receita/prontuário) em preto e branco, fora do app
+    '.ass{margin-top:48px;width:300px;border-top:1px solid #111;padding-top:4px;font-size:11.5px}.rod{margin-top:22px;font-size:10px;color:#666;border-top:1px solid #ccc;padding-top:6px;line-height:1.5}@page{margin:12mm}';   // ds-exception: documento impresso (receita/prontuário) em preto e branco, fora do app
   var nomeI = (ident && ident.nome) || 'Instituto', quem = ((typeof eu === 'function' && eu().nome) || '').trim();
   var linhas = [];
   if (ident && ident.razaoSocial && ident.razaoSocial !== nomeI) linhas.push(ident.razaoSocial);
@@ -7452,12 +7498,12 @@ function carregarInstPac(q) {
     .then(function () { instPac.carregando = false; if (cfg.aba === 'instpac') pintarInstPac(); });
 }
 function instPacLinhas() {
-  if (instPac.carregando && !instPac.itens) return '<div class="empty" style="padding:14px">Carregando…</div>';
-  if (instPac.erro) return '<div class="aviso r">' + esc(instPac.erro) + '</div>';
-  if (instPac.semSql) return '<div class="aviso" style="font-size:12.5px;line-height:1.5"><b>Falta rodar o INST_S18 no Supabase</b> para listar os pacientes aqui.</div>';
+  if (instPac.carregando && !instPac.itens) return '<div class="g-empty" style="padding:14px">Carregando…</div>';
+  if (instPac.erro) return '<div class="g-alert g-alert--danger">' + esc(instPac.erro) + '</div>';
+  if (instPac.semSql) return '<div class="g-alert g-alert--warning" style="font-size:12.5px;line-height:1.5"><b>Falta rodar o INST_S18 no Supabase</b> para listar os pacientes aqui.</div>';
   var l = instPac.itens || [];
-  if (!l.length) return '<div class="empty" style="padding:14px">' + (instPac.q ? 'Nenhum paciente com esta busca.' : 'Você ainda não tem pacientes atendidos.') + '</div>';
-  return '<div class="card lp">' + l.map(function (x) {
+  if (!l.length) return '<div class="g-empty" style="padding:14px">' + (instPac.q ? 'Nenhum paciente com esta busca.' : 'Você ainda não tem pacientes atendidos.') + '</div>';
+  return '<div class="g-card lp">' + l.map(function (x) {
     var id = idadeDe({ nasc: x.nasc });
     return '<div class="row cl" data-a="instPacVer" data-v="' + esc(x.pessoaId) + '"><div class="av" style="' + corAvatar(x.nome) + '">' + ini(x.nome) + '</div><div class="info"><div class="nm">' + esc(x.nome) + '</div>' +
       '<div class="sb">' + esc([x.codigo, id !== null ? id + ' anos' : '', x.atendimentos + (x.atendimentos === 1 ? ' atendimento' : ' atendimentos'), x.ultimo ? 'último ' + br(String(x.ultimo).slice(0, 10)) : ''].filter(Boolean).join(' · ')) + '</div></div><span style="color:var(--tx3);font-size:18px">›</span></div>';
@@ -7469,49 +7515,49 @@ function instPintarReg() {
   instCtxImpressao().then(function (ctx) {
     var el = $('ip-reg'); if (!el) return;
     var reg = (ctx.registros || {})[p.profissionalId];
-    el.innerHTML = '<div class="card" style="display:flex;gap:10px;align-items:center;padding:12px 14px"><div style="flex:1;min-width:0"><b style="font-size:13.5px">Meu registro profissional (CRM, CRP…)</b><div class="sb" style="font-size:12.5px">' +
-      (reg ? esc(reg) + ' · sai na assinatura da receita' : '<span style="color:var(--vermelho)">não informado — a assinatura sai com linha em branco</span>') + '</div></div><button class="btn gh sm" data-a="instRegProfForm">' + (reg ? 'Alterar' : 'Informar') + '</button></div>' +
-      (!ctx.identidade && !ctx.semModulo ? '<div class="aviso" style="font-size:12px;line-height:1.5;margin-bottom:8px">Os <b>dados do Instituto</b> (logo, CNPJ, endereço) ainda não foram cadastrados: os documentos saem só com o nome “Instituto”. A gerência cadastra em <b>Instituto › Dados do Instituto</b>.</div>' : '') +
-      (ctx.semSql ? '<div class="aviso" style="font-size:12px;line-height:1.5;margin-bottom:8px">Falta rodar o <b>INST_S18</b> no Supabase para os documentos do Instituto, o registro profissional e a 2ª via.</div>' : '');
+    el.innerHTML = '<div class="g-card" style="display:flex;gap:10px;align-items:center;padding:12px 14px"><div style="flex:1;min-width:0"><b style="font-size:13.5px">Meu registro profissional (CRM, CRP…)</b><div class="sb" style="font-size:12.5px">' +
+      (reg ? esc(reg) + ' · sai na assinatura da receita' : '<span style="color:var(--vermelho)">não informado — a assinatura sai com linha em branco</span>') + '</div></div><button class="g-btn g-btn--outline g-btn--sm" data-a="instRegProfForm">' + (reg ? 'Alterar' : 'Informar') + '</button></div>' +
+      (!ctx.identidade && !ctx.semModulo ? '<div class="g-alert g-alert--warning" style="font-size:12px;line-height:1.5;margin-bottom:8px">Os <b>dados do Instituto</b> (logo, CNPJ, endereço) ainda não foram cadastrados: os documentos saem só com o nome “Instituto”. A gerência cadastra em <b>Instituto › Dados do Instituto</b>.</div>' : '') +
+      (ctx.semSql ? '<div class="g-alert g-alert--warning" style="font-size:12px;line-height:1.5;margin-bottom:8px">Falta rodar o <b>INST_S18</b> no Supabase para os documentos do Instituto, o registro profissional e a 2ª via.</div>' : '');
   });
 }
 function rInstPac() {
-  if (!temInst()) return '<div class="empty">Sem acesso.</div>';
+  if (!temInst()) return '<div class="g-empty">Sem acesso.</div>';
   carregarInst();
   var h = '<div class="ini-ola" style="font-size:22px">Pacientes e prontuários</div><div class="ini-sub">Pacientes que você atende ou já atendeu. Abra o prontuário, imprima e reimprima a receita (2ª via).</div>';
-  if (!instD.t) return h + '<div class="card"><div class="empty">Carregando…</div></div>';
-  if (!(instD.perm || {}).profissionalId) return h + '<div class="card"><div class="empty">Esta tela é só para profissionais de saúde cadastrados no Instituto.</div></div>';
-  if (!instTemPront2()) return h + '<div class="aviso" style="font-size:12.5px;line-height:1.5"><b>Módulo do prontuário desatualizado.</b> Publique o <b>app_v39_inst_prontuario.js (PRONT-2)</b> e atualize a página.</div>';
+  if (!instD.t) return h + '<div class="g-card"><div class="g-empty">Carregando…</div></div>';
+  if (!(instD.perm || {}).profissionalId) return h + '<div class="g-card"><div class="g-empty">Esta tela é só para profissionais de saúde cadastrados no Instituto.</div></div>';
+  if (!instTemPront2()) return h + '<div class="g-alert g-alert--warning" style="font-size:12.5px;line-height:1.5"><b>Módulo do prontuário desatualizado.</b> Publique o <b>app_v39_inst_prontuario.js (PRONT-2)</b> e atualize a página.</div>';
   if (!instPac.itens && !instPac.carregando) carregarInstPac(instPac.q);
   setTimeout(instPintarReg, 0);
   return h + '<div id="ip-reg"></div><div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="ip-busca" placeholder="Buscar pelo nome ou código do paciente" value="' + esc(instPac.q) + '" autocomplete="off"></div>' +
     '<div id="ip-lista">' + instPacLinhas() + '</div>' +
-    '<div class="card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:#FFF8E6"><b>Privacidade:</b> a lista é só dos <b>seus</b> pacientes. A <b>receita</b> só é reimpressa por quem fez o atendimento; a 2ª via sai marcada e cada impressão fica registrada.</div>';
+    '<div class="g-card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:var(--g-warning-soft)"><b>Privacidade:</b> a lista é só dos <b>seus</b> pacientes. A <b>receita</b> só é reimpressa por quem fez o atendimento; a 2ª via sai marcada e cada impressão fica registrada.</div>';
 }
 function instPacVer(pid) {
   var x = (instPac.itens || []).filter(function (i) { return i.pessoaId === pid; })[0]; if (!x) return;
   var pc = { nome: x.nome, codigo: x.codigo, idade: idadeDe({ nasc: x.nasc }), sexo: v39Sexo(x.sexo), bairro: '', foto: '' };
   instPr = { id: '', modo: 'med', itens: [], atual: {}, clinico: true, pc: pc, pessoaId: pid };
   abrirModal('<div class="perfil" style="padding-top:0"><div id="pr-foto" style="display:flex;justify-content:center">' + avatarInst(null, pc.nome, 72) + '</div><h2 style="font-size:19px">' + esc(pc.nome) + '</h2><p>' + esc([pc.codigo, pc.idade !== null && pc.idade !== undefined ? pc.idade + ' anos' : '', pc.sexo].filter(Boolean).join(' · ')) + '</p></div><div id="pr-contato"></div>' +
-    '<div class="aviso" style="margin:10px 0 4px;font-size:12px;line-height:1.45">\uD83D\uDD12 Prontuário <b>cifrado</b>: visível só para profissionais de saúde que atendem este paciente.</div><div id="pr-corpo"><div class="empty" style="padding:14px">Abrindo o prontuário…</div></div>');
+    '<div class="g-alert g-alert--warning" style="margin:10px 0 4px;font-size:12px;line-height:1.45">\uD83D\uDD12 Prontuário <b>cifrado</b>: visível só para profissionais de saúde que atendem este paciente.</div><div id="pr-corpo"><div class="g-empty" style="padding:14px">Abrindo o prontuário…</div></div>');
   instContatoCarregar(pid); instFotoNaFicha(pid, pc.nome);
   chamar('instProntuarioDe', { pessoaId: pid }).then(function (r) {
     if (!$('pr-corpo')) return;
-    if (r.semProntuario) { $('pr-corpo').innerHTML = '<div class="aviso" style="font-size:12.5px">Prontuário ainda não liberado neste servidor (INST_S15).</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>'; return; }
+    if (r.semProntuario) { $('pr-corpo').innerHTML = '<div class="g-alert g-alert--warning" style="font-size:12.5px">Prontuário ainda não liberado neste servidor (INST_S15).</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>'; return; }
     instPr.itens = r.itens || []; instPr.clinico = r.clinico !== false;
     if (r.invalidos) setTimeout(function () { toast(r.invalidos + ' registro(s) antigo(s) não puderam ser abertos (integridade). Avise o administrador.', 7000); }, 300);
     $('pr-corpo').innerHTML = (instPr.itens.length
       ? '<div class="sb" style="font-size:12px;color:var(--tx2);margin:2px 0 8px">' + instPr.itens.length + ' consulta(s), da mais recente para a mais antiga. Para a <b>2ª via da receita</b>, toque em “Reimprimir receita” na consulta desejada.</div>' +
-        '<button class="btn pr" data-a="instPrImprimir" data-v="tudo" style="margin-bottom:8px">Imprimir / salvar PDF do prontuário completo</button>' + instPr.itens.map(function (e, i) { return instPrCardHist(e, i); }).join('')
-      : '<div class="empty" style="padding:14px">Nenhuma consulta registrada para este paciente.</div>') + '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>';
-  }).catch(function (e) { if ($('pr-corpo')) $('pr-corpo').innerHTML = '<div class="aviso r">' + esc(e.message) + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>'; });
+        '<button class="g-btn g-btn--primary" data-a="instPrImprimir" data-v="tudo" style="margin-bottom:8px">Imprimir / salvar PDF do prontuário completo</button>' + instPr.itens.map(function (e, i) { return instPrCardHist(e, i); }).join('')
+      : '<div class="g-empty" style="padding:14px">Nenhuma consulta registrada para este paciente.</div>') + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>';
+  }).catch(function (e) { if ($('pr-corpo')) $('pr-corpo').innerHTML = '<div class="g-alert g-alert--danger">' + esc(e.message) + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>'; });
 }
 function instRegProfForm() {
   instCtxImpressao().then(function (ctx) {
     var reg = (ctx.registros || {})[(instD.perm || {}).profissionalId] || '';
-    abrirModal('<h2>Registro profissional</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0">Número do seu conselho (CRM, CRP, CRN, CREFITO…). Sai na assinatura da receita, das orientações e do prontuário.</div>' +
+    abrirModal('<h2 class="g-h2">Registro profissional</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0">Número do seu conselho (CRM, CRP, CRN, CREFITO…). Sai na assinatura da receita, das orientações e do prontuário.</div>' +
       '<label>Registro</label><input id="rp-reg" maxlength="40" value="' + esc(reg) + '" placeholder="Ex.: CRM-SP 123456" autocomplete="off">' +
-      '<div style="height:12px"></div><button class="btn pr" data-a="instRegProfSalvar">Salvar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div style="height:12px"></div><button class="g-btn g-btn--primary" data-a="instRegProfSalvar">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   });
 }
 function instRegProfSalvar() {
@@ -7525,9 +7571,9 @@ var instIdent = { logo: '' };
 function instIdentHtml(i) {
   var logo = instIdent.logo, igrLogo = (igr && (igr.logo || igr.icone)) || '';
   return '<h2>Dados do Instituto</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0">Aparecem no cabeçalho e no rodapé da <b>receita</b>, das <b>orientações</b> e do <b>prontuário</b>. Os documentos mostram só o Instituto.</div>' +
-    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn gh sm" data-a="instIdentIgreja">Preencher endereço e CNPJ com os dados da igreja</button></div>' +
-    '<label>Logo do Instituto</label><div class="fotoprev" id="ii-logoprev" style="height:110px;background-size:contain;background-color:#F0F1F4;' + (logo ? "background-image:url('" + logo + "');border:none;color:transparent" : '') + '">Sem logo</div>' +
-    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn gh sm" data-a="instIdentLogo">Escolher imagem</button>' + (/^data:image/.test(igrLogo) ? '<button class="btn gh sm" data-a="instIdentLogoIgreja">Usar o logo da igreja</button>' : '') + '<button class="btn gh sm" data-a="instIdentLogoRem" style="color:var(--vermelho)">Remover</button></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="g-btn g-btn--outline g-btn--sm" data-a="instIdentIgreja">Preencher endereço e CNPJ com os dados da igreja</button></div>' +
+    '<label>Logo do Instituto</label><div class="fotoprev" id="ii-logoprev" style="height:110px;background-size:contain;background-color:var(--g-cloud);' + (logo ? "background-image:url('" + logo + "');border:none;color:transparent" : '') + '">Sem logo</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="g-btn g-btn--outline g-btn--sm" data-a="instIdentLogo">Escolher imagem</button>' + (/^data:image/.test(igrLogo) ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="instIdentLogoIgreja">Usar o logo da igreja</button>' : '') + '<button class="g-btn g-btn--outline g-btn--sm" data-a="instIdentLogoRem" style="color:var(--vermelho)">Remover</button></div>' +
     '<div style="font-size:10.5px;color:var(--tx3);margin-top:4px">PNG ou JPG, de preferência com fundo transparente ou branco.</div>' +
     '<label>Nome do Instituto *</label><input id="ii-nome" maxlength="200" value="' + esc(i.nome) + '" placeholder="Ex.: Instituto Viver">' +
     '<label>Razão social</label><input id="ii-razao" maxlength="200" value="' + esc(i.razaoSocial) + '">' +
@@ -7537,7 +7583,7 @@ function instIdentHtml(i) {
     '<label>Rua</label><input id="ii-endereco" maxlength="200" value="' + esc(i.rua) + '">' +
     '<div class="g2"><div><label>Número</label><input id="ii-numero" maxlength="40" value="' + esc(i.numero) + '"></div><div><label>Complemento</label><input id="ii-complemento" maxlength="200" value="' + esc(i.complemento) + '"></div></div>' +
     '<div class="g2"><div><label>Bairro</label><input id="ii-bairro" maxlength="200" value="' + esc(i.bairro) + '"></div><div><label>Cidade</label><input id="ii-cidade" maxlength="200" value="' + esc(i.cidade) + '"></div></div>' +
-    '<div style="height:12px"></div><button class="btn pr" data-a="instIdentSalvar">Salvar dados do Instituto</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>';
+    '<div style="height:12px"></div><button class="g-btn g-btn--primary" data-a="instIdentSalvar">Salvar dados do Instituto</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>';
 }
 function instIdentForm() {
   if (!instTemPront2()) return toast('Publique o app_v39_inst_prontuario.js (PRONT-2) e atualize a página.', 5000);
@@ -7615,9 +7661,9 @@ function instProfFormV39() {
         '<label>Especialidade *</label><input id="pf-esp" list="esp-lista2" placeholder="Ex.: Psicologia, Clínica geral" autocomplete="off"><datalist id="esp-lista2">' +
         ESPECIALIDADES_SUG.concat(instD.agendas.map(function (x) { return x.especialidade; })).filter(function (v, i, arr) { return v && arr.indexOf(v) === i; }).map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
         '<div style="font-size:11.5px;color:var(--tx3);margin-top:4px;line-height:1.45">Para pastor(a), escreva <b>Pastoral</b> como especialidade e crie uma agenda do tipo Pastoral.</div>' +
-        '<div style="height:10px"></div><button class="btn pr" data-a="instProfSalvar">Cadastrar e configurar a agenda</button><div class="gap"></div>'
-      : '<div class="aviso" style="font-size:12.5px;line-height:1.5"><b>Nenhuma pessoa disponível.</b> Primeiro libere o acesso em <b>Usuários</b> (menu de configurações → Cadastros aguardando liberação) com o nível <b>Profissional de saúde</b> e volte aqui. Quem já é profissional não aparece nesta lista.</div><div class="gap"></div>') +
-    '<button class="btn gh" data-a="fechar">Cancelar</button>';
+        '<div style="height:10px"></div><button class="g-btn g-btn--primary" data-a="instProfSalvar">Cadastrar e configurar a agenda</button><div class="gap"></div>'
+      : '<div class="g-alert g-alert--warning" style="font-size:12.5px;line-height:1.5"><b>Nenhuma pessoa disponível.</b> Primeiro libere o acesso em <b>Usuários</b> (menu de configurações → Cadastros aguardando liberação) com o nível <b>Profissional de saúde</b> e volte aqui. Quem já é profissional não aparece nesta lista.</div><div class="gap"></div>') +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>';
   abrirModal(h);
 }
 function instProfSalvarV39() {
@@ -7628,9 +7674,9 @@ function instProfSalvarV39() {
   carregando(true, 'Cadastrando...');
   chamar('instCriarProfissional', { profissional: { pessoaId: v('pf-pessoa'), nome: x.nome || '', especialidade: esp } }).then(function (r) {
     carregando(false);
-    abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:#fff;width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Profissional cadastrado</h2><p>' + esc(r.profissional.nome) + ' · ' + esc(esp) + '</p></div>' +
+    abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:var(--g-on-ink);width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Profissional cadastrado</h2><p>' + esc(r.profissional.nome) + ' · ' + esc(esp) + '</p></div>' +
       '<div style="font-size:12px;color:var(--tx3);margin:6px 2px 10px;line-height:1.45">Agora monte a agenda dele: dias, horários e duração de cada atendimento.</div>' +
-      '<button class="btn pr" data-a="instProfAgenda" data-v="' + esc(r.profissional.id + '|' + esp + '|' + r.profissional.nome) + '">Configurar a agenda agora</button><div class="gap"></div><button class="btn gh" data-a="fechar">Depois</button>');
+      '<button class="g-btn g-btn--primary" data-a="instProfAgenda" data-v="' + esc(r.profissional.id + '|' + esp + '|' + r.profissional.nome) + '">Configurar a agenda agora</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Depois</button>');
     carregarInst(true);
   }).catch(function (e) { carregando(false); toast(e.message, 5500); });
 }
@@ -7644,8 +7690,8 @@ function instProfForm() {
       ESPECIALIDADES_SUG.concat(instD.agendas.map(function (x) { return x.especialidade; })).filter(function (v, i, arr) { return v && arr.indexOf(v) === i; }).map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist></div></div>' +
     '<div class="g2"><div><label>E-mail (recebe a senha)</label><input id="pf-email" type="email" autocapitalize="none" placeholder="nome@email.com"></div>' +
     '<div><label>WhatsApp</label><input id="pf-fone" type="tel" inputmode="numeric" placeholder="(16) 99999-0000"></div></div>' +
-    '<div class="aviso" style="margin:12px 0 4px;font-size:12px">A senha é <b>temporária</b> (vale 7 dias): se informar o e-mail, ela é enviada; o profissional cria a definitiva no primeiro acesso.</div>' +
-    '<div style="height:10px"></div><button class="btn pr" data-a="instProfSalvar">Cadastrar e configurar a agenda</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>';
+    '<div class="g-alert g-alert--warning" style="margin:12px 0 4px;font-size:12px">A senha é <b>temporária</b> (vale 7 dias): se informar o e-mail, ela é enviada; o profissional cria a definitiva no primeiro acesso.</div>' +
+    '<div style="height:10px"></div><button class="g-btn g-btn--primary" data-a="instProfSalvar">Cadastrar e configurar a agenda</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>';
   abrirModal(h);
 }
 function instProfSalvar() {
@@ -7659,12 +7705,12 @@ function instProfSalvar() {
   chamar('instCriarProfissional', { profissional: d }).then(function (r) {
     carregando(false);
     var wa = fone(d.fone) ? 'https://wa.me/' + (fone(d.fone).length <= 11 ? '55' : '') + fone(d.fone) + '?text=' + encodeURIComponent('Olá, ' + pri(d.nome) + '! Seu acesso ao app ' + igrNome() + ': usuário ' + r.profissional.usuario + ' · senha temporária ' + r.senhaTemp + ' (vale 7 dias; ao entrar você cria a sua).') : '';
-    abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:#fff;width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Profissional cadastrado</h2><p>' + esc(r.profissional.nome) + '</p></div>' +
-      '<div class="card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Usuário</span><b>' + esc(r.profissional.usuario) + '</b></div><div class="kv"><span>Senha temporária</span><b style="font-size:16px;letter-spacing:.5px">' + esc(r.senhaTemp) + '</b></div>' +
+    abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:var(--g-on-ink);width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Profissional cadastrado</h2><p>' + esc(r.profissional.nome) + '</p></div>' +
+      '<div class="g-card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Usuário</span><b>' + esc(r.profissional.usuario) + '</b></div><div class="kv"><span>Senha temporária</span><b style="font-size:16px;letter-spacing:.5px">' + esc(r.senhaTemp) + '</b></div>' +
       '<div class="kv"><span>E-mail</span><b>' + (r.emailEnviado ? 'enviado ✓' : 'não enviado') + '</b></div></div>' +
       '<div style="font-size:11.5px;color:var(--tx3);margin:6px 2px 10px;line-height:1.45">Anote ou envie agora: <b>esta senha não aparece de novo</b>. Se perder, use “Redefinir senha” em Usuários.</div>' +
-      (wa ? '<a class="btn gh" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="' + wa + '">Enviar acesso pelo WhatsApp</a><div class="gap"></div>' : '') +
-      '<button class="btn pr" data-a="instProfAgenda" data-v="' + esc(r.profissional.id + '|' + esp + '|' + r.profissional.nome) + '">Configurar a agenda agora</button><div class="gap"></div><button class="btn gh" data-a="fechar">Depois</button>');
+      (wa ? '<a class="g-btn g-btn--outline" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="' + wa + '">Enviar acesso pelo WhatsApp</a><div class="gap"></div>' : '') +
+      '<button class="g-btn g-btn--primary" data-a="instProfAgenda" data-v="' + esc(r.profissional.id + '|' + esp + '|' + r.profissional.nome) + '">Configurar a agenda agora</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Depois</button>');
     carregarInst(true);
   }).catch(function (e) { carregando(false); toast(e.message, 5500); });
 }
@@ -7692,19 +7738,19 @@ function instAgendaForm(id, pre) {
       '<label>Profissional responsável *</label><select id="ag-prof">' + opcoesProfissionais(instAgForm.tipo, a ? a.profissionalId : (pre.profissionalId || '')) + '</select>' +
       (cfg.token === 'supabase-v39'
         ? '<div id="ag-profdica" style="font-size:11px;color:var(--tx3);margin-top:3px;line-height:1.45">' + dicaProfissionalV39(instAgForm.tipo) + '</div>'   // INST-PERM-1: sem cadastro à parte
-        : '<div style="margin-top:4px"><span class="pill p-dour" data-a="instProfForm" style="cursor:pointer">+ cadastrar novo profissional</span></div>' +
+        : '<div style="margin-top:4px"><span class="g-badge g-badge--coral" data-a="instProfForm" style="cursor:pointer">+ cadastrar novo profissional</span></div>' +
           '<div style="font-size:11px;color:var(--tx3);margin-top:3px">Só esta pessoa vê os nomes dos pacientes e as anotações. Para criar o profissional, cadastre o usuário com o nível “Profissional de saúde”.</div>');
   }
   h += '<label>Duração de cada atendimento (minutos)</label><input id="ag-dur" type="number" min="10" max="240" step="5" value="' + esc(a ? a.duracaoMin : 30) + '">' +
-    '<div class="sec" style="margin-left:0">Dias e horários de atendimento</div><div style="font-size:11.5px;color:var(--tx3);margin:-4px 0 6px">Deixe em branco os dias sem atendimento. Dois períodos por dia (ex.: manhã e tarde).</div>' +
+    '<h2 class="g-section-title" style="margin-left:0">Dias e horários de atendimento</h2><div style="font-size:11.5px;color:var(--tx3);margin:-4px 0 6px">Deixe em branco os dias sem atendimento. Dois períodos por dia (ex.: manhã e tarde).</div>' +
     DIAS_ORD.map(function (d) {
       var p = porDia(d), g = function (i, k) { return p[i] ? p[i][k] : ''; };
       return '<div class="hdia"><b>' + DIAS[d].slice(0, 3) + '</b>' + [0, 1].map(function (i) {
         return '<span class="hper"><input data-hd="' + d + '-' + i + '-ini" value="' + g(i, 'ini') + '" inputmode="numeric" maxlength="5" placeholder="--:--"><u>–</u><input data-hd="' + d + '-' + i + '-fim" value="' + g(i, 'fim') + '" inputmode="numeric" maxlength="5" placeholder="--:--"></span>';
       }).join('') + '</div>';
     }).join('') +
-    '<div class="sec" style="margin-left:0">Dias sem atendimento (folgas, feriados)</div><div id="ag-bloq" class="bloqs"></div><div style="display:flex;gap:8px"><input id="ag-bloqd" type="date"><button class="btn gh sm" data-a="instBloqAdd" style="white-space:nowrap">+ Adicionar</button></div>' +
-    '<div style="height:14px"></div><button class="btn pr" data-a="instAgendaSalvar">Salvar agenda</button>' + (a && admin ? '<div class="gap"></div><button class="btn dg" data-a="instAgendaExcluir">Excluir agenda</button>' : '') + '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>';
+    '<h2 class="g-section-title" style="margin-left:0">Dias sem atendimento (folgas, feriados)</h2><div id="ag-bloq" class="bloqs"></div><div style="display:flex;gap:8px"><input id="ag-bloqd" type="date"><button class="g-btn g-btn--outline g-btn--sm" data-a="instBloqAdd" style="white-space:nowrap">+ Adicionar</button></div>' +
+    '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="instAgendaSalvar">Salvar agenda</button>' + (a && admin ? '<div class="gap"></div><button class="g-btn g-btn--danger" data-a="instAgendaExcluir">Excluir agenda</button>' : '') + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>';
   abrirModal(h); pintarBloq();
 }
 /* INST-PERM-1 (INST_PERM_1): na v39 a lista vem de quem tem a função de atender nesta agenda (Módulos e níveis: "Atender na agenda de saúde"
@@ -7735,7 +7781,7 @@ function dicaProfissionalV39(tipo) {
 }
 function pintarBloq() {
   var el = $('ag-bloq'); if (!el) return;
-  el.innerHTML = instAgForm.bloq.length ? instAgForm.bloq.slice().sort().map(function (d) { return '<span class="pill p-cinza">' + brCompleto(d) + ' <b data-a="instBloqRem" data-v="' + d + '" style="cursor:pointer;margin-left:4px">×</b></span>'; }).join(' ') : '<span style="font-size:12px;color:var(--tx3)">Nenhum.</span>';
+  el.innerHTML = instAgForm.bloq.length ? instAgForm.bloq.slice().sort().map(function (d) { return '<span class="g-badge g-badge--neutral">' + brCompleto(d) + ' <b data-a="instBloqRem" data-v="' + d + '" style="cursor:pointer;margin-left:4px">×</b></span>'; }).join(' ') : '<span style="font-size:12px;color:var(--tx3)">Nenhum.</span>';
 }
 var instHoraErr = '';
 /** "830" → "08:30"; "8" → "08:00"; inválido → "" */
@@ -7772,18 +7818,18 @@ function agendados(gcId) {
 function blocoAgendados(gcId, naChamada) {
   var l = agendados(gcId), gere = podeGC(gcId, 'abrir');
   if (!l.length && !(naChamada && gere)) return '';
-  var h = '<div class="sec"' + (naChamada ? ' style="margin-top:0"' : '') + '>Próximos encontros agendados</div><div class="card">';
+  var h = '<div class="sec"' + (naChamada ? ' style="margin-top:0"' : '') + '>Próximos encontros agendados</div><div class="g-card">';
   h += l.length ? l.slice(0, naChamada ? 10 : 3).map(function (e) {
     var d = parseData(e.data);
     return '<div class="row' + (gere ? ' cl" data-a="encEditar" data-v="' + esc(e.data) : '') + '" style="align-items:flex-start">' +
       '<div class="av" style="flex-direction:column;font-size:11px;line-height:1.1"><b style="font-size:14px">' + e.data.slice(8, 10) + '</b>' + MESES[d.getMonth()] + '</div>' +
       '<div class="info"><div class="nm" style="white-space:normal">' + DIAS[d.getDay()] + (e.horario ? ' · ' + esc(e.horario) : '') + (e.tema ? ' — ' + esc(e.tema) : '') + '</div>' +
       '<div class="sb">' + (e.anfitriao ? 'Pregador: ' + esc(e.anfitriao) : 'pregador a definir') + '</div>' +
-      (e.recados ? '<div class="sb" style="white-space:pre-line;color:#666">' + esc(e.recados) + '</div>' : '') + '</div>' +
-      (gere ? '<span class="pill p-cinza">editar</span>' : '') + '</div>';
-  }).join('') : '<div class="empty" style="padding:12px">Nenhum encontro agendado.</div>';
-  if (naChamada && gere) h += '<button class="btn gh" data-a="encAgendar" style="margin-top:8px">+ Agendar encontro</button>';
-  else if (!naChamada && l.length > 3) h += '<div style="font-size:11.5px;color:#888;margin-top:6px">+ ' + (l.length - 3) + ' na aba Encontros</div>';
+      (e.recados ? '<div class="sb" style="white-space:pre-line;color:var(--g-muted)">' + esc(e.recados) + '</div>' : '') + '</div>' +
+      (gere ? '<span class="g-badge g-badge--neutral">editar</span>' : '') + '</div>';
+  }).join('') : '<div class="g-empty" style="padding:12px">Nenhum encontro agendado.</div>';
+  if (naChamada && gere) h += '<button class="g-btn g-btn--outline" data-a="encAgendar" style="margin-top:8px">+ Agendar encontro</button>';
+  else if (!naChamada && l.length > 3) h += '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">+ ' + (l.length - 3) + ' na aba Encontros</div>';
   return h + '</div>';
 }
 function encAgendar() {
@@ -7791,14 +7837,14 @@ function encAgendar() {
   var g = gcPor(gcA()), prox = proximoEncontro(g), d = prox && prox >= hoje() && !achaEnc(gcA(), prox) ? prox : '';
   if (!d) { var x = parseData(hoje()); x.setDate(x.getDate() + 7); d = isoData(x); }
   while (achaEnc(gcA(), d)) { var y = parseData(d); y.setDate(y.getDate() + 7); d = isoData(y); }
-  abrirModal('<h2>Novo encontro</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(gcNome(gcA())) + '</div>' +
+  abrirModal('<h2 class="g-h2">Novo encontro</h2><div class="g-sm g-muted">' + esc(gcNome(gcA())) + '</div>' +
     '<div class="g2"><div><label>Data *</label><input id="ag-data" type="date" min="' + hoje() + '" value="' + d + '"></div>' +
     '<div><label>Horário</label><input id="ag-hora" type="time" value="' + esc((g && g.horario) || '') + '"></div></div>' +
     '<label>Pregador</label><input id="ag-preg" placeholder="Quem vai ministrar">' +
     '<label>Tema / estudo</label><input id="ag-tema" placeholder="Ex.: Mateus 5">' +
     '<label>Recados</label><textarea id="ag-rec" rows="3" placeholder="Ex.: trazer lanche, encontro na casa da família Souza"></textarea>' + escalaCampos({}, gcA()) +
-    '<div style="font-size:11px;color:#999;margin-top:6px">A chamada deste encontro abre no dia, 1h antes do horário até 4h depois.</div>' +
-    '<div style="height:16px"></div><button class="btn pr" data-a="encSalvarAgenda">Agendar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:6px">A chamada deste encontro abre no dia, 1h antes do horário até 4h depois.</div>' +
+    '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="encSalvarAgenda">Agendar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function encSalvarAgenda() {
   var d = $('ag-data').value;
@@ -7825,14 +7871,14 @@ function encCancelar(data) {
 /* ── acessos do usuário (tela de usuários) ── */
 function blocoAcessos(u, travado) {
   var ef = u.perms || {}, base = PERM_PADRAO_C[u.papel] || [];
-  return '<div class="sec" style="margin-left:0">Acessos</div><div style="font-size:11.5px;color:#888;margin:-2px 0 6px">Marcado = pode usar. O nível define o padrão; ajuste o que precisar para esta pessoa.</div>' +
-    '<div id="eu-perms" style="border:1.5px solid #e2e2e2;border-radius:11px;padding:2px 10px">' + PERM_ORDEM.map(function (p) {
+  return '<h2 class="g-section-title" style="margin-left:0">Acessos</h2><div style="font-size:11.5px;color:var(--g-muted);margin:-2px 0 6px">Marcado = pode usar. O nível define o padrão; ajuste o que precisar para esta pessoa.</div>' +
+    '<div id="eu-perms" style="border:1.5px solid var(--g-line);border-radius:11px;padding:2px 10px">' + PERM_ORDEM.map(function (p) {
       var on = !!ef[p], padrao = base.indexOf(p) >= 0;
-      return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid #f2f2f2;font-size:13px;color:#222;font-weight:600">' +
+      return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid var(--g-line);font-size:13px;color:var(--g-ink);font-weight:600">' +
         '<input type="checkbox" class="eu-perm" value="' + p + '" style="width:20px;height:20px;flex:0 0 20px"' + (on ? ' checked' : '') + (travado ? ' disabled' : '') + '>' +
-        '<span style="flex:1">' + PERM_NOME_C[p] + '</span><span class="perm-tag" data-p="' + p + '" style="font-size:10px;color:' + (on === padrao ? '#aaa' : '#a87700') + ';font-weight:700">' +
+        '<span style="flex:1">' + PERM_NOME_C[p] + '</span><span class="perm-tag" data-p="' + p + '" style="font-size:10px;color:' + (on === padrao ? 'var(--g-muted)' : 'var(--g-warning-ink)') + ';font-weight:700">' +
         (on === padrao ? 'padrão' : 'ajustado') + '</span></label>';
-    }).join('') + '</div>' + (travado ? '' : '<div style="text-align:right;margin-top:6px"><span class="pill p-cinza" data-a="permPadrao" style="cursor:pointer">restaurar padrão do nível</span></div>');
+    }).join('') + '</div>' + (travado ? '' : '<div style="text-align:right;margin-top:6px"><span class="g-badge g-badge--neutral" data-a="permPadrao" style="cursor:pointer">restaurar padrão do nível</span></div>');
 }
 function marcarPadraoPerms() {
   var p = $('eu-papel') ? $('eu-papel').value : '', base = PERM_PADRAO_C[p] || [], cks = document.querySelectorAll('.eu-perm');
@@ -7843,7 +7889,7 @@ function pintarTagsPerms() {
   var p = $('eu-papel') ? $('eu-papel').value : '', base = PERM_PADRAO_C[p] || [], cks = document.querySelectorAll('.eu-perm');
   for (var i = 0; i < cks.length; i++) {
     var t = document.querySelector('.perm-tag[data-p="' + cks[i].value + '"]'), pad0 = base.indexOf(cks[i].value) >= 0;
-    if (t) { t.textContent = cks[i].checked === pad0 ? 'padrão' : 'ajustado'; t.style.color = cks[i].checked === pad0 ? '#aaa' : '#a87700'; }
+    if (t) { t.textContent = cks[i].checked === pad0 ? 'padrão' : 'ajustado'; t.style.color = cks[i].checked === pad0 ? 'var(--g-muted)' : 'var(--g-warning-ink)'; }
   }
 }
 function lerAcessos() {
@@ -7880,12 +7926,12 @@ function verPolitica(paraAceite) {
     carregando(false);
     politicaLida = (r && r.versao) || '';
     if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível carregar a política.');
-    abrirModal('<h2>Política de privacidade</h2>' +
-      (paraAceite ? '<div class="aviso" style="margin-top:8px"><b>' + esc(eu().nome || '') + '</b>, para continuar usando o app, leia e aceite a política de privacidade' + (eu().consentEm ? ' (o texto foi atualizado)' : '') + '. O aceite vale só para o seu usuário.</div>' : '') +
-      '<div style="white-space:pre-line;font-size:13px;line-height:1.6;color:#333;background:var(--cc);border-radius:12px;padding:12px;max-height:52vh;overflow-y:auto;margin-top:8px">' + esc(r.texto) + '</div>' +
+    abrirModal('<h2 class="g-h2">Política de privacidade</h2>' +
+      (paraAceite ? '<div class="g-alert g-alert--warning" style="margin-top:8px"><b>' + esc(eu().nome || '') + '</b>, para continuar usando o app, leia e aceite a política de privacidade' + (eu().consentEm ? ' (o texto foi atualizado)' : '') + '. O aceite vale só para o seu usuário.</div>' : '') +
+      '<div style="white-space:pre-line;font-size:13px;line-height:1.6;color:var(--g-ink);background:var(--cc);border-radius:12px;padding:12px;max-height:52vh;overflow-y:auto;margin-top:8px">' + esc(r.texto) + '</div>' +
       '<div style="height:14px"></div>' +
-      (paraAceite ? '<button class="btn pr" data-a="aceitarPolitica">Li e aceito</button><div class="gap"></div><button class="btn gh" data-a="recusarPolitica">Não aceito — sair do app</button>'
-                  : '<button class="btn gh" data-a="fechar">Fechar</button>'));
+      (paraAceite ? '<button class="g-btn g-btn--primary" data-a="aceitarPolitica">Li e aceito</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="recusarPolitica">Não aceito — sair do app</button>'
+                  : '<button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>'));
   }).catch(function (e) { carregando(false); consentAberto = false; toast(e.message, 4500); });
 }
 function verificarConsentimento() {
@@ -7959,30 +8005,30 @@ function lgpdRepetirConta(pedidoId, aviso) {
 function abrirAuditoria(filtro) {
   carregando(true, 'Carregando auditoria...');
   chamar('auditoria', { filtro: filtro || '' }).then(function (r) {
-    abrirModal('<h2>Registro de auditoria</h2><div class="sb" style="font-size:12px;color:#888">' + r.total + ' registro(s)' + (r.total > 500 ? ' · mostrando os 500 mais recentes' : '') + '</div>' +
-      '<div style="display:flex;gap:8px;margin:10px 0"><input id="aud-q" value="' + esc(filtro || '') + '" placeholder="Filtrar: usuário, login, excluiu, senha..."><button class="btn sm" data-a="audBuscar">Filtrar</button></div>' +
+    abrirModal('<h2 class="g-h2">Registro de auditoria</h2><div class="sb" style="font-size:12px;color:var(--g-muted)">' + r.total + ' registro(s)' + (r.total > 500 ? ' · mostrando os 500 mais recentes' : '') + '</div>' +
+      '<div style="display:flex;gap:8px;margin:10px 0"><input id="aud-q" value="' + esc(filtro || '') + '" placeholder="Filtrar: usuário, login, excluiu, senha..."><button class="g-btn g-btn--secondary g-btn--sm" data-a="audBuscar">Filtrar</button></div>' +
       '<div style="max-height:55vh;overflow-y:auto">' + (r.itens.length ? r.itens.map(function (l) {
         var alerta = /falha|bloque|excluiu|anonimiz|encerrou|redefiniu|corrigiu/i.test(l.acao);
-        return '<div class="row" style="padding:7px 0;align-items:flex-start"><div class="info"><div class="sb" style="margin:0;color:#333"><b>@' + esc(l.usuario) + '</b> · ' +
-          '<span style="color:' + (alerta ? 'var(--vermelho)' : '#333') + ';font-weight:' + (alerta ? 700 : 500) + '">' + esc(l.acao) + '</span>' + (l.detalhe ? ' · ' + esc(l.detalhe) : '') + '</div></div>' +
-          '<span style="font-size:10.5px;color:#aaa;white-space:nowrap">' + dataHoraLocal(l.data) + '</span></div>';
-      }).join('') : '<div class="empty">Nada encontrado.</div>') + '</div><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+        return '<div class="row" style="padding:7px 0;align-items:flex-start"><div class="info"><div class="sb" style="margin:0;color:var(--g-ink)"><b>@' + esc(l.usuario) + '</b> · ' +
+          '<span style="color:' + (alerta ? 'var(--vermelho)' : 'var(--g-ink)') + ';font-weight:' + (alerta ? 700 : 500) + '">' + esc(l.acao) + '</span>' + (l.detalhe ? ' · ' + esc(l.detalhe) : '') + '</div></div>' +
+          '<span style="font-size:10.5px;color:var(--g-muted);white-space:nowrap">' + dataHoraLocal(l.data) + '</span></div>';
+      }).join('') : '<div class="g-empty">Nada encontrado.</div>') + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
 }
 /* autorização de uso dos dados da pessoa (LGPD) */
 function textoConsent(p) {
   if (p.consentimento === 'Sim') return 'autorizado' + (p.responsavel ? ' pelo responsável ' + esc(p.responsavel) : '') + (p.consentEm ? ' em ' + brCompleto(String(p.consentEm).slice(0, 10)) : '');
   if (p.consentimento === 'Revogado') return 'autorização revogada';
-  return '<span style="color:#a87700">autorização não registrada</span>';
+  return '<span style="color:var(--g-warning-ink)">autorização não registrada</span>';
 }
 function camposConsent(px, p, dis) {
   var c = p ? (p.consentimento || '') : '', menor = idadeDe(p || {}) !== null && idadeDe(p) < 18;
-  return '<div class="sec" style="margin-left:0">Privacidade (LGPD)</div>' +
+  return '<h4 class="g-eyebrow" style="margin:var(--g-s5) 0 0">Privacidade (LGPD)</h4>' +
     '<label>A pessoa autorizou o uso dos dados pela igreja? *</label><select id="' + px + '-consent"' + dis + '>' +
     opts([['', '— selecionar —'], ['Sim', 'Sim — autorizou'], ['Não', 'Não autorizou']], c === 'Revogado' ? 'Não' : c) + '</select>' +
-    '<div id="' + px + '-respwrap" class="' + (menor ? '' : 'hide') + '"><div class="aviso" style="margin:10px 0 0">Menor de 18 anos: a autorização precisa ser dada por um dos pais ou responsável legal.</div>' +
+    '<div id="' + px + '-respwrap" class="' + (menor ? '' : 'hide') + '"><div class="g-alert g-alert--warning">Menor de 18 anos: a autorização precisa ser dada por um dos pais ou responsável legal.</div>' +
     '<label>Nome do responsável que autorizou *</label><input id="' + px + '-resp" value="' + esc(p ? p.responsavel : '') + '"' + dis + '></div>' +
-    (p && !p.consentimento ? '<div style="font-size:11.5px;color:#a87700;margin-top:6px">Cadastro anterior sem autorização registrada — confirme com a pessoa.</div>' : '');
+    (p && !p.consentimento ? '<div class="g-hint" style="color:var(--g-warning-ink)">Cadastro anterior sem autorização registrada — confirme com a pessoa.</div>' : '');
 }
 function pintarConsent(px) {
   var nasc = $(px + '-nasc'), w = $(px + '-respwrap'); if (!w) return;
@@ -8054,26 +8100,26 @@ function pwaComoInstalar(auto) {
   if (pwaInstalado()) return toast('O 2Gather já está instalado neste aparelho.', 4000);
   if (pwaPrompt && !auto) return pwaInstalar();
   if (pwaPrompt) {   // pelo link: a janela do navegador precisa de um toque da pessoa
-    return abrirModal('<h2>Instalar o 2Gather</h2><div class="ini-sub" style="margin:6px 0 14px">Instale o app neste aparelho para abrir direto pela tela inicial, mais rápido e com avisos.</div>' +
-      '<button class="btn pr" data-a="pwaInstalar">Instalar agora</button><div class="gap"></div><button class="btn gh" data-a="fechar">Agora não</button>');
+    return abrirModal('<h2 class="g-h2">Instalar o 2Gather</h2><div class="ini-sub" style="margin:6px 0 14px">Instale o app neste aparelho para abrir direto pela tela inicial, mais rápido e com avisos.</div>' +
+      '<button class="g-btn g-btn--primary" data-a="pwaInstalar">Instalar agora</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Agora não</button>');
   }
   var p = pwaPlataforma(), l = PWA_PASSOS[p] || PWA_PASSOS.outro;
-  abrirModal('<h2>Instalar o 2Gather</h2><div class="ini-sub" style="margin:6px 0 12px">' +
+  abrirModal('<h2 class="g-h2">Instalar o 2Gather</h2><div class="ini-sub" style="margin:6px 0 12px">' +
     (p === 'ios' || p === 'ios-outro' ? 'No iPhone e no iPad:' : p === 'android' ? 'No Android:' : 'Neste computador:') + '</div>' +
     '<ol style="margin:0 0 14px;padding-left:20px;line-height:1.6;font-size:14.5px">' + l.map(function (x) { return '<li style="margin-bottom:6px">' + x + '</li>'; }).join('') + '</ol>' +
-    '<button class="btn gh" data-a="fechar">Entendi</button>');
+    '<button class="g-btn g-btn--outline" data-a="fechar">Entendi</button>');
 }
 function pwaBotaoLogin() {
   var sec = $('s-login'); if (!sec) return;
   var b = $('b-instalar');
   if (pwaInstalado()) { if (b) b.remove(); return; }
   if (!b) {
-    b = document.createElement('div'); b.id = 'b-instalar'; b.className = 'lnk';
+    b = document.createElement('a'); b.id = 'b-instalar';   // DS-1: link no rodapé da tela de entrada (.g-auth__links)
     b.setAttribute('role', 'button'); b.tabIndex = 0;
-    b.innerHTML = '📲 Instalar o app neste aparelho';
+    b.textContent = 'Instalar o app neste aparelho';
     b.addEventListener('click', function () { pwaComoInstalar(false); });
     b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pwaComoInstalar(false); } });
-    var ref = $('b-politica'); if (ref) sec.insertBefore(b, ref); else sec.appendChild(b);
+    var ref = $('b-politica'); if (ref && ref.parentNode) ref.parentNode.insertBefore(b, ref); else sec.appendChild(b);
   }
 }
 function pwaLinkInstalar() {
@@ -8092,8 +8138,8 @@ function pwaAvisoNovaVersao(sw) {
   pwaNovoSW = sw;
   var el = $('pwa-update'); if (el) { el.classList.remove('hide'); return; }
   el = document.createElement('div'); el.id = 'pwa-update';
-  el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:130;background:#111;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.3);border-left:5px solid var(--dourado)';
-  el.innerHTML = '<div style="flex:1;font-size:13px;font-weight:600">Nova versão do 2Gather disponível.</div><button class="btn sm" data-a="pwaAtualizar">Atualizar</button>';
+  el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:130;background:var(--g-ink);color:var(--g-on-ink);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:var(--g-shadow-lg);border-left:5px solid var(--dourado)';
+  el.innerHTML = '<div style="flex:1;font-size:13px;font-weight:600">Nova versão do 2Gather disponível.</div><button class="g-btn g-btn--secondary g-btn--sm" data-a="pwaAtualizar">Atualizar</button>';
   document.body.appendChild(el);
 }
 function pwaIniciar() {
@@ -8120,9 +8166,9 @@ function avisoNovoEndereco() {
   var u = MODO_SCRIPT && igr.config && igr.config.urlPwa;
   if (!u || $('aviso-pwa')) return;
   var el = document.createElement('div'); el.id = 'aviso-pwa';
-  el.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:140;background:#0b3a7a;color:#fff;padding:10px 14px;font-size:13px;line-height:1.45;display:flex;gap:10px;align-items:center';
+  el.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:140;background:var(--pri);color:var(--g-on-ink);padding:10px 14px;font-size:13px;line-height:1.45;display:flex;gap:10px;align-items:center';
   el.innerHTML = '<div style="flex:1"><b>O app mudou de endereço.</b> Agora ele se chama 2Gather e pode ser instalado no celular.</div>' +
-    '<a href="' + esc(u) + '" target="_top" style="background:#fff;color:#0b3a7a;border-radius:10px;padding:8px 12px;font-weight:800;text-decoration:none;white-space:nowrap">Abrir o novo app</a>';
+    '<a href="' + esc(u) + '" target="_top" style="background:var(--g-surface);color:var(--pri);border-radius:10px;padding:8px 12px;font-weight:800;text-decoration:none;white-space:nowrap">Abrir o novo app</a>';
   document.body.appendChild(el);
 }
 
@@ -8130,28 +8176,7 @@ function avisoNovoEndereco() {
    Um único botão com as iniciais. Ao tocar: dados do usuário, sincronizar, trocar senha,
    política de privacidade, sair deste aparelho e sair de todos os aparelhos. */
 var IC_CONFIG = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
-function umEstilo() {
-  if ($('g2-um-css')) return;
-  var st = document.createElement('style'); st.id = 'g2-um-css';
-  st.textContent =
-    '#g2-ubtn{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:var(--pri,#2F5BEA);color:#fff;font-weight:800;font-size:13.5px;' +
-      'display:inline-flex;align-items:center;justify-content:center;cursor:pointer;margin-left:8px;position:relative;box-shadow:0 2px 6px rgba(0,0,0,.18);padding:0;background-size:cover;background-position:center}' +
-    '#g2-ubtn:focus-visible{outline:3px solid var(--pri-m,#9db3f5);outline-offset:2px}' +
-    '#g2-ubtn i{position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;background:#E5484D;border:2px solid #fff}' +
-    '#g2-umenu{position:fixed;z-index:10050;width:min(300px,calc(100vw - 20px));background:var(--card,#fff);color:var(--tx,#14161A);border-radius:16px;' +
-      'box-shadow:0 12px 32px rgba(0,0,0,.22);padding:6px;animation:g2um .14s ease-out}' +
-    '@keyframes g2um{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}' +
-    '#g2-umenu .uh{display:flex;gap:10px;align-items:center;padding:10px 10px 12px;border-bottom:1px solid rgba(0,0,0,.07);margin-bottom:4px}' +
-    '#g2-umenu .uh .av{width:42px;height:42px;font-size:15px}' +
-    '#g2-umenu .uh b{display:block;font-size:14.5px;line-height:1.25}#g2-umenu .uh small{display:block;font-size:12px;color:var(--tx2,#5E6470);margin-top:2px}' +
-    '#g2-umenu button{display:flex;width:100%;align-items:center;gap:11px;border:0;background:none;padding:11px 10px;border-radius:10px;font:inherit;font-size:14px;font-weight:600;color:inherit;text-align:left;cursor:pointer}' +
-    '#g2-umenu button:hover,#g2-umenu button:focus-visible{background:var(--bg,#F0F1F4);outline:none}' +
-    '#g2-umenu button svg{width:19px;height:19px;flex:0 0 19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.8}' +
-    '#g2-umenu button.dg{color:#C2262B}#g2-umenu hr{border:0;border-top:1px solid rgba(0,0,0,.07);margin:4px 6px}' +
-    '#g2-umenu .us{font-size:11.5px;color:var(--tx2,#5E6470);padding:2px 10px 8px;line-height:1.4}' +
-    '@media (prefers-color-scheme:dark){#g2-umenu{background:#1d2026;color:#eceef1}#g2-umenu button:hover{background:#2a2e36}}';
-  document.head.appendChild(st);
-}
+function umEstilo() { /* DS-1: o visual do botão e do menu do usuário está em design/tokens.css (.g-apphead__user, .g-menu) */ }
 function umPendentes() { var p = pendentesLocais(); return p.pessoas.length + p.encontros.length; }
 function garantirBotaoUsuario() {
   umEstilo();
@@ -8160,7 +8185,7 @@ function garantirBotaoUsuario() {
   if (!b) {
     var ancora = $('h-papel') || $('h-tit');
     if (!ancora || !ancora.parentNode) return;
-    b = document.createElement('button'); b.id = 'g2-ubtn'; b.type = 'button';
+    b = document.createElement('button'); b.id = 'g2-ubtn'; b.type = 'button'; b.className = 'g-avatar g-apphead__user';
     b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
     ancora.parentNode.insertBefore(b, ancora.nextSibling);
     b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); if ($('g2-umenu')) fecharMenuUsuario(); else abrirMenuUsuario(); });
@@ -8179,10 +8204,10 @@ function abrirMenuUsuario() {
   fecharMenuUsuario();
   var u = eu(), b = $('g2-ubtn'); if (!b) return;
   var np = umPendentes();
-  var m = document.createElement('div'); m.id = 'g2-umenu'; m.setAttribute('role', 'menu');
+  var m = document.createElement('div'); m.id = 'g2-umenu'; m.className = 'g-menu'; m.setAttribute('role', 'menu');
   m.innerHTML = '<div class="uh">' + avatarU(u) + '<div style="min-width:0"><b>' + esc(u.nome || u.usuario || '') + '</b>' +
       '<small>' + esc([PAPEL_NOME[papel()], igrNome()].filter(Boolean).join(' · ')) + (u.usuario ? ' · @' + esc(u.usuario) : '') + '</small></div></div>' +
-    '<div class="us">' + (np ? '<b style="color:#C2262B">' + np + (np === 1 ? ' alteração aguardando envio' : ' alterações aguardando envio') + '</b>'
+    '<div class="us">' + (np ? '<b style="color:var(--g-danger)">' + np + (np === 1 ? ' alteração aguardando envio' : ' alterações aguardando envio') + '</b>'
       : (cfg.ultima ? 'Sincronizado às ' + horaLocal(cfg.ultima) : 'Ainda não sincronizado')) + '</div>' +
     itemMenu('sincronizar', '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>', 'Sincronizar agora') +
     (cfg.token === 'supabase-v39' && u.papel === 'master' ? itemMenu('trocarIgreja', '<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/>', 'Trocar de igreja / filial') : '') +   // FIL-2: só master
@@ -8221,6 +8246,31 @@ function abrirModal(html) {
   $('modal-sheet').innerHTML = '<div class="grab"></div>' + html; $('modal').classList.add('on');
   if (!jaAberto && HIST_OK && cfg.token) { empilhar('modal'); modalHist = true; }
 }
+/* DS-5 (acessibilidade dos formulários): liga cada <label> sem "for" ao campo que vem logo depois dele
+   (input/select/textarea com id), em qualquer tela ou modal, inclusive dos módulos app_v39_*. Só marcação. */
+function gRotular(raiz) {
+  if (!raiz || !raiz.querySelectorAll) return;
+  var ls = raiz.querySelectorAll('label:not([for])');
+  for (var i = 0; i < ls.length; i++) {
+    var l = ls[i];
+    if (l.querySelector('input,select,textarea')) continue;
+    var c = l.nextElementSibling;
+    if (c && !/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)) c = c.querySelector && c.matches('div,span') && c.children.length === 1 ? c.querySelector('input[id],select[id],textarea[id]') : null;
+    if (c && c.id && /^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)) l.htmlFor = c.id;
+  }
+}
+(function () {
+  function ligar() {
+    gRotular(document.body);
+    if (!window.MutationObserver) return;
+    var pend = false;
+    new MutationObserver(function () {
+      if (pend) return; pend = true;
+      (window.requestAnimationFrame || setTimeout)(function () { pend = false; gRotular(document.body); });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);
+})();
 function fecharModalSo() { $('modal').classList.remove('on'); gcForm = cfg.aba === 'novo' ? gcForm : null; }
 function fechar() {
   fecharModalSo();
@@ -8289,7 +8339,7 @@ var ACOES = {
     instAgendaForm: function (v) { instAgendaForm(v); }, instAgendaSalvar: function () { instAgendaSalvar(); }, instAgendaExcluir: function () { if (confirm('Excluir esta agenda? Os atendimentos já realizados continuam guardados.')) instAgendaSalvar(true); },
     instBloqAdd: function () { var d = $('ag-bloqd').value; if (d && instAgForm.bloq.indexOf(d) < 0) { instAgForm.bloq.push(d); pintarBloq(); } $('ag-bloqd').value = ''; },
     instBloqRem: function (v) { instAgForm.bloq = instAgForm.bloq.filter(function (x) { return x !== v; }); pintarBloq(); },
-    instEmBreve: function (v) { abrirModal('<h2>' + esc(v) + '</h2><div class="aviso" style="margin-top:8px"><b>Em construção.</b> Entrada e saída de produtos, saldo em estoque, limite de entrega por pessoa' + (/Farm/.test(v) ? ' e receita registrada com imagem para medicamentos' : '') + ' — usando a mesma base de pessoas do Instituto.</div><div class="gap"></div><button class="btn pr" data-a="fechar">Entendi</button>'); },
+    instEmBreve: function (v) { abrirModal('<h2>' + esc(v) + '</h2><div class="g-alert g-alert--warning" style="margin-top:8px"><b>Em construção.</b> Entrada e saída de produtos, saldo em estoque, limite de entrega por pessoa' + (/Farm/.test(v) ? ' e receita registrada com imagem para medicamentos' : '') + ' — usando a mesma base de pessoas do Instituto.</div><div class="gap"></div><button class="g-btn g-btn--primary" data-a="fechar">Entendi</button>'); },
     fpCam: function () { $('fp-cam').click(); }, fpGal: function () { $('fp-gal').click(); }, fpRem: function () { fotoEscolhida('__remover__'); },
     fotoDireta: function (v) { trocarFotoDireta(v); },
     verFotoPessoa: function (v) { verFotoPessoa(v); }, fpVer: function () { verFotoCampo(); },   // MEMBROS-FOTO-1
@@ -8389,7 +8439,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'auMarcar') { auMarcar(t.getAttribute('data-v'), t); return; }
   if (a === 'rnEnviar') { rnEnviar(t.getAttribute('data-v')); return; }      // deixa o link do WhatsApp abrir
   if (a === 'faltaEnviar') { faltaEnviar(t.getAttribute('data-v')); return; }   // GC-FALTAS-1: registra o envio e deixa o WhatsApp abrir
-  if (a === 'waFeito') { t.textContent = 'Enviado ✓'; t.style.background = '#8ac9a3'; return; }
+  if (a === 'waFeito') { t.textContent = 'Enviado ✓'; t.style.background = 'var(--g-success)'; return; }
   if (a === 'pwaInstalar') { ev.preventDefault(); pwaInstalar(); return; }
   if (a === 'pwaAtualizar') { ev.preventDefault(); pwaAtualizar(); return; }
   if (ACOES[a]) { ev.preventDefault(); ACOES[a](t.getAttribute('data-v'), t); }
@@ -8530,7 +8580,7 @@ function instTabs_v37(cur) {
   }).join('') + '</div>';
 }
 function rInstCursos() {
-  if (!temInstCursos()) return '<div class="empty">Sem acesso.</div>';
+  if (!temInstCursos()) return '<div class="g-empty">Sem acesso.</div>';
   var r0 = cursoAberto ? reuniaoPor(cursoAberto) : null;
   return (r0 && r0.modulo === 'inst' ? '' : instTabs('instcursos')) + rCursos();
 }
@@ -8541,29 +8591,29 @@ function rCursos() {
   cursoAberto = '';
   var gere = pode(inst ? 'institutoCursos' : 'cursos'), hj = hoje(), h = '';
   var hojeL = aulasHojeMinhas(mod);
-  if (hojeL.length) h += '<div class="card" style="border-left:5px solid var(--dourado)"><h3>Chamadas de hoje</h3>' + hojeL.map(function (a) {
+  if (hojeL.length) h += '<div class="g-card" style="border-left:5px solid var(--dourado)"><h3>Chamadas de hoje</h3>' + hojeL.map(function (a) {
     var r = reuniaoPor(a.reuniaoId), n = Object.keys(a.presencas || {}).length;
     return '<div class="row cl" data-a="rnChamada" data-v="' + esc(a.id) + '"><div class="info"><div class="nm">' + esc(r.titulo) + (a.inicio ? ' · ' + esc(a.inicio) : '') + '</div>' +
       '<div class="sb">' + esc(r.local || '') + ' · ' + (r.participantes || []).length + ' participante(s)</div></div>' +
       '<span class="pill ' + (n ? 'p-verde' : 'p-amarelo') + '">' + (n ? 'chamada feita' : 'fazer chamada') + '</span></div>';
   }).join('') + '</div>';
-  if (gere) h += '<button class="btn" data-a="rnNovo">' + (inst ? '+ Novo curso' : '+ Nova reunião ou treinamento') + '</button><div class="gap"></div>';
+  if (gere) h += '<button class="g-btn g-btn--secondary" data-a="rnNovo">' + (inst ? '+ Novo curso' : '+ Nova reunião ou treinamento') + '</button><div class="gap"></div>';
   var l = REUS(mod).filter(function (r) {
     var ult = aulasDe(r.id).slice(-1)[0], fim = ult ? ult.data : r.data;
     return filtroCurso === 'ativos' ? fim >= hj : fim < hj;
   }).sort(function (a, b) { var pa = proximaAula(a.id), pb = proximaAula(b.id); return String(pa ? pa.data : a.data).localeCompare(String(pb ? pb.data : b.data)); });
   h += '<div class="tabs">' + [['ativos', 'Em andamento'], ['encerrados', 'Encerrados']].map(function (x) {
     return '<button data-a="filtroCurso" data-v="' + x[0] + '" class="' + (filtroCurso === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
-  if (!l.length) return h + '<div class="card"><div class="empty">' + (filtroCurso === 'ativos' ? (gere ? 'Nenhum ' + (inst ? 'curso' : 'treinamento ou reunião') + ' em andamento.' : 'Você não é responsável por nenhuma chamada em andamento.') : 'Nenhum encerrado.') + '</div></div>';
+  if (!l.length) return h + '<div class="g-card"><div class="g-empty">' + (filtroCurso === 'ativos' ? (gere ? 'Nenhum ' + (inst ? 'curso' : 'treinamento ou reunião') + ' em andamento.' : 'Você não é responsável por nenhuma chamada em andamento.') : 'Nenhum encerrado.') + '</div></div>';
   l.forEach(function (r) {
     var as = aulasDe(r.id), feitas = as.filter(function (a) { return Object.keys(a.presencas || {}).length; }), prox = proximaAula(r.id);
     var tp = 0, tm = 0; feitas.forEach(function (a) { for (var k in a.presencas) { tm++; if (a.presencas[k] === 'P') tp++; } });
     var pend = gere ? (r.participantes || []).filter(function (p) { return !p.enviadoEm; }).length : 0;
-    h += '<div class="card cl" data-a="rnAbrir" data-v="' + esc(r.id) + '" style="cursor:pointer">' +
-      '<div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div style="font-size:11px;color:#888;font-weight:800;letter-spacing:.6px">' + esc((r.tipo || 'Reunião').toUpperCase()) + '</div>' +
+    h += '<div class="g-card cl" data-a="rnAbrir" data-v="' + esc(r.id) + '" style="cursor:pointer">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div style="font-size:11px;color:var(--g-muted);font-weight:800;letter-spacing:.6px">' + esc((r.tipo || 'Reunião').toUpperCase()) + '</div>' +
       '<div style="font-size:16px;font-weight:800;margin-top:2px">' + esc(r.titulo) + '</div></div>' +
-      (prox ? '<span class="pill p-dour">' + (prox.data === hj ? 'hoje' : 'próx. ' + br(prox.data)) + '</span>' : '<span class="pill p-cinza">encerrado</span>') + '</div>' +
-      '<div style="font-size:12.5px;color:#555;margin-top:6px;line-height:1.55">' + (r.tema ? '<b>Tema:</b> ' + esc(r.tema) + '<br>' : '') +
+      (prox ? '<span class="g-badge g-badge--coral">' + (prox.data === hj ? 'hoje' : 'próx. ' + br(prox.data)) + '</span>' : '<span class="g-badge g-badge--neutral">encerrado</span>') + '</div>' +
+      '<div style="font-size:12.5px;color:var(--g-muted);margin-top:6px;line-height:1.55">' + (r.tema ? '<b>Tema:</b> ' + esc(r.tema) + '<br>' : '') +
       '<b>Local:</b> ' + esc(r.local || '—') + '<br>' + quandoTexto(r) + '</div>' +
       '<div class="mini"><div><b>' + (r.participantes || []).length + '</b><span>participantes</span></div><div><b>' + feitas.length + '/' + as.length + '</b><span>chamadas</span></div>' +
       '<div><b>' + (tm ? pct(tp / tm) : '—') + '</b><span>presença</span></div><div><b style="color:' + (pend ? 'var(--vermelho)' : '') + '">' + (gere ? pend : '—') + '</b><span>convites a enviar</span></div></div></div>';
@@ -8580,32 +8630,32 @@ function rnPartInst(id) {
 }
 function partInstTela() {
   var r = partInstCtx && reuniaoPor(partInstCtx.id); if (!r) return;
-  abrirModal('<h2>Participantes do curso</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(r.titulo) + '</div>' +
-    '<div class="aviso" style="margin:10px 0 6px;font-size:12px;line-height:1.45">Podem participar <b>membros da igreja</b> e <b>pessoas da comunidade</b>. Todos ficam na base única de pessoas (com código) e precisam ter autorização de uso dos dados (LGPD).</div>' +
+  abrirModal('<h2 class="g-h2">Participantes do curso</h2><div class="g-sm g-muted">' + esc(r.titulo) + '</div>' +
+    '<div class="g-alert g-alert--warning" style="margin:10px 0 6px;font-size:12px;line-height:1.45">Podem participar <b>membros da igreja</b> e <b>pessoas da comunidade</b>. Todos ficam na base única de pessoas (com código) e precisam ter autorização de uso dos dados (LGPD).</div>' +
     '<div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="busca-partinst" placeholder="Nome ou telefone (mín. 3 letras)" autocomplete="off"></div>' +
     '<div id="pi-res">' + partInstResultados() + '</div>' +
-    '<button class="btn gh sm" data-a="instNovoAtendido" data-v="curso" style="margin-top:6px">+ Cadastrar nova pessoa</button>' +
-    '<div class="sec" style="margin-left:0">Selecionados (<span id="pi-cont">' + Object.keys(partSel).length + '</span>)</div>' +
-    '<div id="pi-sel" class="card lp" style="box-shadow:none;border:1px solid #eee;max-height:30vh;overflow-y:auto">' + partInstSelecionados() + '</div>' +
-    '<div style="height:12px"></div><button class="btn pr" data-a="partInstSalvar">Salvar participantes</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<button class="g-btn g-btn--outline g-btn--sm" data-a="instNovoAtendido" data-v="curso" style="margin-top:6px">+ Cadastrar nova pessoa</button>' +
+    '<h2 class="g-section-title" style="margin-left:0">Selecionados (<span id="pi-cont">' + Object.keys(partSel).length + '</span>)</h2>' +
+    '<div id="pi-sel" class="g-card lp" style="box-shadow:none;border:1px solid var(--g-line);max-height:30vh;overflow-y:auto">' + partInstSelecionados() + '</div>' +
+    '<div style="height:12px"></div><button class="g-btn g-btn--primary" data-a="partInstSalvar">Salvar participantes</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function partInstResultados() {
   var res = (partInstCtx && partInstCtx.res) || [];
   if (!res.length) return '<div style="font-size:12px;color:var(--tx3);padding:8px 2px">Digite ao menos 3 letras do nome ou 4 dígitos do telefone. Quem ainda não tem cadastro: toque em “Cadastrar nova pessoa”.</div>';
-  return '<div class="card lp" style="box-shadow:none;background:var(--bg)">' + res.map(function (x) {
+  return '<div class="g-card lp" style="box-shadow:none;background:var(--bg)">' + res.map(function (x) {
     var ja = !!partSel['p:' + x.id];
     return '<div class="row' + (ja ? '' : ' cl') + '"' + (ja ? '' : ' data-a="partInstAdd" data-v="' + esc(x.id) + '"') + '><div class="av" style="' + corAvatar(x.nome) + '">' + ini(x.nome) + '</div>' +
       '<div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + esc(x.codigo) + (x.bairro ? ' · ' + esc(x.bairro) : '') + (x.fone4 ? ' · tel. final ' + esc(x.fone4) : '') + '</div></div>' +
-      (ja ? '<span class="pill p-verde">adicionado ✓</span>' : '<span class="pill ' + (x.igreja ? 'p-dour' : 'p-cinza') + '">' + (x.igreja ? 'da igreja' : 'comunidade') + '</span>') + '</div>';
+      (ja ? '<span class="g-badge g-badge--success">adicionado ✓</span>' : '<span class="pill ' + (x.igreja ? 'p-dour' : 'p-cinza') + '">' + (x.igreja ? 'da igreja' : 'comunidade') + '</span>') + '</div>';
   }).join('') + '</div>';
 }
 function partInstSelecionados() {
   var l = Object.keys(partSel).map(function (k) { return partSel[k]; }).sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
-  if (!l.length) return '<div class="empty" style="padding:12px">Ninguém selecionado ainda.</div>';
+  if (!l.length) return '<div class="g-empty" style="padding:12px">Ninguém selecionado ainda.</div>';
   return l.map(function (p) {
     return '<div class="row"><div class="av" style="' + corAvatar(p.nome) + '">' + ini(p.nome) + '</div><div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
       '<div class="sb">' + (p.convidadoEm ? 'já no curso' : '<b style="color:var(--verde)">novo</b>') + (p.origem === 'instituto' ? ' · comunidade' : '') + '</div></div>' +
-      '<button class="btn dg sm" data-a="partInstRem" data-v="' + esc(p.chave) + '" style="padding:6px 9px">×</button></div>';
+      '<button class="g-btn g-btn--danger g-btn--sm" data-a="partInstRem" data-v="' + esc(p.chave) + '" style="padding:6px 9px">×</button></div>';
   }).join('');
 }
 function partInstAtualizar() {
@@ -8689,8 +8739,8 @@ function instTabsLista() {
 }
 function instTabs(cur) {
   var l = instTabsLista(); if (l.length < 2) return '';
-  return '<div class="tabs" style="overflow-x:auto">' + l.map(function (x) {
-    return '<button data-a="instTab" data-v="' + x[0] + '" class="' + (cur === x[0] ? 'on' : '') + '" style="white-space:nowrap;flex:1 0 auto">' + x[1] + '</button>';
+  return '<div class="g-tabs g-tabs--page" role="tablist">' + l.map(function (x) {
+    return '<button type="button" role="tab" aria-selected="' + (cur === x[0]) + '" data-a="instTab" data-v="' + x[0] + '" class="g-tab' + (cur === x[0] ? ' is-active on' : '') + '">' + x[1] + '</button>';
   }).join('') + '</div>';
 }
 
@@ -8722,33 +8772,33 @@ function estPodeEstornar(d, m) { return d.perm.operador && !m.estornado && (d.pe
 /* ═════ tela do módulo ═════ */
 function rEstoque() {
   var tipo = modEst();
-  if (!(tipo === 'mercado' ? temEstMercado() : temEstFarmacia())) return '<div class="empty">Sem acesso.</div>';
+  if (!(tipo === 'mercado' ? temEstMercado() : temEstFarmacia())) return '<div class="g-empty">Sem acesso.</div>';
   carregarEst(tipo);
   var s = estD[tipo], d = s.d;
   var h = '<div class="ini-ola" style="font-size:24px">' + EST_NOME[tipo] + '</div><div class="ini-sub">' +
     (tipo === 'mercado' ? 'Entrada e saída de produtos, saldo em estoque e limite de entrega por pessoa.' : 'Medicamentos e materiais de saúde: receita registrada, validade e limite por pessoa.') + '</div>' + instTabs('inst' + tipo);
-  if (!d) return h + '<div class="card"><div class="empty">' + (s.erro ? esc(s.erro) : 'Carregando estoque…') + '</div></div>';
+  if (!d) return h + '<div class="g-card"><div class="g-empty">' + (s.erro ? esc(s.erro) : 'Carregando estoque…') + '</div></div>';
   var op = d.perm.operador, r = d.resumo, tab = op ? estUI.tab : (estUI.tab === 'entregar' ? 'estoque' : estUI.tab);
   h += '<div class="kpis" style="margin-bottom:6px">' + kpi(r.entregasHoje, 'Entregas hoje', 'dk') + kpi(r.pessoasMes, 'Pessoas no mês') +
     kpi(r.abaixoMinimo + r.zerados, 'Baixo ou zerado', r.abaixoMinimo + r.zerados ? 'al' : '') + kpi(r.vencidos + r.vencendo, 'Vencido ou vencendo', r.vencidos + r.vencendo ? 'al' : '') + '</div>';
-  if (!op) h += '<div class="aviso" style="margin:8px 0;font-size:12.5px;line-height:1.5"><b>Somente consulta.</b> ' + (tipo === 'farmacia' ? 'Você vê saldos e movimentações, sem nomes de pessoas nem receitas (dados de saúde).' : 'Para lançar entradas e entregas, peça o acesso “Mercado solidário”.') + '</div>';
+  if (!op) h += '<div class="g-alert g-alert--warning" style="margin:8px 0;font-size:12.5px;line-height:1.5"><b>Somente consulta.</b> ' + (tipo === 'farmacia' ? 'Você vê saldos e movimentações, sem nomes de pessoas nem receitas (dados de saúde).' : 'Para lançar entradas e entregas, peça o acesso “Mercado solidário”.') + '</div>';
   var abas = (op ? [['entregar', 'Entregar']] : []).concat([['estoque', 'Estoque'], ['historico', 'Histórico']]);
   h += '<div class="tabs">' + abas.map(function (x) { return '<button data-a="estTab" data-v="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
   h += tab === 'entregar' ? estTabEntregar(tipo, d) : tab === 'historico' ? estTabHistorico(tipo, d) : estTabEstoque(tipo, d);
-  if (tipo === 'farmacia') h += '<div class="card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:#FFF8E6"><b>Privacidade:</b> receitas e nomes dos atendidos aparecem <b>somente para quem opera a farmácia</b>. A foto da receita fica numa pasta privada do Drive e cada consulta é registrada na auditoria.</div>';
+  if (tipo === 'farmacia') h += '<div class="g-card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:var(--g-warning-soft)"><b>Privacidade:</b> receitas e nomes dos atendidos aparecem <b>somente para quem opera a farmácia</b>. A foto da receita fica numa pasta privada do Drive e cada consulta é registrada na auditoria.</div>';
   return h;
 }
 
 /* ── aba Entregar ── */
 function estTabEntregar(tipo, d) {
-  var h = '<button class="btn pr" data-a="estNovaEntrega">+ Nova entrega</button><div class="gap"></div>';
+  var h = '<button class="g-btn g-btn--primary" data-a="estNovaEntrega">+ Nova entrega</button><div class="gap"></div>';
   var hj = estEntregas(d).filter(function (e) { return e.data === d.hoje; });
-  h += '<div class="sec" style="margin-left:0">Entregas de hoje</div>';
-  if (!hj.length) return h + '<div class="card"><div class="empty">Nenhuma entrega hoje.</div></div>';
-  return h + '<div class="card lp">' + hj.map(function (e) {
+  h += '<h2 class="g-section-title" style="margin-left:0">Entregas de hoje</h2>';
+  if (!hj.length) return h + '<div class="g-card"><div class="g-empty">Nenhuma entrega hoje.</div></div>';
+  return h + '<div class="g-card lp">' + hj.map(function (e) {
     return '<div class="row cl" data-a="estEntregaAbrir" data-v="' + esc(e.id) + '"><div class="av" style="' + corAvatar(e.pessoaNome || '?') + '">' + ini(e.pessoaNome || '?') + '</div>' +
       '<div class="info"><div class="nm">' + esc(e.pessoaNome || '—') + '</div><div class="sb">' + esc(e.hora) + ' · ' + esc(estItensTexto(tipo, e)) + '</div></div>' +
-      (e.estornado ? '<span class="pill p-cinza">estornada</span>' : '<span class="pill p-verde">' + esc(e.id) + '</span>') + '</div>';
+      (e.estornado ? '<span class="g-badge g-badge--neutral">estornada</span>' : '<span class="g-badge g-badge--success">' + esc(e.id) + '</span>') + '</div>';
   }).join('') + '</div>';
 }
 
@@ -8766,7 +8816,7 @@ function estFiltrar(tipo, d) {
 }
 function estListaProdutos(tipo, d) {
   var l = estFiltrar(tipo, d);
-  if (!l.length) return '<div class="empty" style="padding:14px">' + (d.produtos.length ? 'Nenhum produto neste filtro.' : 'Nenhum produto cadastrado ainda.') + '</div>';
+  if (!l.length) return '<div class="g-empty" style="padding:14px">' + (d.produtos.length ? 'Nenhum produto neste filtro.' : 'Nenhum produto cadastrado ainda.') + '</div>';
   return l.map(function (p) {
     return '<div class="row cl" data-a="estProdutoAbrir" data-v="' + esc(p.id) + '"><div class="info"><div class="nm">' + esc(p.nome) + (p.apresentacao ? ' <span style="font-weight:500;color:var(--tx2)">' + esc(p.apresentacao) + '</span>' : '') + '</div>' +
       '<div class="sb">' + esc([p.categoria, p.minimo > 0 ? 'mín. ' + estQ(p.minimo) : '', p.exigeReceita ? 'exige receita' : ''].filter(Boolean).join(' · ') || p.codigo) + '</div></div>' +
@@ -8775,12 +8825,12 @@ function estListaProdutos(tipo, d) {
 }
 function estTabEstoque(tipo, d) {
   var h = '';
-  if (d.perm.operador) h += '<div class="g2"><button class="btn pr sm" data-a="estEntradaForm">+ Entrada</button><button class="btn gh sm" data-a="estProdutoForm">+ Novo produto</button></div><div class="gap"></div>';
+  if (d.perm.operador) h += '<div class="g2"><button class="g-btn g-btn--primary g-btn--sm" data-a="estEntradaForm">+ Entrada</button><button class="g-btn g-btn--outline g-btn--sm" data-a="estProdutoForm">+ Novo produto</button></div><div class="gap"></div>';
   h += '<div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="est-busca" placeholder="Buscar produto" value="' + esc(estUI.busca) + '" autocomplete="off"></div>';
   h += '<div class="tabs" style="overflow-x:auto">' + [['todos', 'Ativos'], ['baixo', 'Baixo'], ['zerado', 'Zerados'], ['vencendo', 'Validade'], ['inativo', 'Inativos']].map(function (x) {
     return '<button data-a="estFiltro" data-v="' + x[0] + '" class="' + (estUI.filtro === x[0] ? 'on' : '') + '" style="white-space:nowrap;flex:1 0 auto">' + x[1] + '</button>'; }).join('') + '</div>';
-  h += '<div class="card lp" id="est-lista">' + estListaProdutos(tipo, d) + '</div>';
-  h += '<button class="btn gh sm" data-a="estExportar" data-v="estoque">Exportar estoque (CSV)</button><div class="gap"></div>';
+  h += '<div class="g-card lp" id="est-lista">' + estListaProdutos(tipo, d) + '</div>';
+  h += '<button class="g-btn g-btn--outline g-btn--sm" data-a="estExportar" data-v="estoque">Exportar estoque (CSV)</button><div class="gap"></div>';
   return h;
 }
 
@@ -8803,54 +8853,54 @@ function estTabHistorico(tipo, d) {
     if (m.mov === 'saida') { if (vistos[m.entregaId]) return; vistos[m.entregaId] = 1; }
     linhas.push(m);
   });
-  if (!linhas.length) return h + '<div class="card"><div class="empty">Nada neste período.</div></div>';
+  if (!linhas.length) return h + '<div class="g-card"><div class="g-empty">Nada neste período.</div></div>';
   var ent = {}; estEntregas(d).forEach(function (e) { ent[e.id] = e; });
   var dia = '';
-  h += '<div class="card lp">';
+  h += '<div class="g-card lp">';
   linhas.forEach(function (m) {
-    if (m.data !== dia) { dia = m.data; h += '<div class="sec" style="margin:10px 12px 2px;font-size:11px">' + (m.data === d.hoje ? 'Hoje' : DIAS[parseData(m.data).getDay()] + ', ' + brCompleto(m.data)) + '</div>'; }
+    if (m.data !== dia) { dia = m.data; h += '<h2 class="g-section-title" style="margin:10px 12px 2px;font-size:11px">' + (m.data === d.hoje ? 'Hoje' : DIAS[parseData(m.data).getDay()] + ', ' + brCompleto(m.data)) + '</h2>'; }
     if (m.mov === 'saida') {
       var e = ent[m.entregaId];
       h += '<div class="row cl" data-a="estEntregaAbrir" data-v="' + esc(m.entregaId) + '"><div class="info"><div class="nm">Entrega' + (e && e.pessoaNome ? ' · ' + esc(e.pessoaNome) : '') + '</div><div class="sb">' + esc(m.hora) + ' · ' + esc(e ? estItensTexto(tipo, e) : '') + '</div></div>' +
-        (m.estornado ? '<span class="pill p-cinza">estornada</span>' : '<span class="pill p-dour">saída</span>') + '</div>';
+        (m.estornado ? '<span class="g-badge g-badge--neutral">estornada</span>' : '<span class="g-badge g-badge--coral">saída</span>') + '</div>';
     } else {
       var ent1 = m.mov === 'entrada';
       h += '<div class="row cl" data-a="estMovAbrir" data-v="' + esc(m.id) + '"><div class="info"><div class="nm">' + (ent1 ? 'Entrada' : 'Baixa') + ' · ' + esc(estNomeProd(tipo, m.produtoId)) + '</div><div class="sb">' + esc(m.hora) + ' · ' + (ent1 ? '+' : '−') + estQ(m.qtd) + ' ' + esc(estUn(tipo, m.produtoId)) + ' · ' + esc(m.origem || '') + (m.parte ? ' · ' + esc(m.parte) : '') + '</div></div>' +
-        (m.estornado ? '<span class="pill p-cinza">estornada</span>' : '<span class="pill ' + (ent1 ? 'p-verde' : 'p-vermelho') + '">' + (ent1 ? 'entrada' : 'baixa') + '</span>') + '</div>';
+        (m.estornado ? '<span class="g-badge g-badge--neutral">estornada</span>' : '<span class="pill ' + (ent1 ? 'p-verde' : 'p-vermelho') + '">' + (ent1 ? 'entrada' : 'baixa') + '</span>') + '</div>';
     }
   });
   h += '</div>';
   if (d.truncado) h += '<div class="sb" style="font-size:11.5px;color:var(--tx3);margin:4px 6px">Mostrando as 600 movimentações mais recentes dos últimos 90 dias.</div>';
-  return h + '<button class="btn gh sm" data-a="estExportar" data-v="mov">Exportar movimentações (CSV)</button><div class="gap"></div>';
+  return h + '<button class="g-btn g-btn--outline g-btn--sm" data-a="estExportar" data-v="mov">Exportar movimentações (CSV)</button><div class="gap"></div>';
 }
 
 /* ═════ produto: detalhe, cadastro/edição ═════ */
 function estProdutoAbrir(id) {
   var tipo = modEst(), d = estD[tipo].d, p = estProd(tipo, id); if (!p) return;
   var op = d.perm.operador, ms = d.movimentos.filter(function (m) { return m.produtoId === id; }).slice(0, 6);
-  var h = '<h2>' + esc(p.nome) + '</h2><div class="sb" style="font-size:12.5px;color:#888;margin-bottom:8px">' + esc([p.codigo, p.categoria, p.apresentacao].filter(Boolean).join(' · ')) + ' ' + estPill(p) + '</div>' +
-    '<div class="card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Disponível</span><b>' + estQ(p.disponivel) + ' ' + esc(p.unidade) + '</b></div>' +
+  var h = '<h2>' + esc(p.nome) + '</h2><div class="g-sm g-muted" style="margin-bottom:8px">' + esc([p.codigo, p.categoria, p.apresentacao].filter(Boolean).join(' · ')) + ' ' + estPill(p) + '</div>' +
+    '<div class="g-card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Disponível</span><b>' + estQ(p.disponivel) + ' ' + esc(p.unidade) + '</b></div>' +
     (p.vencido > 0 ? '<div class="kv"><span>Vencido (dar baixa)</span><b style="color:var(--vermelho)">' + estQ(p.vencido) + ' ' + esc(p.unidade) + '</b></div>' : '') +
     '<div class="kv"><span>Estoque mínimo</span><b>' + (p.minimo > 0 ? estQ(p.minimo) : '—') + '</b></div>' +
     '<div class="kv"><span>Limite por pessoa</span><b>' + (p.limiteQtd > 0 ? estQ(p.limiteQtd) + ' ' + esc(p.unidade) + ' a cada ' + p.limiteDias + ' dias' : 'sem limite') + '</b></div>' +
     (tipo === 'farmacia' ? '<div class="kv"><span>Receita</span><b>' + (p.exigeReceita ? 'obrigatória' : 'não exigida') + '</b></div>' : '') + '</div>';
-  h += '<div class="sec" style="margin-left:0">Lotes em estoque</div>';
-  h += p.lotes.length ? '<div class="card lp" style="box-shadow:none;background:var(--bg)">' + p.lotes.map(function (l) {
+  h += '<h2 class="g-section-title" style="margin-left:0">Lotes em estoque</h2>';
+  h += p.lotes.length ? '<div class="g-card lp" style="box-shadow:none;background:var(--bg)">' + p.lotes.map(function (l) {
     var venc = l.validade && l.validade < d.hoje, soon = l.validade && !venc && l.validade <= addDiasISO(d.hoje, 30);
     return '<div class="row"><div class="info"><div class="nm">' + estQ(l.saldo) + ' ' + esc(p.unidade) + (l.lote ? ' · lote ' + esc(l.lote) : '') + '</div><div class="sb">' + (l.validade ? 'validade ' + brCompleto(l.validade) : 'sem validade') + ' · entrou em ' + br(l.data) + (l.origem ? ' · ' + esc(l.origem) : '') + (l.parte ? ' · ' + esc(l.parte) : '') + '</div></div>' +
-      (venc ? '<span class="pill p-vermelho">vencido</span>' : soon ? '<span class="pill p-amarelo">vence logo</span>' : '') + '</div>';
-  }).join('') + '</div>' : '<div class="empty" style="padding:10px">Sem saldo em lotes.</div>';
-  if (ms.length) h += '<div class="sec" style="margin-left:0">Últimas movimentações</div><div class="card lp" style="box-shadow:none;background:var(--bg)">' + ms.map(function (m) {
-    return '<div class="row"><div class="info"><div class="nm">' + (m.mov === 'entrada' ? '+' : '−') + estQ(m.qtd) + ' ' + esc(p.unidade) + ' · ' + (m.mov === 'entrada' ? 'entrada' : m.mov === 'saida' ? 'entrega' : 'baixa') + '</div><div class="sb">' + brCompleto(m.data) + ' ' + esc(m.hora) + ' · ' + esc(m.usuarioNome) + '</div></div>' + (m.estornado ? '<span class="pill p-cinza">estornada</span>' : '') + '</div>';
+      (venc ? '<span class="g-badge g-badge--danger">vencido</span>' : soon ? '<span class="g-badge g-badge--warning">vence logo</span>' : '') + '</div>';
+  }).join('') + '</div>' : '<div class="g-empty" style="padding:10px">Sem saldo em lotes.</div>';
+  if (ms.length) h += '<h2 class="g-section-title" style="margin-left:0">Últimas movimentações</h2><div class="g-card lp" style="box-shadow:none;background:var(--bg)">' + ms.map(function (m) {
+    return '<div class="row"><div class="info"><div class="nm">' + (m.mov === 'entrada' ? '+' : '−') + estQ(m.qtd) + ' ' + esc(p.unidade) + ' · ' + (m.mov === 'entrada' ? 'entrada' : m.mov === 'saida' ? 'entrega' : 'baixa') + '</div><div class="sb">' + brCompleto(m.data) + ' ' + esc(m.hora) + ' · ' + esc(m.usuarioNome) + '</div></div>' + (m.estornado ? '<span class="g-badge g-badge--neutral">estornada</span>' : '') + '</div>';
   }).join('') + '</div>';
-  if (op) h += '<div class="gap"></div><div class="g2"><button class="btn pr sm" data-a="estEntradaForm" data-v="' + esc(id) + '">+ Entrada</button><button class="btn gh sm" data-a="estBaixaForm" data-v="' + esc(id) + '"' + (p.lotes.length ? '' : ' disabled') + '>Dar baixa</button></div><div class="gap"></div><button class="btn gh sm" data-a="estProdutoForm" data-v="' + esc(id) + '">Editar produto</button>';
-  abrirModal(h + '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+  if (op) h += '<div class="gap"></div><div class="g2"><button class="g-btn g-btn--primary g-btn--sm" data-a="estEntradaForm" data-v="' + esc(id) + '">+ Entrada</button><button class="g-btn g-btn--outline g-btn--sm" data-a="estBaixaForm" data-v="' + esc(id) + '"' + (p.lotes.length ? '' : ' disabled') + '>Dar baixa</button></div><div class="gap"></div><button class="g-btn g-btn--outline g-btn--sm" data-a="estProdutoForm" data-v="' + esc(id) + '">Editar produto</button>';
+  abrirModal(h + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
 }
 var EST_CATEG = { mercado: ['Alimentos', 'Higiene pessoal', 'Limpeza', 'Vestuário', 'Outros'], farmacia: ['Medicamento', 'Material de saúde', 'Higiene / curativo', 'Outros'] };
 var EST_UNIDADES = ['un', 'kg', 'g', 'L', 'pacote', 'caixa', 'cartela', 'comprimido', 'frasco', 'bisnaga', 'ampola'];
 function estProdutoForm(id) {
   var tipo = modEst(), p = id ? estProd(tipo, id) : null; p = p || { nome: '', categoria: '', unidade: 'un', apresentacao: '', minimo: 0, limiteQtd: 0, limiteDias: 30, exigeReceita: false, ativa: true };
-  var h = '<h2>' + (id ? 'Editar produto' : 'Novo produto') + '</h2><div class="sb" style="font-size:12.5px;color:#888">' + EST_NOME[tipo] + '</div>' +
+  var h = '<h2>' + (id ? 'Editar produto' : 'Novo produto') + '</h2><div class="g-sm g-muted">' + EST_NOME[tipo] + '</div>' +
     '<label>Nome *</label><input id="pf-nome" value="' + esc(p.nome) + '" placeholder="' + (tipo === 'mercado' ? 'Ex.: Arroz' : 'Ex.: Dipirona') + '" autocomplete="off">' +
     (tipo === 'farmacia' ? '<label>Apresentação (dose / forma)</label><input id="pf-apr" value="' + esc(p.apresentacao) + '" placeholder="Ex.: 500 mg · comprimido">' : '<label>Apresentação (opcional)</label><input id="pf-apr" value="' + esc(p.apresentacao) + '" placeholder="Ex.: pacote 5 kg">') +
     '<div class="g2"><div><label>Categoria</label><select id="pf-cat"><option value="">—</option>' + opts(EST_CATEG[tipo].map(function (c) { return [c, c]; }), p.categoria) + '</select></div>' +
@@ -8861,7 +8911,7 @@ function estProdutoForm(id) {
     '<div class="sb" style="font-size:11.5px;color:var(--tx3);margin:2px 2px 6px">Ex.: limite 2 e período 30 = no máximo 2 unidades por pessoa a cada 30 dias.</div>' +
     (tipo === 'farmacia' ? '<label style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="checkbox" id="pf-rec" style="width:20px;height:20px"' + (p.exigeReceita ? ' checked' : '') + '> <span>Exige receita para entregar</span></label>' : '') +
     (id ? '<label style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="checkbox" id="pf-ativa" style="width:20px;height:20px"' + (p.ativa ? ' checked' : '') + '> <span>Produto ativo (aparece nas entregas)</span></label>' : '') +
-    '<div style="height:10px"></div><button class="btn pr" data-a="estProdutoSalvar" data-v="' + esc(id || '') + '">Salvar produto</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>';
+    '<div style="height:10px"></div><button class="g-btn g-btn--primary" data-a="estProdutoSalvar" data-v="' + esc(id || '') + '">Salvar produto</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>';
   abrirModal(h);
 }
 function estProdutoSalvar(id) {
@@ -8879,14 +8929,14 @@ function estEntradaForm(pid) {
   var tipo = modEst(), d = estD[tipo].d, ativos = d.produtos.filter(function (p) { return p.ativa; });
   if (!ativos.length) { toast('Cadastre um produto primeiro.'); return estProdutoForm(''); }
   var pr = pid ? estProd(tipo, pid) : null, far = tipo === 'farmacia';
-  var h = '<h2>Entrada de estoque</h2><div class="sb" style="font-size:12.5px;color:#888">' + EST_NOME[tipo] + '</div>' +
+  var h = '<h2>Entrada de estoque</h2><div class="g-sm g-muted">' + EST_NOME[tipo] + '</div>' +
     '<label>Produto *</label>' + (pr ? '<input id="en-prodtxt" value="' + esc(pr.nome + (pr.apresentacao ? ' ' + pr.apresentacao : '')) + '" disabled><input type="hidden" id="en-prod" value="' + esc(pr.id) + '">' :
       '<select id="en-prod"><option value="">Escolha…</option>' + opts(ativos.map(function (p) { return [p.id, p.nome + (p.apresentacao ? ' · ' + p.apresentacao : '') + ' (' + estQ(p.disponivel) + ' ' + p.unidade + ')']; }), '') + '</select>') +
     '<div class="g2"><div><label>Quantidade *</label><input id="en-qtd" type="text" inputmode="decimal" placeholder="0"></div><div><label>Origem</label><select id="en-origem">' + opts(d.origens.map(function (o) { return [o, o]; }), 'Doação') + '</select></div></div>' +
     '<label>Doador / fornecedor</label><input id="en-parte" placeholder="Ex.: Supermercado X, campanha de Natal" autocomplete="off">' +
     '<div class="g2"><div><label>Lote' + (far ? '' : ' (opcional)') + '</label><input id="en-lote"></div><div><label>Validade' + (far ? ' *' : ' (opcional)') + '</label><input id="en-val" type="date"></div></div>' +
     '<label>Observação</label><input id="en-obs" maxlength="200">' +
-    '<div style="height:10px"></div><button class="btn pr" data-a="estEntradaSalvar">Registrar entrada</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>';
+    '<div style="height:10px"></div><button class="g-btn g-btn--primary" data-a="estEntradaSalvar">Registrar entrada</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>';
   abrirModal(h);
 }
 function estEntradaSalvar() {
@@ -8902,12 +8952,12 @@ function estEntradaSalvar() {
 function estBaixaForm(pid) {
   var tipo = modEst(), d = estD[tipo].d, p = estProd(tipo, pid); if (!p || !p.lotes.length) return toast('Sem saldo para dar baixa.');
   var venc = p.lotes.filter(function (l) { return l.validade && l.validade < d.hoje; })[0];
-  var h = '<h2>Dar baixa</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(p.nome) + '</div>' +
+  var h = '<h2>Dar baixa</h2><div class="g-sm g-muted">' + esc(p.nome) + '</div>' +
     '<label>Lote *</label><select id="ba-lote">' + p.lotes.map(function (l) { return '<option value="' + esc(l.id) + '"' + (venc && venc.id === l.id ? ' selected' : '') + '>' + estQ(l.saldo) + ' ' + esc(p.unidade) + (l.lote ? ' · lote ' + esc(l.lote) : '') + (l.validade ? ' · val. ' + brCompleto(l.validade) : '') + '</option>'; }).join('') + '</select>' +
     '<div class="g2"><div><label>Quantidade *</label><input id="ba-qtd" type="text" inputmode="decimal" value="' + (venc ? estQ(venc.saldo) : '') + '"></div><div><label>Motivo *</label><select id="ba-motivo"><option value="">Escolha…</option>' + opts(d.motivos.map(function (o) { return [o, o]; }), venc ? 'Vencido' : '') + '</select></div></div>' +
     '<label>Observação</label><input id="ba-obs" maxlength="200">' +
-    '<div class="aviso" style="margin:8px 0;font-size:12px">A baixa tira o item do estoque. Se lançou por engano, use “Estornar” no histórico.</div>' +
-    '<button class="btn pr" data-a="estBaixaSalvar" data-v="' + esc(pid) + '">Confirmar baixa</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>';
+    '<div class="g-alert g-alert--warning" style="margin:8px 0;font-size:12px">A baixa tira o item do estoque. Se lançou por engano, use “Estornar” no histórico.</div>' +
+    '<button class="g-btn g-btn--primary" data-a="estBaixaSalvar" data-v="' + esc(pid) + '">Confirmar baixa</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>';
   abrirModal(h);
 }
 function estBaixaSalvar(pid) {
@@ -8941,7 +8991,7 @@ function estFlLer() {
 }
 function resultadosBuscaEst(l) {
   if (!l || !l.length) return '<div style="font-size:12px;color:var(--tx3);padding:8px 2px">Digite ao menos 3 letras do nome ou 4 dígitos do telefone. Quem ainda não tem cadastro: toque em “Cadastrar nova pessoa”.</div>';
-  return '<div class="card lp" style="box-shadow:none;background:var(--bg)">' + l.map(function (x) {
+  return '<div class="g-card lp" style="box-shadow:none;background:var(--bg)">' + l.map(function (x) {
     return '<div class="row cl" data-a="estFlPessoa" data-v="' + esc(x.id) + '"><div class="av" style="' + corAvatar(x.nome) + '">' + ini(x.nome) + '</div><div class="info"><div class="nm">' + esc(x.nome) + '</div>' +
       '<div class="sb">' + esc(x.codigo) + (x.bairro ? ' · ' + esc(x.bairro) : '') + (x.fone4 ? ' · tel. final ' + esc(x.fone4) : '') + '</div></div><span class="pill ' + (x.igreja ? 'p-dour' : 'p-cinza') + '">' + (x.igreja ? 'da igreja' : 'Instituto') + '</span></div>';
   }).join('') + '</div>';
@@ -8957,13 +9007,13 @@ function estFlAviso(it) {
   return null;
 }
 function estFlTela() {
-  var f = estFl, tipo = f.tipo, d = estD[tipo].d, h = '<h2>Nova entrega</h2><div class="sb" style="font-size:12.5px;color:#888;margin-bottom:6px">' + EST_NOME[tipo] + '</div>';
+  var f = estFl, tipo = f.tipo, d = estD[tipo].d, h = '<h2>Nova entrega</h2><div class="g-sm g-muted" style="margin-bottom:6px">' + EST_NOME[tipo] + '</div>';
   if (f.fim) return estComprovante();
   if (!f.pessoa) {
     h += '<div class="sb" style="font-size:13px;margin:6px 0">1. Quem vai receber?</div><div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="est-fl-busca" placeholder="Nome ou telefone (mín. 3 letras)" autocomplete="off"></div>' +
-      '<div id="est-fl-res">' + resultadosBuscaEst(f.res) + '</div><button class="btn gh" data-a="instNovoAtendido" data-v="estoque" style="margin-top:8px">+ Cadastrar nova pessoa</button>';
+      '<div id="est-fl-res">' + resultadosBuscaEst(f.res) + '</div><button class="g-btn g-btn--outline" data-a="instNovoAtendido" data-v="estoque" style="margin-top:8px">+ Cadastrar nova pessoa</button>';
   } else {
-    h += '<div style="display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px"><span class="pill p-verde" data-a="estFlTrocar" style="cursor:pointer">' + esc(f.pessoa.nome) + ' · ' + esc(f.pessoa.codigo) + ' ✎</span></div>';
+    h += '<div style="display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px"><span class="g-badge g-badge--success" data-a="estFlTrocar" style="cursor:pointer">' + esc(f.pessoa.nome) + ' · ' + esc(f.pessoa.codigo) + ' ✎</span></div>';
     var ult = (f.resumo && f.resumo.ultimas) || [];
     if (ult.length) h += '<div class="sb" style="font-size:11.5px;color:var(--tx2);margin:0 2px 8px;line-height:1.5"><b>Últimas retiradas:</b> ' + ult.map(function (u) {
       return br(u.data) + ' (' + u.itens.map(function (i) { return estQ(i.qtd) + ' ' + estNomeProd(tipo, i.produtoId); }).join(', ') + ')'; }).join(' · ') + '</div>';
@@ -8971,33 +9021,33 @@ function estFlTela() {
     h += '<div class="sb" style="font-size:13px;margin:6px 0">2. O que será entregue?</div>';
     var temExc = false, bloq = false, exigeRec = false;
     if (f.itens.length) {
-      h += '<div class="card lp" style="box-shadow:none;background:var(--bg)">' + f.itens.map(function (it, i) {
+      h += '<div class="g-card lp" style="box-shadow:none;background:var(--bg)">' + f.itens.map(function (it, i) {
         var av = estFlAviso(it), p = estProd(tipo, it.produtoId); if (av && av.excede) { temExc = true; if (!pode('institutoAdmin')) bloq = true; } if (av && av.bloqueia) bloq = true; if (p && p.exigeReceita) exigeRec = true;
         return '<div class="row"><div class="info"><div class="nm">' + estQ(it.qtd) + ' ' + esc(p ? p.unidade : '') + ' · ' + esc(estNomeProd(tipo, it.produtoId)) + '</div>' +
-          (av ? '<div class="sb" style="color:' + (av.bloqueia ? 'var(--vermelho)' : '#b26a00') + '">' + esc(av.txt) + '</div>' : (p && p.exigeReceita ? '<div class="sb">exige receita</div>' : '')) + '</div>' +
-          '<button class="btn dg sm" data-a="estFlRem" data-v="' + i + '" style="padding:6px 9px">×</button></div>';
+          (av ? '<div class="sb" style="color:' + (av.bloqueia ? 'var(--vermelho)' : 'var(--g-warning-ink)') + '">' + esc(av.txt) + '</div>' : (p && p.exigeReceita ? '<div class="sb">exige receita</div>' : '')) + '</div>' +
+          '<button class="g-btn g-btn--danger g-btn--sm" data-a="estFlRem" data-v="' + i + '" style="padding:6px 9px">×</button></div>';
       }).join('') + '</div>';
     }
     var disp = d.produtos.filter(function (p) { return p.ativa && p.disponivel > 0; });
     h += '<div style="display:flex;gap:6px;align-items:flex-end;margin-top:6px"><div style="flex:1;min-width:0"><label style="margin-top:0">Produto</label><select id="est-fl-prod"><option value="">Escolha…</option>' +
       opts(disp.map(function (p) { return [p.id, p.nome + (p.apresentacao ? ' · ' + p.apresentacao : '') + ' — ' + estQ(p.disponivel) + ' ' + p.unidade]; }), f.prodSel) + '</select></div>' +
       '<div style="width:86px"><label style="margin-top:0">Qtd</label><input id="est-fl-qtd" type="text" inputmode="decimal" value="' + esc(f.qtdSel) + '" placeholder="1"></div>' +
-      '<button class="btn pr sm" data-a="estFlAdd" style="height:44px">Incluir</button></div>';
+      '<button class="g-btn g-btn--primary g-btn--sm" data-a="estFlAdd" style="height:44px">Incluir</button></div>';
     if (tipo === 'farmacia') {
       h += '<div class="sb" style="font-size:13px;margin:12px 0 4px">3. Receita ' + (exigeRec ? '<b style="color:var(--vermelho)">(obrigatória)</b>' : '(opcional)') + '</div>';
-      if (f.receita) h += '<div style="display:flex;gap:10px;align-items:center"><img src="' + f.receita + '" alt="Receita" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid #ddd"><div style="flex:1"><div class="sb" style="font-size:12.5px">Receita anexada ✓</div><button class="btn gh sm" data-a="estFlRecRem" style="margin-top:4px">Remover / trocar</button></div></div>';
-      else h += '<div class="g2"><button class="btn gh sm" data-a="estFlFoto" data-v="cam">📷 Tirar foto</button><button class="btn gh sm" data-a="estFlFoto" data-v="gal">🖼 Galeria</button></div>';
+      if (f.receita) h += '<div style="display:flex;gap:10px;align-items:center"><img src="' + f.receita + '" alt="Receita" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--g-line)"><div style="flex:1"><div class="sb" style="font-size:12.5px">Receita anexada ✓</div><button class="g-btn g-btn--outline g-btn--sm" data-a="estFlRecRem" style="margin-top:4px">Remover / trocar</button></div></div>';
+      else h += '<div class="g2"><button class="g-btn g-btn--outline g-btn--sm" data-a="estFlFoto" data-v="cam">📷 Tirar foto</button><button class="g-btn g-btn--outline g-btn--sm" data-a="estFlFoto" data-v="gal">🖼 Galeria</button></div>';
       h += '<label>Prescritor / CRM (opcional)</label><input id="est-fl-presc" value="' + esc(f.prescritor) + '" maxlength="80" placeholder="Ex.: Dra. Ana · CRM 12345">';
     }
     if (temExc) {
-      h += pode('institutoAdmin') ? '<div class="aviso" style="margin:10px 0 4px;font-size:12.5px;line-height:1.5"><b>Exceção ao limite.</b> Como coordenação, você pode autorizar com justificativa (fica registrada).</div><label>Justificativa da exceção *</label><input id="est-fl-exc" value="' + esc(f.excecao) + '" maxlength="200" placeholder="Ex.: família numerosa, receita contínua">'
-        : '<div class="aviso" style="margin:10px 0 4px;font-size:12.5px;line-height:1.5"><b>Limite excedido.</b> Reduza a quantidade ou peça a autorização da coordenação.</div>';
+      h += pode('institutoAdmin') ? '<div class="g-alert g-alert--warning" style="margin:10px 0 4px;font-size:12.5px;line-height:1.5"><b>Exceção ao limite.</b> Como coordenação, você pode autorizar com justificativa (fica registrada).</div><label>Justificativa da exceção *</label><input id="est-fl-exc" value="' + esc(f.excecao) + '" maxlength="200" placeholder="Ex.: família numerosa, receita contínua">'
+        : '<div class="g-alert g-alert--warning" style="margin:10px 0 4px;font-size:12.5px;line-height:1.5"><b>Limite excedido.</b> Reduza a quantidade ou peça a autorização da coordenação.</div>';
     }
     h += '<label>Observação (opcional)</label><input id="est-fl-obs" value="' + esc(f.obs) + '" maxlength="200">';
-    if (!f.pessoa.autorizou) h += '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;font-size:12.5px;color:#7a4b00"><input type="checkbox" id="est-fl-aut" style="width:20px;height:20px;flex:0 0 20px"' + (f.aut ? ' checked' : '') + '> <span>Confirmo que a pessoa <b>autorizou o uso dos dados</b> (LGPD) para esta entrega.</span></label>';
-    h += '<div style="height:12px"></div><button class="btn pr" data-a="estFlConfirmar"' + (f.itens.length && !bloq ? '' : ' disabled') + '>Registrar entrega</button>';
+    if (!f.pessoa.autorizou) h += '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;font-size:12.5px;color:var(--g-warning-ink)"><input type="checkbox" id="est-fl-aut" style="width:20px;height:20px;flex:0 0 20px"' + (f.aut ? ' checked' : '') + '> <span>Confirmo que a pessoa <b>autorizou o uso dos dados</b> (LGPD) para esta entrega.</span></label>';
+    h += '<div style="height:12px"></div><button class="g-btn g-btn--primary" data-a="estFlConfirmar"' + (f.itens.length && !bloq ? '' : ' disabled') + '>Registrar entrega</button>';
   }
-  abrirModal(h + '<div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+  abrirModal(h + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   if (!f.pessoa && $('est-fl-busca')) setTimeout(function () { try { $('est-fl-busca').focus(); } catch (e) {} }, 250);
 }
 function estFlPessoa(id) {
@@ -9040,11 +9090,11 @@ function estTextoComprovante(c, tipo) {
 }
 function estComprovante() {
   var c = estFl.fim, tipo = estFl.tipo;
-  abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:#fff;width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Entrega registrada!</h2><p>Protocolo <b>' + esc(c.id) + '</b></p></div>' +
-    '<div class="card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Atendido</span><b>' + esc(c.pessoaNome) + '</b></div>' +
+  abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:var(--g-on-ink);width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Entrega registrada!</h2><p>Protocolo <b>' + esc(c.id) + '</b></p></div>' +
+    '<div class="g-card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Atendido</span><b>' + esc(c.pessoaNome) + '</b></div>' +
     c.itens.map(function (i) { return '<div class="kv"><span>' + esc(i.nome) + '</span><b>' + estQ(i.qtd) + ' ' + esc(i.unidade) + '</b></div>'; }).join('') +
     (c.receita ? '<div class="kv"><span>Receita</span><b>anexada ✓</b></div>' : '') + (c.excecao ? '<div class="kv"><span>Exceção ao limite</span><b>autorizada</b></div>' : '') + '</div>' +
-    '<div class="gap"></div><button class="btn pr" data-a="estComprovante">Enviar comprovante (WhatsApp)</button><div class="gap"></div><button class="btn gh" data-a="estNovaEntrega">Nova entrega</button><div class="gap"></div><button class="btn gh" data-a="fechar">Concluir</button>');
+    '<div class="gap"></div><button class="g-btn g-btn--primary" data-a="estComprovante">Enviar comprovante (WhatsApp)</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="estNovaEntrega">Nova entrega</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Concluir</button>');
 }
 function estComprovante2() {
   var f = estFl; if (!f || !f.fim) return;
@@ -9088,16 +9138,16 @@ function processarReceita(file, pronto) {
 /* ═════ detalhe de uma entrega, receita e estorno ═════ */
 function estEntregaAbrir(id) {
   var tipo = modEst(), d = estD[tipo].d, e = estEntregas(d).filter(function (x) { return x.id === id; })[0]; if (!e) return;
-  var h = '<h2>Entrega ' + esc(e.id) + '</h2><div class="sb" style="font-size:12.5px;color:#888;margin-bottom:6px">' + brCompleto(e.data) + ' às ' + esc(e.hora) + ' · ' + EST_NOME[tipo] + '</div>';
-  if (e.estornado) h += '<div class="aviso" style="margin:6px 0;font-size:12.5px"><b>Entrega estornada</b> — os itens voltaram ao estoque.' + (e.estornoMotivo ? '<br>Motivo: ' + esc(e.estornoMotivo) : '') + '</div>';
-  h += '<div class="card kvs" style="background:var(--bg);box-shadow:none">' + (e.pessoaNome ? '<div class="kv"><span>Atendido</span><b>' + esc(e.pessoaNome) + ' · ' + esc(e.pessoaCodigo) + '</b></div>' : '') +
+  var h = '<h2>Entrega ' + esc(e.id) + '</h2><div class="g-sm g-muted" style="margin-bottom:6px">' + brCompleto(e.data) + ' às ' + esc(e.hora) + ' · ' + EST_NOME[tipo] + '</div>';
+  if (e.estornado) h += '<div class="g-alert g-alert--warning" style="margin:6px 0;font-size:12.5px"><b>Entrega estornada</b> — os itens voltaram ao estoque.' + (e.estornoMotivo ? '<br>Motivo: ' + esc(e.estornoMotivo) : '') + '</div>';
+  h += '<div class="g-card kvs" style="background:var(--bg);box-shadow:none">' + (e.pessoaNome ? '<div class="kv"><span>Atendido</span><b>' + esc(e.pessoaNome) + ' · ' + esc(e.pessoaCodigo) + '</b></div>' : '') +
     Object.keys(e.itens).map(function (k) { return '<div class="kv"><span>' + esc(estNomeProd(tipo, k)) + '</span><b>' + estQ(e.itens[k]) + ' ' + esc(estUn(tipo, k)) + '</b></div>'; }).join('') +
     '<div class="kv"><span>Lançado por</span><b>' + esc(e.usuarioNome) + '</b></div>' + (e.prescritor ? '<div class="kv"><span>Prescritor</span><b>' + esc(e.prescritor) + '</b></div>' : '') +
     (e.obs ? '<div class="kv"><span>Observação</span><b>' + esc(e.obs) + '</b></div>' : '') + '</div>';
-  if (e.temReceita && d.perm.receita) h += '<div class="gap"></div><button class="btn gh" data-a="estVerReceita" data-v="' + esc(e.id) + '">Ver receita</button>';
-  if (d.perm.operador && !e.estornado) h += '<div class="gap"></div><button class="btn gh" data-a="estComprovanteDe" data-v="' + esc(e.id) + '">Reenviar comprovante (WhatsApp)</button>';
-  if (estPodeEstornar(d, { usuarioId: e.usuarioId, data: e.data, estornado: e.estornado })) h += '<div class="gap"></div><button class="btn dg" data-a="estEstornarAbrir" data-v="e|' + esc(e.id) + '">Estornar entrega</button>';
-  abrirModal(h + '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+  if (e.temReceita && d.perm.receita) h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="estVerReceita" data-v="' + esc(e.id) + '">Ver receita</button>';
+  if (d.perm.operador && !e.estornado) h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="estComprovanteDe" data-v="' + esc(e.id) + '">Reenviar comprovante (WhatsApp)</button>';
+  if (estPodeEstornar(d, { usuarioId: e.usuarioId, data: e.data, estornado: e.estornado })) h += '<div class="gap"></div><button class="g-btn g-btn--danger" data-a="estEstornarAbrir" data-v="e|' + esc(e.id) + '">Estornar entrega</button>';
+  abrirModal(h + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
 }
 function estComprovanteDe(id) {
   var tipo = modEst(), d = estD[tipo].d, e = estEntregas(d).filter(function (x) { return x.id === id; })[0]; if (!e) return;
@@ -9108,27 +9158,27 @@ function estComprovanteDe(id) {
 function estVerReceita(id) {
   var tipo = modEst(); carregando(true, 'Abrindo receita...');
   chamar('estReceita', { tipo: tipo, entregaId: id }).then(function (r) {
-    abrirModal('<h2>Receita · ' + esc(id) + '</h2>' + (r.prescritor ? '<div class="sb" style="font-size:12.5px;color:#888">' + esc(r.prescritor) + '</div>' : '') +
-      '<img src="' + r.img + '" alt="Receita" style="width:100%;border-radius:10px;margin-top:8px;border:1px solid #ddd"><div class="gap"></div><button class="btn gh" data-a="estEntregaAbrir" data-v="' + esc(id) + '">‹ Voltar</button><div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+    abrirModal('<h2 class="g-h2">Receita · ' + esc(id) + '</h2>' + (r.prescritor ? '<div class="g-sm g-muted">' + esc(r.prescritor) + '</div>' : '') +
+      '<img src="' + r.img + '" alt="Receita" style="width:100%;border-radius:10px;margin-top:8px;border:1px solid var(--g-line)"><div class="gap"></div><button class="g-btn g-btn--outline" data-a="estEntregaAbrir" data-v="' + esc(id) + '">‹ Voltar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
 }
 function estMovAbrir(id) {
   var tipo = modEst(), d = estD[tipo].d, m = d.movimentos.filter(function (x) { return x.id === id; })[0]; if (!m) return;
   var ent = m.mov === 'entrada', p = estProd(tipo, m.produtoId);
-  var h = '<h2>' + (ent ? 'Entrada' : 'Baixa') + '</h2><div class="sb" style="font-size:12.5px;color:#888;margin-bottom:6px">' + brCompleto(m.data) + ' às ' + esc(m.hora) + '</div>';
-  if (m.estornado) h += '<div class="aviso" style="margin:6px 0;font-size:12.5px"><b>Lançamento estornado.</b>' + (m.estornoMotivo ? '<br>Motivo: ' + esc(m.estornoMotivo) : '') + '</div>';
-  h += '<div class="card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Produto</span><b>' + esc(estNomeProd(tipo, m.produtoId)) + '</b></div><div class="kv"><span>Quantidade</span><b>' + (ent ? '+' : '−') + estQ(m.qtd) + ' ' + esc(p ? p.unidade : '') + '</b></div>' +
+  var h = '<h2>' + (ent ? 'Entrada' : 'Baixa') + '</h2><div class="g-sm g-muted" style="margin-bottom:6px">' + brCompleto(m.data) + ' às ' + esc(m.hora) + '</div>';
+  if (m.estornado) h += '<div class="g-alert g-alert--warning" style="margin:6px 0;font-size:12.5px"><b>Lançamento estornado.</b>' + (m.estornoMotivo ? '<br>Motivo: ' + esc(m.estornoMotivo) : '') + '</div>';
+  h += '<div class="g-card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Produto</span><b>' + esc(estNomeProd(tipo, m.produtoId)) + '</b></div><div class="kv"><span>Quantidade</span><b>' + (ent ? '+' : '−') + estQ(m.qtd) + ' ' + esc(p ? p.unidade : '') + '</b></div>' +
     '<div class="kv"><span>' + (ent ? 'Origem' : 'Motivo') + '</span><b>' + esc(m.origem || '—') + '</b></div>' + (m.parte ? '<div class="kv"><span>Doador / fornecedor</span><b>' + esc(m.parte) + '</b></div>' : '') +
     (m.lote ? '<div class="kv"><span>Lote</span><b>' + esc(m.lote) + '</b></div>' : '') + (m.validade ? '<div class="kv"><span>Validade</span><b>' + brCompleto(m.validade) + '</b></div>' : '') +
     '<div class="kv"><span>Lançado por</span><b>' + esc(m.usuarioNome) + '</b></div>' + (m.obs ? '<div class="kv"><span>Observação</span><b>' + esc(m.obs) + '</b></div>' : '') + '</div>';
-  if (estPodeEstornar(d, m)) h += '<div class="gap"></div><button class="btn dg" data-a="estEstornarAbrir" data-v="m|' + esc(m.id) + '">Estornar lançamento</button>';
-  abrirModal(h + '<div class="gap"></div><button class="btn gh" data-a="fechar">Fechar</button>');
+  if (estPodeEstornar(d, m)) h += '<div class="gap"></div><button class="g-btn g-btn--danger" data-a="estEstornarAbrir" data-v="m|' + esc(m.id) + '">Estornar lançamento</button>';
+  abrirModal(h + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
 }
 function estEstornarAbrir(v) {
   var p = String(v).split('|'); estForm = { tipo: modEst(), por: p[0], id: p.slice(1).join('|') };
-  abrirModal('<h2>Estornar</h2><div class="aviso" style="margin:8px 0;font-size:12.5px;line-height:1.5">Os itens ' + (p[0] === 'e' ? 'da entrega voltam ao estoque' : 'voltam ao estado anterior') + '. O registro continua no histórico, marcado como estornado.</div>' +
+  abrirModal('<h2 class="g-h2">Estornar</h2><div class="g-alert g-alert--warning" style="margin:8px 0;font-size:12.5px;line-height:1.5">Os itens ' + (p[0] === 'e' ? 'da entrega voltam ao estoque' : 'voltam ao estado anterior') + '. O registro continua no histórico, marcado como estornado.</div>' +
     '<label>Motivo do estorno *</label><textarea id="es-motivo" rows="3" maxlength="200" placeholder="Ex.: lançado em duplicidade"></textarea>' +
-    '<div style="height:10px"></div><button class="btn dg" data-a="estEstornarOk">Confirmar estorno</button><div class="gap"></div><button class="btn gh" data-a="fechar">Cancelar</button>');
+    '<div style="height:10px"></div><button class="g-btn g-btn--danger" data-a="estEstornarOk">Confirmar estorno</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function estEstornarOk() {
   var f = estForm, mt = $('es-motivo') ? $('es-motivo').value.trim() : ''; if (!f) return;
@@ -9170,9 +9220,9 @@ pwaBotaoLogin(); pwaLinkInstalar();   // INSTALAR-1
 if (EXIGE_HOSPEDADO && !MODO_SCRIPT && !pwaOrigemOk()) {
   // aberto como arquivo ou por outro endereço: não acessa dados
   limparSessao(); mostrarTela('s-login');
-  var box = document.querySelector('#s-login .box');
+  var box = document.querySelector('#s-login .g-auth__card');
   if (box) box.innerHTML = '<h2>Abra pelo endereço oficial</h2><p class="sub" style="line-height:1.55">Por segurança, este app só funciona pelo link oficial da igreja. ' +
-    'Peça o link à liderança ou toque abaixo.</p><div style="height:12px"></div><a class="btn pr" style="text-align:center;text-decoration:none" href="' + esc(APP.appUrl || URL_PADRAO) + '" target="_top">Abrir o app oficial</a>';
+    'Peça o link à liderança ou toque abaixo.</p><div style="height:12px"></div><a class="g-btn g-btn--primary" style="width:100%" href="' + esc(APP.appUrl || URL_PADRAO) + '" target="_top">Abrir o app oficial</a>';
   ['b-ir-cadastro', 'b-politica'].forEach(function (x) { if ($(x)) $(x).classList.add('hide'); });
   return;
 }
@@ -9234,7 +9284,7 @@ window.__gcLV = {
 (function () {
   'use strict';
   if (window.G2_BUILD) return;                       // evita carregar duas vezes
-  var BUILD = 'LV-DECISAO-1';   // LV-DECISAO-1: ponte do Lar de Vida passa também as etapas da jornada (decisão do líder no fim do Lar de Vida). Antes: MEMBROS-SESSAO-2   // MEMBROS-SESSAO-2: a leitura do Supabase voltou (P13 declarado na v39SincronizarDados; desde o MEMBROS-FOTO-1 a lista de pessoas ficava vazia). Antes: MEMBROS-FOTO-1   // MEMBROS-FOTO-1: foto da pessoa enquadrada no rosto pelo usuário (arrastar/aproximar) e tocar na foto abre a foto inteira; MEMBROS-SESSAO-1: sessão do Supabase conferida antes de ler (antes a lista sumia até sair e entrar), fotos saem do armazenamento cheio antes dos dados. Antes: LV-VISITA-2B   // LV-VISITA-2B: ponte do Lar de Vida passa também avatarP, enderecoTexto, idadeDe, gcNome, fone e brCompleto (casa mostra foto e cadastro). Antes: LV-VISITA-1C   // LV-VISITA-1C: ponte do Lar de Vida passa também opts (Registrar visita dava 'Can't find variable: opts'). Antes: LV-VISITA-1B   // LV-VISITA-1B: ponte window.__gcLV para o módulo do Lar de Vida (app_v39_lv_visita.js); visita conferida pelo banco. Antes: INST-PERM-1   // INST-PERM-1: agenda do Instituto liga quem tem a função de atender (pastor e profissional de saúde), sem cadastro à parte; abas do Instituto pelo banco (INST_PERM_1). Antes: LV-PERM-1   // LV-PERM-1 + PESSOAS-USU-1 (usuário de acesso ao app na lista e na ficha de Pessoas, para quem vê Usuários). LV-PERM-1: Lar de Vida do GC mostra a quem não libera casas só as suas (Minhas casas); o banco envia a cada um só as casas que lhe cabem (LV_PERM_1). Antes: ACESSO-MOD-2   // ACESSO-MOD-2: menu dos módulos do nível pelo banco (v39_my_menu; Cultos, Pessoas, Agenda pastoral, Treinamentos, Usuários, Configurações em Módulos e níveis). Antes: GC-VOL-1   // GC-VOL-1: Voluntário com Ver o GC liberado pelo master passa a ver a aba do GC (v39_my_gc_liberados; lista de pessoas só do GC, GC_VOL_1). Antes: GC-ACESSOS-2   // GC-ACESSOS-2: botão Acessos dos participantes saiu do GC (acessos só em Configurações; USUARIOS-14). Antes: GC-FALTAS-1: GC-FALTAS-1: Enviar (Quem precisa de contato) registra a mensagem no banco; Acompanhamento das faltas com Justificou/Voltou ao GC; Lar de Vida aberto pelas faltas aparece no Lar de Vida do GC e nas casas do discípulo; chamada aberta até 2h após o início (GC_FALTAS_LV_1). Antes: GC-CHAMADA-2   // GC-CHAMADA-2: dados do encontro (tema, pregador, dízimos, ofertas, recados) só em "Editar encontro e escala"; a chamada mostra só leitura para quem não edita o encontro. Antes: GC-PERM-1B   // GC-PERM-1B: falta justificada (J) pede o motivo (o banco recusava a chamada sem ele); o pregador de quem edita o encontro no horário é gravado (GC_PERM_1B). Antes: GC-PERM-1   // GC-PERM-1: permissões do GC por vínculo (app.v39_gc_my_access): participante vê o painel do GC, faz a chamada e edita o encontro no horário; abrir encontro, dízimos, situação das pessoas e dados do GC seguem o banco; Acessos dos participantes (líder) e Padrão do módulo GC (Perfis). Antes: INSTALAR-1   // INSTALAR-1: botão Instalar o app (tela de entrada, Conta e link ?instalar=1 da página inicial) com o passo a passo de cada aparelho. Antes: CAD-MIN-2   // CAD-MIN-2: no cadastro o nível define se é líder ou participante dos ministérios (sem 'Sou líder' em cada um). Antes: CAD-MIN-1   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  var BUILD = 'DS-9.LV-DECISAO-1';   // merge da main (até o #94) no branch do Design Kit Ink + Coral; no branch: DS-1 a DS-9 (ver design/RELATORIO_INK_CORAL.md). Na main: LV-DECISAO-1: ponte do Lar de Vida passa também as etapas da jornada (decisão do líder no fim do Lar de Vida). Antes: MEMBROS-SESSAO-2   // MEMBROS-SESSAO-2: a leitura do Supabase voltou (P13 declarado na v39SincronizarDados; desde o MEMBROS-FOTO-1 a lista de pessoas ficava vazia). Antes: MEMBROS-FOTO-1   // MEMBROS-FOTO-1: foto da pessoa enquadrada no rosto pelo usuário (arrastar/aproximar) e tocar na foto abre a foto inteira; MEMBROS-SESSAO-1: sessão do Supabase conferida antes de ler (antes a lista sumia até sair e entrar), fotos saem do armazenamento cheio antes dos dados. Antes: LV-VISITA-2B   // LV-VISITA-2B: ponte do Lar de Vida passa também avatarP, enderecoTexto, idadeDe, gcNome, fone e brCompleto (casa mostra foto e cadastro). Antes: LV-VISITA-1C   // LV-VISITA-1C: ponte do Lar de Vida passa também opts (Registrar visita dava 'Can't find variable: opts'). Antes: LV-VISITA-1B   // LV-VISITA-1B: ponte window.__gcLV para o módulo do Lar de Vida (app_v39_lv_visita.js); visita conferida pelo banco. Antes: INST-PERM-1   // INST-PERM-1: agenda do Instituto liga quem tem a função de atender (pastor e profissional de saúde), sem cadastro à parte; abas do Instituto pelo banco (INST_PERM_1). Antes: LV-PERM-1   // LV-PERM-1 + PESSOAS-USU-1 (usuário de acesso ao app na lista e na ficha de Pessoas, para quem vê Usuários). LV-PERM-1: Lar de Vida do GC mostra a quem não libera casas só as suas (Minhas casas); o banco envia a cada um só as casas que lhe cabem (LV_PERM_1). Antes: ACESSO-MOD-2   // ACESSO-MOD-2: menu dos módulos do nível pelo banco (v39_my_menu; Cultos, Pessoas, Agenda pastoral, Treinamentos, Usuários, Configurações em Módulos e níveis). Antes: GC-VOL-1   // GC-VOL-1: Voluntário com Ver o GC liberado pelo master passa a ver a aba do GC (v39_my_gc_liberados; lista de pessoas só do GC, GC_VOL_1). Antes: GC-ACESSOS-2   // GC-ACESSOS-2: botão Acessos dos participantes saiu do GC (acessos só em Configurações; USUARIOS-14). Antes: GC-FALTAS-1: GC-FALTAS-1: Enviar (Quem precisa de contato) registra a mensagem no banco; Acompanhamento das faltas com Justificou/Voltou ao GC; Lar de Vida aberto pelas faltas aparece no Lar de Vida do GC e nas casas do discípulo; chamada aberta até 2h após o início (GC_FALTAS_LV_1). Antes: GC-CHAMADA-2   // GC-CHAMADA-2: dados do encontro (tema, pregador, dízimos, ofertas, recados) só em "Editar encontro e escala"; a chamada mostra só leitura para quem não edita o encontro. Antes: GC-PERM-1B   // GC-PERM-1B: falta justificada (J) pede o motivo (o banco recusava a chamada sem ele); o pregador de quem edita o encontro no horário é gravado (GC_PERM_1B). Antes: GC-PERM-1   // GC-PERM-1: permissões do GC por vínculo (app.v39_gc_my_access): participante vê o painel do GC, faz a chamada e edita o encontro no horário; abrir encontro, dízimos, situação das pessoas e dados do GC seguem o banco; Acessos dos participantes (líder) e Padrão do módulo GC (Perfis). Antes: INSTALAR-1   // INSTALAR-1: botão Instalar o app (tela de entrada, Conta e link ?instalar=1 da página inicial) com o passo a passo de cada aparelho. Antes: CAD-MIN-2   // CAD-MIN-2: no cadastro o nível define se é líder ou participante dos ministérios (sem 'Sou líder' em cada um). Antes: CAD-MIN-1   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
   window.G2_BUILD = BUILD;
   console.info('[2Gather] versão ' + BUILD);
 
@@ -9515,9 +9565,23 @@ window.__gcLV = {
     var tag = document.getElementById('g2-build');
     if (!tag && document.body) {
       tag = document.createElement('div'); tag.id = 'g2-build';
-      tag.style.cssText = 'position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 6px);z-index:9999;font-size:11px;color:#8a919c;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:6px;pointer-events:none';
+      tag.style.cssText = 'position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 6px);z-index:9999;font-size:11px;color:var(--g-muted);background:var(--g-surface);padding:2px 6px;border-radius:6px;pointer-events:none';
       tag.textContent = 'v39 · ' + BUILD; document.body.appendChild(tag);
     }
   }
   marcarVersao(); setTimeout(marcarVersao, 1000);
+})();
+
+/* DS-1 (Design Kit Ink + Coral · DESIGN.md §6): o menu do perfil (#nav) é desenhado uma vez, na barra lateral do desktop.
+   No celular (≤768px) a mesma lista aparece na barra inferior (#g-bnav). Espelho só visual: mesmos botões, mesmas permissões,
+   os cliques seguem pelo data-a="nav" de sempre. Mudanças feitas por outros módulos no #nav (contadores) são copiadas também. */
+(function () {
+  var nav = document.getElementById('nav'), bn = document.getElementById('g-bnav');
+  if (!nav || !bn || typeof MutationObserver === 'undefined') return;
+  function espelhar() {
+    var h = [].map.call(nav.querySelectorAll('button[data-a="nav"]'), function (b) { return b.outerHTML.replace(/g-nav-item ?/, ''); }).join('');
+    if (bn.innerHTML !== h) bn.innerHTML = h;
+  }
+  new MutationObserver(espelhar).observe(nav, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+  espelhar();
 })();

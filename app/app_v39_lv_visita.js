@@ -47,14 +47,14 @@
     if (document.getElementById('lv2-css')) return;
     var st = document.createElement('style'); st.id = 'lv2-css';
     st.textContent = '.lv2-dias{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}' +
-      '.lv2-dia{border:1px solid var(--ln,#e3e3e3);background:#fff;border-radius:12px;padding:7px 10px;min-width:62px;text-align:center;font-size:12px;line-height:1.25;color:var(--tx,#222);cursor:pointer}' +
-      '.lv2-dia b{display:block;font-size:14px}.lv2-dia.on{background:var(--pri,#1f6feb);border-color:var(--pri,#1f6feb);color:#fff}' +
-      '.lv2-dia.sem{min-width:auto;font-weight:600}.lv2-ctx{background:var(--bg,#f6f7f9);border-radius:12px;padding:9px 12px;font-size:12.5px;color:var(--tx2,#555);line-height:1.55;margin:10px 0 4px}' +
-      '.lv2-sec{font-size:13px;font-weight:700;margin:14px 0 2px;color:var(--tx,#222)}.lv2-dica{font-size:11.5px;color:var(--tx3,#999);margin-top:3px}' +
-      '.lv2-sem summary{cursor:pointer;font-size:12.5px;color:var(--tx2,#555);margin-top:14px}' +
+      '.lv2-dia{border:1px solid var(--ln);background:var(--g-surface);border-radius:12px;padding:7px 10px;min-width:62px;text-align:center;font-size:12px;line-height:1.25;color:var(--tx);cursor:pointer}' +
+      '.lv2-dia b{display:block;font-size:14px}.lv2-dia.on{background:var(--pri);border-color:var(--pri);color:var(--g-on-ink)}' +
+      '.lv2-dia.sem{min-width:auto;font-weight:600}.lv2-ctx{background:var(--bg);border-radius:12px;padding:9px 12px;font-size:12.5px;color:var(--tx2);line-height:1.55;margin:10px 0 4px}' +
+      '.lv2-sec{font-size:13px;font-weight:700;margin:14px 0 2px;color:var(--tx)}.lv2-dica{font-size:11.5px;color:var(--tx3);margin-top:3px}' +
+      '.lv2-sem summary{cursor:pointer;font-size:12.5px;color:var(--tx2);margin-top:14px}' +
       '.lv2-pes{display:flex;gap:12px;align-items:center;margin:2px 0 10px}.lv2-pes .av{width:64px;height:64px;border-radius:50%;flex:0 0 64px;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;object-fit:cover}' +
-      '.lv2-pes h2{margin:0;font-size:19px}.lv2-pes .sb{font-size:12.5px;color:var(--tx2,#666)}' +
-      '.lv2-cad{border:1px solid var(--ln,#eee);border-radius:12px;padding:2px 12px;margin-bottom:10px}.lv2-cad .kv{padding:8px 0;font-size:13px}.lv2-cad .kv b{text-align:right;font-weight:600}';
+      '.lv2-pes h2{margin:0;font-size:19px}.lv2-pes .sb{font-size:12.5px;color:var(--tx2)}' +
+      '.lv2-cad{border:1px solid var(--ln);border-radius:12px;padding:2px 12px;margin-bottom:10px}.lv2-cad .kv{padding:8px 0;font-size:13px}.lv2-cad .kv b{text-align:right;font-weight:600}';
     document.head.appendChild(st);
   })();
 
@@ -93,7 +93,7 @@
   };
   function pillLocal(x) {
     if (!x) return '';
-    if (!x.conferida) return '<span class="pill p-cinza">registro antigo</span>';
+    if (!x.conferida) return '<span class="g-badge g-badge--neutral">registro antigo</span>';
     var l = LOCAL[x.local]; return l ? '<span class="pill ' + l[0] + '">' + l[1] + (x.distancia != null && x.local !== 'no_local' ? ' · ' + metros(x.distancia) : '') + '</span>' : '';
   }
   function metros(m) { m = +m; return isNaN(m) ? '' : m >= 1000 ? (Math.round(m / 100) / 10).toString().replace('.', ',') + ' km' : m + ' m'; }
@@ -119,7 +119,7 @@
     var pv = p && p.lvPrevista;
     if (!pv || !pv.ini || pv.fonte === 'prazo') return orig.lvPrazoPill(p);
     var dias = diasEntre(parseData(hoje()), parseData(pv.fim));
-    if (dias < 0) return '<span class="pill p-vermelho">visita atrasada ' + (-dias) + ' dia(s)</span>';
+    if (dias < 0) return '<span class="g-badge g-badge--danger">visita atrasada ' + (-dias) + ' dia(s)</span>';
     var t = (dias === 0 ? 'visita hoje' : 'visita ' + br(pv.ini)) + (pv.hora ? ' · ' + pv.hora : '');
     return '<span class="pill ' + (dias <= 1 ? 'p-amarelo' : 'p-cinza') + '">' + t + '</span>';
   };
@@ -133,15 +133,15 @@
     if (pendente(p)) return cardPendente(p, h, gere);
     if (!gere && ativo()) h = h.replace('data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar acompanhamento</button>', 'data-a="lvEncerrar" data-v="' + esc(p.id) + '">Concluir visitas</button>');
     var v = lvVis(p), ult = v.length ? v[v.length - 1] : null, extra = '';
-    if (p.lvPrevista && p.lvPrevista.ini) extra += '<div style="font-size:12px;color:#555;margin-top:6px"><b>Próxima visita:</b> ' + esc(previstaTexto(p.lvPrevista)) +
+    if (p.lvPrevista && p.lvPrevista.ini) extra += '<div style="font-size:12px;color:var(--g-muted);margin-top:6px"><b>Próxima visita:</b> ' + esc(previstaTexto(p.lvPrevista)) +
       (p.lvCombinado && p.lvCombinado.obs ? ' · <i>' + esc(p.lvCombinado.obs) + '</i>' : '') + '</div>';
     if (ult && ult.conferida) extra += '<div style="margin-top:5px">' + pillLocal(ult) +
-      (ult.difDias ? ' <span class="pill p-amarelo">' + (ult.difDias > 0 ? ult.difDias + ' dia(s) depois' : (-ult.difDias) + ' dia(s) antes') + ' do previsto</span>' : '') + '</div>';
+      (ult.difDias ? ' <span class="g-badge g-badge--warning">' + (ult.difDias > 0 ? ult.difDias + ' dia(s) depois' : (-ult.difDias) + ' dia(s) antes') + ' do previsto</span>' : '') + '</div>';
     var ancora = '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">';
     if (extra && h.indexOf(ancora) >= 0) h = h.replace(ancora, extra + ancora);
-    var hist = '<button class="btn gh sm" data-a="lvHistorico" data-v="' + esc(p.id) + '">';
+    var hist = '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvHistorico" data-v="' + esc(p.id) + '">';
     if (podeRegistrar && v.length < LV_SEMANAS && ativo() && h.indexOf(hist) >= 0)
-      h = h.replace(hist, '<button class="btn gh sm" data-a="lvCombinar" data-v="' + esc(p.id) + '">Combinar visita</button>' + hist);
+      h = h.replace(hist, '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvCombinar" data-v="' + esc(p.id) + '">Combinar visita</button>' + hist);
     return h;
   };
 
@@ -153,11 +153,11 @@
   }
   function cardPendente(p, h, gere) {
     h = h.replace(/<button class="btn[^"]*" data-a="(lvRegistrar|lvEncerrar|lvCombinar)" data-v="[^"]*">[^<]*<\/button>/g, '');
-    h = h.replace(/<span class="pill [^"]*">[^<]*<\/span>/, '<span class="pill p-amarelo">' + (gere ? 'decidir próximo passo' : 'aguardando o líder') + '</span>');
-    var c = p.lvConclusao, info = '<div style="font-size:12px;color:#555;margin-top:6px;line-height:1.5"><b>' + esc(conclusaoTexto(c)) + '</b>' +
+    h = h.replace(/<span class="pill [^"]*">[^<]*<\/span>/, '<span class="g-badge g-badge--warning">' + (gere ? 'decidir próximo passo' : 'aguardando o líder') + '</span>');
+    var c = p.lvConclusao, info = '<div style="font-size:12px;color:var(--g-muted);margin-top:6px;line-height:1.5"><b>' + esc(conclusaoTexto(c)) + '</b>' +
       (c.obs && !c.automatico ? '<br><i>' + esc(c.obs) + '</i>' : '') + (gere ? '' : '<br>O líder do GC vai decidir o próximo passo da jornada.') + '</div>';
     var ancora = '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">';
-    if (h.indexOf(ancora) >= 0) h = h.replace(ancora, info + ancora + (gere ? '<button class="btn pr sm" data-a="lvDecidir" data-v="' + esc(p.id) + '">Decidir próximo passo</button>' : ''));
+    if (h.indexOf(ancora) >= 0) h = h.replace(ancora, info + ancora + (gere ? '<button class="g-btn g-btn--primary g-btn--sm" data-a="lvDecidir" data-v="' + esc(p.id) + '">Decidir próximo passo</button>' : ''));
     return h;
   }
 
@@ -181,7 +181,7 @@
       : g.estado === 'ok' ? '📍 Localização obtida (precisão de ' + metros(g.precisao) + '). O servidor confere a distância até a casa.'
       : g.erro === 'negado' ? '📍 A localização foi negada. A visita será registrada como <b>sem GPS</b> e aparecerá para o líder. Para liberar, permita a localização para o app nas configurações do navegador.'
       : '📍 Não foi possível obter a localização. A visita será registrada como <b>sem GPS</b>.';
-    el.style.color = g.estado === 'erro' ? '#a87700' : '#555';
+    el.style.color = g.estado === 'erro' ? 'var(--g-warning-ink)' : 'var(--g-muted)';
   }
   function edgeGeo(pid) {
     var V = window.G2_V39 || {}, C = window.V39_CONFIG || window.APP_CONFIG || {};
@@ -204,22 +204,22 @@
     var n = lvVis(p).length + 1, pv = p.lvPrevista, cel = celular(), hj = hoje();
     var fora = pv && pv.ini && (hj < pv.ini || hj > pv.fim);
     S.tentativa = { pid: pid, cel: cel }; S.gps = null; S.gpsPromessa = null;
-    abrirModal('<h2>Visita ' + n + ' de ' + LV_SEMANAS + '</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(p.nome) + ' · ' + esc(separarBairroCidade(p.bairro, p.cidade).bairro) + '</div>' +
-      '<div class="aviso" style="margin-top:10px">Data da visita: <b>hoje, ' + br(hj) + '</b>. A data é conferida pelo servidor; se a visita aconteceu em outro dia, registre no dia em que ela acontecer.' +
+    abrirModal('<h2 class="g-h2">Visita ' + n + ' de ' + LV_SEMANAS + '</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + ' · ' + esc(separarBairroCidade(p.bairro, p.cidade).bairro) + '</div>' +
+      '<div class="g-alert g-alert--warning" style="margin-top:10px">Data da visita: <b>hoje, ' + br(hj) + '</b>. A data é conferida pelo servidor; se a visita aconteceu em outro dia, registre no dia em que ela acontecer.' +
       (pv && pv.ini ? '<br>Visita ' + esc(previstaTexto(pv)) + '.' : '') + '</div>' +
       (waNum(p) ? '<div style="margin-top:10px">' + botaoWa(waUrl(p, msgCheguei(p)), 'Avisar que cheguei') + '</div>' : '') +
       '<label>A visita foi realizada?</label><select id="v-real">' + opts([['Sim', 'Sim'], ['Não', 'Não']], 'Sim') + '</select>' +
       '<div id="lv-estavawrap"><label>A pessoa estava em casa?</label><select id="lv-estava">' + opts([['Sim', 'Sim'], ['Não', 'Não']], 'Sim') + '</select></div>' +
       '<div id="lv1-mdatawrap" class="' + (fora ? '' : 'hide') + '"><label>Motivo da data diferente da prevista</label>' +
-      '<div id="lv1-mdatainfo" style="font-size:11.5px;color:#a87700;margin-bottom:4px">' + (fora ? 'A visita estava ' + esc(previstaTexto(pv)) + '.' : '') + '</div>' +
+      '<div id="lv1-mdatainfo" style="font-size:11.5px;color:var(--g-warning-ink);margin-bottom:4px">' + (fora ? 'A visita estava ' + esc(previstaTexto(pv)) + '.' : '') + '</div>' +
       '<textarea id="lv1-mdata" rows="2" placeholder="Ex.: a família pediu para mudar o dia; viagem; doença..."></textarea></div>' +
-      '<div id="lv1-mlocalwrap" class="hide"><label>Motivo de registrar fora do endereço</label><div id="lv1-mlocalinfo" style="font-size:11.5px;color:#a87700;margin-bottom:4px"></div>' +
+      '<div id="lv1-mlocalwrap" class="hide"><label>Motivo de registrar fora do endereço</label><div id="lv1-mlocalinfo" style="font-size:11.5px;color:var(--g-warning-ink);margin-bottom:4px"></div>' +
       '<textarea id="lv1-mlocal" rows="2" placeholder="Ex.: encontro em outro lugar combinado com a família; registrei depois de sair da casa..."></textarea></div>' +
       '<label>Observações</label><textarea id="lv-obs" rows="3" placeholder="Como foi a conversa, pedidos de oração, motivo de não ter acontecido, próximos passos..."></textarea>' +
-      '<div id="lv1-gps" style="font-size:11.5px;color:#555;margin-top:8px;line-height:1.45">' + (cel ? '📍 Obtendo a localização do celular…' :
+      '<div id="lv1-gps" style="font-size:11.5px;color:var(--g-muted);margin-top:8px;line-height:1.45">' + (cel ? '📍 Obtendo a localização do celular…' :
         '💻 Registro pelo computador: sem GPS (a visita fica marcada "sem GPS"). No celular, a localização é conferida com o endereço.') + '</div>' +
-      '<div style="height:14px"></div><button class="btn pr" data-a="lvSalvarVisita" data-v="' + esc(pid) + '">Registrar visita</button><div class="gap"></div>' +
-      '<button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvSalvarVisita" data-v="' + esc(pid) + '">Registrar visita</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
     if (cel) { pedirGps(); edgeGeo(pid); }
   }
   function lvSalvarVisita(pid, btn) {
@@ -288,8 +288,8 @@
       return '<button type="button" class="lv2-dia' + (iso === d ? ' on' : '') + '" data-a="lvCombDia" data-v="' + iso + '">' + rot + '<b>' + br(iso) + '</b></button>';
     };
     var padrao = c.diaSemana !== null && c.diaSemana !== undefined && String(c.diaSemana) !== '' ? 'toda ' + DIAS_SEM[+c.diaSemana] + (c.horaSemanal ? ' às ' + hm(c.horaSemanal) : '') : '';
-    abrirModal('<h2>' + (posVisita ? 'Combinar a ' + (n + 1) + 'ª visita' : 'Próxima visita') + '</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(p.nome) + '</div>' +
-      (posVisita ? '<div class="aviso" style="margin-top:10px">✓ Visita ' + n + ' registrada. Combinou com a família o próximo encontro? Escolha o dia abaixo.</div>' : '') +
+    abrirModal('<h2 class="g-h2">' + (posVisita ? 'Combinar a ' + (n + 1) + 'ª visita' : 'Próxima visita') + '</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + '</div>' +
+      (posVisita ? '<div class="g-alert g-alert--warning" style="margin-top:10px">✓ Visita ' + n + ' registrada. Combinou com a família o próximo encontro? Escolha o dia abaixo.</div>' : '') +
       '<div class="lv2-ctx">' + (ult ? 'Última visita: <b>' + br(ult.data) + '</b>' : 'Ainda sem visitas') + ' · ' + n + ' de ' + LV_SEMANAS +
         (padrao ? '<br>Padrão: <b>' + esc(padrao) + '</b>' : '') + (vale ? '<br>Combinado agora: <b>' + br(c.data) + (c.hora ? ' às ' + hm(c.hora) : '') + '</b> (pode mudar até a visita)' : '') + '</div>' +
       '<div class="lv2-sec">Dia combinado com a família</div>' +
@@ -306,8 +306,8 @@
         '<div class="lv2-dica">Vale quando não há um dia combinado.</div></details>' +
       (waNum(p) ? '<div style="margin-top:12px"><button type="button" class="wa" style="border:none;cursor:pointer" data-a="lvWaProxima" data-v="' + esc(pid) + '">Enviar o combinado pelo WhatsApp</button></div>' +
         '<div class="lv2-dica">Abre o WhatsApp com o dia e o horário escolhidos acima. Depois volte e toque em Salvar combinado.</div>' : '') +
-      '<div style="height:14px"></div><button class="btn pr" data-a="lvCombinarSalvar" data-v="' + esc(pid) + '">Salvar combinado</button><div class="gap"></div>' +
-      '<button class="btn gh" data-a="fechar">' + (posVisita ? 'Agora não' : 'Cancelar') + '</button>');
+      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvCombinarSalvar" data-v="' + esc(pid) + '">Salvar combinado</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-a="fechar">' + (posVisita ? 'Agora não' : 'Cancelar') + '</button>');
   }
   function lvCombDia(iso) {
     var el = $('lv1-cdata'); if (!el) return;
@@ -369,22 +369,22 @@
     var bc = separarBairroCidade(p.bairro, p.cidade), end = enderecoTexto ? enderecoTexto(p) : [p.endereco, p.numero].filter(Boolean).join(', ');
     var endTudo = [end, bc.cidade].filter(Boolean).join(' · ');
     var mapa = endTudo ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([[p.endereco, p.numero].filter(Boolean).join(', '), bc.bairro, bc.cidade].filter(Boolean).join(', ')) : '';
-    var av = avatarP ? avatarP(p) : '<div class="av" style="background:var(--pri-s,#e8eefc);color:var(--pri,#1f6feb)">' + esc(String(p.nome || '?').trim().charAt(0).toUpperCase()) + '</div>';
+    var av = avatarP ? avatarP(p) : '<div class="av" style="background:var(--pri-s);color:var(--pri)">' + esc(String(p.nome || '?').trim().charAt(0).toUpperCase()) + '</div>';
     var kv = function (r, v) { return v ? '<div class="kv"><span>' + r + '</span><b>' + v + '</b></div>' : ''; };
     var cad = kv('Telefone', f ? '<a href="tel:' + esc(f) + '">' + esc(p.fone || f) + '</a>' : '') +
-      kv('Endereço', endTudo ? (mapa ? '<a href="' + mapa + '" target="_blank" rel="noopener">' + esc(endTudo) + '</a>' : esc(endTudo)) : '<span style="color:#b03a2e">não informado</span>') +
+      kv('Endereço', endTudo ? (mapa ? '<a href="' + mapa + '" target="_blank" rel="noopener">' + esc(endTudo) + '</a>' : esc(endTudo)) : '<span style="color:var(--g-danger)">não informado</span>') +
       kv('Idade', idade != null ? idade + ' anos' + (p.nasc && brCompleto ? ' · ' + esc(brCompleto(p.nasc)) : '') : '') +
       kv('Sexo', esc(p.sexo || '')) + kv('E-mail', esc(p.email || '')) +
       kv('GC', p.gcId && gcNome ? esc(gcNome(p.gcId)) : '') + kv('Origem', esc(p.origem || '')) +
       kv('Situação', esc(p.status === 'Em visita' ? 'Visitante' : p.status || ''));
-    var verFicha = typeof ACOES.fichaPessoa === 'function' ? '<button class="btn gh sm" data-a="fichaPessoa" data-v="' + esc(p.id) + '">Ver cadastro completo</button>' : '';
+    var verFicha = typeof ACOES.fichaPessoa === 'function' ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="fichaPessoa" data-v="' + esc(p.id) + '">Ver cadastro completo</button>' : '';
     if (p.lvStatus === 'acompanhando' && waNum(p)) {
       var pv = p.lvPrevista || {}, c = p.lvCombinado || {}, vale = pv.fonte === 'combinado' && c.data;
       verFicha = botaoWa(waUrl(p, msgCheguei(p)), 'Avisar que cheguei') +
         botaoWa(waUrl(p, vale ? msgProxima(p, c.data, c.hora, c.obs || '') : msgProxima(p, '', '', '', c.diaSemana, c.horaSemanal)), vale ? 'Lembrar o combinado' : 'Combinar a próxima') + verFicha;
     }
     var bloco = document.createElement('div');
-    bloco.innerHTML = '<div class="lv2-pes">' + av + '<div><h2>' + esc(p.nome) + '</h2>' + (p.apelido ? '<div class="sb">“' + esc(p.apelido) + '”</div>' : '') +
+    bloco.innerHTML = '<div class="lv2-pes">' + av + '<div><h2 class="g-h2">' + esc(p.nome) + '</h2>' + (p.apelido ? '<div class="sb">“' + esc(p.apelido) + '”</div>' : '') +
       '<div class="sb">Lar de Vida · ' + lvVis(p).length + ' de ' + LV_SEMANAS + ' visitas</div></div></div>' +
       (cad ? '<div class="lv2-cad">' + cad + '</div>' : '') + (verFicha ? '<div style="display:flex;flex-wrap:wrap;gap:7px;margin:-2px 0 10px">' + verFicha + '</div>' : '');
     h2.style.display = 'none';   // o nome passa para o cabeçalho com a foto; o resto do histórico continua igual
@@ -405,7 +405,7 @@
     if (x.difDias) linhas.push('Dia: ' + (x.difDias > 0 ? x.difDias + ' dia(s) depois' : (-x.difDias) + ' dia(s) antes') + ' do previsto');
     if (x.motivoData) linhas.push('Motivo da data: <i>' + esc(x.motivoData) + '</i>');
     if (x.motivoLocal) linhas.push('Motivo do local: <i>' + esc(x.motivoLocal) + '</i>');
-    if (inc.length) linhas.push('<span style="color:#b03a2e">⚠ ' + esc(inc.join(' · ')) + '</span>');
+    if (inc.length) linhas.push('<span style="color:var(--g-danger)">⚠ ' + esc(inc.join(' · ')) + '</span>');
     linhas.push('por ' + esc(x.por || ''));
     return '<div class="row" style="align-items:flex-start"><div class="av" style="font-size:12px">' + x.sem + 'ª</div><div class="info">' +
       '<div class="nm" style="white-space:normal">' + br(x.data) + ' — ' + (x.realizada === 'Sim' ? 'realizada' + (x.estava === 'Sim' ? ', em casa' : ', não estava') : 'não realizada') +
@@ -426,26 +426,26 @@
     cabecalhoPessoa(p, sh);
     if (!v39()) return;
     /* LV-DECISAO-1: um histórico só: cada visita com a conferência, as diferenças e os comentários juntos */
-    var card = sh.querySelector('.card'), v = lvVis(p), nao = naoExecutadasDe(pid), c = p.lvConclusao;
+    var card = sh.querySelector('.g-card, .card'), v = lvVis(p), nao = naoExecutadasDe(pid), c = p.lvConclusao;
     if (!card) return;
     var topo = '';
-    if (p.lvPrevista && p.lvPrevista.ini) topo += '<div style="font-size:12px;color:#555;padding:4px 0 8px"><b>Próxima:</b> ' + esc(previstaTexto(p.lvPrevista)) +
+    if (p.lvPrevista && p.lvPrevista.ini) topo += '<div style="font-size:12px;color:var(--g-muted);padding:4px 0 8px"><b>Próxima:</b> ' + esc(previstaTexto(p.lvPrevista)) +
       (p.lvCombinado && p.lvCombinado.obs ? ' · <i>' + esc(p.lvCombinado.obs) + '</i>' : '') + '</div>';
     var fim = '';
-    if (c) fim += '<div style="font-size:12px;color:#555;padding:8px 0 4px;border-top:1px solid #f2f2f2;line-height:1.55"><b>' + esc(conclusaoTexto(c)) + '</b>' +
+    if (c) fim += '<div style="font-size:12px;color:var(--g-muted);padding:8px 0 4px;border-top:1px solid var(--g-line);line-height:1.55"><b>' + esc(conclusaoTexto(c)) + '</b>' +
       (c.obs ? '<br><i>' + esc(c.obs) + '</i>' : '') +
-      (c.pendente ? '<br><span style="color:#a87700">Aguardando a decisão do líder.</span>' : '') +
+      (c.pendente ? '<br><span style="color:var(--g-warning-ink)">Aguardando a decisão do líder.</span>' : '') +
       (c.decididoEm ? '<br>Decisão: <b>' + esc(p.lvResultado || '') + '</b>' + (p.lvEtapaDecidida ? ' · etapa ' + esc(p.lvEtapaDecidida) : '') +
         (c.decididoPor ? ' · por ' + esc(c.decididoPor) : '') + ' em ' + br(String(c.decididoEm).slice(0, 10)) : '') + '</div>';
     if (!v.length && !nao.length && !topo && !fim) return;
-    card.innerHTML = topo + (v.length ? v.map(linhaVisita).join('') : '<div class="empty">Nenhuma visita registrada ainda.</div>') +
+    card.innerHTML = topo + (v.length ? v.map(linhaVisita).join('') : '<div class="g-empty">Nenhuma visita registrada ainda.</div>') +
       nao.map(function (x) {
-        return '<div class="row" style="align-items:flex-start"><div class="av" style="font-size:12px;background:#fdecea;color:#b03a2e">' + x.semana + 'ª</div><div class="info">' +
+        return '<div class="row" style="align-items:flex-start"><div class="av" style="font-size:12px;background:var(--g-cloud);color:var(--g-danger)">' + x.semana + 'ª</div><div class="info">' +
           '<div class="nm" style="white-space:normal">Visita não executada</div><div class="sb">prevista até ' + br(String(x.previstaFim || '')) +
           (x.resolvidaEm ? ' · feita depois, em ' + br(String(x.feitaEm || '')) : ' · em aberto') + (x.avisoLider ? ' · líder avisado' : '') +
           (x.avisoSupervisor ? ' · supervisor avisado' : '') + '</div></div></div>';
       }).join('') + fim;
-    if (pendente(p) && pode('lvLiberar')) card.insertAdjacentHTML('afterend', '<button class="btn pr" data-a="lvDecidir" data-v="' + esc(pid) + '">Decidir próximo passo</button><div class="gap"></div>');
+    if (pendente(p) && pode('lvLiberar')) card.insertAdjacentHTML('afterend', '<button class="g-btn g-btn--primary" data-a="lvDecidir" data-v="' + esc(pid) + '">Decidir próximo passo</button><div class="gap"></div>');
   }
 
   /* ---------- concluir (discípulo) e decidir (líder) · LV-DECISAO-1 ---------- */
@@ -460,14 +460,14 @@
     if (!ativo()) return lvEncerrar(pid);
     if (pode('lvLiberar')) return lvDecidir(pid);
     var v = lvVis(p);
-    abrirModal('<h2>Concluir as visitas</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(p.nome) + '</div>' + resumoVisitas(p) +
-      (v.length < LV_SEMANAS ? '<div class="aviso">Foram ' + v.length + ' de ' + LV_SEMANAS + ' visitas. Conclua antes só se o acompanhamento não puder continuar.</div>' : '') +
+    abrirModal('<h2 class="g-h2">Concluir as visitas</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + '</div>' + resumoVisitas(p) +
+      (v.length < LV_SEMANAS ? '<div class="g-alert g-alert--warning">Foram ' + v.length + ' de ' + LV_SEMANAS + ' visitas. Conclua antes só se o acompanhamento não puder continuar.</div>' : '') +
       '<div class="lv2-ctx">Você conta como foi e dá a sua sugestão. Quem decide o próximo passo da jornada é o líder do GC, que recebe um aviso agora.</div>' +
       '<label>Sua sugestão</label><select id="lv3-sug">' + opts([['Ficou', 'Ficar no GC / igreja'], ['Não ficou', 'Não ficou'], ['Mudou-se', 'Mudou-se'],
         ['Desistiu', 'Pediu para não receber mais visitas']], 'Ficou') + '</select>' +
       '<label>Como foi o Lar de Vida</label><textarea id="lv3-obs" rows="3" placeholder="Como a pessoa está, pedidos de oração, próximos passos..."></textarea>' +
-      '<div style="height:14px"></div><button class="btn pr" data-a="lvConcluirSalvar" data-v="' + esc(pid) + '">Concluir e avisar o líder</button><div class="gap"></div>' +
-      '<button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvConcluirSalvar" data-v="' + esc(pid) + '">Concluir e avisar o líder</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function lvConcluirSalvar(pid, btn) {
     var p = pessoaPor(pid); if (!p) return;
@@ -487,18 +487,18 @@
     var c = p.lvConclusao || null, et = (etapasDe ? etapasDe() : []) || [];
     var atual = et.indexOf(p.jornada), pad = atual >= 1 ? p.jornada : (et[1] || et[0] || '');
     var res = c && c.sugestao ? c.sugestao : 'Ficou';
-    abrirModal('<h2>Próximo passo</h2><div class="sb" style="font-size:12.5px;color:#888">' + esc(p.nome) + ' · Lar de Vida com ' + esc(p.lvDiscipuloNome || '—') + '</div>' +
+    abrirModal('<h2 class="g-h2">Próximo passo</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + ' · Lar de Vida com ' + esc(p.lvDiscipuloNome || '—') + '</div>' +
       resumoVisitas(p) +
       (c ? '<div class="lv2-ctx"><b>' + esc(conclusaoTexto(c)) + '</b>' + (c.obs ? '<br><i>' + esc(c.obs) + '</i>' : '') + '</div>'
-         : '<div class="aviso">As visitas ainda não foram concluídas (' + lvVis(p).length + ' de ' + LV_SEMANAS + '). Decida antes só se o acompanhamento não puder continuar.</div>') +
+         : '<div class="g-alert g-alert--warning">As visitas ainda não foram concluídas (' + lvVis(p).length + ' de ' + LV_SEMANAS + '). Decida antes só se o acompanhamento não puder continuar.</div>') +
       '<label>A pessoa ficou no GC / na igreja?</label><select id="lv3-res">' + opts([['Ficou', 'Sim, ficou'], ['Não ficou', 'Não ficou'], ['Mudou-se', 'Mudou-se'],
         ['Desistiu', 'Pediu para não receber mais visitas']], res) + '</select>' +
       '<div id="lv3-etwrap"' + (res === 'Ficou' ? '' : ' class="hide"') + '><label>Etapa da jornada</label><select id="lv3-et">' +
         opts(et.map(function (x) { return [x, x.replace(/^\d+\.\s*/, '')]; }), pad) + '</select>' +
         '<div class="lv2-dica">Se a pessoa está como visitante, passa a Ativo.</div></div>' +
       '<label id="lv3-obslbl">' + (res === 'Ficou' ? 'Observação' : 'Motivo') + '</label><textarea id="lv3-obs" rows="2"></textarea>' +
-      '<div style="height:14px"></div><button class="btn pr" data-a="lvDecidirSalvar" data-v="' + esc(pid) + '">Salvar decisão</button><div class="gap"></div>' +
-      '<button class="btn gh" data-a="fechar">Cancelar</button>');
+      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvDecidirSalvar" data-v="' + esc(pid) + '">Salvar decisão</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   document.addEventListener('change', function (ev) {
     if (!ev.target || ev.target.id !== 'lv3-res') return;
@@ -533,10 +533,10 @@
     if (!ativo() || !pode('lvLiberar')) return '';
     var lst = pessoasTodas().filter(function (p) { return pendente(p) && (!gcId || p.gcId === gcId); });
     if (!lst.length) return '';
-    return '<div class="sec">Aguardando sua decisão (' + lst.length + ')</div><div class="card">' + lst.map(function (p) {
+    return '<h2 class="g-section-title">Aguardando sua decisão (' + lst.length + ')</h2><div class="g-card">' + lst.map(function (p) {
       var c = p.lvConclusao;
       return '<div class="row cl" data-a="lvDecidir" data-v="' + esc(p.id) + '">' + (avatarP ? avatarP(p) : '') + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
-        '<div class="sb">' + esc(conclusaoTexto(c)) + ' · ' + lvVis(p).length + ' de ' + LV_SEMANAS + ' visitas</div></div><span class="pill p-amarelo">decidir</span></div>';
+        '<div class="sb">' + esc(conclusaoTexto(c)) + ' · ' + lvVis(p).length + ' de ' + LV_SEMANAS + ' visitas</div></div><span class="g-badge g-badge--warning">decidir</span></div>';
     }).join('') + '</div>';
   }
 
@@ -558,9 +558,9 @@
   function gcDe(x) { var p = pessoaPor(x.personId); return (p && p.gcId) || x.gcId || ''; }
   function blocoRel(de, ate, titulo, gcId, compacto) {
     if (!ativo()) return '';
-    var r = relPeriodo(de, ate), h = '<div class="sec">' + titulo + '</div>';
-    if (!r) return h + '<div class="card"><div class="empty">Carregando a conferência das visitas…</div></div>';
-    if (r.erro) return S.semServidor ? '' : h + '<div class="card"><div class="empty">Não foi possível carregar a conferência das visitas.</div></div>';
+    var r = relPeriodo(de, ate), h = '<h2 class="g-section-title">' + titulo + '</h2>';
+    if (!r) return h + '<div class="g-card"><div class="g-empty">Carregando a conferência das visitas…</div></div>';
+    if (r.erro) return S.semServidor ? '' : h + '<div class="g-card"><div class="g-empty">Não foi possível carregar a conferência das visitas.</div></div>';
     var vis = (r.visitas || []).filter(function (x) { return !gcId || gcDe(x) === gcId; });
     var nao = (r.naoExecutadas || []).filter(function (x) { return !gcId || gcDe(x) === gcId; });
     var conta = function (f) { return vis.filter(f).length; };
@@ -577,30 +577,30 @@
       var soma = function (x, k) { if (!casas[x.personId]) { casas[x.personId] = { pid: x.personId, nome: x.pessoa, inc: 0, nao: 0, tipos: {} }; ordem.push(x.personId); } casas[x.personId][k]++; return casas[x.personId]; };
       inc.forEach(function (x) { var c = soma(x, 'inc'); (x.inconsistencias || []).forEach(function (k) { c.tipos[k] = 1; }); });
       abertas.forEach(function (x) { soma(x, 'nao'); });
-      h += '<div class="card" style="padding:8px 12px"><div style="font-size:12px;font-weight:700;margin:4px 0 6px">Casas com atenção (' + ordem.length + ')</div>' +
+      h += '<div class="g-card" style="padding:8px 12px"><div style="font-size:12px;font-weight:700;margin:4px 0 6px">Casas com atenção (' + ordem.length + ')</div>' +
         (ordem.length ? ordem.map(function (id) {
           var c = casas[id], pp = pessoaPor(id) || { nome: c.nome };
           return '<div class="row cl" data-a="lvHistorico" data-v="' + esc(id) + '" style="align-items:flex-start">' + (avatarP && pp.id ? avatarP(pp) : '') + '<div class="info"><div class="nm" style="white-space:normal">' + esc(pp.nome || c.nome || '') + '</div>' +
             '<div class="sb">' + [c.nao ? c.nao + ' visita(s) não executada(s)' : '', c.inc ? c.inc + ' visita(s) com inconsistência: ' + Object.keys(c.tipos).map(function (k) { return INC[k] || k; }).join(', ') : ''].filter(Boolean).join(' · ') + '</div></div>' +
             '<span class="pill ' + (c.nao ? 'p-vermelho' : 'p-amarelo') + '">ver</span></div>';
-        }).join('') : '<div class="empty" style="padding:8px">Nenhuma casa com atenção no período.</div>') + '</div>' +
+        }).join('') : '<div class="g-empty" style="padding:8px">Nenhuma casa com atenção no período.</div>') + '</div>' +
         '<div class="meta">Período ' + br(r.de) + ' a ' + br(r.ate) + '. Toque na casa para ver o histórico com cada visita, as diferenças e os comentários. A lista completa está em Relatórios.</div>';
       return h;
     }
-    h += '<div class="card" style="padding:8px 12px"><div style="font-size:12px;font-weight:700;margin:4px 0 6px">Visitas não executadas (' + nao.length + ')</div>' +
+    h += '<div class="g-card" style="padding:8px 12px"><div style="font-size:12px;font-weight:700;margin:4px 0 6px">Visitas não executadas (' + nao.length + ')</div>' +
       (nao.length ? nao.map(function (x) {
         return '<div class="row cl" data-a="lvHistorico" data-v="' + esc(x.personId) + '" style="align-items:flex-start"><div class="info"><div class="nm" style="white-space:normal">' + esc(x.pessoa) + ' · visita ' + x.semana + '</div>' +
           '<div class="sb">prevista até ' + br(String(x.previstaFim || '')) + ' · ' + esc(x.responsavel || 'sem responsável') +
           (x.avisoLider ? ' · líder avisado' : ' · aviso pendente') + (x.avisoSupervisor ? ' · supervisor avisado' : '') + '</div></div>' +
-          (x.resolvidaEm ? '<span class="pill p-cinza">feita ' + br(String(x.feitaEm || '')) + '</span>' : '<span class="pill p-vermelho">em aberto</span>') + '</div>';
-      }).join('') : '<div class="empty" style="padding:8px">Nenhuma visita deixou de ser feita no período.</div>') + '</div>';
-    h += '<div class="card" style="padding:8px 12px"><div style="font-size:12px;font-weight:700;margin:4px 0 6px">Inconsistências (' + inc.length + ' de ' + vis.length + ' visitas)</div>' +
+          (x.resolvidaEm ? '<span class="g-badge g-badge--neutral">feita ' + br(String(x.feitaEm || '')) + '</span>' : '<span class="g-badge g-badge--danger">em aberto</span>') + '</div>';
+      }).join('') : '<div class="g-empty" style="padding:8px">Nenhuma visita deixou de ser feita no período.</div>') + '</div>';
+    h += '<div class="g-card" style="padding:8px 12px"><div style="font-size:12px;font-weight:700;margin:4px 0 6px">Inconsistências (' + inc.length + ' de ' + vis.length + ' visitas)</div>' +
       (inc.length ? inc.slice(0, 40).map(function (x) {
         return '<div class="row cl" data-a="lvHistorico" data-v="' + esc(x.personId) + '" style="align-items:flex-start"><div class="info"><div class="nm" style="white-space:normal">' + esc(x.pessoa) + ' · ' + x.sem + 'ª visita · ' + br(String(x.data || '')) + '</div>' +
           '<div class="sb">' + esc(x.responsavel || x.por || '') + ' · ' + esc((x.inconsistencias || []).map(function (k) { return INC[k] || k; }).join(' · ')) +
           (x.motivoData ? ' · data: “' + esc(x.motivoData) + '”' : '') + (x.motivoLocal ? ' · local: “' + esc(x.motivoLocal) + '”' : '') + '</div></div>' + pillLocal(x) + '</div>';
-      }).join('') + (inc.length > 40 ? '<div style="font-size:11px;color:#999">+ ' + (inc.length - 40) + ' outra(s)</div>' : '')
-      : '<div class="empty" style="padding:8px">Nenhuma inconsistência no período.</div>') + '</div>' +
+      }).join('') + (inc.length > 40 ? '<div style="font-size:11px;color:var(--g-muted)">+ ' + (inc.length - 40) + ' outra(s)</div>' : '')
+      : '<div class="g-empty" style="padding:8px">Nenhuma inconsistência no período.</div>') + '</div>' +
       '<div class="meta">Período ' + br(r.de) + ' a ' + br(r.ate) + '. No local = GPS do celular dentro da tolerância do endereço (padrão 300 m, mais a precisão do GPS até 100 m). Visita não executada: passou a data prevista sem registro; o líder do GC é avisado e, depois de 7 dias, o supervisor.</div>';
     return h;
   }

@@ -210,22 +210,23 @@
     if (ABAS_AVISO.indexOf(aba) < 0) return;
     var n = pendentes.length;
     var card = document.createElement('div');
-    card.id = 'g2-acessos'; card.className = 'card';
-    card.style.cssText = 'border-left:4px solid #b7791f;background:#fff8e6;margin-bottom:12px;cursor:pointer';
-    card.innerHTML = '<div style="display:flex;align-items:center;gap:10px">' +
-      '<div style="font-size:22px">🔔</div><div style="flex:1"><div style="font-weight:700">' + n + (n === 1 ? ' cadastro aguardando liberação' : ' cadastros aguardando liberação') + '</div>' +
-      '<div style="font-size:12.5px;color:#7a5a12">Toque para ver e liberar o acesso.</div></div>' +
-      '<div style="background:#b7791f;color:#fff;border-radius:999px;min-width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700">' + n + '</div></div>';
+    card.id = 'g2-acessos'; card.className = 'g-alert g-alert--warning g-alert--action';   // DS-1: alerta do kit
+    card.setAttribute('role', 'button'); card.tabIndex = 0;
+    card.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>' +
+      '<div class="g-alert__body"><div class="g-alert__title">' + n + (n === 1 ? ' cadastro aguardando liberação' : ' cadastros aguardando liberação') + '</div>' +
+      '<div class="g-sm">Toque para ver e liberar o acesso.</div></div><span class="g-count g-count--warning">' + n + '</span>';
     card.addEventListener('click', abrirLista);
     main.insertBefore(card, main.firstChild);
   }
 
   /* ── janelas próprias (não interferem no modal do app) ── */
-  function janela(html) {
+  var CHEV = '<span class="g-list__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>';   // DS-1: seta das listas
+  function ico(d) { return '<span class="g-list__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg></span>'; }
+  function janela(html) {   // DS-1: modal do Design Kit (.g-overlay/.g-modal); folha de baixo no celular
     fecharJanela();
-    var o = document.createElement('div'); o.id = 'g2-acessos-modal';
-    o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:flex-end;justify-content:center';
-    o.innerHTML = '<div style="background:var(--bg,#fff);color:inherit;width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))"><div><div>' + html + '</div></div></div>';   // USUARIOS-20: conteúdo 2 níveis abaixo; o app_v39_popups.js reconhece a janela inteira como caixa (X no topo, cliques liberados)
+    var o = document.createElement('div'); o.id = 'g2-acessos-modal'; o.className = 'g-overlay g-overlay--sheet';
+    o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.style.zIndex = '10000';
+    o.innerHTML = '<div class="g-modal"><div class="g-modal__body"><div>' + html + '</div></div></div>';   // USUARIOS-20: conteúdo 2 níveis abaixo; o app_v39_popups.js reconhece a janela inteira como caixa (X no topo, cliques liberados)
     o.addEventListener('click', function (ev) { if (ev.target === o) fecharJanela(); });
     document.body.appendChild(o);
     return o;
@@ -242,13 +243,13 @@
       .catch(function (e) { console.warn('[2Gather][e-mail]', e); });
   }
   function abrirLista() {
-    var h = '<h2 style="margin:0 0 4px">Cadastros aguardando liberação</h2>' +
-      '<div style="font-size:12.5px;color:#888;margin-bottom:12px">Confira os dados antes de liberar. Para liberar é preciso informar o CPF da pessoa.</div>';
-    if (!pendentes.length) h += '<div class="card"><div class="empty">Nenhum cadastro aguardando.</div></div>';
+    var h = '<h2 class="g-h2" style="margin:0 0 4px">Cadastros aguardando liberação</h2>' +
+      '<div class="g-sm g-muted" style="margin-bottom:16px">Confira os dados antes de liberar. Para liberar é preciso informar o CPF da pessoa.</div>';
+    if (!pendentes.length) h += '<div class="g-card"><div class="g-empty">Nenhum cadastro aguardando.</div></div>';
     pendentes.forEach(function (r, i) {
       var p = perfilPorId(r.requested_profile_id);
-      h += '<div class="card" style="margin-bottom:10px"><div style="font-weight:700">' + esc(nomes[r.person_id] || r.requested_username || 'Sem nome') + '</div>' +
-        '<div style="font-size:12.5px;color:#666;line-height:1.5">Usuário: <b>' + esc(r.requested_username || '—') + '</b><br>' +
+      h += '<div class="g-card" style="margin-bottom:12px"><h3 class="g-h3" style="margin:0">' + esc(nomes[r.person_id] || r.requested_username || 'Sem nome') + '</h3>' +
+        '<div class="g-card__body">Usuário: <b>' + esc(r.requested_username || '—') + '</b><br>' +
         'E-mail: ' + esc(r.email || '—') + '<br>' + (temP2 ? 'Nível pedido: ' + esc(nomePerfil(p) || (r.requested_profile_id ? 'não informado (cadastro antigo)' : 'não informado')) +
           ((perfisPedidos[r.id] || []).length ? '<br>Perfis pedidos: <b>' + (perfisPedidos[r.id] || []).map(function (x) { return esc(nomeItem(x)); }).join(', ') + '</b>' : '')
           : 'Função pedida: ' + esc(nomePerfil(p) || '—')) +
@@ -257,15 +258,15 @@
         (r.requested_gc_id ? '<br>GC: ' + esc(gcNome(r.requested_gc_id) || '—') : '') +
         (r.request_notes ? '<br>Observação: ' + esc(r.request_notes) : '') +
         '<br>Enviado em ' + esc(dataBr(r.requested_at || r.created_at)) +
-        (emailOk && emailOk[r.id] === false ? '<br><b style="color:#8A5A00">Aguardando a pessoa confirmar o e-mail.</b> Só dá para liberar depois disso.' :
-          (emailOk && emailOk[r.id] === true ? '<br><span style="color:#067647">E-mail confirmado ✓</span>' : '')) +
-        (r.status === 'correction_requested' ? '<br><b style="color:#b7791f">Correção pedida:</b> ' + esc(r.decision_reason || '') : '') + '</div>' +
-        '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
-        '<button class="btn pr sm" data-g2acao="liberar" data-i="' + i + '"' + (emailOk && emailOk[r.id] === false ? ' disabled title="Aguardando a confirmação do e-mail"' : '') + '>Liberar acesso</button>' +
-        (r.status !== 'correction_requested' ? '<button class="btn gh sm" data-g2acao="corrigir" data-i="' + i + '">Pedir correção</button>' : '') +
-        '<button class="btn dg sm" data-g2acao="recusar" data-i="' + i + '">Recusar</button></div></div>';
+        (emailOk && emailOk[r.id] === false ? '<br><b style="color:var(--g-warning-ink)">Aguardando a pessoa confirmar o e-mail.</b> Só dá para liberar depois disso.' :
+          (emailOk && emailOk[r.id] === true ? '<br><span style="color:var(--g-success-ink)">E-mail confirmado ✓</span>' : '')) +
+        (r.status === 'correction_requested' ? '<br><b style="color:var(--g-warning-ink)">Correção pedida:</b> ' + esc(r.decision_reason || '') : '') + '</div>' +
+        '<div class="g-actions">' +
+        '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-g2acao="liberar" data-i="' + i + '"' + (emailOk && emailOk[r.id] === false ? ' disabled title="Aguardando a confirmação do e-mail"' : '') + '>Liberar acesso</button>' +
+        (r.status !== 'correction_requested' ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2acao="corrigir" data-i="' + i + '">Pedir correção</button>' : '') +
+        '<button class="g-btn g-btn--danger g-btn--sm" data-g2acao="recusar" data-i="' + i + '">Recusar</button></div></div>';
     });
-    h += '<button class="btn gh" data-g2acao="fechar" style="width:100%;margin-top:6px">Fechar</button>';
+    h += '<button class="g-btn g-btn--outline" data-g2acao="fechar" style="width:100%;margin-top:6px">Fechar</button>';
     var o = janela(h);
     o.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-g2acao]'); if (!b) return;
@@ -296,30 +297,30 @@
     var semGcIni = itens.some(function (x) { return x.comoPrincipal && semGcPorCargo(x.code); });
     var optsNivel = perfis.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === ini ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     var optsGc = '<option value="">Sem GC</option>' + gcs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (!semGcIni && g.id === r.requested_gc_id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('');
-    var o = janela('<h2 style="margin:0 0 4px">Liberar acesso</h2>' +
-      '<div style="font-size:13px;color:#666;margin-bottom:10px">' + esc(nomes[r.person_id] || r.requested_username) + ' · usuário <b>' + esc(r.requested_username) + '</b></div>' +
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Liberar acesso</h2>' +
+      '<div style="font-size:13px;color:var(--g-muted);margin-bottom:10px">' + esc(nomes[r.person_id] || r.requested_username) + ' · usuário <b>' + esc(r.requested_username) + '</b></div>' +
       '<label>CPF (opcional)</label><input id="g2a-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">' +
       '<label>Nível na igreja *</label><select id="g2a-perfil">' + optsNivel + '</select>' +
-      '<div style="font-size:11.5px;color:#999;margin:4px 0 2px">' + (pedido ? 'Pedido no cadastro: <b>' + esc(nomePerfil(pedido)) + '</b>. Mantenha ou troque.' : 'O cadastro não trouxe um nível: confira.') + '</div>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin:4px 0 2px">' + (pedido ? 'Pedido no cadastro: <b>' + esc(nomePerfil(pedido)) + '</b>. Mantenha ou troque.' : 'O cadastro não trouxe um nível: confira.') + '</div>' +
       '<label>GC</label><select id="g2a-gc">' + optsGc + '</select>' +
-      '<div style="font-size:11.5px;color:#999;margin:4px 0 2px">' + (semGcIni ? '<b style="color:#8A5A00">Pediu um perfil que não entra em GC:</b> o GC pedido foi deixado de fora (' + esc(gcNome(r.requested_gc_id) || 'nenhum') + ').' : 'Se o nível for Líder e o GC estiver sem líder, a pessoa já entra como líder do GC.') + '</div>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin:4px 0 2px">' + (semGcIni ? '<b style="color:var(--g-warning-ink)">Pediu um perfil que não entra em GC:</b> o GC pedido foi deixado de fora (' + esc(gcNome(r.requested_gc_id) || 'nenhum') + ').' : 'Se o nível for Líder e o GC estiver sem líder, a pessoa já entra como líder do GC.') + '</div>' +
       (mins.length ? '<div style="font-weight:700;margin:14px 0 4px">Ministérios</div>' +
-        '<div style="font-size:12px;color:#888;margin-bottom:6px">Informados no cadastro. A pessoa entra na equipe de cada ministério marcado (líder entra como coordenador).</div>' +
+        '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Informados no cadastro. A pessoa entra na equipe de cada ministério marcado (líder entra como coordenador).</div>' +
         mins.map(function (m, i) {
-          return '<div style="padding:8px 0;border-top:1px solid rgba(0,0,0,.06)"><label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin:0">' +
+          return '<div style="padding:8px 0;border-top:1px solid var(--g-line)"><label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin:0">' +
             '<input type="checkbox" data-min="' + i + '" checked style="width:20px;height:20px;flex:0 0 20px;margin:0"><span style="flex:1;font-size:14px">' + esc(m.nome) + '</span></label>' +
-            '<label style="display:flex;gap:8px;align-items:center;margin:6px 0 0 30px;font-weight:500;font-size:13px;cursor:pointer;color:#555"><input type="checkbox" data-minlider="' + i + '"' + (m.lider ? ' checked' : '') + ' style="width:18px;height:18px;margin:0">Líder deste ministério</label></div>';
+            '<label style="display:flex;gap:8px;align-items:center;margin:6px 0 0 30px;font-weight:500;font-size:13px;cursor:pointer;color:var(--g-muted)"><input type="checkbox" data-minlider="' + i + '"' + (m.lider ? ' checked' : '') + ' style="width:18px;height:18px;margin:0">Líder deste ministério</label></div>';
         }).join('') : '') +
       /* USUARIOS-28 (PERFIS_FIM_B): perfis não são mais somados na liberação; o pedido do cadastro antigo fica só como informação */
-      (itens.length ? '<div style="font-weight:700;margin:14px 0 4px">Pedido no cadastro</div><div style="font-size:12px;color:#888;margin-bottom:6px">Só informação: o acesso vem do nível, da equipe dos ministérios e do GC.</div>' +
+      (itens.length ? '<div style="font-weight:700;margin:14px 0 4px">Pedido no cadastro</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Só informação: o acesso vem do nível, da equipe dos ministérios e do GC.</div>' +
         itens.map(function (x) {
-          return '<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.06);font-size:13.5px">' + esc(nomeItem(x)) +
-            (x.comoPrincipal ? '<br><span style="font-size:11.5px;color:#888">pedido como função no cadastro antigo</span>' : '') + '</div>';
+          return '<div style="padding:6px 0;border-top:1px solid var(--g-line);font-size:13.5px">' + esc(nomeItem(x)) +
+            (x.comoPrincipal ? '<br><span style="font-size:11.5px;color:var(--g-muted)">pedido como função no cadastro antigo</span>' : '') + '</div>';
         }).join('') : '') +
-      '<div style="font-size:12px;color:#888;margin-top:12px">Módulo adicional (Secretaria, Tesouraria, Profissional de saúde, Voluntário Instituto, Professor do Instituto) o master dá na ficha do usuário depois de liberar (Configurações › Perfis e acessos › Usuários).</div>' +
-      '<div id="g2a-erro" style="display:none;color:#a12424;background:#fdecec;border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
-      '<div style="height:12px"></div><button class="btn pr" id="g2a-ok" style="width:100%">Liberar acesso</button>' +
-      '<div class="gap"></div><button class="btn gh" id="g2a-voltar" style="width:100%">Voltar</button>');
+      '<div style="font-size:12px;color:var(--g-muted);margin-top:12px">Módulo adicional (Secretaria, Tesouraria, Profissional de saúde, Voluntário Instituto, Professor do Instituto) o master dá na ficha do usuário depois de liberar (Configurações › Perfis e acessos › Usuários).</div>' +
+      '<div id="g2a-erro" style="display:none;color:var(--g-danger);background:var(--g-cloud);border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
+      '<div style="height:12px"></div><button class="g-btn g-btn--primary" id="g2a-ok" style="width:100%">Liberar acesso</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2a-voltar" style="width:100%">Voltar</button>');
     var cpf = o.querySelector('#g2a-cpf');
     cpf.addEventListener('input', function () {
       var d = soDig(cpf.value).slice(0, 11);
@@ -359,24 +360,24 @@
     if (!optsPerfil && r.requested_profile_id) optsPerfil = '<option value="' + esc(r.requested_profile_id) + '">Função pedida (lista de perfis indisponível)</option>';
     var perfIni = perfilPorId(r.requested_profile_id), bloqIni = !!(perfIni && semGcPorCargo(perfIni.code));
     var optsGc = '<option value="">Sem GC</option>' + gcs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (!bloqIni && g.id === r.requested_gc_id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('');
-    var o = janela('<h2 style="margin:0 0 4px">Liberar acesso</h2>' +
-      '<div style="font-size:13px;color:#666;margin-bottom:10px">' + esc(nomes[r.person_id] || r.requested_username) + ' · usuário <b>' + esc(r.requested_username) + '</b></div>' +
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Liberar acesso</h2>' +
+      '<div style="font-size:13px;color:var(--g-muted);margin-bottom:10px">' + esc(nomes[r.person_id] || r.requested_username) + ' · usuário <b>' + esc(r.requested_username) + '</b></div>' +
       '<label>CPF (opcional)</label><input id="g2a-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">' +
-      '<div style="background:var(--bg,#F0F1F4);border-radius:10px;padding:9px 11px;margin:10px 0 2px;font-size:13px">Função pedida no cadastro: <b>' +
-        esc(nomePerfil(perfilPorId(r.requested_profile_id)) || 'não informada') + '</b><br><span style="color:#888;font-size:12px">Já vem selecionada abaixo. Mantenha ou escolha outro perfil.</span></div>' +
+      '<div style="background:var(--bg);border-radius:10px;padding:9px 11px;margin:10px 0 2px;font-size:13px">Função pedida no cadastro: <b>' +
+        esc(nomePerfil(perfilPorId(r.requested_profile_id)) || 'não informada') + '</b><br><span style="color:var(--g-muted);font-size:12px">Já vem selecionada abaixo. Mantenha ou escolha outro perfil.</span></div>' +
       '<label>Perfil de acesso *</label><select id="g2a-perfil">' + optsPerfil + '</select>' +
       '<label>GC</label><select id="g2a-gc"' + (bloqIni ? ' disabled' : '') + '>' + optsGc + '</select>' +
-      '<div id="g2a-gcdica" style="font-size:11.5px;color:#999;margin:6px 0 2px"></div>' +
+      '<div id="g2a-gcdica" style="font-size:11.5px;color:var(--g-muted);margin:6px 0 2px"></div>' +
       (r.requested_extra_profile_id ? '<label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0 2px;font-weight:600;cursor:pointer">' +
         '<input type="checkbox" id="g2a-extra" checked style="width:auto;margin-top:3px"><span style="flex:1;font-size:13.5px">Colocar na equipe: <b>' + esc(r.requested_extra_profile_name || 'ministério informado') + '</b>' +
-        '<br><span style="font-size:12px;color:#888;font-weight:500">A pessoa entra na equipe do ministério (e na função) e recebe o que você liberou para essa visão.</span></span></label>' : '') +
-      '<div id="g2a-erro" style="display:none;color:#a12424;background:#fdecec;border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
-      '<div style="height:12px"></div><button class="btn pr" id="g2a-ok" style="width:100%">Liberar acesso</button>' +
-      '<div class="gap"></div><button class="btn gh" id="g2a-voltar" style="width:100%">Voltar</button>');
+        '<br><span style="font-size:12px;color:var(--g-muted);font-weight:500">A pessoa entra na equipe do ministério (e na função) e recebe o que você liberou para essa visão.</span></span></label>' : '') +
+      '<div id="g2a-erro" style="display:none;color:var(--g-danger);background:var(--g-cloud);border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
+      '<div style="height:12px"></div><button class="g-btn g-btn--primary" id="g2a-ok" style="width:100%">Liberar acesso</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2a-voltar" style="width:100%">Voltar</button>');
     var gcSel = o.querySelector('#g2a-gc'), gcDica = o.querySelector('#g2a-gcdica'), perfSel = o.querySelector('#g2a-perfil');
     function ajustarGc() {
       var p = perfilPorId(perfSel.value), bloq = !!(p && semGcPorCargo(p.code));
-      if (bloq) { gcSel.value = ''; gcSel.disabled = true; gcDica.innerHTML = '<b style="color:#8A5A00">' + esc(nomePerfil(p)) + ' não entra em GC.</b> O GC pedido no cadastro foi ignorado.' + (r.requested_gc_id ? ' (GC pedido: ' + esc(gcNome(r.requested_gc_id) || '—') + ')' : ''); }
+      if (bloq) { gcSel.value = ''; gcSel.disabled = true; gcDica.innerHTML = '<b style="color:var(--g-warning-ink)">' + esc(nomePerfil(p)) + ' não entra em GC.</b> O GC pedido no cadastro foi ignorado.' + (r.requested_gc_id ? ' (GC pedido: ' + esc(gcNome(r.requested_gc_id) || '—') + ')' : ''); }
       else { if (gcSel.disabled) gcSel.value = r.requested_gc_id || ''; gcSel.disabled = false; gcDica.textContent = 'Se o perfil for Líder e o GC estiver sem líder, a pessoa já entra como líder do GC.'; }
     }
     perfSel.addEventListener('change', ajustarGc); ajustarGc();
@@ -456,26 +457,27 @@
       .catch(function (e) { if (/autoriza|permiss|PERMISSION/i.test(String(e && (e.message || e.details)))) podeGerir = false; throw e; });
   }
   function abrirUsuarios() {
-    var o = janela('<h2 style="margin:0 0 4px">Usuários e acessos</h2><div style="font-size:12.5px;color:#888;margin-bottom:10px">Toque em um usuário para mudar o perfil, liberar ou bloquear módulos, suspender ou reativar.</div>' +
-      (pendentes.length ? '<button class="btn pr" id="g2u-ped" style="width:100%;margin-bottom:10px">🔔 ' + pendentes.length + ' cadastro(s) aguardando liberação</button>' : '') +
-      '<input id="g2u-busca" placeholder="Buscar por nome ou usuário..." autocomplete="off"><div id="g2u-lista" style="margin-top:10px"><div class="empty">Carregando...</div></div>' +
-      '<button class="btn gh" id="g2u-fechar" style="width:100%;margin-top:8px">Fechar</button>');
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Usuários e acessos</h2><div class="g-sm g-muted" style="margin-bottom:16px">Toque em um usuário para mudar o perfil, liberar ou bloquear módulos, suspender ou reativar.</div>' +
+      (pendentes.length ? '<button type="button" class="g-btn g-btn--primary" id="g2u-ped" style="width:100%;margin-bottom:12px">' + pendentes.length + ' cadastro(s) aguardando liberação</button>' : '') +
+      '<label class="g-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="g2u-busca" class="g-input" aria-label="Buscar usuário" placeholder="Buscar por nome ou usuário..." autocomplete="off"></label><div id="g2u-lista" style="margin-top:10px"><div class="g-empty">Carregando...</div></div>' +
+      '<button class="g-btn g-btn--outline" id="g2u-fechar" style="width:100%;margin-top:8px">Fechar</button>');
     if (o.querySelector('#g2u-ped')) o.querySelector('#g2u-ped').addEventListener('click', abrirLista);
     o.querySelector('#g2u-fechar').addEventListener('click', abrirHub);
     var alvo = o.querySelector('#g2u-lista'), tm = null;
     function pintarLista(l) {
-      if (!l.length) { alvo.innerHTML = '<div class="empty">Nenhum usuário encontrado.</div>'; return; }
-      alvo.innerHTML = l.map(function (x, i) {
+      if (!l.length) { alvo.innerHTML = '<div class="g-empty">Nenhum usuário encontrado.</div>'; return; }
+      alvo.innerHTML = '<div class="g-list">' + l.map(function (x, i) {
         var susp = /susp|inativ|block/i.test(uStatus(x));
-        return '<div class="card" data-u="' + i + '" style="margin-bottom:8px;cursor:pointer;display:flex;gap:10px;align-items:center' + (susp ? ';opacity:.6' : '') + '">' +
-          '<div style="flex:1;min-width:0"><div style="font-weight:700">' + esc(uNome(x)) + '</div><div style="font-size:12.5px;color:#666">@' + esc(x.username || '') +
-          ' · ' + esc(nomeCodigo(uPerfil(x)) || 'sem perfil') + (susp ? ' · <b style="color:#C2262B">suspenso</b>' : '') + '</div></div><div style="color:#aaa">›</div></div>';
-      }).join('');
+        var nm = uNome(x), iniciais = String(nm).trim().split(/\s+/).map(function (w) { return w[0] || ''; }).slice(0, 2).join('').toUpperCase();
+        return '<button type="button" class="g-list__item' + (susp ? ' is-muted' : '') + '" data-u="' + i + '"><span class="g-avatar" aria-hidden="true">' + esc(iniciais) + '</span>' +
+          '<span class="g-list__body"><span class="g-list__title" style="display:block">' + esc(nm) + '</span><span class="g-list__meta">@' + esc(x.username || '') +
+          ' · ' + esc(nomeCodigo(uPerfil(x)) || 'sem perfil') + '</span></span>' + (susp ? '<span class="g-badge g-badge--danger">suspenso</span>' : '') + CHEV + '</button>';
+      }).join('') + '</div>';
     }
     function buscar() {
-      alvo.innerHTML = '<div class="empty">Carregando...</div>';
+      alvo.innerHTML = '<div class="g-empty">Carregando...</div>';
       carregarUsuarios(o.querySelector('#g2u-busca').value.trim()).then(pintarLista)
-        .catch(function (e) { alvo.innerHTML = '<div class="empty">' + esc(traduz(e)) + '</div>'; });
+        .catch(function (e) { alvo.innerHTML = '<div class="g-empty">' + esc(traduz(e)) + '</div>'; });
     }
     o.querySelector('#g2u-busca').addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(buscar, 400); });
     alvo.addEventListener('click', function (ev) { var c = ev.target.closest('[data-u]'); if (c) abrirUsuario(usuarios[+c.getAttribute('data-u')]); });
@@ -486,14 +488,14 @@
     var opts = perfis.slice().sort(ordemPerfil)
       .map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === perfilAtual ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     if (perfilAtual === 'master') opts = '<option value="master" selected>Master</option>' + opts;
-    var o = janela('<h2 style="margin:0 0 2px">' + esc(uNome(x)) + '</h2><div style="font-size:12.5px;color:#666;margin-bottom:12px">@' + esc(x.username || '') + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
-      '<label id="g2u-rot">Jornada (perfil principal)</label><div style="display:flex;gap:8px"><select id="g2u-perfil" style="flex:1">' + opts + '</select><button class="btn pr sm" id="g2u-salvarp">Salvar</button></div>' +
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">' + esc(uNome(x)) + '</h2><div class="g-sm g-muted" style="margin-bottom:16px">@' + esc(x.username || '') + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
+      '<label id="g2u-rot" for="g2u-perfil">Jornada (perfil principal)</label><div style="display:flex;gap:8px"><select id="g2u-perfil" style="flex:1">' + opts + '</select><button class="g-btn g-btn--primary g-btn--sm" id="g2u-salvarp">Salvar</button></div>' +
       '<div id="g2u-fun"></div>' +   // USUARIOS-7 (JORNADA_1): funções e ministérios somados à jornada
-      '<div style="font-weight:700;margin:16px 0 4px">Módulos da pessoa</div><div style="font-size:12px;color:#888;margin-bottom:6px">Toque no módulo para ver as funções. "Padrão" segue o nível e os perfis; "Liberado" ou "Bloqueado" valem só para esta pessoa.</div>' +
-      '<div id="g2u-mods"><div class="empty">Carregando...</div></div>' +
+      '<div style="font-weight:700;margin:16px 0 4px">Módulos da pessoa</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Toque no módulo para ver as funções. "Padrão" segue o nível e os perfis; "Liberado" ou "Bloqueado" valem só para esta pessoa.</div>' +
+      '<div id="g2u-mods"><div class="g-empty">Carregando...</div></div>' +
       '<div id="g2u-gc"></div>' +   // USUARIOS-14: exceções no GC (por GC em que a pessoa participa)
-      '<div style="height:12px"></div><button class="btn ' + (susp ? 'pr' : 'dg') + '" id="g2u-susp" style="width:100%">' + (susp ? 'Reativar acesso' : 'Suspender acesso') + '</button>' +
-      '<div class="gap"></div><button class="btn gh" id="g2u-voltar" style="width:100%">Voltar</button>');
+      '<div style="height:12px"></div><button class="g-btn ' + (susp ? 'g-btn--primary' : 'g-btn--danger') + '" id="g2u-susp" style="width:100%">' + (susp ? 'Reativar acesso' : 'Suspender acesso') + '</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-voltar" style="width:100%">Voltar</button>');
     o.querySelector('#g2u-voltar').addEventListener('click', abrirUsuarios);
     o.querySelector('#g2u-salvarp').addEventListener('click', function () {
       var novo = o.querySelector('#g2u-perfil').value; if (novo === perfilAtual) return toast('O perfil já é este.');
@@ -520,10 +522,10 @@
       var ex = m.excecao === 'allow' ? 'liberar' : m.excecao === 'deny' ? 'bloquear' : 'perfil';
       var efetivo = ex === 'liberar' || (ex === 'perfil' && (m.doPerfil || m.doMinisterio));
       var origem = ex === 'liberar' ? 'liberado só para esta pessoa' : ex === 'bloquear' ? 'bloqueado só para esta pessoa' : (!m.doPerfil && m.doMinisterio) ? 'pela equipe' : m.doPerfil ? 'pelo perfil' : 'não vem do perfil';
-      return '<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid rgba(0,0,0,.06)">' +
-        '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (efetivo ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
-        '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(nomeModulo(m.modulo)) + (MOD_DESC[m.modulo] ? '<div style="font-size:11.5px;color:#777">' + esc(MOD_DESC[m.modulo]) + '</div>' : '') +
-        '<div style="font-size:11.5px;color:' + (efetivo ? '#2E9E5B' : '#999') + '">' + (efetivo ? 'pode' : 'não pode') + ' · ' + origem + '</div></div>' +
+      return '<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--g-line)">' +
+        '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (efetivo ? 'var(--g-success)' : 'var(--g-line-strong)') + '"></span>' +
+        '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(nomeModulo(m.modulo)) + (MOD_DESC[m.modulo] ? '<div style="font-size:11.5px;color:var(--g-muted)">' + esc(MOD_DESC[m.modulo]) + '</div>' : '') +
+        '<div style="font-size:11.5px;color:' + (efetivo ? 'var(--g-success)' : 'var(--g-muted)') + '">' + (efetivo ? 'pode' : 'não pode') + ' · ' + origem + '</div></div>' +
         '<select data-mod="' + esc(m.modulo) + '" data-atual="' + ex + '" style="width:auto;max-width:140px;margin:0">' +
         '<option value="perfil"' + (ex === 'perfil' ? ' selected' : '') + '>Padrão</option>' +
         '<option value="liberar"' + (ex === 'liberar' ? ' selected' : '') + '>Liberado</option>' +
@@ -531,12 +533,12 @@
     }
     function cartaoMod(code, nome, tem, origem, corpo) {
       var ab = abertoMod === code;
-      return '<div class="card" style="margin-bottom:8px;padding:0;overflow:hidden">' +
+      return '<div class="g-card" style="margin-bottom:8px;padding:0;overflow:hidden">' +
         '<div data-fm="' + esc(code) + '" data-tem="' + (tem ? '1' : '0') + '" style="display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer">' +
-          '<span style="width:30px;height:30px;border-radius:50%;flex:0 0 30px;display:flex;align-items:center;justify-content:center;font-weight:700;background:' + (tem ? 'var(--pr,#2f6fd6)' : '#E3E6EB') + ';color:' + (tem ? '#fff' : '#999') + '">' + (tem ? '✓' : '–') + '</span>' +
-          '<div style="flex:1;min-width:0"><b style="font-size:14.5px">' + esc(nome) + '</b><div style="font-size:12px;color:' + (tem ? '#2E9E5B' : '#999') + '">' + esc(origem) + '</div></div>' +
-          '<span style="color:#aaa;font-size:18px">' + (ab ? '⌄' : '›') + '</span></div>' +
-        (ab ? '<div style="padding:0 14px 12px;border-top:1px solid rgba(0,0,0,.06)">' + corpo + '</div>' : '') + '</div>';
+          '<span style="width:30px;height:30px;border-radius:50%;flex:0 0 30px;display:flex;align-items:center;justify-content:center;font-weight:700;background:' + (tem ? 'var(--pr)' : 'var(--g-cloud)') + ';color:' + (tem ? 'var(--g-on-ink)' : 'var(--g-muted)') + '">' + (tem ? '✓' : '–') + '</span>' +
+          '<div style="flex:1;min-width:0"><b style="font-size:14.5px">' + esc(nome) + '</b><div style="font-size:12px;color:' + (tem ? 'var(--g-success)' : 'var(--g-muted)') + '">' + esc(origem) + '</div></div>' +
+          '<span style="color:var(--g-muted);font-size:18px">' + (ab ? '⌄' : '›') + '</span></div>' +
+        (ab ? '<div style="padding:0 14px 12px;border-top:1px solid var(--g-line)">' + corpo + '</div>' : '') + '</div>';
     }
     function carregarMods() {
       Promise.all([
@@ -546,15 +548,15 @@
       ]).then(function (res) {
         var r = res[0], novo = res[1], fun = res[2] || {};
         var ms = (r && r.modulos) || [], vis = (r && r.ministerios) || [];
-        if (!ms.length) { box.innerHTML = '<div class="empty">Nenhum módulo cadastrado no banco.</div>'; return; }
-        var topo = vis.length ? '<div style="background:var(--bg,#F0F1F4);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12.5px">Visões pela equipe do ministério: <b>' +
-          vis.map(function (v) { return esc(v.name || v.code); }).join(', ') + '</b><br><span style="color:#888">Saem quando a pessoa sai da equipe ou da função.</span></div>' : '';
+        if (!ms.length) { box.innerHTML = '<div class="g-empty">Nenhum módulo cadastrado no banco.</div>'; return; }
+        var topo = vis.length ? '<div style="background:var(--bg);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12.5px">Visões pela equipe do ministério: <b>' +
+          vis.map(function (v) { return esc(v.name || v.code); }).join(', ') + '</b><br><span style="color:var(--g-muted)">Saem quando a pessoa sai da equipe ou da função.</span></div>' : '';
         if (!novo || !novo.modulos) { box.innerHTML = topo + ms.map(linhaParte).join(''); return; }   // banco sem ACESSO_MOD_1: lista de antes
         var porCod = {}; ms.forEach(function (m) { porCod[m.modulo] = m; });
         var usadas = {}, nivel = perfilAtual, nomeNiv = ((novo.niveis || []).filter(function (n) { return n.code === nivel; })[0] || {}).nome || nomeCodigo(nivel);
         var man = (fun.manuais || []).map(function (f) { return f.code; });
         var eqNomes = (fun.equipe || []).map(function (v) { return v.name || v.code; });
-        var h = topo + '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:4px 0 6px">Módulos da igreja</div>';
+        var h = topo + '<div style="font-size:12px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 0 6px">Módulos da igreja</div>';
         (novo.modulos || []).forEach(function (m) {
           if (m.tipo === 'adicional') return;
           var partes = (FICHA_PARTES[m.code] || []).map(function (c) { usadas[c] = true; return porCod[c]; }).filter(Boolean);
@@ -571,31 +573,31 @@
             origem = bloq && !efet.length ? 'bloqueado para esta pessoa' : lib ? 'tem · liberado só para ela' : team ? 'tem · pela equipe' : tem ? 'tem · pelo perfil' : 'não tem';
           }
           if (m.code === 'ministries' || m.code === 'kids') { if (eqNomes.length && !tem) { tem = true; origem = 'tem · pela equipe'; } }
-          var corpo = '<div style="font-size:12.5px;color:#666;margin:10px 0 6px;line-height:1.45">' + esc(m.descricao || '') + '</div>';
+          var corpo = '<div style="font-size:12.5px;color:var(--g-muted);margin:10px 0 6px;line-height:1.45">' + esc(m.descricao || '') + '</div>';
           if (m.code === 'gcs') corpo += '<div id="g2u-gcfm"></div>';
           if (m.code === 'ministries' || m.code === 'kids') corpo += '<div id="g2u-minfm"></div>';   // USUARIOS-21
-          if (partes.length) corpo += '<div style="font-size:12px;font-weight:700;color:#444;margin:8px 0 2px">' + (m.code === 'gcs' ? 'Aba GCs' : 'Funções') + '</div>' + partes.map(linhaParte).join('');
-          else if (m.code !== 'gcs') corpo += '<div style="font-size:12px;color:#888">' + (m.code === 'kids' ? 'Vem da equipe do Kids (aba Ministérios › Kids › Equipe).' : 'As funções deste módulo entram numa próxima etapa. Hoje seguem o nível e os perfis.') + '</div>';
-          if (m.code === 'ministries' && eqNomes.length) corpo += '<div style="font-size:12px;color:#666;margin-top:6px">Equipes: <b>' + esc(eqNomes.join(', ')) + '</b></div>';
+          if (partes.length) corpo += '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin:8px 0 2px">' + (m.code === 'gcs' ? 'Aba GCs' : 'Funções') + '</div>' + partes.map(linhaParte).join('');
+          else if (m.code !== 'gcs') corpo += '<div style="font-size:12px;color:var(--g-muted)">' + (m.code === 'kids' ? 'Vem da equipe do Kids (aba Ministérios › Kids › Equipe).' : 'As funções deste módulo entram numa próxima etapa. Hoje seguem o nível e os perfis.') + '</div>';
+          if (m.code === 'ministries' && eqNomes.length) corpo += '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Equipes: <b>' + esc(eqNomes.join(', ')) + '</b></div>';
           h += cartaoMod(m.code, m.nome, tem, origem, corpo);
         });
-        h += '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px">Módulos adicionais</div>' +
-          '<div style="font-size:12px;color:#888;margin-bottom:6px">Só para esta pessoa, por necessidade.</div>';
+        h += '<div style="font-size:12px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px">Módulos adicionais</div>' +
+          '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Só para esta pessoa, por necessidade.</div>';
         (novo.modulos || []).forEach(function (m) {
           if (m.tipo !== 'adicional') return;
           var tem = man.indexOf(m.profile_code || m.code) >= 0 || man.indexOf(m.code) >= 0;
-          var corpo = '<div style="font-size:12.5px;color:#666;margin:10px 0 8px;line-height:1.45">' + esc(m.descricao || '') + '</div>' +
-            '<button type="button" class="btn ' + (tem ? 'dg' : 'pr') + '" data-fmadd="' + esc(m.code) + '" data-liga="' + (tem ? '0' : '1') + '" data-nome="' + esc(m.nome) + '" style="width:100%">' + (tem ? 'Tirar este módulo' : 'Dar este módulo') + '</button>';
+          var corpo = '<div style="font-size:12.5px;color:var(--g-muted);margin:10px 0 8px;line-height:1.45">' + esc(m.descricao || '') + '</div>' +
+            '<button type="button" class="g-btn ' + (tem ? 'g-btn--danger' : 'g-btn--primary') + '" data-fmadd="' + esc(m.code) + '" data-liga="' + (tem ? '0' : '1') + '" data-nome="' + esc(m.nome) + '" style="width:100%">' + (tem ? 'Tirar este módulo' : 'Dar este módulo') + '</button>';
           h += cartaoMod('ad_' + m.code, m.nome, tem, tem ? 'tem · dado a esta pessoa' : 'não tem', corpo);
         });
         var resto = ms.filter(function (m) { return !usadas[m.modulo]; });
-        if (resto.length) h += '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px">Outros</div>' +
+        if (resto.length) h += '<div style="font-size:12px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px">Outros</div>' +
           cartaoMod('_outros', 'Outras partes do sistema', resto.some(function (p) { return p.excecao === 'allow' || (p.excecao !== 'deny' && (p.doPerfil || p.doMinisterio)); }), resto.length + ' parte(s)', resto.map(linhaParte).join(''));
         box.innerHTML = h;
         if (abertoMod === 'gcs') blocoUsuarioGC(box.querySelector('#g2u-gcfm'), x.person_id);
         if (abertoMod === 'ministries' || abertoMod === 'kids') blocoUsuarioMin(box.querySelector('#g2u-minfm'), x.person_id, abertoMod);
         marcarGCLiberado();
-      }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(/does not exist|PGRST202|find the function/i.test(String(e && (e.message || e.details))) ? 'Rode o v39_usuarios_modulos.sql no Supabase.' : traduz(e)) + '</div>'; });
+      }).catch(function (e) { box.innerHTML = '<div class="g-empty">' + esc(/does not exist|PGRST202|find the function/i.test(String(e && (e.message || e.details))) ? 'Rode o v39_usuarios_modulos.sql no Supabase.' : traduz(e)) + '</div>'; });
     }
     /* USUARIOS-19: sem o GC pelo nível, mas com "Ver o GC" liberado pelo master num GC: o cartão GC fica com ✓ e diz em qual GC */
     function marcarGCLiberado() {
@@ -608,8 +610,8 @@
           .map(function (z) { return z.g.nome || 'GC'; });
         var h2 = box.querySelector('[data-fm="gcs"]'); if (!lib.length || !h2 || !h2.children[1]) return;
         var bola = h2.children[0], sub = h2.children[1].children[1];
-        bola.style.background = 'var(--pr,#2f6fd6)'; bola.style.color = '#fff'; bola.textContent = '✓';
-        if (sub) { sub.style.color = '#2E9E5B'; sub.textContent = 'tem · liberado pelo master: ' + lib.join(', '); }
+        bola.style.background = 'var(--pr)'; bola.style.color = 'var(--g-on-ink)'; bola.textContent = '✓';
+        if (sub) { sub.style.color = 'var(--g-success)'; sub.textContent = 'tem · liberado pelo master: ' + lib.join(', '); }
         h2.setAttribute('data-tem', '1');
       });
     }
@@ -638,19 +640,19 @@
         if (Array.isArray(r.ministerios)) return pintarPerfisP2(r);   // USUARIOS-9: banco com PERFIS_2
         var man = r.manuais || [], eq = r.equipe || [], tem = {};
         man.forEach(function (f) { tem[f.code] = true; });
-        var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg,#F0F1F4);border-radius:14px;padding:4px 10px;margin:0 6px 6px 0;font-size:12.5px">' + txt + (extra || '') + '</span>'; };
-        var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:#888">· pela equipe</span>'); });
-        if (r.gcAuto) auto.unshift(chip('GC e Lar de Vida <span style="color:#888">· lidera ou supervisiona GC</span>'));
+        var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border-radius:14px;padding:4px 10px;margin:0 6px 6px 0;font-size:12.5px">' + txt + (extra || '') + '</span>'; };
+        var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:var(--g-muted)">· pela equipe</span>'); });
+        if (r.gcAuto) auto.unshift(chip('GC e Lar de Vida <span style="color:var(--g-muted)">· lidera ou supervisiona GC</span>'));
         var disp = (r.disponiveis || []).filter(function (f) { return !tem[f.code] && f.code !== 'gc_area'; });   // USUARIOS-28: Líder de GC só pelo vínculo
         funBox.innerHTML = '<div style="font-weight:700;margin:16px 0 4px">Funções e ministérios</div>' +
-          '<div style="font-size:12px;color:#888;margin-bottom:6px">A jornada diz o nível (meu GC, meu setor, a igreja). As funções dizem os módulos. ' +
+          '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">A jornada diz o nível (meu GC, meu setor, a igreja). As funções dizem os módulos. ' +
           'Ex.: Líder com "GC e Lar de Vida" lidera o GC dele; Líder só do Kids (pela equipe) não abre o GC.</div>' +
-          (man.length ? man.map(function (f) { return chip(esc(f.name || f.code), ' <a href="#" data-tirar="' + esc(f.code) + '" style="color:#C2262B;text-decoration:none;font-weight:700" title="Tirar">×</a>'); }).join('') : '') +
+          (man.length ? man.map(function (f) { return chip(esc(f.name || f.code), ' <a href="#" data-tirar="' + esc(f.code) + '" style="color:var(--g-danger);text-decoration:none;font-weight:700" title="Tirar">×</a>'); }).join('') : '') +
           auto.join('') +
-          (!man.length && !auto.length ? '<div style="font-size:12.5px;color:#999;margin-bottom:6px">Nenhuma função. A pessoa fica só com a jornada.</div>' : '') +
+          (!man.length && !auto.length ? '<div style="font-size:12.5px;color:var(--g-muted);margin-bottom:6px">Nenhuma função. A pessoa fica só com a jornada.</div>' : '') +
           (disp.length ? '<div style="display:flex;gap:8px;margin-top:4px"><select id="g2u-funsel" style="flex:1;margin:0"><option value="">Somar uma função...</option>' +
             disp.map(function (f) { return '<option value="' + esc(f.code) + '">' + esc(f.name || f.code) + (f.code === 'gc_area' ? ' (liderança do GC)' : '') + '</option>'; }).join('') +
-            '</select><button class="btn gh sm" id="g2u-funadd">Somar</button></div>' : '');
+            '</select><button class="g-btn g-btn--outline g-btn--sm" id="g2u-funadd">Somar</button></div>' : '');
         var add = funBox.querySelector('#g2u-funadd');
         if (add) add.addEventListener('click', function () {
           var c = funBox.querySelector('#g2u-funsel').value; if (!c) return toast('Escolha a função.');
@@ -673,24 +675,24 @@
       var rot = o.querySelector('#g2u-rot'); if (rot) rot.textContent = 'Nível na igreja';
       var man = r.manuais || [], eq = r.equipe || [], mins = r.ministerios || [];
       var disp = (r.disponiveis || []).filter(function (f) { return f.code !== 'gc_area'; });   // USUARIOS-28 (PERFIS_FIM_B): Líder de GC só pelo vínculo com o GC
-      var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg,#F0F1F4);border-radius:14px;padding:5px 10px;margin:0 6px 6px 0;font-size:12.5px;max-width:100%">' + txt + (extra || '') + '</span>'; };
-      var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:#888">· pela equipe</span>'); });
-      if (r.gcAuto) auto.unshift(chip('Líder de GC <span style="color:#888">· lidera ou supervisiona GC</span>'));
+      var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border-radius:14px;padding:5px 10px;margin:0 6px 6px 0;font-size:12.5px;max-width:100%">' + txt + (extra || '') + '</span>'; };
+      var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:var(--g-muted)">· pela equipe</span>'); });
+      if (r.gcAuto) auto.unshift(chip('Líder de GC <span style="color:var(--g-muted)">· lidera ou supervisiona GC</span>'));
       funBox.innerHTML = '<div style="font-weight:700;margin:16px 0 4px">Perfis</div>' +
-        '<div style="font-size:12px;color:#888;margin-bottom:6px">O nível diz até onde a pessoa enxerga (meu GC, meu setor, a igreja). Os perfis dizem o que ela faz. ' +
+        '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">O nível diz até onde a pessoa enxerga (meu GC, meu setor, a igreja). Os perfis dizem o que ela faz. ' +
         'O acesso de cada ministério vem da equipe (aba Ministérios); Líder de GC vem do vínculo com o GC.</div>' +
         man.map(function (f, i) {
-          return chip(esc(f.name || f.code) + (f.ministerioNome ? ' <span style="color:#666">· ' + esc(f.ministerioNome) + '</span>' : ''),
-            ' <a href="#" data-tirarp="' + i + '" style="color:#C2262B;text-decoration:none;font-weight:700;padding:0 2px" title="Tirar">×</a>');
+          return chip(esc(f.name || f.code) + (f.ministerioNome ? ' <span style="color:var(--g-muted)">· ' + esc(f.ministerioNome) + '</span>' : ''),
+            ' <a href="#" data-tirarp="' + i + '" style="color:var(--g-danger);text-decoration:none;font-weight:700;padding:0 2px" title="Tirar">×</a>');
         }).join('') + auto.join('') +
-        (!man.length && !auto.length ? '<div style="font-size:12.5px;color:#999;margin-bottom:6px">Nenhum perfil. A pessoa fica só com o nível.</div>' : '') +
+        (!man.length && !auto.length ? '<div style="font-size:12.5px;color:var(--g-muted);margin-bottom:6px">Nenhum perfil. A pessoa fica só com o nível.</div>' : '') +
         (disp.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">' +
           '<select id="g2u-funsel" style="flex:1 1 180px;margin:0"><option value="">Somar um perfil...</option>' +
             disp.map(function (f) { return '<option value="' + esc(f.code) + '" data-esc="' + esc(f.escopo || 'church') + '">' + esc(f.name || f.code) +
               (f.escopo && f.escopo !== 'church' ? ' (' + esc(ESCOPO_TXT[f.escopo] || f.escopo) + ')' : '') + '</option>'; }).join('') + '</select>' +
           '<select id="g2u-funmin" style="flex:1 1 150px;margin:0;display:none"></select>' +
-          '<button class="btn gh sm" id="g2u-funadd" style="flex:0 0 auto">Somar</button></div>' +
-          '<div id="g2u-fundica" style="font-size:11.5px;color:#999;margin-top:4px"></div>' : '');
+          '<button class="g-btn g-btn--outline g-btn--sm" id="g2u-funadd" style="flex:0 0 auto">Somar</button></div>' +
+          '<div id="g2u-fundica" style="font-size:11.5px;color:var(--g-muted);margin-top:4px"></div>' : '');
       var sel = funBox.querySelector('#g2u-funsel'), selM = funBox.querySelector('#g2u-funmin'), dica = funBox.querySelector('#g2u-fundica');
       function escopo() { var op = sel && sel.options[sel.selectedIndex]; return op ? op.getAttribute('data-esc') || 'church' : 'church'; }
       function ajustar() {
@@ -728,11 +730,11 @@
   /* ═══════════ HUB "Usuários e acessos" (somente Master) ═══════════ */
   function abrirHub() {
     if (!ehMaster()) return fecharJanela();
-    var o = janela('<h2 style="margin:0 0 4px">Usuários e acessos</h2><div style="font-size:12.5px;color:#888;margin-bottom:12px">Manutenção restrita ao perfil Master.</div>' +
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Usuários e acessos</h2><div style="font-size:12.5px;color:var(--g-muted);margin-bottom:12px">Manutenção restrita ao perfil Master.</div>' +
       '<button class="btn ' + (pendentes.length ? 'pr' : 'gh') + '" data-h="ped" style="width:100%">Cadastros aguardando liberação' + (pendentes.length ? ' · ' + pendentes.length : '') + '</button><div class="gap"></div>' +
-      '<button class="btn gh" data-h="mod" style="width:100%">Módulos e níveis</button><div class="gap"></div>' +
-      '<button class="btn gh" data-h="usu" style="width:100%">Usuários · perfil, módulos, suspensão</button><div class="gap"></div>' +
-      '<button class="btn gh" data-h="sair" style="width:100%">Fechar</button>');
+      '<button class="g-btn g-btn--outline" data-h="mod" style="width:100%">Módulos e níveis</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-h="usu" style="width:100%">Usuários · perfil, módulos, suspensão</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-h="sair" style="width:100%">Fechar</button>');
     o.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-h]'); if (!b) return;
       var h = b.getAttribute('data-h');
@@ -767,17 +769,17 @@
     var sub = p.code === 'master' ? 'acesso total · não editável'
       : (equipe ? (p.funcao ? 'Função ' + esc(p.funcao) + ' · ' : 'Toda a equipe · ') + esc(p.ministerio || '') + ' · ' : '') +
         (p.grupo === 'funcao' && p.escopo ? esc(ESCOPO_TXT[p.escopo] || p.escopo) + (p.tipo === 'church' ? ' · criado pela igreja' : '') + ' · ' : '') +
-        (p.pessoas || 0) + ' pessoa(s) · ' + (vin && !np ? '<b style="color:#2B6CB0">acesso pelo vínculo</b>' : np + ' permissão(ões)' + (vin ? ' · <b style="color:#2B6CB0">+ vínculo</b>' : '')) + (cad && cad.mostrar ? ' · <b style="color:#2E9E5B">no cadastro</b>' : '') +
-        (p.ativo === false ? ' · <b style="color:#C2262B">inativo</b>' : '');
-    return '<div class="card" data-p="' + i + '" style="margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:10px' + (p.ativo === false ? ';opacity:.6' : '') + '"><div style="flex:1"><b>' + esc(nomePerfil(p)) + '</b>' +
-      '<div style="font-size:12px;color:#999">' + sub + '</div></div><div style="color:#aaa">›</div></div>';
+        (p.pessoas || 0) + ' pessoa(s) · ' + (vin && !np ? '<b style="color:var(--pri)">acesso pelo vínculo</b>' : np + ' permissão(ões)' + (vin ? ' · <b style="color:var(--pri)">+ vínculo</b>' : '')) + (cad && cad.mostrar ? ' · <b style="color:var(--g-success-ink)">no cadastro</b>' : '') +
+        (p.ativo === false ? ' · <b style="color:var(--g-danger)">inativo</b>' : '');
+    return '<button type="button" class="g-list__item' + (p.ativo === false ? ' is-muted' : '') + '" data-p="' + i + '" style="margin-bottom:8px"><span class="g-list__body"><span class="g-list__title" style="display:block;font-weight:600">' + esc(nomePerfil(p)) + '</span>' +
+      '<span class="g-list__meta">' + sub + '</span></span>' + CHEV + '</button>';
   }
   function abrirPerfis() {
     /* USUARIOS-28 (PERFIS_FIM_B): a tela Níveis e perfis saiu; o banco recusa alterar perfil por ela. Níveis e adicionais: Módulos e níveis */
     toast('A tela Níveis e perfis saiu: níveis e módulos adicionais ficam em Módulos e níveis.', 4500);
     return abrirModulosNiveis();
-    var o = janela('<h2 style="margin:0 0 4px">Perfis</h2><div style="font-size:12.5px;color:#888;margin-bottom:10px">Escolha a função para ver e ajustar o que ela pode fazer em cada módulo. A alteração vale para todas as pessoas com esse perfil.</div>' +
-      '<div id="g2p-lista"><div class="empty">Carregando...</div></div><button class="btn gh" id="g2p-voltar" style="width:100%;margin-top:8px">Voltar</button>');
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Perfis</h2><div style="font-size:12.5px;color:var(--g-muted);margin-bottom:10px">Escolha a função para ver e ajustar o que ela pode fazer em cada módulo. A alteração vale para todas as pessoas com esse perfil.</div>' +
+      '<div id="g2p-lista"><div class="g-empty">Carregando...</div></div><button class="g-btn g-btn--outline" id="g2p-voltar" style="width:100%;margin-top:8px">Voltar</button>');
     o.querySelector('#g2p-voltar').addEventListener('click', abrirHub);
     var alvo = o.querySelector('#g2p-lista');
     rpc('v39_profiles_admin', { p_church_id: igrejaId() }).then(function (adm) {
@@ -789,23 +791,23 @@
           if (!ehVisao(p) && p.tipo !== 'church' && ADIC_CODES.indexOf(p.code) >= 0) return;   // USUARIOS-24: estão em Módulos e níveis › Módulos adicionais
           (ehVisao(p) ? eq : (p.grupo === 'jornada' || p.code === 'master') ? niv : prf).push(cartaoPerfil(p, i));
         });
-        alvo.innerHTML = '<div style="font-weight:700;margin:4px 0 2px">Níveis</div><div style="font-size:12px;color:#888;margin-bottom:6px">Um por pessoa: até onde ela enxerga na igreja (Voluntário → Discípulo → Líder → Supervisor → Pastor).</div>' +
-          (niv.join('') || '<div class="empty">Nenhum nível.</div>') +
-          '<div style="font-weight:700;margin:14px 0 2px">Perfis</div><div style="font-size:12px;color:#888;margin-bottom:6px">O que a pessoa faz. Pode ter vários. Perfil de ministério (Músico, Professor...) é dado junto com o ministério, na ficha do usuário ou na liberação, e coloca a pessoa na equipe. Secretaria, Tesouraria e Profissional de saúde ficam em Módulos e níveis › Módulos adicionais.</div>' +
-          (prf.join('') || '<div class="empty">Nenhum perfil.</div>') +
-          (eq.length ? '<div style="font-weight:700;margin:16px 0 2px">Visões antigas por ministério</div><div style="font-size:12px;color:#888;margin-bottom:6px">Do modelo anterior (vale para a equipe do ministério). As sem permissão foram inativadas; use perfil + ministério.</div>' + eq.join('') : '');
+        alvo.innerHTML = '<div style="font-weight:700;margin:4px 0 2px">Níveis</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Um por pessoa: até onde ela enxerga na igreja (Voluntário → Discípulo → Líder → Supervisor → Pastor).</div>' +
+          (niv.join('') || '<div class="g-empty">Nenhum nível.</div>') +
+          '<div style="font-weight:700;margin:14px 0 2px">Perfis</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">O que a pessoa faz. Pode ter vários. Perfil de ministério (Músico, Professor...) é dado junto com o ministério, na ficha do usuário ou na liberação, e coloca a pessoa na equipe. Secretaria, Tesouraria e Profissional de saúde ficam em Módulos e níveis › Módulos adicionais.</div>' +
+          (prf.join('') || '<div class="g-empty">Nenhum perfil.</div>') +
+          (eq.length ? '<div style="font-weight:700;margin:16px 0 2px">Visões antigas por ministério</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Do modelo anterior (vale para a equipe do ministério). As sem permissão foram inativadas; use perfil + ministério.</div>' + eq.join('') : '');
         alvo.addEventListener('click', function (ev) { var c = ev.target.closest('[data-p]'); if (c) abrirPerfil(ps[+c.getAttribute('data-p')]); });
         return;
       }
       ps.forEach(function (p, i) { (p.tipo && p.tipo !== 'system' ? eq : sis).push(cartaoPerfil(p, i)); });
-      alvo.innerHTML = '<div style="font-weight:700;margin:4px 0 6px">Perfis do sistema</div>' + (sis.join('') || '<div class="empty">Nenhum perfil.</div>') +
-        '<div style="font-weight:700;margin:14px 0 2px">Ministérios e funções</div><div style="font-size:12px;color:#888;margin-bottom:6px">A visão vale para quem está na equipe do ministério (ou tem a função na equipe). Quem coloca na equipe é o líder do ministério; o que a equipe vê, você define aqui.</div>' +
-        (eq.join('') || '<div class="empty">Nenhuma visão criada.</div>') +
-        '<button class="btn pr" id="g2p-nova" style="width:100%;margin-top:4px">+ Nova visão de ministério ou função</button>';
+      alvo.innerHTML = '<div style="font-weight:700;margin:4px 0 6px">Perfis do sistema</div>' + (sis.join('') || '<div class="g-empty">Nenhum perfil.</div>') +
+        '<div style="font-weight:700;margin:14px 0 2px">Ministérios e funções</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">A visão vale para quem está na equipe do ministério (ou tem a função na equipe). Quem coloca na equipe é o líder do ministério; o que a equipe vê, você define aqui.</div>' +
+        (eq.join('') || '<div class="g-empty">Nenhuma visão criada.</div>') +
+        '<button class="g-btn g-btn--primary" id="g2p-nova" style="width:100%;margin-top:4px">+ Nova visão de ministério ou função</button>';
       alvo.querySelector('#g2p-nova').addEventListener('click', abrirNovaVisao);
       alvo.addEventListener('click', function (ev) { var c = ev.target.closest('[data-p]'); if (c) abrirPerfil(ps[+c.getAttribute('data-p')]); });
     }).catch(function (e) {
-      if (!/PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details || e.code)))) { alvo.innerHTML = '<div class="empty">' + esc(traduz(e)) + '</div>'; return; }
+      if (!/PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details || e.code)))) { alvo.innerHTML = '<div class="g-empty">' + esc(traduz(e)) + '</div>'; return; }
       admPerfis = null; perfisAntigo(alvo);   // banco sem PERFIS_1: lista de antes
     });
   }
@@ -813,11 +815,11 @@
     rpc('v39_list_access_profiles', {}).then(function (l) {
       var ps = lista(l);
       alvo.innerHTML = ps.map(function (p, i) {
-        return '<div class="card" data-p="' + i + '" style="margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>' + esc(nomePerfil(p)) + '</b>' +
-          (p.code === 'master' ? '<div style="font-size:12px;color:#999">acesso total · não editável</div>' : '') + '</div><div style="color:#aaa">›</div></div>';
-      }).join('') || '<div class="empty">Nenhum perfil encontrado.</div>';
+        return '<div class="g-card" data-p="' + i + '" style="margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>' + esc(nomePerfil(p)) + '</b>' +
+          (p.code === 'master' ? '<div style="font-size:12px;color:var(--g-muted)">acesso total · não editável</div>' : '') + '</div><div style="color:var(--g-muted)">›</div></div>';
+      }).join('') || '<div class="g-empty">Nenhum perfil encontrado.</div>';
       alvo.addEventListener('click', function (ev) { var c = ev.target.closest('[data-p]'); if (c) abrirPerfil(ps[+c.getAttribute('data-p')]); });
-    }).catch(function (e) { alvo.innerHTML = '<div class="empty">' + esc(traduz(e)) + '</div>'; });
+    }).catch(function (e) { alvo.innerHTML = '<div class="g-empty">' + esc(traduz(e)) + '</div>'; });
   }
   /* ── USUARIOS-14 (GC_PERM_1C): módulo GC dentro das telas de Configurações ──
      O banco decide tudo (private.v39_gc_pode). Aqui só mostra e grava, sempre com motivo. */
@@ -837,23 +839,23 @@
   function blocoPadraoGC(alvo, papel, codePerfil) {
     if (!alvo) return;
     var lid = papel === 'lideranca';
-    alvo.innerHTML = '<div class="card" style="margin-bottom:10px"><div class="empty">Carregando o GC...</div></div>';
+    alvo.innerHTML = '<div class="g-card" style="margin-bottom:10px"><div class="g-empty">Carregando o GC...</div></div>';
     rpc('v39_gc_role_defaults_get', { p_church_id: igrejaId() }).then(function (l) {
       l = lista(l).sort(ordemGC);
-      alvo.innerHTML = '<details class="card" open style="margin-bottom:10px;padding:10px 12px;border-left:4px solid #2E9E5B"><summary style="cursor:pointer;font-weight:700">No GC da pessoa</summary>' +
-        '<div style="font-size:12px;color:#666;margin:6px 0 4px;line-height:1.5">' +
+      alvo.innerHTML = '<details class="g-card" open style="margin-bottom:10px;padding:10px 12px;border-left:4px solid var(--g-success)"><summary style="cursor:pointer;font-weight:700">No GC da pessoa</summary>' +
+        '<div style="font-size:12px;color:var(--g-muted);margin:6px 0 4px;line-height:1.5">' +
         (lid ? 'Vale para quem lidera um GC (líder e co-líder) e para o supervisor do setor, só nos GCs deles.'
              : 'Vale para todo participante de GC (Discípulo ou Voluntário), só no GC em que participa.') +
         ' A mudança vale para todos os GCs da igreja. Para uma pessoa só, use a ficha dela: Usuários › "No GC".</div>' +
         l.map(function (p) {
           var trava = p.critica || p.code === 'gcs.assignments.manage';
           var obs = p.code === 'gcs.assignments.manage' ? 'Segue "Editar o encontro".' : p.critica ? 'Não se libera por aqui.' : '';
-          return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(0,0,0,.06);font-weight:500;cursor:' + (trava ? 'default' : 'pointer') + '">' +
+          return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--g-line);font-weight:500;cursor:' + (trava ? 'default' : 'pointer') + '">' +
             '<input type="checkbox" data-gcd="' + esc(p.code) + '"' + (p[papel] ? ' checked' : '') + (trava ? ' disabled' : '') + ' style="width:auto;margin-top:3px">' +
-            '<span style="flex:1;font-size:13.5px">' + esc(p.nome) + (p.ajustado ? ' <span style="font-size:11px;color:#b7791f;font-weight:700">· ajustado nesta igreja</span>' : '') +
-            '<br><span style="font-size:12px;color:#888">' + esc(p.descricao || '') + (obs ? ' ' + obs : '') + '</span></span></label>';
+            '<span style="flex:1;font-size:13.5px">' + esc(p.nome) + (p.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink);font-weight:700">· ajustado nesta igreja</span>' : '') +
+            '<br><span style="font-size:12px;color:var(--g-muted)">' + esc(p.descricao || '') + (obs ? ' ' + obs : '') + '</span></span></label>';
         }).join('') +
-        '<div style="font-size:11.5px;color:#888;margin-top:6px;line-height:1.5">Master pode tudo em todos os GCs. Pastor também, menos excluir o GC.</div></details>';
+        '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px;line-height:1.5">Master pode tudo em todos os GCs. Pastor também, menos excluir o GC.</div></details>';
       alvo.querySelector('details').addEventListener('change', function (ev) {
         var c = ev.target.closest && ev.target.closest('input[data-gcd]'); if (!c) return;
         var code = c.getAttribute('data-gcd'), p = l.filter(function (x) { return x.code === code; })[0] || {};
@@ -864,17 +866,17 @@
           .then(function () { toast('Padrão do GC atualizado ✓'); recarregarAcessoGC(); blocoPadraoGC(alvo, papel, codePerfil); })
           .catch(function (e) { c.checked = !c.checked; c.disabled = false; toast(traduz(e), 5000); });
       });
-    }).catch(function (e) { alvo.innerHTML = '<div class="card" style="margin-bottom:10px;font-size:12.5px;color:#999">No GC da pessoa: ' + esc(traduz(e)) + '</div>'; });
+    }).catch(function (e) { alvo.innerHTML = '<div class="g-card" style="margin-bottom:10px;font-size:12.5px;color:var(--g-muted)">No GC da pessoa: ' + esc(traduz(e)) + '</div>'; });
   }
   /* Usuários › ficha: o que a pessoa faz em cada GC em que participa (exceção só dela, só naquele GC). */
   var OP_GC = { padrao: 'Padrão do GC', liberar: 'Liberado', bloquear: 'Bloqueado' };
   function blocoUsuarioGC(alvo, pessoaId) {
     if (!alvo) return;
-    var cab = '<div style="font-weight:700;margin:16px 0 4px">No GC</div><div style="font-size:12px;color:#888;margin-bottom:6px;line-height:1.5">O que esta pessoa faz no GC em que participa. ' +
+    var cab = '<div style="font-weight:700;margin:16px 0 4px">No GC</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px;line-height:1.5">O que esta pessoa faz no GC em que participa. ' +
       '"Padrão do GC" segue Perfis › Discípulo. "Liberado" ou "Bloqueado" valem só para ela e só naquele GC. A liderança do GC segue Perfis › Líder de GC.</div>';
     var gcs = ((G() && G().db().gcs) || []).filter(function (g) { return g && !g.deleted && /^[0-9a-f-]{36}$/i.test(String(g.id || '')); });
     if (!pessoaId || !gcs.length) { alvo.innerHTML = ''; return; }
-    alvo.innerHTML = cab + '<div class="empty">Carregando...</div>';
+    alvo.innerHTML = cab + '<div class="g-empty">Carregando...</div>';
     Promise.all(gcs.map(function (g) {
       return rpc('v39_gc_member_access_get', { p_growth_group_id: g.id }).then(function (r) { return { g: g, r: r || {} }; }, function () { return null; });
     })).then(function (res) {
@@ -883,20 +885,20 @@
         // ACESSO_MOD_1: sem o GC no nivel (Voluntario), o master libera 'Ver o GC' por pessoa
         return { g: z.g, perms: (z.r.permissoes || []).filter(function (p) { return p.delegavel || (p.code === 'gcs.view' && ps && ps.gcPeloNivel === false); }), ps: ps };
       }).filter(function (z) { return z.ps; });
-      if (!meus.length) { alvo.innerHTML = cab + '<div class="empty" style="padding:8px">Não participa de GC como participante.</div>'; return; }
+      if (!meus.length) { alvo.innerHTML = cab + '<div class="g-empty" style="padding:8px">Não participa de GC como participante.</div>'; return; }
       alvo.innerHTML = cab + meus.map(function (z) {
-        return '<div class="card" style="margin-bottom:8px;padding:10px 12px"><b>' + esc(z.g.nome || 'GC') + '</b>' +
-          (!z.ps.temAcesso ? '<div style="font-size:12px;color:#999;margin-top:2px">Sem acesso ativo ao app nesta igreja.</div>' :
-          ((z.ps.gcPeloNivel === false && (z.ps.excecoes || {})['gcs.view'] !== 'allow') ? '<div style="font-size:12px;color:#8a5a00;margin-top:4px">O nível Voluntário não tem o GC: a pessoa não vê este GC. Para liberar, escolha "Liberado" em "Ver o GC".</div>' : '') +
+        return '<div class="g-card" style="margin-bottom:8px;padding:10px 12px"><b>' + esc(z.g.nome || 'GC') + '</b>' +
+          (!z.ps.temAcesso ? '<div style="font-size:12px;color:var(--g-muted);margin-top:2px">Sem acesso ativo ao app nesta igreja.</div>' :
+          ((z.ps.gcPeloNivel === false && (z.ps.excecoes || {})['gcs.view'] !== 'allow') ? '<div style="font-size:12px;color:var(--g-warning-ink);margin-top:4px">O nível Voluntário não tem o GC: a pessoa não vê este GC. Para liberar, escolha "Liberado" em "Ver o GC".</div>' : '') +
           z.perms.map(function (p) {
             var ex = (z.ps.excecoes || {})[p.code], atual = ex === 'allow' ? 'liberar' : ex === 'deny' ? 'bloquear' : 'padrao';
             var semGC = z.ps.gcPeloNivel === false && (z.ps.excecoes || {})['gcs.view'] !== 'allow';   // USUARIOS-16 (ACESSO_MOD_1)
             var padraoPode = !!p.padrao && !(semGC && p.code !== 'gcs.view') && !(z.ps.gcPeloNivel === false && p.code === 'gcs.view');
             var pode = atual === 'liberar' ? !(semGC && p.code !== 'gcs.view') : atual === 'bloquear' ? false : padraoPode;
-            return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(0,0,0,.06)">' +
-              '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (pode ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
-              '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(p.nome) + '<div style="font-size:11.5px;color:#999">' + esc(p.descricao || '') + '</div>' +
-              '<div style="font-size:11.5px;color:' + (pode ? '#2E9E5B' : '#999') + '">' + (pode ? 'pode' : 'não pode') + (atual === 'padrao' ? (z.ps.gcPeloNivel === false && !padraoPode && p.padrao ? ' · o nível Voluntário não tem o GC' : ' · padrão do GC') : ' · só para esta pessoa') + '</div></div>' +
+            return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--g-line)">' +
+              '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (pode ? 'var(--g-success)' : 'var(--g-line-strong)') + '"></span>' +
+              '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(p.nome) + '<div style="font-size:11.5px;color:var(--g-muted)">' + esc(p.descricao || '') + '</div>' +
+              '<div style="font-size:11.5px;color:' + (pode ? 'var(--g-success)' : 'var(--g-muted)') + '">' + (pode ? 'pode' : 'não pode') + (atual === 'padrao' ? (z.ps.gcPeloNivel === false && !padraoPode && p.padrao ? ' · o nível Voluntário não tem o GC' : ' · padrão do GC') : ' · só para esta pessoa') + '</div></div>' +
               '<select data-gcu="' + esc(z.g.id) + '|' + esc(p.code) + '" data-atual="' + atual + '" style="width:auto;max-width:150px;margin:0">' +
               Object.keys(OP_GC).map(function (k) { return '<option value="' + k + '"' + (k === atual ? ' selected' : '') + '>' + OP_GC[k] + (k === 'padrao' ? ' (' + (padraoPode ? 'pode' : 'não pode') + ')' : '') + '</option>'; }).join('') +
               '</select></div>';
@@ -921,8 +923,8 @@
   function blocoUsuarioMin(alvo, pessoaId, mod) {
     if (!alvo || !pessoaId) return;
     var cab = '<div style="font-weight:700;margin:12px 0 4px">' + (mod === 'kids' ? 'Na equipe do Kids' : 'Nas equipes dos ministérios') + '</div>' +
-      '<div style="font-size:12px;color:#888;margin-bottom:6px;line-height:1.5">"Padrão da equipe" segue Módulos e níveis › ' + (mod === 'kids' ? 'Kids' : 'Ministérios') + ' (voluntário ou líder). "Liberado" ou "Bloqueado" valem só para esta pessoa e só naquele ministério.</div>';
-    alvo.innerHTML = cab + '<div class="empty">Carregando...</div>';
+      '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px;line-height:1.5">"Padrão da equipe" segue Módulos e níveis › ' + (mod === 'kids' ? 'Kids' : 'Ministérios') + ' (voluntário ou líder). "Liberado" ou "Bloqueado" valem só para esta pessoa e só naquele ministério.</div>';
+    alvo.innerHTML = cab + '<div class="g-empty">Carregando...</div>';
     rpc('v39_min_list', { p_church_id: igrejaId() }).then(function (l) {
       var mins = lista(l).filter(function (m) { return m && m.id && m.status !== 'closed' && (mod !== 'kids' || m.tipo === 'kids'); });
       return Promise.all(mins.map(function (m) {
@@ -933,16 +935,16 @@
       var meus = res.filter(function (z) { return !z.erro; }).map(function (z) {
         return { m: z.m, ps: (z.r.pessoas || []).filter(function (p) { return p.pessoaId === pessoaId; })[0], fs: (z.r.funcoes || []).filter(function (f) { return f.modulo === mod; }) };
       }).filter(function (z) { return z.ps; });
-      if (!meus.length) { alvo.innerHTML = cab + '<div class="empty" style="padding:8px">' + (mod === 'kids' ? 'Não está na equipe do Kids.' : 'Não está em nenhuma equipe de ministério.') + '</div>'; return; }
+      if (!meus.length) { alvo.innerHTML = cab + '<div class="g-empty" style="padding:8px">' + (mod === 'kids' ? 'Não está na equipe do Kids.' : 'Não está em nenhuma equipe de ministério.') + '</div>'; return; }
       alvo.innerHTML = cab + meus.map(function (z) {
-        return '<div class="card" style="margin-bottom:8px;padding:10px 12px"><b>' + esc(z.m.nome || 'Ministério') + '</b> <span style="font-size:12px;color:#888">· ' + (z.ps.papel === 'lider' ? 'líder' : 'voluntário') + '</span>' +
-          (!z.ps.temAcesso ? '<div style="font-size:12px;color:#999;margin-top:2px">Sem acesso ativo ao app nesta igreja.</div>' :
+        return '<div class="g-card" style="margin-bottom:8px;padding:10px 12px"><b>' + esc(z.m.nome || 'Ministério') + '</b> <span style="font-size:12px;color:var(--g-muted)">· ' + (z.ps.papel === 'lider' ? 'líder' : 'voluntário') + '</span>' +
+          (!z.ps.temAcesso ? '<div style="font-size:12px;color:var(--g-muted);margin-top:2px">Sem acesso ativo ao app nesta igreja.</div>' :
           z.fs.map(function (p) {
             var ex = (z.ps.excecoes || {})[p.code], atual = ex === 'allow' ? 'liberar' : ex === 'deny' ? 'bloquear' : 'padrao';
             var padraoPode = !!p[z.ps.papel], pode = atual === 'liberar' ? true : atual === 'bloquear' ? false : padraoPode;
-            return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(0,0,0,.06)">' +
-              '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (pode ? '#2E9E5B' : '#C9CDD3') + '"></span>' +
-              '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(nomeMin(p)) + '<div style="font-size:11.5px;color:' + (pode ? '#2E9E5B' : '#999') + '">' + (pode ? 'pode' : 'não pode') + (atual === 'padrao' ? ' · padrão da equipe' : ' · só para esta pessoa') + '</div></div>' +
+            return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--g-line)">' +
+              '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (pode ? 'var(--g-success)' : 'var(--g-line-strong)') + '"></span>' +
+              '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(nomeMin(p)) + '<div style="font-size:11.5px;color:' + (pode ? 'var(--g-success)' : 'var(--g-muted)') + '">' + (pode ? 'pode' : 'não pode') + (atual === 'padrao' ? ' · padrão da equipe' : ' · só para esta pessoa') + '</div></div>' +
               '<select data-minu="' + esc(z.m.id) + '|' + esc(p.code) + '" data-atual="' + atual + '" style="width:auto;max-width:150px;margin:0">' +
               Object.keys(OP_MIN).map(function (k) { return '<option value="' + k + '"' + (k === atual ? ' selected' : '') + '>' + OP_MIN[k] + (k === 'padrao' ? ' (' + (padraoPode ? 'pode' : 'não pode') + ')' : '') + '</option>'; }).join('') +
               '</select></div>';
@@ -959,39 +961,39 @@
           .then(function () { toast('Acesso no ministério atualizado ✓'); blocoUsuarioMin(alvo, pessoaId, mod); })
           .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
       };
-    }).catch(function (e) { alvo.innerHTML = cab + '<div class="empty" style="padding:8px">' + esc(traduz(e)) + '</div>'; });
+    }).catch(function (e) { alvo.innerHTML = cab + '<div class="g-empty" style="padding:8px">' + esc(traduz(e)) + '</div>'; });
   }
   function abrirPerfil(perf) {
     var equipe = ehVisao(perf), comAdm = !!admPerfis && perf.code !== 'master';
     var proprio = perf.tipo === 'church', ehPerfP2 = perf.grupo === 'funcao';   // USUARIOS-9 (PERFIS_2)
     var cad = perf.cadastro || {};
     var blocoCad = !comAdm || perf.grupo !== 'jornada' ? '' :   // USUARIOS-24 (CADASTRO_2): o ajuste mudou para Cadastro de novos usuários
-      '<div class="card" style="margin-bottom:10px;padding:10px 12px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>No cadastro</b> ' +
-        '<span style="font-size:12px;color:' + (cad.mostrar ? '#2E9E5B' : '#999') + '">· ' + (cad.mostrar ? 'aparece como "' + esc(cad.rotulo || nomePerfil(perf)) + '"' : 'não aparece') + '</span>' +
-        '<div style="font-size:11.5px;color:#888">Ajuste em Cadastro de novos usuários.</div></div>' +
-        '<button type="button" class="btn gh sm" id="g2c-ir" style="width:auto">Abrir ›</button></div>';
+      '<div class="g-card" style="margin-bottom:10px;padding:10px 12px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>No cadastro</b> ' +
+        '<span style="font-size:12px;color:' + (cad.mostrar ? 'var(--g-success)' : 'var(--g-muted)') + '">· ' + (cad.mostrar ? 'aparece como "' + esc(cad.rotulo || nomePerfil(perf)) + '"' : 'não aparece') + '</span>' +
+        '<div style="font-size:11.5px;color:var(--g-muted)">Ajuste em Cadastro de novos usuários.</div></div>' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" id="g2c-ir" style="width:auto">Abrir ›</button></div>';
     var blocoEq = !(comAdm && (equipe || proprio)) ? '' :
-      '<details class="card" style="margin-bottom:10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">' + (proprio ? 'Nome, alcance e situação' : 'Nome e situação') + '</summary>' +
+      '<details class="g-card" style="margin-bottom:10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">' + (proprio ? 'Nome, alcance e situação' : 'Nome e situação') + '</summary>' +
         (proprio ? '<label>Alcance</label><select id="g2e-esc">' + ['church', 'ministry', 'both'].map(function (k) { return '<option value="' + k + '"' + (perf.escopo === k ? ' selected' : '') + '>' + ESCOPO_TXT[k] + '</option>'; }).join('') + '</select>' : '') +
         '<label>' + (proprio ? 'Nome do perfil' : 'Nome da visão') + '</label><input id="g2e-nome" maxlength="80" value="' + esc(perf.name || '') + '">' +
         '<label>Descrição (opcional)</label><input id="g2e-desc" maxlength="300" value="' + esc(perf.descricao || '') + '">' +
-        '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn pr sm" id="g2e-salvar" style="flex:1">Salvar nome</button>' +
-        '<button class="btn ' + (perf.ativo === false ? 'pr' : 'dg') + ' sm" id="g2e-ativo" style="flex:1">' + (perf.ativo === false ? 'Reativar' : 'Inativar') + '</button></div></details>';
-    var o = janela('<h2 style="margin:0 0 2px">' + esc(nomePerfil(perf)) + '</h2><div id="g2p-info" style="font-size:12.5px;color:#888;margin-bottom:10px"></div>' +
-      (equipe ? '<div style="background:#fff8e6;border-left:4px solid #b7791f;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">Vale para ' +
+        '<div style="display:flex;gap:8px;margin-top:10px"><button class="g-btn g-btn--primary g-btn--sm" id="g2e-salvar" style="flex:1">Salvar nome</button>' +
+        '<button class="g-btn ' + (perf.ativo === false ? 'g-btn--primary' : 'g-btn--danger') + ' g-btn--sm" id="g2e-ativo" style="flex:1">' + (perf.ativo === false ? 'Reativar' : 'Inativar') + '</button></div></details>';
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">' + esc(nomePerfil(perf)) + '</h2><div id="g2p-info" style="font-size:12.5px;color:var(--g-muted);margin-bottom:10px"></div>' +
+      (equipe ? '<div style="background:var(--g-warning-soft);border-left:4px solid var(--g-warning);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">Vale para ' +
         (perf.funcao ? 'quem tem a função <b>' + esc(perf.funcao) + '</b>' : 'toda a equipe') + ' no ministério <b>' + esc(perf.ministerio || '') + '</b>' +
         (perf.funcao ? '' : ' (e para o líder e o auxiliar do ministério)') + '. Administração (usuários, segurança, senhas e auditoria) não pode ser dada aqui.</div>' : '') +
-      (ehPerfP2 && (perf.escopo === 'ministry' || perf.escopo === 'both') ? '<div style="background:var(--bg,#F0F1F4);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">Perfil ' +
+      (ehPerfP2 && (perf.escopo === 'ministry' || perf.escopo === 'both') ? '<div style="background:var(--bg);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">Perfil ' +
         (perf.escopo === 'ministry' ? 'de ministério: é dado junto com o ministério e coloca a pessoa na equipe.' : 'que vale na igreja toda ou num ministério.') +
         ' O que a equipe do ministério vê continua vindo do ministério; o que você marcar aqui vale para quem tem o perfil.</div>' : '') +
-      (!equipe && VINCULO[perf.code] ? '<div style="background:#EBF4FF;border-left:4px solid #2B6CB0;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">' +
+      (!equipe && VINCULO[perf.code] ? '<div style="background:var(--g-cloud);border-left:4px solid var(--pri);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">' +
         '<b>Acesso pelo vínculo</b><br>' + esc(VINCULO[perf.code]) +
-        '<div style="color:#666;margin-top:4px">Isso já funciona sem marcar nada abaixo. As permissões marcadas abaixo valem para a igreja toda (todos os GCs e ministérios); por isso o acesso de liderança fica no vínculo.</div></div>' : '') +
+        '<div style="color:var(--g-muted);margin-top:4px">Isso já funciona sem marcar nada abaixo. As permissões marcadas abaixo valem para a igreja toda (todos os GCs e ministérios); por isso o acesso de liderança fica no vínculo.</div></div>' : '') +
       blocoEq + blocoCad +
       '<div id="g2p-gc"></div>' +   // USUARIOS-14: padrão do módulo GC (Líder de GC e Discípulo)
-      '<div id="g2p-mods"><div class="empty">Carregando...</div></div>' +
-      '<div style="position:sticky;bottom:0;background:var(--bg,#fff);padding-top:8px"><button class="btn pr" id="g2p-salvar" style="width:100%;display:none">Salvar alterações</button>' +
-      '<div class="gap"></div><button class="btn gh" id="g2p-voltar" style="width:100%">Voltar</button></div>');
+      '<div id="g2p-mods"><div class="g-empty">Carregando...</div></div>' +
+      '<div style="position:sticky;bottom:0;background:var(--bg);padding-top:8px"><button class="g-btn g-btn--primary" id="g2p-salvar" style="width:100%;display:none">Salvar alterações</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2p-voltar" style="width:100%">Voltar</button></div>');
     o.querySelector('#g2p-voltar').addEventListener('click', abrirPerfis);
     var box = o.querySelector('#g2p-mods'), salvar = o.querySelector('#g2p-salvar'), orig = {}, travado = false;
     function mudancas() { var l = []; box.querySelectorAll('input[data-perm]').forEach(function (c) { var k = c.getAttribute('data-perm'); if (c.checked !== orig[k]) l.push({ code: k, liberada: c.checked }); }); return l; }
@@ -999,7 +1001,7 @@
       box.querySelectorAll('[data-modbox]').forEach(function (g) {
         var cs = g.querySelectorAll('input[data-perm]'), n = 0; cs.forEach(function (c) { if (c.checked) n++; });
         var t = g.querySelector('[data-cont]'); t.textContent = n + '/' + cs.length;
-        t.style.background = n === 0 ? '#E7E9EC' : n === cs.length ? '#2E9E5B' : '#E0A100'; t.style.color = n === 0 ? '#555' : '#fff';
+        t.style.background = n === 0 ? 'var(--g-muted)' : n === cs.length ? 'var(--g-success)' : 'var(--g-warning-ink)'; t.style.color = n === 0 ? 'var(--g-muted)' : 'var(--g-on-ink)';
       });
       var m = mudancas().length; salvar.style.display = m && !travado ? '' : 'none'; salvar.textContent = 'Salvar ' + m + ' alteração(ões)';
     }
@@ -1016,9 +1018,9 @@
           var av = o.querySelector('#g2p-adic');
           if (!av) {
             av = document.createElement('div'); av.id = 'g2p-adic';
-            av.style.cssText = 'background:#EBF4FF;border-left:4px solid #2B6CB0;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px';
+            av.style.cssText = 'background:var(--g-cloud);border-left:4px solid var(--pri);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px';
             av.innerHTML = '<b>Módulo adicional</b><br>O que este módulo libera agora se ajusta por igreja em <b>Módulos e níveis › Módulos adicionais</b>. Aqui fica só para consulta (já com os ajustes desta igreja).' +
-              '<button type="button" class="btn pr sm" id="g2p-irmn" style="width:100%;margin-top:8px">Abrir em Módulos e níveis ›</button>';
+              '<button type="button" class="g-btn g-btn--primary g-btn--sm" id="g2p-irmn" style="width:100%;margin-top:8px">Abrir em Módulos e níveis ›</button>';
             box.parentNode.insertBefore(av, box);
             av.querySelector('#g2p-irmn').addEventListener('click', function () { MN.aba = 'mod'; MN.aberto = perf.code; MN.adic = {}; abrirModulosNiveis(); });
           }
@@ -1027,20 +1029,20 @@
         o.querySelector('#g2p-info').textContent = (r.usuarios || 0) + (equipe ? ' pessoa(s) da equipe com esta visão' : ' pessoa(s) com este perfil nesta igreja') + (r.bloqueado ? ' · o perfil Master tem acesso total e não pode ser alterado' : ad ? ' · só consulta' : '');
         var grupos = {}; (r.permissoes || []).forEach(function (x) { (grupos[x.modulo] = grupos[x.modulo] || []).push(x); orig[x.code] = !!x.liberada; });
         box.innerHTML = Object.keys(grupos).sort(function (a, b) { return nomeModulo(a).localeCompare(nomeModulo(b), 'pt-BR'); }).map(function (m) {
-          return '<details data-modbox class="card" style="margin-bottom:8px;padding:10px 12px"><summary style="display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none">' +
+          return '<details data-modbox class="g-card" style="margin-bottom:8px;padding:10px 12px"><summary style="display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none">' +
             '<b style="flex:1">' + esc(nomeModulo(m)) + '</b><span data-cont style="border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700"></span>' +
-            (travado ? '' : '<button type="button" class="btn gh sm" data-tudo="' + esc(m) + '" style="width:auto">Tudo / nada</button>') + '</summary>' +
-            (m === 'gcs' && !travado ? '<div style="font-size:12px;color:#8a5a00;background:#fff8e6;border-radius:8px;padding:6px 8px;margin:6px 0">Marcar aqui só mostra a aba GCs no menu. ' +
+            (travado ? '' : '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-tudo="' + esc(m) + '" style="width:auto">Tudo / nada</button>') + '</summary>' +
+            (m === 'gcs' && !travado ? '<div style="font-size:12px;color:var(--g-warning-ink);background:var(--g-warning-soft);border-radius:8px;padding:6px 8px;margin:6px 0">Marcar aqui só mostra a aba GCs no menu. ' +
               'O que a pessoa faz dentro do GC dela vem de Perfis › Líder de GC e Perfis › Discípulo (bloco "No GC da pessoa").</div>' : '') +   // USUARIOS-14
             grupos[m].map(function (x) {
-              return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(0,0,0,.06);font-weight:500;cursor:pointer">' +
+              return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--g-line);font-weight:500;cursor:pointer">' +
                 '<input type="checkbox" data-perm="' + esc(x.code) + '"' + (x.liberada ? ' checked' : '') + (travado ? ' disabled' : '') + ' style="width:auto;margin-top:3px">' +
-                '<span style="flex:1;font-size:13.5px">' + esc(x.nome) + (x.descricao ? '<br><span style="font-size:12px;color:#888">' + esc(x.descricao) + '</span>' : '') +
-                (/high|alta|sens|crit/i.test(x.sensibilidade) ? ' <span style="font-size:11px;color:#C2262B;font-weight:700">· sensível</span>' : '') + '</span></label>';
+                '<span style="flex:1;font-size:13.5px">' + esc(x.nome) + (x.descricao ? '<br><span style="font-size:12px;color:var(--g-muted)">' + esc(x.descricao) + '</span>' : '') +
+                (/high|alta|sens|crit/i.test(x.sensibilidade) ? ' <span style="font-size:11px;color:var(--g-danger);font-weight:700">· sensível</span>' : '') + '</span></label>';
             }).join('') + '</details>';
-        }).join('') || '<div class="empty">Nenhuma permissão cadastrada.</div>';
+        }).join('') || '<div class="g-empty">Nenhuma permissão cadastrada.</div>';
         atualizar();
-      }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(/PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'Rode o v39_perfis_meus_dados.sql no Supabase.' : traduz(e)) + '</div>'; });
+      }).catch(function (e) { box.innerHTML = '<div class="g-empty">' + esc(/PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'Rode o v39_perfis_meus_dados.sql no Supabase.' : traduz(e)) + '</div>'; });
     }
     box.addEventListener('change', atualizar);
     box.addEventListener('click', function (ev) {
@@ -1092,13 +1094,13 @@
 
   /* USUARIOS-9 (PERFIS_2): novo perfil da igreja. Nasce sem permissões e fora do cadastro; depois marca o que ele libera. */
   function abrirNovoPerfil() {
-    var o = janela('<h2 style="margin:0 0 4px">Novo perfil</h2><div style="font-size:12.5px;color:#888;margin-bottom:10px">O perfil diz o que a pessoa faz (ex.: Fotografia, Cozinha, Diaconia). Ele começa sem nenhuma permissão e fora do cadastro: depois você marca o que ele libera e se aparece na tela Solicitar acesso.</div>' +
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Novo perfil</h2><div class="g-sm g-muted" style="margin-bottom:16px">O perfil diz o que a pessoa faz (ex.: Fotografia, Cozinha, Diaconia). Ele começa sem nenhuma permissão e fora do cadastro: depois você marca o que ele libera e se aparece na tela Solicitar acesso.</div>' +
       '<label>Nome do perfil *</label><input id="g2np-nome" maxlength="80" placeholder="Ex.: Fotografia">' +
       '<label>Descrição (opcional)</label><input id="g2np-desc" maxlength="300">' +
       '<label>Alcance</label><select id="g2np-esc">' + ['church', 'ministry', 'both'].map(function (k) { return '<option value="' + k + '">' + ESCOPO_TXT[k] + '</option>'; }).join('') + '</select>' +
-      '<div style="font-size:11.5px;color:#999;margin-top:4px">"Por ministério": ao dar o perfil, escolhe-se o ministério e a pessoa entra na equipe. "Igreja ou ministério": o ministério é opcional.</div>' +
-      '<div style="height:12px"></div><button class="btn pr" id="g2np-ok" style="width:100%">Criar perfil</button>' +
-      '<div class="gap"></div><button class="btn gh" id="g2np-voltar" style="width:100%">Voltar</button>');
+      '<div style="font-size:11.5px;color:var(--g-muted);margin-top:4px">"Por ministério": ao dar o perfil, escolhe-se o ministério e a pessoa entra na equipe. "Igreja ou ministério": o ministério é opcional.</div>' +
+      '<div style="height:12px"></div><button class="g-btn g-btn--primary" id="g2np-ok" style="width:100%">Criar perfil</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2np-voltar" style="width:100%">Voltar</button>');
     o.querySelector('#g2np-voltar').addEventListener('click', abrirPerfis);
     o.querySelector('#g2np-ok').addEventListener('click', function () {
       var btn = this, nome = o.querySelector('#g2np-nome').value.trim(); if (nome.length < 2) return toast('Informe o nome do perfil.');
@@ -1119,12 +1121,12 @@
   function abrirNovaVisao() {
     var adm = admPerfis || { ministerios: [] }, mins = adm.ministerios || [];
     if (!mins.length) return toast('Cadastre o ministério antes (aba Ministérios).', 5000);
-    var o = janela('<h2 style="margin:0 0 4px">Nova visão</h2><div style="font-size:12.5px;color:#888;margin-bottom:10px">A visão vale para quem está na equipe do ministério ou, se escolher uma função, só para quem tem essa função. Ela começa sem nenhuma permissão: depois você marca o que ela pode ver e fazer.</div>' +
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Nova visão</h2><div class="g-sm g-muted" style="margin-bottom:16px">A visão vale para quem está na equipe do ministério ou, se escolher uma função, só para quem tem essa função. Ela começa sem nenhuma permissão: depois você marca o que ela pode ver e fazer.</div>' +
       '<label>Ministério *</label><select id="g2n-min">' + mins.map(function (m, i) { return '<option value="' + i + '">' + esc(m.nome) + (m.status !== 'active' ? ' (' + esc(m.status) + ')' : '') + '</option>'; }).join('') + '</select>' +
       '<label>Função</label><select id="g2n-fun"></select>' +
       '<label>Nome da visão</label><input id="g2n-nome" maxlength="80" placeholder="Ex.: Professor do Kids">' +
-      '<div style="height:12px"></div><button class="btn pr" id="g2n-ok" style="width:100%">Criar visão</button>' +
-      '<div class="gap"></div><button class="btn gh" id="g2n-voltar" style="width:100%">Voltar</button>');
+      '<div style="height:12px"></div><button class="g-btn g-btn--primary" id="g2n-ok" style="width:100%">Criar visão</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2n-voltar" style="width:100%">Voltar</button>');
     var selM = o.querySelector('#g2n-min'), selF = o.querySelector('#g2n-fun'), nome = o.querySelector('#g2n-nome');
     function funcoes() {
       var m = mins[+selM.value] || {};
@@ -1155,24 +1157,24 @@
 
   /* ═══════════ MEUS DADOS (cada usuário, somente os próprios dados) ═══════════ */
   function abrirMeusDados() {
-    var o = janela('<h2 style="margin:0 0 4px">Meus dados</h2><div style="font-size:12.5px;color:#888;margin-bottom:10px">Altere seus dados pessoais. Função, GC e jornada na igreja são mantidos pela liderança.</div><div id="g2m-form"><div class="empty">Carregando...</div></div>');
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Meus dados</h2><div class="g-sm g-muted" style="margin-bottom:16px">Altere seus dados pessoais. Função, GC e jornada na igreja são mantidos pela liderança.</div><div id="g2m-form"><div class="g-empty">Carregando...</div></div>');
     var f = o.querySelector('#g2m-form'), atual = {};
     function campo(id, rot, v, extra) { return '<label>' + rot + '</label><input id="g2m-' + id + '" value="' + esc(v || '') + '"' + (extra || '') + '>'; }
     rpc('v39_get_my_profile', {}).then(function (d) {
       atual = d || {};
-      f.innerHTML = '<label>Nome completo</label><input value="' + esc(d.nome) + '" disabled style="opacity:.7"><div style="font-size:11.5px;color:#999;margin-top:2px">Para corrigir o nome completo, procure a liderança.</div>' +
+      f.innerHTML = '<label>Nome completo</label><input value="' + esc(d.nome) + '" disabled style="opacity:.7"><div style="font-size:11.5px;color:var(--g-muted);margin-top:2px">Para corrigir o nome completo, procure a liderança.</div>' +
         campo('apelido', 'Como prefere ser chamado(a)', d.apelido) +
         '<div class="g2"><div>' + campo('nasc', 'Nascimento', d.nasc, ' type="date"') + '</div><div><label>Sexo</label><select id="g2m-sexo"><option value=""></option>' +
           ['Masculino', 'Feminino'].map(function (x) { return '<option' + (d.sexo === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div></div>' +
         campo('fone', 'WhatsApp', d.fone, ' inputmode="tel" placeholder="(16) 99999-9999"') +
         campo('email', 'E-mail de acesso', d.email, ' type="email" autocomplete="email"') +
-        '<div style="font-size:11.5px;color:#999;margin-top:2px">Ao trocar o e-mail, enviamos um link de confirmação para o novo endereço.</div>' +
+        '<div style="font-size:11.5px;color:var(--g-muted);margin-top:2px">Ao trocar o e-mail, enviamos um link de confirmação para o novo endereço.</div>' +
         '<div class="g2"><div>' + campo('cep', 'CEP', d.cep, ' inputmode="numeric" maxlength="9" placeholder="00000-000"') + '</div><div>' + campo('numero', 'Número', d.numero) + '</div></div>' +
         campo('endereco', 'Endereço', d.endereco) + campo('complemento', 'Complemento', d.complemento) +
         '<div class="g2"><div>' + campo('bairro', 'Bairro', d.bairro) + '</div><div>' + campo('cidade', 'Cidade', d.cidade) + '</div></div>' +
-        '<div style="font-size:12px;color:#888;background:var(--bg,#F0F1F4);border-radius:8px;padding:8px;margin-top:10px">A troca de foto será liberada quando o armazenamento de fotos for migrado para o novo servidor.</div>' +
-        '<div id="g2m-erro" style="display:none;color:#a12424;background:#fdecec;border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
-        '<div style="height:12px"></div><button class="btn pr" id="g2m-salvar" style="width:100%">Salvar meus dados</button><div class="gap"></div><button class="btn gh" id="g2m-fechar" style="width:100%">Fechar</button>';
+        '<div style="font-size:12px;color:var(--g-muted);background:var(--bg);border-radius:8px;padding:8px;margin-top:10px">A troca de foto será liberada quando o armazenamento de fotos for migrado para o novo servidor.</div>' +
+        '<div id="g2m-erro" style="display:none;color:var(--g-danger);background:var(--g-cloud);border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>' +
+        '<div style="height:12px"></div><button class="g-btn g-btn--primary" id="g2m-salvar" style="width:100%">Salvar meus dados</button><div class="gap"></div><button class="g-btn g-btn--outline" id="g2m-fechar" style="width:100%">Fechar</button>';
       var cep = o.querySelector('#g2m-cep');
       cep.addEventListener('input', function () {
         var dg = soDig(cep.value).slice(0, 8); cep.value = dg.length > 5 ? dg.slice(0, 5) + '-' + dg.slice(5) : dg;
@@ -1211,17 +1213,17 @@
       });
     }).catch(function (e) {
       var t = String((e && (e.message || e.details)) || '');
-      f.innerHTML = '<div class="empty">' + esc(/PERSON_NOT_LINKED/.test(t) ? 'Sua conta não está ligada a um cadastro de pessoa. Procure a liderança.' : /PGRST202|find the function/i.test(t) ? 'Rode o v39_perfis_meus_dados.sql no Supabase.' : traduz(e)) + '</div><button class="btn gh" style="width:100%;margin-top:8px" onclick="document.getElementById(\'g2-acessos-modal\').remove()">Fechar</button>';
+      f.innerHTML = '<div class="g-empty">' + esc(/PERSON_NOT_LINKED/.test(t) ? 'Sua conta não está ligada a um cadastro de pessoa. Procure a liderança.' : /PGRST202|find the function/i.test(t) ? 'Rode o v39_perfis_meus_dados.sql no Supabase.' : traduz(e)) + '</div><button class="g-btn g-btn--outline" style="width:100%;margin-top:8px" onclick="document.getElementById(\'g2-acessos-modal\').remove()">Fechar</button>';
     });
   }
 
   /* ═══════════ botões na aba Configurações e no menu do usuário ═══════════ */
-  function botao(id, cls, html, fn) { var b = document.createElement('button'); b.id = id; b.className = 'btn ' + cls; b.style.cssText = 'width:100%'; b.innerHTML = html; b.addEventListener('click', fn); return b; }
+  function botao(id, cls, html, fn) { var b = document.createElement('button'); b.id = id; b.className = 'g-btn ' + String(cls || '').split(/\s+/).map(function (c) { return { pr: 'g-btn--primary', gh: 'g-btn--outline', dg: 'g-btn--danger', vd: 'g-btn--secondary', sm: 'g-btn--sm' }[c] || c; }).join(' '); b.style.cssText = 'width:100%'; b.innerHTML = html; b.addEventListener('click', fn); return b; }
   function pintarBotaoUsuarios() {
     var main = $('main'); if (!main || !logado()) return;
     var aba = String(cfg().aba || '').toLowerCase(); if (aba !== 'conta' && aba !== 'mais') return;
-    var card = main.querySelector('.card'); if (!card) return;
-    var ref = card.querySelector('[data-a="aba"][data-v="config"]') || card.querySelector('.btn');
+    var card = main.querySelector('.card, .g-card'); if (!card) return;
+    var ref = card.querySelector('[data-a="aba"][data-v="config"]') || card.querySelector('.btn, .g-btn');
     if (!$('g2-btn-meus')) {
       var b1 = botao('g2-btn-meus', 'gh', 'Meus dados', abrirMeusDados), g1 = document.createElement('div'); g1.className = 'gap';
       if (ref) { ref.parentNode.insertBefore(b1, ref); ref.parentNode.insertBefore(g1, ref); } else card.appendChild(b1);
@@ -1248,15 +1250,15 @@
   }
   function linhaPA(acao, titulo, sub, extra) {
     return '<div class="row cl" data-pa="' + acao + '" style="cursor:pointer;min-height:52px"><div class="info"><div class="nm">' + titulo + '</div><div class="sb">' + sub + '</div></div>' +
-      (extra || '') + '<span style="color:#aaa;font-size:18px;margin-left:6px">›</span></div>';
+      (extra || '') + '<span style="color:var(--g-muted);font-size:18px;margin-left:6px">›</span></div>';
   }
   function cartaoPerfisAcessos() {
     var n = pendentes.length, d = cadIgr.dados;
     var cad = !d ? 'carregando…' : d.erro ? (d.erro === 'ausente' ? 'indisponível neste banco' : 'não foi possível carregar') : d.aceita ? 'esta igreja aparece no Solicitar acesso' : 'esta igreja não aparece no Solicitar acesso';
-    return '<div class="card" id="g2-perfis-acessos"><h3 style="margin:0 0 2px">Perfis e acessos</h3>' +
-      '<div style="font-size:11.5px;color:#888;line-height:1.45;margin-bottom:4px">Tudo de perfil e acesso fica aqui: quem entra, o nível e os módulos de cada pessoa, o que cada nível e módulo libera e o cadastro de novos usuários.</div>' +
-      linhaPA('ped', 'Cadastros aguardando liberação', n ? n + ' aguardando' : 'nenhum aguardando', n ? '<span class="pill p-vermelho">' + n + '</span>' : '') +
-      linhaPA('mod', 'Módulos e níveis', 'o que cada nível recebe e as funções de cada módulo', '<span class="pill p-verde">novo</span>') +
+    return '<div class="g-card" id="g2-perfis-acessos"><h3 style="margin:0 0 2px">Perfis e acessos</h3>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);line-height:1.45;margin-bottom:4px">Tudo de perfil e acesso fica aqui: quem entra, o nível e os módulos de cada pessoa, o que cada nível e módulo libera e o cadastro de novos usuários.</div>' +
+      linhaPA('ped', 'Cadastros aguardando liberação', n ? n + ' aguardando' : 'nenhum aguardando', n ? '<span class="g-badge g-badge--danger">' + n + '</span>' : '') +
+      linhaPA('mod', 'Módulos e níveis', 'o que cada nível recebe e as funções de cada módulo', '<span class="g-badge g-badge--success">novo</span>') +
       linhaPA('usu', 'Usuários', temP2 ? 'nível, perfis com ministério, módulos, suspensão' : 'jornada, funções e ministérios, módulos, suspensão') +
       (d && d.erro === 'ausente' ? '' : linhaPA('cad', 'Cadastro de novos usuários', cad, d && !d.erro ? '<span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'liberado' : 'fechado') + '</span>' : '')) +
       '</div>';
@@ -1271,25 +1273,25 @@
   var ADIC_CODES = ['secretary', 'treasury', 'health_professional', 'institute_volunteer', 'institute_teacher'];   // USUARIOS-23 (ADIC_1); USUARIOS-27 (INST_PERM_1)
   /* USUARIOS-21: com o MIN_PERM_1 no banco (v39_min_role_defaults_get responde), Ministérios e Kids passam a seguir o nível e as funções */
   function mnPronto(m) { return !!(m && (m.pronto || ((m.code === 'ministries' || m.code === 'kids') && MN.min))); }
-  var MN_COR = { on: 'var(--pr,#2f6fd6)', off: '#E3E6EB' };
+  var MN_COR = { on: 'var(--pr)', off: 'var(--g-muted)' };
   var MN_TIPO = { nivel: 'Pelo nível', vinculo: 'Pelo vínculo (GC, casa, equipe)', adicional: 'Módulos adicionais' };
   var MN_NIVEL_TXT = { volunteer_level: 'Primeiro nível. Vê o que é da igreja toda e da equipe em que serve.', disciple: 'Participa de um GC.',
     leader: 'Lidera um GC.', supervisor: 'Supervisiona os GCs de um setor.', pastor: 'Tem todos os módulos.' };
   function mnChip(txt, on, attrs, trava) {
     return '<button type="button" ' + (attrs || '') + ' style="border:0;border-radius:999px;padding:7px 12px;margin:3px 4px 3px 0;font-size:13px;font-weight:600;cursor:' + (trava ? 'default' : 'pointer') + ';' +
-      'background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? '#fff' : '#555') + (trava ? ';opacity:.75' : '') + '">' + (on ? '✓ ' : '') + esc(txt) + (trava ? ' 🔒' : '') + '</button>';
+      'background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? 'var(--g-on-ink)' : 'var(--g-muted)') + (trava ? ';opacity:.75' : '') + '">' + (on ? '✓ ' : '') + esc(txt) + (trava ? ' 🔒' : '') + '</button>';
   }
   function mnAbas() {
-    return '<div style="display:flex;background:#EEF0F3;border-radius:12px;padding:3px;margin:4px 0 12px">' +
+    return '<div style="display:flex;background:var(--g-cloud);border-radius:12px;padding:3px;margin:4px 0 12px">' +
       [['mod', 'Módulos'], ['niv', 'Níveis']].map(function (a) {
         var on = MN.aba === a[0];
-        return '<button type="button" data-mn-aba="' + a[0] + '" style="flex:1;border:0;border-radius:10px;padding:9px;font-weight:700;font-size:14px;cursor:pointer;background:' + (on ? '#fff' : 'transparent') + ';color:' + (on ? '#111' : '#666') + (on ? ';box-shadow:0 1px 3px rgba(0,0,0,.12)' : '') + '">' + a[1] + '</button>';
+        return '<button type="button" data-mn-aba="' + a[0] + '" style="flex:1;border:0;border-radius:10px;padding:9px;font-weight:700;font-size:14px;cursor:pointer;background:' + (on ? 'var(--g-surface)' : 'transparent') + ';color:' + (on ? 'var(--g-ink)' : 'var(--g-muted)') + (on ? ';box-shadow:var(--g-shadow)' : '') + '">' + a[1] + '</button>';
       }).join('') + '</div>';
   }
   function abrirModulosNiveis() {
-    var o = janela('<h2 style="margin:0 0 2px">Módulos e níveis</h2><div style="font-size:12.5px;color:#888">O que cada nível da igreja recebe e o que cada módulo faz.</div>' +
-      '<div id="g2mn-abas"></div><div id="g2mn-corpo"><div class="empty">Carregando...</div></div>' +
-      '<button class="btn gh" id="g2mn-voltar" style="width:100%;margin-top:10px">Fechar</button>');
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Módulos e níveis</h2><div style="font-size:12.5px;color:var(--g-muted)">O que cada nível da igreja recebe e o que cada módulo faz.</div>' +
+      '<div id="g2mn-abas"></div><div id="g2mn-corpo"><div class="g-empty">Carregando...</div></div>' +
+      '<button class="g-btn g-btn--outline" id="g2mn-voltar" style="width:100%;margin-top:10px">Fechar</button>');
     o.querySelector('#g2mn-voltar').addEventListener('click', fecharJanela);
     o.addEventListener('click', mnClique);
     MN.adic = {};   // USUARIOS-23: relê os adicionais a cada abertura
@@ -1303,7 +1305,7 @@
         MN.fn = x[3] && Array.isArray(x[3].funcoes) ? x[3] : null; mnDesenhar(o); })
       .catch(function (e) {
         var c = o.querySelector('#g2mn-corpo'); if (!c) return;
-        c.innerHTML = '<div class="empty">' + esc(/PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'Rode o ACESSO_MOD_1 no Supabase.' : traduz(e)) + '</div>';
+        c.innerHTML = '<div class="g-empty">' + esc(/PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'Rode o ACESSO_MOD_1 no Supabase.' : traduz(e)) + '</div>';
       });
   }
   function mnDesenhar(o) {
@@ -1311,45 +1313,45 @@
     var folha = o.firstElementChild; if (folha) { folha.style.minHeight = '75vh'; folha.scrollTop = 0; }   // USUARIOS-19: a janela não encolhe nem pula ao trocar de aba
     a.innerHTML = mnAbas();
     var d = MN.dados || {}, podeAlt = !!d.podeAlterar;
-    var aviso = podeAlt ? '' : '<div style="font-size:12px;color:#8a5a00;background:#FFF7E6;border-radius:10px;padding:8px 10px;margin-bottom:10px">Só o master altera. Você está vendo.</div>';
+    var aviso = podeAlt ? '' : '<div style="font-size:12px;color:var(--g-warning-ink);background:var(--g-warning-soft);border-radius:10px;padding:8px 10px;margin-bottom:10px">Só o master altera. Você está vendo.</div>';
     try { c.innerHTML = aviso + (MN.aba === 'niv' ? mnNiveis(d, podeAlt) : mnModulos(d, podeAlt)); }
-    catch (e) { console.warn('[2Gather][módulos e níveis]', e); c.innerHTML = '<div class="empty">Não foi possível mostrar esta aba: ' + esc(e && e.message || e) + '</div>'; }
+    catch (e) { console.warn('[2Gather][módulos e níveis]', e); c.innerHTML = '<div class="g-empty">Não foi possível mostrar esta aba: ' + esc(e && e.message || e) + '</div>'; }
   }
   function mnNomeNivel(code) { var n = ((MN.dados || {}).niveis || []).filter(function (x) { return x.code === code; })[0]; return n ? n.nome : code; }
   /* ── aba Módulos: cada módulo com quem tem e as funções ── */
   function mnModulos(d, podeAlt) {
     var ms = d.modulos || [], niv = d.niveis || [], h = '', grupo = '';
     ms.forEach(function (m) {
-      if (m.tipo !== 'adicional' && grupo !== 'base') { grupo = 'base'; h += '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:6px 0 6px">Módulos da igreja</div>'; }
-      if (m.tipo === 'adicional' && grupo !== 'adic') { grupo = 'adic'; h += '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 2px">Módulos adicionais</div>' +
-        '<div style="font-size:12px;color:#888;margin-bottom:6px">Dados só a uma pessoa, na ficha dela (Usuários). Não entram em nenhum nível.</div>'; }
+      if (m.tipo !== 'adicional' && grupo !== 'base') { grupo = 'base'; h += '<div style="font-size:12px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.04em;margin:6px 0 6px">Módulos da igreja</div>'; }
+      if (m.tipo === 'adicional' && grupo !== 'adic') { grupo = 'adic'; h += '<div style="font-size:12px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 2px">Módulos adicionais</div>' +
+        '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Dados só a uma pessoa, na ficha dela (Usuários). Não entram em nenhum nível.</div>'; }
       var aberto = MN.aberto === m.code, liga = 0;
       if (m.niveis) niv.forEach(function (n) { if (m.niveis[n.code]) liga++; });
       var resumo = m.tipo === 'adicional' ? (m.usuarios || 0) + ' pessoa(s)' : liga === niv.length ? 'todos os níveis' : liga ? liga + ' de ' + niv.length + ' níveis' : 'nenhum nível';
-      h += '<div class="card" style="margin-bottom:8px;padding:0;overflow:hidden">' +
+      h += '<div class="g-card" style="margin-bottom:8px;padding:0;overflow:hidden">' +
         '<div data-mn-mod="' + esc(m.code) + '" style="display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer">' +
           '<div style="flex:1;min-width:0"><b style="font-size:15px">' + esc(m.nome) + '</b>' +
-          '<div style="font-size:12px;color:#888">' + esc(resumo) + (mnPronto(m) || m.tipo === 'adicional' ? '' : ' · próxima etapa') + (m.ajustado ? ' · <span style="color:#b7791f">ajustado nesta igreja</span>' : '') + '</div></div>' +
-          '<span style="color:#aaa;font-size:18px;transform:rotate(' + (aberto ? '90' : '0') + 'deg)">›</span></div>' +
-        (aberto ? '<div style="padding:0 14px 12px;border-top:1px solid rgba(0,0,0,.06)">' + mnDetalheModulo(m, niv, podeAlt) + '</div>' : '') + '</div>';
+          '<div style="font-size:12px;color:var(--g-muted)">' + esc(resumo) + (mnPronto(m) || m.tipo === 'adicional' ? '' : ' · próxima etapa') + (m.ajustado ? ' · <span style="color:var(--g-warning-ink)">ajustado nesta igreja</span>' : '') + '</div></div>' +
+          '<span style="color:var(--g-muted);font-size:18px;transform:rotate(' + (aberto ? '90' : '0') + 'deg)">›</span></div>' +
+        (aberto ? '<div style="padding:0 14px 12px;border-top:1px solid var(--g-line)">' + mnDetalheModulo(m, niv, podeAlt) + '</div>' : '') + '</div>';
     });
-    return h || '<div class="empty">Nenhum módulo.</div>';
+    return h || '<div class="g-empty">Nenhum módulo.</div>';
   }
   function mnDetalheModulo(m, niv, podeAlt) {
-    var h = '<div style="font-size:12.5px;color:#666;margin:10px 0 8px;line-height:1.45">' + esc(m.descricao || '') + '</div>';
+    var h = '<div style="font-size:12.5px;color:var(--g-muted);margin:10px 0 8px;line-height:1.45">' + esc(m.descricao || '') + '</div>';
     if (m.tipo === 'adicional') {
       return h + '<div style="font-size:13px"><b>' + (m.usuarios || 0) + '</b> pessoa(s) com este módulo.</div>' +
-        '<button type="button" class="btn gh" data-mn-usu="1" style="width:100%;margin-top:8px">Dar ou tirar na ficha do usuário ›</button>' +
+        '<button type="button" class="g-btn g-btn--outline" data-mn-usu="1" style="width:100%;margin-top:8px">Dar ou tirar na ficha do usuário ›</button>' +
         mnFuncoesAdic(m, podeAlt);   // USUARIOS-23 (ADIC_1)
     }
     var edita = podeAlt && m.pronto;   // ligar/desligar por nível: só módulo pronto no banco (v39_level_module_set)
-    h += '<div style="font-size:12px;font-weight:700;color:#444;margin-bottom:2px">Quem tem</div><div>' +
+    h += '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin-bottom:2px">Quem tem</div><div>' +
       niv.map(function (n) {
         var on = !!(m.niveis || {})[n.code], trava = !edita || n.code === 'pastor';
         return mnChip(n.nome, on, 'data-mn-liga="' + esc(m.code) + '|' + esc(n.code) + '"' + (trava ? ' data-trava="1"' : ''), trava);
       }).join('') + '</div>';
-    if (!mnPronto(m)) h += '<div style="font-size:12px;color:#888;margin-top:6px">Entra numa próxima etapa. Até lá, segue os perfis como hoje.</div>';
-    else if (!m.pronto) h += '<div style="font-size:12px;color:#888;margin-top:6px">Ligar ou desligar por nível entra numa próxima etapa. As funções abaixo já valem.</div>';
+    if (!mnPronto(m)) h += '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Entra numa próxima etapa. Até lá, segue os perfis como hoje.</div>';
+    else if (!m.pronto) h += '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Ligar ou desligar por nível entra numa próxima etapa. As funções abaixo já valem.</div>';
     if (m.code === 'gcs') h += mnFuncoesGC(podeAlt);
     if ((m.code === 'ministries' || m.code === 'kids') && MN.min) h += mnFuncoesMin(m.code, podeAlt);
     if (MN.fn) h += mnFuncoesNivel(m, niv, podeAlt);   // USUARIOS-22
@@ -1357,24 +1359,24 @@
   }
   /* funções do GC: o que o participante e a liderança fazem no GC (padrão de todos os GCs da igreja) */
   function mnFuncoesGC(podeAlt) {
-    if (!MN.gc) return '<div style="font-size:12px;color:#888;margin-top:10px">Funções do GC: não foi possível carregar.</div>';
+    if (!MN.gc) return '<div style="font-size:12px;color:var(--g-muted);margin-top:10px">Funções do GC: não foi possível carregar.</div>';
     var col = [['participante', 'Participante'], ['lideranca', 'Liderança']];
-    return '<div style="font-size:12px;font-weight:700;color:#444;margin:14px 0 4px">Funções no GC</div>' +
-      '<div style="font-size:11.5px;color:#888;margin-bottom:6px;line-height:1.45">Participante: Discípulo (e Voluntário liberado). Liderança: líder, co-líder e supervisor do setor. Vale para todos os GCs; para uma pessoa só, use a ficha dela.</div>' +
-      '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;font-size:11.5px;color:#888;font-weight:700;padding:4px 0">' +
+    return '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin:14px 0 4px">Funções no GC</div>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin-bottom:6px;line-height:1.45">Participante: Discípulo (e Voluntário liberado). Liderança: líder, co-líder e supervisor do setor. Vale para todos os GCs; para uma pessoa só, use a ficha dela.</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;font-size:11.5px;color:var(--g-muted);font-weight:700;padding:4px 0">' +
         '<span></span><span style="text-align:center">Participante</span><span style="text-align:center">Liderança</span></div>' +
       MN.gc.map(function (p) {
         var trava = !podeAlt || p.critica || p.code === 'gcs.assignments.manage';
-        return '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;padding:7px 0;border-top:1px solid rgba(0,0,0,.06)">' +
-          '<span style="font-size:13px;line-height:1.3">' + esc(p.nome) + (p.critica ? ' <span style="font-size:11px;color:#999">🔒 só master</span>' : '') +
-            (p.ajustado ? ' <span style="font-size:11px;color:#b7791f">· ajustado</span>' : '') + '</span>' +
+        return '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;padding:7px 0;border-top:1px solid var(--g-line)">' +
+          '<span style="font-size:13px;line-height:1.3">' + esc(p.nome) + (p.critica ? ' <span style="font-size:11px;color:var(--g-muted)">🔒 só master</span>' : '') +
+            (p.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink)">· ajustado</span>' : '') + '</span>' +
           col.map(function (c) {
             var on = !!p[c[0]];
             return '<span style="text-align:center"><button type="button" data-mn-gc="' + esc(p.code) + '|' + c[0] + '"' + (trava ? ' data-trava="1"' : '') +
-              ' style="width:30px;height:30px;border-radius:50%;border:0;cursor:' + (trava ? 'default' : 'pointer') + ';font-size:15px;font-weight:700;background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? '#fff' : '#999') + (trava ? ';opacity:.6' : '') + '">' + (on ? '✓' : '–') + '</button></span>';
+              ' style="width:30px;height:30px;border-radius:50%;border:0;cursor:' + (trava ? 'default' : 'pointer') + ';font-size:15px;font-weight:700;background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? 'var(--g-on-ink)' : 'var(--g-muted)') + (trava ? ';opacity:.6' : '') + '">' + (on ? '✓' : '–') + '</button></span>';
           }).join('') + '</div>';
       }).join('') +
-      '<div style="font-size:11.5px;color:#888;margin-top:6px">Master pode tudo em todos os GCs. Pastor também, menos excluir o GC.</div>';
+      '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">Master pode tudo em todos os GCs. Pastor também, menos excluir o GC.</div>';
   }
   /* USUARIOS-21 (MIN_PERM_1): funções de Ministérios / Kids: o que o voluntário e o líder da equipe fazem (padrão de todas as equipes da igreja) */
   var MIN_NOME = {   // USUARIOS-21: textos da tabela aprovada (os nomes antigos do banco vêm sem acento)
@@ -1386,26 +1388,26 @@
   function mnFuncoesMin(mod, podeAlt) {
     var fs = (MN.min.funcoes || []).filter(function (p) { return p.modulo === mod; });
     var col = [['voluntario', 'Voluntário'], ['lider', 'Líder']];
-    return '<div style="font-size:12px;font-weight:700;color:#444;margin:14px 0 4px">' + (mod === 'kids' ? 'Funções no Kids' : 'Funções na equipe do ministério') + '</div>' +
-      '<div style="font-size:11.5px;color:#888;margin-bottom:6px;line-height:1.45">' + (mod === 'kids' ? 'Valem na equipe do Kids. Ver a equipe, a escala e montar as salas ficam em Ministérios.' :
+    return '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin:14px 0 4px">' + (mod === 'kids' ? 'Funções no Kids' : 'Funções na equipe do ministério') + '</div>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin-bottom:6px;line-height:1.45">' + (mod === 'kids' ? 'Valem na equipe do Kids. Ver a equipe, a escala e montar as salas ficam em Ministérios.' :
         'Valem em todas as equipes (inclusive o Kids). Voluntário: quem está na equipe. Líder: líder e auxiliar do ministério e quem é líder ou coordenador na equipe.') +
         ' Para uma pessoa só, use a ficha dela.</div>' +
-      '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;font-size:11.5px;color:#888;font-weight:700;padding:4px 0">' +
+      '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;font-size:11.5px;color:var(--g-muted);font-weight:700;padding:4px 0">' +
         '<span></span><span style="text-align:center">Voluntário</span><span style="text-align:center">Líder</span></div>' +
       fs.map(function (p) {
         var trava = !podeAlt || !MN.min.podeAlterar;
-        return '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;padding:7px 0;border-top:1px solid rgba(0,0,0,.06)">' +
-          '<span style="font-size:13px;line-height:1.3">' + esc(nomeMin(p)) + (p.ajustado ? ' <span style="font-size:11px;color:#b7791f">· ajustado</span>' : '') +
-            (p.descricao ? '<span style="display:block;font-size:11px;color:#999">' + esc(p.descricao) + '</span>' : '') + '</span>' +
+        return '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;padding:7px 0;border-top:1px solid var(--g-line)">' +
+          '<span style="font-size:13px;line-height:1.3">' + esc(nomeMin(p)) + (p.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink)">· ajustado</span>' : '') +
+            (p.descricao ? '<span style="display:block;font-size:11px;color:var(--g-muted)">' + esc(p.descricao) + '</span>' : '') + '</span>' +
           col.map(function (c) {
             var on = !!p[c[0]];
             return '<span style="text-align:center"><button type="button" data-mn-min="' + esc(p.code) + '|' + c[0] + '"' + (trava ? ' data-trava="1"' : '') +
-              ' style="width:30px;height:30px;border-radius:50%;border:0;cursor:' + (trava ? 'default' : 'pointer') + ';font-size:15px;font-weight:700;background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? '#fff' : '#999') + (trava ? ';opacity:.6' : '') + '">' + (on ? '✓' : '–') + '</button></span>';
+              ' style="width:30px;height:30px;border-radius:50%;border:0;cursor:' + (trava ? 'default' : 'pointer') + ';font-size:15px;font-weight:700;background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? 'var(--g-on-ink)' : 'var(--g-muted)') + (trava ? ';opacity:.6' : '') + '">' + (on ? '✓' : '–') + '</button></span>';
           }).join('') + '</div>';
       }).join('') +
-      (mod === 'ministries' ? '<div style="display:grid;grid-template-columns:1fr 152px;align-items:center;padding:7px 0;border-top:1px solid rgba(0,0,0,.06)"><span style="font-size:13px">' + esc((MN.min.critica || {}).nome || 'Criar, editar ou inativar o ministério') + '</span>' +
-        '<span style="text-align:center;font-size:11.5px;color:#999">🔒 só master e pastor</span></div>' : '') +
-      '<div style="font-size:11.5px;color:#888;margin-top:6px">Master e pastor podem tudo em todos os ministérios. A função só vale na equipe em que a pessoa está.</div>';
+      (mod === 'ministries' ? '<div style="display:grid;grid-template-columns:1fr 152px;align-items:center;padding:7px 0;border-top:1px solid var(--g-line)"><span style="font-size:13px">' + esc((MN.min.critica || {}).nome || 'Criar, editar ou inativar o ministério') + '</span>' +
+        '<span style="text-align:center;font-size:11.5px;color:var(--g-muted)">🔒 só master e pastor</span></div>' : '') +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">Master e pastor podem tudo em todos os ministérios. A função só vale na equipe em que a pessoa está.</div>';
   }
   /* USUARIOS-22 (ACESSO_MOD_2): funções dos módulos do nível. Cada função mostra os níveis que a têm (toque liga/desliga; só o master,
      com motivo). Vale só se o módulo também estiver ligado no nível (acima). Pastor sempre tem; críticas (Usuários, Configurações) travadas.
@@ -1430,9 +1432,9 @@
     if (ADIC_CODES.indexOf(m.code) < 0) return '';
     var d = MN.adic[m.code];
     if (d === undefined) { mnAdicCarregar(m.code); d = 'carregando'; }
-    if (d === 'carregando') return '<div style="font-size:12px;color:#888;margin-top:10px">Carregando as funções...</div>';
+    if (d === 'carregando') return '<div style="font-size:12px;color:var(--g-muted);margin-top:10px">Carregando as funções...</div>';
     if (d === false) return '';   // banco sem ADIC_1: como antes
-    if (d.erro) return '<div style="font-size:12px;color:#C2262B;margin-top:10px">' + esc(d.erro) + '</div>';
+    if (d.erro) return '<div style="font-size:12px;color:var(--g-danger);margin-top:10px">' + esc(d.erro) + '</div>';
     var alt = podeAlt && d.podeAlterar, grupos = {};
     (d.funcoes || []).forEach(function (f) { (grupos[f.modulo] = grupos[f.modulo] || []).push(f); });
     var ks = Object.keys(grupos).sort(function (a, b) {
@@ -1440,22 +1442,22 @@
       return (lb > 0) - (la > 0) || nomeModulo(a).localeCompare(nomeModulo(b), 'pt-BR');
     });
     var tot = (d.funcoes || []).filter(function (f) { return f.liberada; }).length;
-    return '<div style="font-size:12px;font-weight:700;color:#444;margin:14px 0 4px">O que este módulo libera nesta igreja · ' + tot + ' função(ões)</div>' +
-      '<div style="font-size:11.5px;color:#888;margin-bottom:6px;line-height:1.45">Vale para todas as pessoas que têm este módulo, só nesta igreja. ' +
+    return '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin:14px 0 4px">O que este módulo libera nesta igreja · ' + tot + ' função(ões)</div>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin-bottom:6px;line-height:1.45">Vale para todas as pessoas que têm este módulo, só nesta igreja. ' +
         (alt ? 'Toque na função para liberar ou tirar.' : '') + ' "Ajustado" = diferente do padrão do 2Gather.</div>' +
       ks.map(function (k) {
         var fs = grupos[k], n = fs.filter(function (f) { return f.liberada; }).length, aj = fs.some(function (f) { return f.ajustado; });
-        return '<details data-mn-adg="' + esc(k) + '"' + (MN.adGrupo === k ? ' open' : '') + ' style="border-top:1px solid rgba(0,0,0,.06);padding:6px 0">' +
+        return '<details data-mn-adg="' + esc(k) + '"' + (MN.adGrupo === k ? ' open' : '') + ' style="border-top:1px solid var(--g-line);padding:6px 0">' +
           '<summary style="cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none"><span style="flex:1;font-size:13px;font-weight:600">' + esc(nomeModulo(k)) +
-            (aj ? ' <span style="font-size:11px;color:#b7791f">· ajustado</span>' : '') + '</span>' +
-            '<span style="border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;background:' + (n ? (n === fs.length ? '#2E9E5B' : '#E0A100') : '#E7E9EC') + ';color:' + (n ? '#fff' : '#555') + '">' + n + '/' + fs.length + '</span></summary>' +
+            (aj ? ' <span style="font-size:11px;color:var(--g-warning-ink)">· ajustado</span>' : '') + '</span>' +
+            '<span style="border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;background:' + (n ? (n === fs.length ? 'var(--g-success)' : 'var(--g-warning)') : 'var(--g-cloud)') + ';color:' + (n ? 'var(--g-on-ink)' : 'var(--g-muted)') + '">' + n + '/' + fs.length + '</span></summary>' +
           fs.map(function (f) {
             var tv = !alt || f.critica;
             return '<div style="display:flex;align-items:center;gap:8px;padding:5px 0 5px 4px">' +
               '<div style="flex:1;min-width:0;font-size:12.5px;line-height:1.3">' + esc(FN_NOME[f.code] || f.nome || f.code) +
-                (/high|alta|sens|crit/i.test(f.sensibilidade || '') ? ' <span style="font-size:11px;color:#C2262B;font-weight:700">· sensível</span>' : '') +
-                (f.critica ? ' <span style="font-size:11px;color:#999">🔒 só o Pastor</span>' : '') +
-                (f.ajustado ? ' <span style="font-size:11px;color:#b7791f">· ajustado (padrão: ' + (f.padrao ? 'liberada' : 'não') + ')</span>' : '') + '</div>' +
+                (/high|alta|sens|crit/i.test(f.sensibilidade || '') ? ' <span style="font-size:11px;color:var(--g-danger);font-weight:700">· sensível</span>' : '') +
+                (f.critica ? ' <span style="font-size:11px;color:var(--g-muted)">🔒 só o Pastor</span>' : '') +
+                (f.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink)">· ajustado (padrão: ' + (f.padrao ? 'liberada' : 'não') + ')</span>' : '') + '</div>' +
               mnChip(f.liberada ? 'Liberada' : 'Não', !!f.liberada, 'data-mn-ad="' + esc(m.code) + '|' + esc(f.code) + '"' + (tv ? ' data-trava="1"' : ''), tv) + '</div>';
           }).join('') + '</details>';
       }).join('');
@@ -1464,19 +1466,19 @@
     var fs = (MN.fn.funcoes || []).filter(function (f) { return f.modulo === m.code; });
     if (!fs.length) return '';
     var alt = podeAlt && MN.fn.podeAlterar;
-    return '<div style="font-size:12px;font-weight:700;color:#444;margin:14px 0 4px">Funções do módulo</div>' +
-      '<div style="font-size:11.5px;color:#888;margin-bottom:6px;line-height:1.45">Toque no nível para ligar ou desligar a função. Só vale para o nível que também tem o módulo ligado. Para uma pessoa só, use a ficha dela.</div>' +
+    return '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin:14px 0 4px">Funções do módulo</div>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin-bottom:6px;line-height:1.45">Toque no nível para ligar ou desligar a função. Só vale para o nível que também tem o módulo ligado. Para uma pessoa só, use a ficha dela.</div>' +
       fs.map(function (f) {
         var trava = !alt || f.critica || !m.pronto, nv = f.niveis || {};
-        return '<div style="padding:8px 0;border-top:1px solid rgba(0,0,0,.06)">' +
+        return '<div style="padding:8px 0;border-top:1px solid var(--g-line)">' +
           '<div style="font-size:13px;font-weight:600;line-height:1.3">' + esc(FN_NOME[f.code] || f.nome || f.code) +
-            (f.critica ? ' <span style="font-size:11px;color:#999">🔒 só o Pastor</span>' : '') + (f.ajustado ? ' <span style="font-size:11px;color:#b7791f">· ajustado</span>' : '') + '</div>' +
-          (FN_OBS[f.code] ? '<div style="font-size:11px;color:#999">' + esc(FN_OBS[f.code]) + '</div>' : '') +
+            (f.critica ? ' <span style="font-size:11px;color:var(--g-muted)">🔒 só o Pastor</span>' : '') + (f.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink)">· ajustado</span>' : '') + '</div>' +
+          (FN_OBS[f.code] ? '<div style="font-size:11px;color:var(--g-muted)">' + esc(FN_OBS[f.code]) + '</div>' : '') +
           '<div>' + niv.map(function (n) {
             var tv = trava || n.code === 'pastor';
             return mnChip(n.nome, !!nv[n.code], 'data-mn-fn="' + esc(f.code) + '|' + esc(n.code) + '"' + (tv ? ' data-trava="1"' : ''), tv);
           }).join('') + '</div>' +
-          '<div style="font-size:11px;color:#999">Secretaria (módulo adicional): ' + (nv.secretary ? 'tem' : 'não tem') + ' · muda em Módulos adicionais › Secretaria</div></div>';
+          '<div style="font-size:11px;color:var(--g-muted)">Secretaria (módulo adicional): ' + (nv.secretary ? 'tem' : 'não tem') + ' · muda em Módulos adicionais › Secretaria</div></div>';
       }).join('');
   }
   /* ── aba Níveis: cada nível com os módulos ligados ── */
@@ -1485,21 +1487,21 @@
     if (!niv.some(function (n) { return n.code === MN.nivel; })) MN.nivel = (niv[1] || niv[0] || {}).code;
     var h = '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:6px">' + niv.map(function (n) {
       var on = n.code === MN.nivel;
-      return '<button type="button" data-mn-niv="' + esc(n.code) + '" style="flex:0 0 auto;border:1.5px solid ' + (on ? MN_COR.on : '#D5D9DF') + ';border-radius:999px;padding:7px 14px;font-weight:700;font-size:13.5px;cursor:pointer;background:' + (on ? MN_COR.on : '#fff') + ';color:' + (on ? '#fff' : '#444') + '">' + esc(n.nome) + '</button>';
+      return '<button type="button" data-mn-niv="' + esc(n.code) + '" style="flex:0 0 auto;border:1.5px solid ' + (on ? MN_COR.on : 'var(--g-line)') + ';border-radius:999px;padding:7px 14px;font-weight:700;font-size:13.5px;cursor:pointer;background:' + (on ? MN_COR.on : 'var(--g-surface)') + ';color:' + (on ? 'var(--g-on-ink)' : 'var(--g-ink)') + '">' + esc(n.nome) + '</button>';
     }).join('') + '</div>';
-    h += '<div style="font-size:12.5px;color:#666;margin-bottom:10px">' + esc(MN_NIVEL_TXT[MN.nivel] || '') + '</div>';
+    h += '<div class="g-sm g-muted" style="margin-bottom:16px">' + esc(MN_NIVEL_TXT[MN.nivel] || '') + '</div>';
     var nOn = ms.filter(function (m) { return (m.niveis || {})[MN.nivel]; }).length;
-    h += '<div style="font-size:12px;color:#888;margin-bottom:6px"><b style="color:#444">' + nOn + '</b> de ' + ms.length + ' módulos ligados</div>';
+    h += '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px"><b style="color:var(--g-ink)">' + nOn + '</b> de ' + ms.length + ' módulos ligados</div>';
     h += ms.map(function (m) {
       var on = !!(m.niveis || {})[MN.nivel], trava = !podeAlt || !m.pronto || MN.nivel === 'pastor';
-      return '<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid rgba(0,0,0,.06)">' +
+      return '<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid var(--g-line)">' +
         '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + esc(m.nome) + '</div>' +
-        '<div style="font-size:11.5px;color:#999">' + esc(MN_TIPO[m.tipo] || '') + (m.pronto ? '' : mnPronto(m) ? ' · funções em Módulos' : ' · próxima etapa') + '</div></div>' +
+        '<div style="font-size:11.5px;color:var(--g-muted)">' + esc(MN_TIPO[m.tipo] || '') + (m.pronto ? '' : mnPronto(m) ? ' · funções em Módulos' : ' · próxima etapa') + '</div></div>' +
         '<button type="button" data-mn-liga="' + esc(m.code) + '|' + esc(MN.nivel) + '"' + (trava ? ' data-trava="1"' : '') + ' aria-label="' + esc(m.nome) + '" ' +
-          'style="flex:0 0 auto;width:50px;height:28px;border-radius:999px;border:0;position:relative;cursor:' + (trava ? 'default' : 'pointer') + ';background:' + (on ? MN_COR.on : '#CDD2D9') + (trava ? ';opacity:.55' : '') + '">' +
-          '<span style="position:absolute;top:3px;left:' + (on ? '25px' : '3px') + ';width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></button></div>';
+          'style="flex:0 0 auto;width:50px;height:28px;border-radius:999px;border:0;position:relative;cursor:' + (trava ? 'default' : 'pointer') + ';background:' + (on ? MN_COR.on : 'var(--g-line-strong)') + (trava ? ';opacity:.55' : '') + '">' +
+          '<span style="position:absolute;top:3px;left:' + (on ? '25px' : '3px') + ';width:22px;height:22px;border-radius:50%;background:var(--g-surface);box-shadow:var(--g-shadow)"></span></button></div>';
     }).join('');
-    h += '<div style="font-size:11.5px;color:#888;margin-top:10px;line-height:1.45">Os módulos adicionais (Recepção, Secretaria, Tesouraria, Profissional de saúde) não ficam no nível: são dados na ficha de cada pessoa. GC, casa e equipe valem só onde a pessoa está.</div>';
+    h += '<div style="font-size:11.5px;color:var(--g-muted);margin-top:10px;line-height:1.45">Os módulos adicionais (Recepção, Secretaria, Tesouraria, Profissional de saúde) não ficam no nível: são dados na ficha de cada pessoa. GC, casa e equipe valem só onde a pessoa está.</div>';
     return h;
   }
   function mnClique(ev) {
@@ -1572,30 +1574,30 @@
   function cadGrupo(p) { return ehVisao(p) ? 'visao' : p.grupo === 'jornada' ? 'jornada' : 'funcao'; }
   function cadPerfisDesenhar(box, ps, aberto) {
     var h = '<div style="font-weight:700;margin:2px 0 2px">O que aparece na tela Solicitar acesso</div>' +
-      '<div style="font-size:12px;color:#888;margin-bottom:6px;line-height:1.45">A pessoa escolhe o nível e marca os ministérios em que serve. ' +
+      '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px;line-height:1.45">A pessoa escolhe o nível e marca os ministérios em que serve. ' +
         'Na liberação você confirma: o nível puxa os módulos (Módulos e níveis), a equipe do ministério puxa as funções do ministério, e os módulos adicionais (Secretaria, Tesouraria, Profissional de saúde) você dá na ficha do usuário.</div>';
     CAD_GRUPOS.forEach(function (g) {
       var l = ps.filter(function (p) { return cadGrupo(p) === g[0]; });
       if (!l.length) return;
       l.sort(function (a, b) { var ca = a.cadastro || {}, cb = b.cadastro || {};
         return (cb.mostrar ? 1 : 0) - (ca.mostrar ? 1 : 0) || (ca.ordem == null ? 100 : ca.ordem) - (cb.ordem == null ? 100 : cb.ordem) || nomePerfil(a).localeCompare(nomePerfil(b), 'pt-BR'); });
-      h += '<div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px">' + esc(g[1]) + '</div>' +
-        '<div style="font-size:11.5px;color:#999;margin-bottom:4px">' + esc(g[2]) + '</div>';
+      h += '<div style="font-size:12px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px">' + esc(g[1]) + '</div>' +
+        '<div style="font-size:11.5px;color:var(--g-muted);margin-bottom:4px">' + esc(g[2]) + '</div>';
       l.forEach(function (p) {
         var c = p.cadastro || {}, ab = aberto === p.code, equipe = g[0] === 'visao', ehP2 = g[0] === 'funcao';
-        h += '<div class="card" style="margin-bottom:6px;padding:0;overflow:hidden"><div data-cadp="' + esc(p.code) + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer">' +
-          '<span style="width:22px;height:22px;border-radius:50%;flex:0 0 22px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:' + (c.mostrar ? '#2E9E5B' : '#E3E6EB') + ';color:' + (c.mostrar ? '#fff' : '#888') + '">' + (c.mostrar ? '✓' : '') + '</span>' +
+        h += '<div class="g-card" style="margin-bottom:6px;padding:0;overflow:hidden"><div data-cadp="' + esc(p.code) + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer">' +
+          '<span style="width:22px;height:22px;border-radius:50%;flex:0 0 22px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:' + (c.mostrar ? 'var(--g-success)' : 'var(--g-cloud)') + ';color:' + (c.mostrar ? 'var(--g-on-ink)' : 'var(--g-muted)') + '">' + (c.mostrar ? '✓' : '') + '</span>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + esc(c.mostrar && c.rotulo ? c.rotulo : nomePerfil(p)) + '</div>' +
-          '<div style="font-size:11.5px;color:#999">' + (c.mostrar ? 'aparece · ordem ' + esc(c.ordem == null ? 100 : c.ordem) + (c.rotulo && c.rotulo !== nomePerfil(p) ? ' · perfil ' + esc(nomePerfil(p)) : '') + (c.pedeGc ? ' · pede GC' : '') : 'não aparece') +
-            (equipe && p.ministerio ? ' · ' + esc(p.ministerio) : '') + (p.ativo === false ? ' · <b style="color:#C2262B">inativo</b>' : '') + '</div></div>' +
-          '<span style="color:#aaa;font-size:18px;transform:rotate(' + (ab ? '90' : '0') + 'deg)">›</span></div>' +
-          (!ab ? '' : '<div style="padding:0 12px 12px;border-top:1px solid rgba(0,0,0,.06)">' +
+          '<div style="font-size:11.5px;color:var(--g-muted)">' + (c.mostrar ? 'aparece · ordem ' + esc(c.ordem == null ? 100 : c.ordem) + (c.rotulo && c.rotulo !== nomePerfil(p) ? ' · perfil ' + esc(nomePerfil(p)) : '') + (c.pedeGc ? ' · pede GC' : '') : 'não aparece') +
+            (equipe && p.ministerio ? ' · ' + esc(p.ministerio) : '') + (p.ativo === false ? ' · <b style="color:var(--g-danger)">inativo</b>' : '') + '</div></div>' +
+          '<span style="color:var(--g-muted);font-size:18px;transform:rotate(' + (ab ? '90' : '0') + 'deg)">›</span></div>' +
+          (!ab ? '' : '<div style="padding:0 12px 12px;border-top:1px solid var(--g-line)">' +
             '<label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin-top:10px"><input type="checkbox" id="g2cp-mostrar"' + (c.mostrar ? ' checked' : '') + ' style="width:auto"> Mostrar no cadastro</label>' +
             '<label>Nome mostrado</label><input id="g2cp-rotulo" maxlength="80" value="' + esc(c.rotulo || nomePerfil(p)) + '">' +
             '<label>Explicação curta (opcional)</label><input id="g2cp-exp" maxlength="200" value="' + esc(c.explicacao || '') + '" placeholder="Ex.: ajuda nas salas do Kids">' +
             '<label>Ordem na lista</label><input id="g2cp-ordem" type="number" min="0" max="999" value="' + esc(c.ordem == null ? 100 : c.ordem) + '">' +
             (equipe || ehP2 ? '' : '<label style="display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;margin-top:8px"><input type="checkbox" id="g2cp-gc"' + (c.pedeGc ? ' checked' : '') + ' style="width:auto"> Pede GC no cadastro</label>') +
-            '<button type="button" class="btn pr sm" data-cadsalvar="' + esc(p.code) + '" style="width:100%;margin-top:10px">Salvar</button></div>') + '</div>';
+            '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-cadsalvar="' + esc(p.code) + '" style="width:100%;margin-top:10px">Salvar</button></div>') + '</div>';
       });
     });
     box.innerHTML = h;
@@ -1609,7 +1611,7 @@
         if (!ps.length) { box.innerHTML = ''; return; }
         cadPerfisDesenhar(box, ps, aberto);
         if (aberto) { var a = box.querySelector('[data-cadp="' + aberto + '"]'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'center' }); }
-      }, function (e) { box.innerHTML = semFuncao(e) ? '' : '<div class="empty">' + esc(traduz(e)) + '</div>'; });
+      }, function (e) { box.innerHTML = semFuncao(e) ? '' : '<div class="g-empty">' + esc(traduz(e)) + '</div>'; });
     }
     box.addEventListener('click', function (ev) {
       var a = ev.target.closest('[data-cadp]');
@@ -1626,20 +1628,20 @@
         .then(function () { toast('Cadastro atualizado ✓ ' + (dados.mostrar ? '"' + dados.rotulo + '" aparece' : nomePerfil(perf) + ' não aparece') + ' na tela Solicitar acesso.', 5000); return carregarLista(); })
         .catch(function (e) { b.disabled = false; toast(traduz(e), 5000); });
     });
-    box.innerHTML = '<div class="empty">Carregando...</div>';
+    box.innerHTML = '<div class="g-empty">Carregando...</div>';
     return carregarLista();
   }
   function abrirCadIgreja(abrirCode) {
     var d = cadIgr.dados || {};
-    var o = janela('<h2 style="margin:0 0 6px">Cadastro de novos usuários</h2>' +
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Cadastro de novos usuários</h2>' +
       '<div style="font-size:13.5px;font-weight:600">Aceita cadastro pela tela Solicitar acesso: <span class="pill ' + (d.aceita ? 'p-verde' : 'p-cinza') + '">' + (d.aceita ? 'sim' : 'não') + '</span></div>' +
-      '<div style="font-size:12px;color:#888;line-height:1.5;margin-top:6px">' + (d.temPolitica
+      '<div style="font-size:12px;color:var(--g-muted);line-height:1.5;margin-top:6px">' + (d.temPolitica
         ? (d.aparece ? 'Esta igreja <b>aparece</b> no campo "Igreja" do cadastro (Política de Privacidade versão ' + esc(d.versaoPolitica || '') + ').' : 'Esta igreja <b>não aparece</b> no cadastro.')
         : 'Publique a Política de Privacidade desta igreja (Configurações da igreja › Privacidade e LGPD) antes de aceitar cadastros.') +
       ' Com uma igreja só liberada, o campo "Igreja" fica escondido.</div>' +
-      '<div style="height:12px"></div>' + (d.aceita || d.temPolitica ? '<button class="btn ' + (d.aceita ? 'gh' : 'pr') + '" id="g2c-mudar" style="width:100%">' + (d.aceita ? 'Tirar do cadastro' : 'Liberar no cadastro') + '</button><div class="gap"></div>' : '') +
+      '<div style="height:12px"></div>' + (d.aceita || d.temPolitica ? '<button class="g-btn ' + (d.aceita ? 'g-btn--outline' : 'g-btn--primary') + '" id="g2c-mudar" style="width:100%">' + (d.aceita ? 'Tirar do cadastro' : 'Liberar no cadastro') + '</button><div class="gap"></div>' : '') +
       '<div id="g2c-perfis" style="margin-top:8px"></div>' +   // USUARIOS-24 (CADASTRO_2)
-      '<button class="btn gh" id="g2c-x" style="width:100%;margin-top:8px">Fechar</button>');
+      '<button class="g-btn g-btn--outline" id="g2c-x" style="width:100%;margin-top:8px">Fechar</button>');
     o.querySelector('#g2c-x').addEventListener('click', fecharJanela);
     blocoCadPerfis(o.querySelector('#g2c-perfis'), typeof abrirCode === 'string' ? abrirCode : '');
     var b = o.querySelector('#g2c-mudar'); if (!b) return;
@@ -1703,7 +1705,7 @@
       guardarPendente(($('l-usuario') || {}).value);
       if (!$('g2-aviso-aprov')) {
         var p = document.createElement('div'); p.id = 'g2-aviso-aprov';
-        p.style.cssText = 'background:#fff8e6;border-left:4px solid #b7791f;border-radius:8px;padding:10px;margin:10px 0;font-size:13.5px;text-align:left';
+        p.style.cssText = 'background:var(--g-warning-soft);border-left:4px solid var(--g-warning);border-radius:8px;padding:10px;margin:10px 0;font-size:13.5px;text-align:left';
         p.innerHTML = '<b>Próximos passos</b><br>1. Abra seu e-mail e toque no link de confirmação.<br>2. Aguarde a liderança liberar o seu acesso.<br>3. Depois de liberado, entre com o usuário e a senha que você criou.';
         ok.insertBefore(p, ok.children[1] || null);
       }

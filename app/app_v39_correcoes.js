@@ -74,11 +74,8 @@
     ['Miqueias 6:8', 'Praticar a justiça, amar a misericórdia e andar humildemente com Deus.']
   ];
   var CORES = {
-    palavra: 'linear-gradient(135deg,#0B2A6B 0%,#0E7C7B 100%)',
-    agenda: 'linear-gradient(135deg,#14161A 0%,#2F5BEA 100%)',
-    aniver: 'linear-gradient(135deg,#7C3A8C 0%,#DB2777 100%)',
-    novos: 'linear-gradient(135deg,#0E7C7B 0%,#16A36A 100%)',
-    passagem: 'linear-gradient(135deg,#1E293B 0%,#8A5B00 100%)'
+    /* DS-1: blocos de destaque sólidos em Ink (o kit proíbe gradientes) */
+    palavra: 'var(--g-ink)', agenda: 'var(--g-ink)', aniver: 'var(--g-ink)', novos: 'var(--g-ink)', passagem: 'var(--g-ink)'
   };
   function semanaDoAno() { var d = new Date(), i = new Date(d.getFullYear(), 0, 1); return Math.floor(((d - i) / 864e5 + i.getDay()) / 7); }
   function eventos() { return (db().eventos || []).filter(function (e) { return e && !e.deleted && e.data; }); }
@@ -146,10 +143,10 @@
   }
   var CSS = '.g2c{position:relative;display:grid}.g2c>.hero{grid-area:1/1;margin:0!important;transition:opacity .55s ease,visibility .55s;opacity:0;visibility:hidden;position:relative;overflow:hidden}' +
     '.g2c>.hero.on{opacity:1;visibility:visible}.g2c .g2c-ic{position:absolute;right:-14px;bottom:-18px;width:130px;height:130px;fill:none;stroke:currentColor;stroke-width:1.2;opacity:.13;pointer-events:none}' +
-    '.g2c>.hero.g2c-s,.g2c>.hero.g2c-s *{color:#fff}.g2c .g2c-dim{opacity:.75;font-weight:500}' +
+    '.g2c>.hero.g2c-s,.g2c>.hero.g2c-s *{color:var(--g-on-ink)}.g2c .g2c-dim{opacity:.75;font-weight:500}' +
     '.g2c-lista{list-style:none;margin:8px 0 0;padding:0;font-size:13px;line-height:1.6}.g2c-lista li{display:flex;gap:8px;flex-wrap:wrap}.g2c-lista b{min-width:96px}' +
-    '.g2c-dots{position:absolute;top:16px;right:18px;display:flex;gap:6px;z-index:2}.g2c-dots button{width:8px;height:8px;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.4);cursor:pointer;transition:width .3s,background .3s}' +
-    '.g2c-dots button.on{width:22px;background:#fff}.g2c-dots button:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
+    '.g2c-dots{position:absolute;top:0;right:10px;display:flex;gap:0;z-index:2}.g2c-dots button{width:24px;height:44px;padding:18px 8px;box-sizing:border-box;background-clip:content-box;border:0;border-radius:99px;background-color:var(--g-ink-700);cursor:pointer;transition:width .3s,background .3s}' +
+    '.g2c-dots button.on{width:38px;background-color:var(--g-coral)}.g2c-dots button:focus-visible{outline:2px solid var(--g-surface);outline-offset:2px}' +
     '@media (prefers-reduced-motion:reduce){.g2c>.hero,.g2c-dots button{transition:none}}';
   function estilo() { if ($('g2c-css')) return; var s = document.createElement('style'); s.id = 'g2c-css'; s.textContent = CSS; document.head.appendChild(s); }
   function pintarCores(w) {
@@ -158,7 +155,7 @@
       var g = CORES[sl[i].getAttribute('data-g2c-tema')]; if (!g) continue;
       sl[i].style.setProperty('background', g, 'important');
       sl[i].style.setProperty('background-image', g, 'important');
-      sl[i].style.setProperty('background-color', '#14161A', 'important');
+      sl[i].style.setProperty('background-color', 'var(--g-ink)', 'important');
     }
   }
   var atualId = null, timer = null, pausado = false, reduz = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

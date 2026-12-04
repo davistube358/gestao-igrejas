@@ -269,7 +269,7 @@
     var tag = document.getElementById('g2-build');
     if (!tag) {
       tag = document.createElement('div'); tag.id = 'g2-build';
-      tag.style.cssText = 'position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);z-index:5;font-size:10px;color:#9aa1ac;pointer-events:none;font-family:inherit';
+      tag.style.cssText = 'position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);z-index:5;font-size:10px;color:var(--g-muted);pointer-events:none;font-family:inherit';
       tag.textContent = 'v39 · ' + BUILD; document.body.appendChild(tag);
     }
   }

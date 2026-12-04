@@ -164,12 +164,12 @@
     var x = $('g2t-avisos'); if (x && main.contains(x)) return;
     var pend = N.lista.filter(function (a) { return !a.lido; });
     if (!pend.length) return;
-    var h = '<div class="card" id="g2t-avisos" style="border-left:5px solid var(--dourado)"><h3>📚 Treinamentos e reuniões</h3>' +
+    var h = '<div class="g-card" id="g2t-avisos" style="border-left:5px solid var(--dourado)"><h3>📚 Treinamentos e reuniões</h3>' +
       pend.map(function (a) {
         return '<div class="row" style="align-items:flex-start"><div class="info"><div class="nm">' + (a.tipo === 'lembrete' ? '⏰ ' : '') + esc(a.titulo) + '</div>' +
-          '<div class="sb">' + esc(a.corpo) + '</div></div><button type="button" class="btn gh sm" data-g2t="ok" data-v="' + esc(a.chave) + '">Ok</button></div>';
+          '<div class="sb">' + esc(a.corpo) + '</div></div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-g2t="ok" data-v="' + esc(a.chave) + '">Ok</button></div>';
       }).join('') +
-      (pend.length > 1 ? '<div style="text-align:right;margin-top:6px"><button type="button" class="btn gh sm" data-g2t="todos">Marcar todos como lidos</button></div>' : '') + '</div>';
+      (pend.length > 1 ? '<div style="text-align:right;margin-top:6px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-g2t="todos">Marcar todos como lidos</button></div>' : '') + '</div>';
     main.insertAdjacentHTML('afterbegin', h);
   }
   function pintarBadge() {
@@ -312,19 +312,19 @@
     var mod = String(cfg().aba) === 'instcursos' ? 'inst' : '';
     var itens = Q.lista.filter(function (it) { var m = moduloDe(it.reuniaoId); return m === null || m === mod; });
     if (!itens.length) return;
-    var h = '<div class="card" id="g2t-fila" style="border-left:5px solid #25D366"><h3>⏰ Lembretes pelo WhatsApp</h3>' +
-      '<div style="font-size:12px;color:#666;line-height:1.5;margin-bottom:8px">Datas de hoje até daqui a 2 dias. Toque em <b>Enviar</b>: o WhatsApp abre com a mensagem pronta e o lembrete fica marcado como enviado.</div>' +
+    var h = '<div class="g-card" id="g2t-fila" style="border-left:5px solid var(--g-success)"><h3>⏰ Lembretes pelo WhatsApp</h3>' +
+      '<div style="font-size:12px;color:var(--g-muted);line-height:1.5;margin-bottom:8px">Datas de hoje até daqui a 2 dias. Toque em <b>Enviar</b>: o WhatsApp abre com a mensagem pronta e o lembrete fica marcado como enviado.</div>' +
       itens.map(function (it) {
         var parts = ajustar(it.participantes);
         var env = parts.filter(function (p) { return p.enviado; }).length;
         var quando = it.dias === 0 ? 'Hoje' : it.dias === 1 ? 'Amanhã' : dd(it.data);
-        return '<details' + (it.dias <= 1 ? ' open' : '') + ' style="border-top:1px solid #eee;padding:6px 0"><summary style="cursor:pointer;font-weight:700;font-size:13px">' +
-          esc(quando) + (it.inicio ? ' · ' + esc(it.inicio) : '') + ' — ' + esc(it.titulo) + ' <span style="font-weight:500;color:#888">(' + parts.length + ' participante(s)' + (env ? ', ' + env + ' enviado(s)' : '') + ')</span></summary>' +
+        return '<details' + (it.dias <= 1 ? ' open' : '') + ' style="border-top:1px solid var(--g-line);padding:6px 0"><summary style="cursor:pointer;font-weight:700;font-size:13px">' +
+          esc(quando) + (it.inicio ? ' · ' + esc(it.inicio) : '') + ' — ' + esc(it.titulo) + ' <span style="font-weight:500;color:var(--g-muted)">(' + parts.length + ' participante(s)' + (env ? ', ' + env + ' enviado(s)' : '') + ')</span></summary>' +
           parts.map(function (p) {
             var fone = foneDe(p), w = linkWA(fone, msgLembrete(it, p));
             var buscando = !fone && !p.enviado && !TENTOU[p.chave] && String(p.nome || '').trim().length >= 3;
             return '<div class="row" id="g2t-p-' + esc(it.aulaId) + '-' + esc(String(p.chave).replace(':', '_')) + '"><div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' + esc(fone || (buscando ? 'buscando telefone…' : 'sem telefone no cadastro')) + '</div></div>' +
-              (p.enviado ? '<span class="pill p-verde">enviado ✓</span>' : (w ? '<a class="wa" data-g2t="zap" data-v="' + esc(it.aulaId + '|' + p.chave) + '" href="' + w + '" target="_blank" rel="noopener">Enviar</a>' : '<span class="pill p-cinza">' + (buscando ? '…' : 'sem nº') + '</span>')) + '</div>';
+              (p.enviado ? '<span class="g-badge g-badge--success">enviado ✓</span>' : (w ? '<a class="wa" data-g2t="zap" data-v="' + esc(it.aulaId + '|' + p.chave) + '" href="' + w + '" target="_blank" rel="noopener">Enviar</a>' : '<span class="g-badge g-badge--neutral">' + (buscando ? '…' : 'sem nº') + '</span>')) + '</div>';
           }).join('') + '</details>';
       }).join('') + '</div>';
     main.insertAdjacentHTML('afterbegin', h);

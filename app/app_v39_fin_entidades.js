@@ -76,14 +76,14 @@
   function endTexto(a) { a = a || {}; return [[a.rua, a.numero].filter(Boolean).join(', '), a.bairro, [a.cidade, a.uf].filter(Boolean).join('/'), a.cep].filter(Boolean).join(' · '); }
   function htmlCard() {
     var ed = podeEditar(), l = D.lista || [];
-    var h = '<div class="sec" id="g2e-sec">Entidades (dados legais)</div><div class="card lp" id="g2e-card">';
-    if (D.erro) h += '<div class="aviso">' + esc(D.erro) + '</div>';
-    if (!l.length && !D.erro) h += '<div class="empty">Carregando…</div>';
+    var h = '<h2 class="g-section-title" id="g2e-sec">Entidades (dados legais)</h2><div class="g-card lp" id="g2e-card">';
+    if (D.erro) h += '<div class="g-alert g-alert--warning">' + esc(D.erro) + '</div>';
+    if (!l.length && !D.erro) h += '<div class="g-empty">Carregando…</div>';
     l.forEach(function (e) {
       var ig = e.tipo === 'church', cn = e.cnpjEfetivo ? mascCnpj(e.cnpjEfetivo) : '';
       h += '<div class="row g2f-mv"><span class="g2f-ri ' + (ig ? 'pri' : 'in') + '">' + (ig ? '⛪' : '🤝') + '</span><div class="info"><div class="nm">' + esc(e.nome) +
-        ' <span class="pill p-' + (ig ? 'dour' : 'verde') + '">' + (ig ? 'Igreja' : 'Instituto') + '</span>' + (e.ativa === false ? ' <span class="pill p-cinza">inativa</span>' : '') + '</div>' +
-        '<div class="sb">' + (cn ? 'CNPJ ' + esc(cn) + (e.usaCnpjDaIgreja ? ' (usa o da igreja)' : '') : '<b style="color:#C2262B">CNPJ não informado</b>') +
+        ' <span class="pill p-' + (ig ? 'dour' : 'verde') + '">' + (ig ? 'Igreja' : 'Instituto') + '</span>' + (e.ativa === false ? ' <span class="g-badge g-badge--neutral">inativa</span>' : '') + '</div>' +
+        '<div class="sb">' + (cn ? 'CNPJ ' + esc(cn) + (e.usaCnpjDaIgreja ? ' (usa o da igreja)' : '') : '<b style="color:var(--g-danger)">CNPJ não informado</b>') +
         (e.presidente ? ' · Presidente: ' + esc(e.presidente) : '') + (e.responsavel ? ' · Responsável: ' + esc(e.responsavel) : '') + '</div>' +
         (endTexto(e.endereco) ? '<div class="sb">' + esc(endTexto(e.endereco)) + '</div>' : '') +
         '<div class="sb">' + (e.contas || 0) + ' conta(s) no Financeiro</div></div>' +

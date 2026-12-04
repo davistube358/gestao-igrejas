@@ -1,0 +1,16 @@
+{
+  "name": "design",
+  "version": "1.0.0",
+  "description": "Como usar: 1. Copie esta pasta para a raiz do projeto com o nome `design/` (substitua a v1.1, se existir). 2. Cole `CLAUDE_md_secao_design.md` no `CLAUDE.md` do projeto. 3. Abra `reference/*.html` no navegador para ver o alvo. 4. Cole no Claude Code o bloco de `PROMPT_FINAL.md`.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}
