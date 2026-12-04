@@ -581,3 +581,13 @@ span.g-list__title, span.g-list__meta { display: block; }
 .fp-prev svg { width: 28px; height: 28px; color: var(--g-muted); }
 .g-grid--kpis + .g-tabs, .g-grid--kpis + .g-alert { margin-top: var(--g-s4); }
 .g-checklist { border: var(--g-border); border-radius: var(--g-r-md); padding: 2px 10px; max-height: 230px; overflow-y: auto; background: var(--g-surface); }
+
+/* ── v1.3 · Etapa 4 (Configurações e Cursos) ────────────────── */
+/* Página longa de cartões independentes: 2 colunas no computador, sem buracos */
+.g-masonry > *, .g-masonry .g-card { break-inside: avoid; }
+.g-masonry .g-card { margin: 0 0 var(--g-s4); display: block; }
+@media (min-width: 1200px) { .g-masonry { columns: 2; column-gap: var(--g-s4); } }
+.g-masonry .g-card + .g-card { margin-top: 0; }
+/* Botão de salvar sempre à mão em formulários longos */
+.g-actions--sticky { position: sticky; bottom: 0; z-index: 5; margin: 0 calc(-1 * var(--g-s2)); padding: var(--g-s3) var(--g-s2); background: var(--g-canvas); border-top: var(--g-border); }
+@media (max-width: 767px) { .g-actions--sticky { bottom: calc(var(--g-bottomnav-h) + env(safe-area-inset-bottom)); } }

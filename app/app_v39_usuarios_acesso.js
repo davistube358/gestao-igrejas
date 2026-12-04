@@ -1218,7 +1218,7 @@
   function pintarBotaoUsuarios() {
     var main = $('main'); if (!main || !logado()) return;
     var aba = String(cfg().aba || '').toLowerCase(); if (aba !== 'conta' && aba !== 'mais') return;
-    var card = main.querySelector('.card'); if (!card) return;
+    var card = main.querySelector('.card, .g-card'); if (!card) return;
     var ref = card.querySelector('[data-a="aba"][data-v="config"]') || card.querySelector('.btn, .g-btn');
     if (!$('g2-btn-meus')) {
       var b1 = botao('g2-btn-meus', 'gh', 'Meus dados', abrirMeusDados), g1 = document.createElement('div'); g1.className = 'gap';

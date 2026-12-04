@@ -86,6 +86,7 @@
   // 5. Cores fora da paleta
   const off = new Map();
   all.forEach(el => {
+    if (el.closest('[data-ds-exception]')) return;   // v1.3: exceção explícita (ex.: cores que a igreja escolhe)
     const s = getComputedStyle(el);
     [['color', s.color], ['background', s.backgroundColor], ['border', s.borderTopWidth !== '0px' ? s.borderTopColor : null]].forEach(([k, v]) => {
       const h = hex(v); if (!h || h === 'transparent') return;
