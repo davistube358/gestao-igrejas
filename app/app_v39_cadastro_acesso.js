@@ -1,4 +1,6 @@
-/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-6
+/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-11
+   ACESSO-11 (CAD_GC_1, Diogo 05/12/2026): "De qual GC você participa?" liberado para TODOS os níveis (o Voluntário estava
+     com o campo desligado porque o banco marcava o nível sem "pede GC"). Funções sem GC da lista antiga seguem como no ACESSO-2.
    ACESSO-10 (PERFIS_FIM_B): sai o bloco "Como você serve?" (perfis soltos). Sem ministério ativo na igreja, o cadastro pede só o nível
      (e o GC); com ministério, segue "Em quais ministérios você serve?". O banco não soma mais perfis pedidos no cadastro.
    ACESSO-6 (PERFIS_2): com o PERFIS_2 no banco, a Edge manda niveis, perfis e listaMinisterios. O campo "Função" vira "Nível na igreja"
@@ -118,7 +120,8 @@
   var SEM_GC_FUNCAO = ['secretaria', 'tesouraria', 'voluntarioLV', 'voluntarioInst', 'profissional'];
   /* ACESSO-4: lista vinda do banco (null = lista fixa do index.html) */
   var listaDb = null, pedeGcDb = {}, explicaDb = {};
-  function semGc(valor) { return listaDb ? pedeGcDb[valor] === false : SEM_GC_FUNCAO.indexOf(perfil(valor)) >= 0; }
+  /* ACESSO-11 (CAD_GC_1): no modo PERFIS_2 a lista é de NÍVEIS e todo nível escolhe o GC (Voluntário inclusive) */
+  function semGc(valor) { if (modoP2) return false; return listaDb ? pedeGcDb[valor] === false : SEM_GC_FUNCAO.indexOf(perfil(valor)) >= 0; }
   function dicaFuncao() {
     var pap = $('c-papel'); if (!pap) return;
     var d = $('c-papel-dica');

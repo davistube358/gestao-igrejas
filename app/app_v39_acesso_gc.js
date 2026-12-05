@@ -2,12 +2,13 @@
    Carregar DEPOIS de app_v39_cadastro_acesso.js e app_v39_usuarios_acesso.js. Não altera nenhum deles. Não exige SQL.
    Regra (Diogo, 07/11/2026): Supervisor, Pastor e Master podem atuar em vários GCs (supervisor recebe os GCs pelo Setor;
    pastor e master veem todos). Para essas funções o campo "De qual GC você participa?" some e não é enviado.
-   - Tela "Solicitar acesso" (#c-papel / #c-gc)
+   ACESSO-GC-2 (CAD_GC_1, Diogo 05/12/2026): no "Solicitar acesso" todos os níveis escolhem o GC, inclusive Supervisor e Pastor.
+   A regra acima fica só na janela "Liberar acesso".
    - Janela "Liberar acesso" do Master/Pastor (#g2a-perfil / #g2a-gc) */
 (function () {
   'use strict';
   if (window.G2_ACESSO_GC) return;
-  window.G2_ACESSO_GC = 'ACESSO-GC-1';
+  window.G2_ACESSO_GC = 'ACESSO-GC-2';
   var MULTI = /supervis|pastor|master/i;
 
   function semAcento(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
@@ -44,17 +45,15 @@
   // dica "Se o perfil for Líder e o GC estiver sem líder..." da janela de liberação
   function dicaLider(g) { var d = g.nextElementSibling; while (d && d.id === 'g2a-gc-aviso') d = d.nextElementSibling; return d && /GC estiver sem l/i.test(d.textContent) ? d : null; }
 
-  // Antes de enviar o cadastro: garante GC vazio para as funções sem GC (o módulo de cadastro lê #c-gc no clique)
+  // Antes de liberar: garante GC vazio para Supervisor/Pastor/Master (ACESSO-GC-2: o Solicitar acesso não entra mais aqui)
   document.addEventListener('click', function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest('#b-cadastrar, #g2a-ok') : null; if (!b) return;
-    var f = document.getElementById(b.id === 'b-cadastrar' ? 'c-papel' : 'g2a-perfil');
-    var g = document.getElementById(b.id === 'b-cadastrar' ? 'c-gc' : 'g2a-gc');
+    var b = ev.target && ev.target.closest ? ev.target.closest('#g2a-ok') : null; if (!b) return;
+    var f = document.getElementById('g2a-perfil');
+    var g = document.getElementById('g2a-gc');
     if (f && g && MULTI.test(textoSel(f))) g.value = '';
   }, true);
 
   new MutationObserver(function () {
-    ligar('c-papel', 'c-gc', 'c-gc-aviso');
     ligar('g2a-perfil', 'g2a-gc', 'g2a-gc-aviso', dicaLider);
   }).observe(document.documentElement, { childList: true, subtree: true });
-  ligar('c-papel', 'c-gc', 'c-gc-aviso');
 })();
