@@ -991,6 +991,7 @@ function pintarStatus(txt) {
   var nome = $('h-tit') && $('h-tit').textContent === igrNome() ? '' : igrNome();
   var aviso = np ? (cfg.token === 'supabase-v39' ? np + ' alteração(ões) NÃO enviada(s) ao Supabase' : np + ' alteração(ões) aguardando envio') : '';
   el.textContent = nome && aviso ? nome + ' · ' + aviso : (aviso || nome);
+  var ph = el.closest && el.closest('.g-page-head'); if (ph) ph.classList.toggle('tem-aviso', !!aviso);   // INICIO-LOGO-1
 }
 
 /* ───────── autenticação ───────── */
@@ -1394,6 +1395,7 @@ function render() {
   if (modIc) abaIc = modIc;
   if ($('h-ico')) $('h-ico').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (abaIc ? abaIc.ic : IC_INICIO) + '</svg>';
   if ($('g-side-logo')) $('g-side-logo').setAttribute('data-v', inicioId());
+  ['g-side-igr', 'g-head-igr'].forEach(function (id) { if ($(id)) $(id).setAttribute('data-v', inicioId()); });
   var f = {
     bi: rBI, gcs: rGCs, novo: rNovoGC, usuarios: rUsuarios, conta: rConta,
     painel: rPainel, pessoas: rPessoas, chamada: rChamada, alertas: rAlertas, mais: rMaisGC,
@@ -3943,6 +3945,20 @@ function aplicarLogo() {
   var links = document.querySelectorAll('link[rel="icon"]' + (MODO_PWA ? '' : ',link[rel="apple-touch-icon"]'));
   for (var j = 0; j < links.length; j++) links[j].href = igr.icone || igr.logo ? LOGO : (MODO_PWA ? 'icons/favicon-32.png' : LOGO);
   document.title = temNome ? igrNome() : '2Gather';
+  pintarMarcaIgr();
+}
+/* INICIO-LOGO-1: logo e nome da igreja no topo do menu (e no topo do celular); o 2Gather desce para o rodapé.
+   Sem logo nem nome próprios, fica como antes (2Gather no topo). */
+function pintarMarcaIgr() {
+  var img = igr.logo || igr.icone || '', nome = (igr.config && igr.config.nome) || '';
+  var app = document.querySelector('.g-app'); if (!app) return;
+  app.classList.toggle('tem-igr', !!(img || nome));
+  ['g-side-igr', 'g-head-igr'].forEach(function (id) {
+    var a = $(id); if (!a) return;
+    var im = a.querySelector('img'); im.classList.toggle('hide', !img); if (img) im.src = img;
+    a.querySelector('span').textContent = nome;
+    a.setAttribute('aria-label', (nome || 'Igreja') + ' — início');
+  });
 }
 function atualizarConfig(c) {
   if (!c) return Promise.resolve(false);

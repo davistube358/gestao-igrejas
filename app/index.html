@@ -20,6 +20,24 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../design/tokens.css?v=DS-10">
 <link rel="stylesheet" href="../design/legacy.css?v=DS-10">
+<style>/* INICIO-LOGO-1: marca da igreja no topo; 2Gather pequeno no rodapé */
+.g-brand{display:none;align-items:center;gap:10px;color:var(--g-ink);text-decoration:none;min-width:0}
+.g-brand:hover{text-decoration:none}
+.g-brand img{width:40px;height:40px;border-radius:10px;object-fit:cover;flex-shrink:0;background:var(--g-surface)}
+.g-brand span{font-family:var(--g-font-display);font-weight:800;font-size:17px;line-height:1.15;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.g-sidebar .g-brand{margin:0 8px 28px}
+.g-app.tem-igr .g-brand{display:inline-flex}
+.g-app.tem-igr #g-side-logo{order:9;margin:auto 8px 0;padding-top:16px;font-size:14px;color:var(--g-muted)}
+.g-app.tem-igr .g-apphead .g-apphead__logo{display:none!important}
+.g-apphead .g-brand img{width:34px;height:34px;border-radius:9px}
+.g-apphead .g-brand span{font-size:16px}
+.g-rodape2g{display:none;justify-content:center;padding:24px 0 8px;font-size:13px;color:var(--g-muted)}
+.g-rodape2g .g-logo{font-size:14px;color:var(--g-muted)}
+@media (min-width:769px){.g-apphead .g-brand{display:none!important}}
+@media (max-width:768px){.g-app.tem-igr .g-rodape2g{display:flex}}
+/* INICIO-LOGO-1: no Início some a linha com logo/nome da igreja acima da saudação (fica só se houver alteração não enviada) */
+.g-content:has(#main .ini-ola) .g-page-head:not(.tem-aviso),.g-content:has(#main > .g-greet) .g-page-head:not(.tem-aviso){display:none}
+</style>
 </head>
 <body>
 <div id="erro"></div>
@@ -108,12 +126,14 @@
 <section id="s-app" class="hide">
   <div class="g-app">
     <aside class="g-sidebar" aria-label="Menu principal">
+      <a class="g-brand" href="#" data-a="nav" data-v="" id="g-side-igr" aria-label="Início"><img alt=""><span></span></a>
       <a class="g-logo" href="#" data-a="nav" data-v="" id="g-side-logo" aria-label="2Gather — início"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></a>
       <nav id="nav" class="g-sidebar__nav"></nav>
     </aside>
     <div class="g-main">
       <header class="g-topbar g-apphead">
         <button type="button" class="g-btn g-btn--ghost g-btn--icon g-apphead__back hide" id="b-voltar" aria-label="Voltar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <a class="g-brand" href="#" data-a="nav" data-v="" id="g-head-igr" aria-label="Início"><img alt=""><span></span></a>
         <span class="g-logo g-apphead__logo" aria-label="2Gather"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></span>
         <div class="g-topbar__actions">
           <button type="button" class="g-btn g-btn--outline g-btn--sm hide" id="b-voltar-ger">‹ Rede</button>
@@ -129,6 +149,7 @@
           </div>
         </div>
         <main id="main"></main>
+        <div class="g-rodape2g"><span class="g-logo" aria-label="2Gather"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></span></div>
       </div>
     </div>
   </div>
@@ -202,7 +223,7 @@
 <script src="./app_v39_p1.js?v=P1.2"></script>
 <script src="./app_v39_p1_contracts_gc_culto_evento.js?v=P1.4.6-GCESCALA1"></script>
 <script src="./app_v39_p1_qa.js?v=P1.2"></script>
-<script src="./app.js?v=SENHA-1"></script>
+<script src="./app.js?v=INICIO-LOGO-1"></script>
 <script src="./app_v39_lgpd.js?v=LGPD-4"></script>
 <script src="./app_v39_cadastro_acesso.js?v=ACESSO-10.DS-9"></script>
 <script src="./app_v39_usuarios_acesso.js?v=USUARIOS-28.DS-9"></script>
