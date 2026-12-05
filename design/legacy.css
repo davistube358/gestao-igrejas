@@ -279,6 +279,16 @@ img.av { object-fit: cover; border-radius: 50%; background: var(--g-cloud); disp
 .mf { display: flex; justify-content: space-between; align-items: center; }
 .mf .orar { border: 0; background: var(--g-coral-soft); color: var(--g-coral-deep); border-radius: var(--g-r-full); min-height: 36px; padding: 0 14px; font: 600 13px/1 var(--g-font-ui); cursor: pointer; }
 .mf .orar.on { background: var(--g-coral); color: var(--g-on-coral); }
+/* MURAL-REACAO-1: Curti / Amei em todas as mensagens */
+.mf .mreac { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mf .reac { border: 1px solid var(--g-line, var(--g-cloud)); background: transparent; color: var(--g-muted); border-radius: var(--g-r-full); min-height: 36px; min-width: 44px; padding: 0 12px; display: inline-flex; align-items: center; gap: 5px; font: 600 13px/1 var(--g-font-ui); cursor: pointer; transition: transform .12s ease, background .12s ease; }
+.mf .reac .ri { font-size: 16px; line-height: 1; }
+.mf .reac:active { transform: scale(.92); }
+.mf .reac.on { background: var(--g-cloud); color: var(--g-ink); border-color: transparent; }
+.mf .reac-amei.on { background: var(--g-coral-soft); color: var(--g-coral-deep); }
+.mf .reac.on .ri { animation: g-reac-pop .28s ease; }
+@keyframes g-reac-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .mf .reac.on .ri { animation: none; } .mf .reac:active { transform: none; } }
 .mf .ate { font-size: 12px; color: var(--g-muted); }
 
 /* ---------- Instituto / agenda ---------- */
