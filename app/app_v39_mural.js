@@ -1,4 +1,5 @@
-/* 2Gather v39 · Mural (recados e pedidos de oração) no Supabase · MURAL-2
+/* 2Gather v39 · Mural (recados e pedidos de oração) no Supabase · MURAL-3
+   MURAL-3 (MURAL_RT_1): window.G2_MURAL_ATUALIZAR para o tempo real recarregar o mural na hora.
    MURAL-2 (MURAL_REACAO_1): ação muralReagir (Curti/Amei em qualquer mensagem) -> app.v39_mural_react.
    Carregar DEPOIS do app.js e de app_v39_setores.js. Não altera o app.js. Requer v39_mural.sql.
    - As ações muralPostar, muralApagar e muralOrar deixam de cair em "Ação v39 não mapeada" e vão para o Supabase.
@@ -6,7 +7,7 @@
    - A tela do mural (blocoMural) e o contador de novidades do app.js continuam os mesmos. */
 (function () {
   'use strict';
-  var VERSAO = 'MURAL-2';
+  var VERSAO = 'MURAL-3';
   if (window.G2_MURAL) return;
   window.G2_MURAL = VERSAO;
   console.info('[2Gather] mural ' + VERSAO);
@@ -75,12 +76,14 @@
   var n = 0, t = setInterval(function () { if (instalar() || ++n > 240) clearInterval(t); }, 250);
 
   // novidades com o app aberto (sem redesenhar enquanto a pessoa digita no mural)
-  setInterval(function () {
-    if (document.hidden || !v39()) return;
+  function atualizarSeMudou() {
+    if (!v39()) return Promise.resolve();
     var antes = JSON.stringify((db() || {}).mural || []);
-    carregar().then(function () {
+    return carregar().then(function () {
       var el = document.activeElement, digitando = el && el.id === 'mural-txt' && el.value;
       if (!digitando && antes !== JSON.stringify((db() || {}).mural || []) && G()) G().render();
     });
-  }, 120000);
+  }
+  window.G2_MURAL_ATUALIZAR = atualizarSeMudou;   // MURAL-3: chamado pelo tempo real (app_v39_tempo_real.js)
+  setInterval(function () { if (!document.hidden) atualizarSeMudou(); }, 120000);   // reserva, se o tempo real cair
 })();
