@@ -35,6 +35,10 @@
 .g-rodape2g .g-logo{font-size:14px;color:var(--g-muted)}
 @media (min-width:769px){.g-apphead .g-brand{display:none!important}}
 @media (max-width:768px){.g-app.tem-igr .g-rodape2g{display:flex}}
+/* INICIO-LOGO-2: em todas as páginas some a linha com logo/nome da igreja e status de sincronização abaixo do título;
+   fica só com aviso (sem conexão, falha, alteração não enviada) ou com o ícone do GC */
+.g-page-head:not(.tem-aviso):not(.eh-gc) .g-page-head__ctx{display:none}
+.g-page-head.tem-aviso:not(.eh-gc) .g-page-head__img{display:none}
 /* INICIO-LOGO-1: no Início some a linha com logo/nome da igreja acima da saudação (fica só se houver alteração não enviada) */
 .g-content:has(#main .ini-ola) .g-page-head:not(.tem-aviso),.g-content:has(#main > .g-greet) .g-page-head:not(.tem-aviso){display:none}
 </style>
@@ -223,7 +227,7 @@
 <script src="./app_v39_p1.js?v=P1.2"></script>
 <script src="./app_v39_p1_contracts_gc_culto_evento.js?v=P1.4.6-GCESCALA1"></script>
 <script src="./app_v39_p1_qa.js?v=P1.2"></script>
-<script src="./app.js?v=INICIO-LOGO-1"></script>
+<script src="./app.js?v=INICIO-LOGO-2"></script>
 <script src="./app_v39_lgpd.js?v=LGPD-4"></script>
 <script src="./app_v39_cadastro_acesso.js?v=ACESSO-10.DS-9"></script>
 <script src="./app_v39_usuarios_acesso.js?v=USUARIOS-28.DS-9"></script>

@@ -396,7 +396,9 @@ function fotoGC(id) { var f = fotos[id]; return f && f.data ? f.data : LOGO; }
 /* DS-4: imagem do topo da página só quando identifica algo (logo da igreja ou ícone do GC). O ícone padrão do 2Gather não
    aparece de novo logo abaixo do logo da barra superior. */
 function ehLogo2G(src) { src = String(src || ''); return !src || src === LOGO_PADRAO || src.slice(-ICONE_2G.length) === ICONE_2G; }
-function pintarHImg(src) { var im = $('h-img'); if (!im) return; im.src = src; im.classList.toggle('hide', ehLogo2G(src)); }
+function pintarHImg(src) { var im = $('h-img'); if (!im) return; im.src = src; im.classList.toggle('hide', ehLogo2G(src));
+  /* INICIO-LOGO-2: o logo da igreja já está no topo; a linha só fica quando a imagem é o ícone do GC */
+  var ph = im.closest && im.closest('.g-page-head'); if (ph) ph.classList.toggle('eh-gc', !ehLogo2G(src) && src !== LOGO); }
 /* DS-4: GC sem foto/ícone próprio mostra um ícone neutro no cartão, em vez de repetir o logo do 2Gather em cada GC */
 function fotoPropriaGC(id) { var ic = fotos[id + '#ic'], f = fotos[id]; return (f && f.data) || (ic && ic.data) || ''; }
 /** Ícone do GC (barra superior e listas): ícone próprio → foto do GC → ícone da igreja. */
@@ -984,14 +986,16 @@ function buscarFotos() {
 function sincAuto() { clearTimeout(timerSync); timerSync = setTimeout(function () { sincronizar(false); }, 2500); }
 function pintarStatus(txt) {
   var el = $('h-sub'); if (!el) return;
-  if (txt) { el.textContent = txt; return; }
+  /* INICIO-LOGO-2: a linha acima do título só aparece com problema (sem conexão, falha/leitura parcial, alteração não enviada) */
+  var ph = el.closest && el.closest('.g-page-head');
+  if (txt) { el.textContent = txt; if (ph) ph.classList.toggle('tem-aviso', /sem conex|falha|parcial|n[aã]o enviad/i.test(txt)); return; }
   var pend = pendentesLocais(), np = pend.pessoas.length + pend.encontros.length;
   /* SOBRE-1: no cabeçalho vai o nome da igreja; a hora da última sincronização fica em Configurações › Sobre.
      Alteração não enviada continua aqui (não pode passar despercebida: fechar o app sem enviar perde o registro). */
   var nome = $('h-tit') && $('h-tit').textContent === igrNome() ? '' : igrNome();
   var aviso = np ? (cfg.token === 'supabase-v39' ? np + ' alteração(ões) NÃO enviada(s) ao Supabase' : np + ' alteração(ões) aguardando envio') : '';
   el.textContent = nome && aviso ? nome + ' · ' + aviso : (aviso || nome);
-  var ph = el.closest && el.closest('.g-page-head'); if (ph) ph.classList.toggle('tem-aviso', !!aviso);   // INICIO-LOGO-1
+  if (ph) ph.classList.toggle('tem-aviso', !!aviso);   // INICIO-LOGO-1
 }
 
 /* ───────── autenticação ───────── */
