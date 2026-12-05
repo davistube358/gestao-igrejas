@@ -517,6 +517,11 @@ button.g-list__item { width: 100%; border: 0; font: inherit; text-align: left; c
 .g-seg .f.on { background: var(--g-danger); border-color: var(--g-danger); color: var(--g-on-ink); }
 .g-seg .j.on { background: var(--g-warning); border-color: var(--g-warning); color: var(--g-ink); }
 .g-seg .rm { border-color: transparent; background: none; color: var(--g-muted); font-size: 20px; }
+/* DS-10 (GC-ESCALA-1): no celular, os botões P/F/J/× vão para a linha de baixo e o nome usa a largura toda (antes quebrava letra por letra) */
+@media (max-width: 520px) {
+  .g-attend { flex-wrap: wrap; row-gap: 8px; }
+  .g-attend .g-seg { flex-basis: 100%; justify-content: flex-end; }
+}
 .g-progress--lg { height: 8px; margin: var(--g-s3) 0 0; }
 .g-progress--lg > i { background: var(--g-ink); }
 .g-split { display: flex; justify-content: space-between; gap: var(--g-s3); font-size: 14px; line-height: 20px; color: var(--g-ink); font-weight: 600; }

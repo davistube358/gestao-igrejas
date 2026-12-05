@@ -1,4 +1,5 @@
-/* 2Gather v39 P1.4.4 - GC/Culto/Evento: persistencia, leitura autorizada e manutencao master
+/* 2Gather v39 P1.4.6 - GC/Culto/Evento: persistencia, leitura autorizada e manutencao master
+   P1.4.6 (GC-ESCALA-1): agenda do GC com vigencia: so grava se mudou; mudanca encerra a agenda atual e abre outra (historico); mantem o horario de termino.
    P1.4.5 (GC_AGENDA_1): dia e horario do GC lidos de growth_group_schedules (v39_gc_agendas) e gravados ao salvar o GC (set_growth_group_schedule).
    P1.4.4 (MIN-1): eventos de ministerio (church_events.ministry_id, ex.: Kids) nao entram na lista de cultos/eventos.
    P1.4.3: perfil sem permissao para list_worship_services deixa de chamar a cada sincronizacao.
@@ -19,11 +20,28 @@ async function rows(table,church){var c=await client(),r=await c.schema('app').f
 /* GC_AGENDA_1: dia/horario do GC vem de app.growth_group_schedules (leitura por app.v39_gc_agendas; gravacao por app.set_growth_group_schedule) */
 var FREQ_IN={weekly:'Semanal',biweekly:'Quinzenal',monthly:'Mensal'},FREQ_OUT={Semanal:'weekly',Quinzenal:'biweekly',Mensal:'monthly'};
 function avisar(m){try{var t=document.getElementById('toast');if(!t)return;t.textContent=m;t.style.display='block';clearTimeout(avisar._t);avisar._t=setTimeout(function(){t.style.display='none';},6000);}catch(e){}}
-function agendaNoGC(g,a){if(!g||!a)return g;g.diaSemana=String(a.diaSemana);g.horario=a.horario||'';g.frequencia=FREQ_IN[a.frequencia]||g.frequencia||'';g._agendaId=a.id||'';g._agendaDesde=a.desde||'';return g;}
+function agendaNoGC(g,a){if(!g||!a)return g;g.diaSemana=String(a.diaSemana);g.horario=a.horario||'';g.frequencia=FREQ_IN[a.frequencia]||g.frequencia||'';g._agendaId=a.id||'';g._agendaDesde=a.desde||'';
+ /* GC-ESCALA-1: guarda a agenda como veio do banco para saber se o usuario mudou e para nao perder o fim nem a frequencia propria */
+ g._agendaOrig={diaSemana:String(a.diaSemana),horario:String(a.horario||'').slice(0,5),frequencia:g.frequencia,freqBanco:a.frequencia||'weekly',fim:a.fim||'',desde:a.desde||''};return g;}
+function hojeISO(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function ontemISO(){var d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 async function aplicarAgendas(gcs,church){var l=await rpc('v39_gc_agendas',{p_church_id:church}),m={};(l||[]).forEach(function(a){m[a.gcId]=a;});gcs.forEach(function(g){agendaNoGC(g,m[g.id]);});}
+/* GC-ESCALA-1: a agenda tem vigencia (valid_from/valid_until). Sem mudanca: nao grava. Mudou dia, horario ou frequencia:
+   a agenda atual e ENCERRADA ontem e uma nova comeca hoje (o historico de quando o GC se reunia fica); se a atual comecou hoje,
+   so e corrigida. O horario de termino gravado e mantido. */
 async function salvarAgenda(gcId,d){if(!gcId||d.diaSemana===''||d.diaSemana==null||!d.horario)return null;
- var r=await rpc('set_growth_group_schedule',{p_growth_group_id:gcId,p_schedule:{id:d._agendaId||null,weekday:+d.diaSemana,start_time:d.horario,frequency_type:FREQ_OUT[d.frequencia]||'weekly',valid_from:d._agendaDesde||null,is_active:true}});
- return {id:r&&r.schedule_id,diaSemana:+d.diaSemana,horario:String(d.horario).slice(0,5),frequencia:FREQ_OUT[d.frequencia]||'weekly',desde:d._agendaDesde||''};}
+ var o=d._agendaOrig||null,hor=String(d.horario).slice(0,5),freqOut=FREQ_OUT[d.frequencia]||'weekly';
+ var mesmo=o&&d._agendaId&&String(d.diaSemana)===o.diaSemana&&hor===o.horario&&(d.frequencia||'')===(o.frequencia||'');
+ if(mesmo)return {id:d._agendaId,diaSemana:+o.diaSemana,horario:o.horario,frequencia:o.freqBanco,fim:o.fim,desde:o.desde};
+ var hoje=hojeISO(),novo={weekday:+d.diaSemana,start_time:hor,frequency_type:freqOut,is_active:true},r;
+ if(d._agendaId&&o&&o.desde&&o.desde<hoje){
+  var antigo={id:d._agendaId,weekday:+o.diaSemana,start_time:o.horario,end_time:o.fim||null,frequency_type:o.freqBanco,valid_from:o.desde,is_active:true};
+  await rpc('set_growth_group_schedule',{p_growth_group_id:gcId,p_schedule:Object.assign({},antigo,{valid_until:ontemISO()})});
+  try{r=await rpc('set_growth_group_schedule',{p_growth_group_id:gcId,p_schedule:Object.assign({id:null,valid_from:hoje},novo)});}
+  catch(e){try{await rpc('set_growth_group_schedule',{p_growth_group_id:gcId,p_schedule:Object.assign({},antigo,{valid_until:null})});}catch(e2){}throw e;}   /* nao deixa o GC sem agenda */
+  return {id:r&&r.schedule_id,diaSemana:+d.diaSemana,horario:hor,frequencia:freqOut,fim:'',desde:hoje};}
+ r=await rpc('set_growth_group_schedule',{p_growth_group_id:gcId,p_schedule:Object.assign({id:d._agendaId||null,valid_from:d._agendaDesde||null,end_time:(o&&o.fim)||null},novo)});
+ return {id:r&&r.schedule_id,diaSemana:+d.diaSemana,horario:hor,frequencia:freqOut,fim:(o&&o.fim)||'',desde:d._agendaDesde||hoje};}
 function semPermissao(e){var t=String((e&&(e.message||e.details||e.code))||'');return /PERMISSION_DENIED|Sem permissao/i.test(t);}
 function statusGC(v){v=String(v||'').trim().toLowerCase();if(!v)return'active';if(['ativo','ativa','aberto','aberta','active'].indexOf(v)>=0)return'active';if(['inativo','inativa','fechado','fechada','inactive'].indexOf(v)>=0)return'inactive';if(['multiplicado','multiplicada','multiplied'].indexOf(v)>=0)return'multiplied';return v;}
 function backStatusGC(v){return v==='active'?'Ativo':v==='inactive'?'Inativo':v==='multiplied'?'Multiplicado':(v||'Ativo');}
@@ -54,5 +72,5 @@ P14.hydrate=async function(church){church=church||cid();var out={gcs:null,evento
  }catch(e){if(semPermissao(e))P14._semCultos=true;else out.errors.push({source:'list_worship_services',message:e.message});}   /* P1.4.3: perfil sem permissao (ex.: profissional de saude) nao chama de novo ate recarregar */
  out.eventos=ev.concat(ws);out.ok=out.errors.length===0;return out;};
 /* compatibilidade com app.js P1.3 */
-V.p13=P14;P14.version='P1.4.4';P.contracts=P.contracts||{};P.contracts.gc=gcp;P.contracts.culto=wp;P.contracts.evento=ep;
+V.p13=P14;P14.version='P1.4.6';P.contracts=P.contracts||{};P.contracts.gc=gcp;P.contracts.culto=wp;P.contracts.evento=ep;
 })();

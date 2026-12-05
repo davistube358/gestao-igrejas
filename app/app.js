@@ -1642,7 +1642,7 @@ function rGCs() {
 /* formulário de GC (novo / editar) */
 var gcForm = null, fotoNova = null, iconeGCNovo = null;
 function rNovoGC() {
-  if (!gcForm || gcForm.id) { gcForm = { cidade: 'Matão/SP', status: 'Ativo', frequencia: 'Semanal', supervisorId: papel() === 'supervisor' ? eu().id : '' }; fotoNova = null; }
+  if (!gcForm || gcForm.id) { gcForm = { cidade: cidadeIgreja(), status: 'Ativo', frequencia: 'Semanal', supervisorId: papel() === 'supervisor' ? eu().id : '' }; fotoNova = null; }
   return formGC(gcForm) + '<div class="g-actions g-actions--form"><button class="g-btn g-btn--primary g-btn--lg" data-a="salvarGC">Salvar GC</button></div>';
 }
 function opts(lista, sel) { return lista.map(function (o) { var v = o[0], t = o[1]; return '<option value="' + esc(v) + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); }
@@ -1735,6 +1735,9 @@ function salvarGC(fecharModal) {
   var envio = {};
   if (g._restrito) { envio.id = g.id; CAMPOS_LIDER.forEach(function (c) { envio[c] = g[c]; }); }
   else for (var k in g) if (k !== 'temFoto' && k !== 'foto' && k !== 'fotoV' && k !== '_restrito') envio[k] = g[k];
+  // GC-ESCALA-1: a referência da agenda vigente vai sempre (também para o líder, que só edita CAMPOS_LIDER);
+  // sem ela o banco tentava criar uma segunda agenda em vez de atualizar/encerrar a atual
+  ['_agendaId', '_agendaDesde', '_agendaOrig'].forEach(function (c) { if (g[c] != null && g[c] !== '') envio[c] = g[c]; });
   if (fotoNova === '__remover__') envio.foto = '__remover__';
   else if (fotoNova) envio.foto = fotoNova;
   if (iconeGCNovo) envio.icone = iconeGCNovo;
@@ -2544,15 +2547,32 @@ function v39EncontroLegado(detalhe) {
     if (x.justification) justif[x.person_id] = x.justification;   // GC-PERM-1B
     if (x.was_added_during_roll_call) add.push(x.person_id);
   });
-  return { id:m.id, meetingId:m.id, gcId:m.growth_group_id, data:m.meeting_date || '', horario:m.starts_at || '', fim:m.ends_at || '', tema:m.theme || '', recados:m.announcements || '', obs:m.notes || '', status:m.status || 'planned', deleted:m.status === 'cancelled', presencas:pres, justif:justif, lista:{add:add,rem:[]}, _supabase:true, _pend:false };
+  return { id:m.id, meetingId:m.id, gcId:m.growth_group_id, data:m.meeting_date || '', horario:String(m.starts_at || '').slice(0, 5), fim:String(m.ends_at || '').slice(0, 5), tema:m.theme || '', recados:m.announcements || '', obs:m.notes || '', status:m.status || 'planned', deleted:m.status === 'cancelled', presencas:pres, justif:justif, lista:{add:add,rem:[]}, _supabase:true, _pend:false };
+}
+/* GC_ESCALA_1B: a escala lida do banco vale; se o banco não tem escala para o encontro (ou a leitura falhou),
+   mantém a que está no aparelho. Chave = ID da conta do usuário (mesma de equipeDoGC e de "Sua escala").
+   O pregador NÃO passa por aqui: continua no resumo do encontro (v39_save_gc_meeting_summary / host_name). */
+function v39JuntarEscala(e, mapa) {
+  var x = mapa && mapa[e.id], srv = x && x.escala && typeof x.escala === 'object' ? x.escala : null;
+  if (srv && Object.keys(srv).length) { e.escala = srv; return; }
+  var loc = (db.encontros || []).filter(function (o) { return o && (o.id === e.id || o.meetingId === e.id); })[0];
+  if (loc && loc.escala) e.escala = loc.escala;
 }
 function v39CarregarEncontrosGC(gcs) {
   if (cfg.token !== 'supabase-v39') return Promise.resolve(null);
   var grupos = (gcs || db.gcs || []).filter(function (g) { return g && v39Uuid(g.id) && !g.deleted; });
   return Promise.all(grupos.map(function (g) {
+    // GC_ESCALA_1B: a escala vem de app.v39_gc_escalas; se a leitura falhar, mantém a que está no aparelho
+    var pEsc = v39RpcApp('v39_gc_escalas', { p_growth_group_id: g.id }).then(function (l) {
+      var mapa = {}; (Array.isArray(l) ? l : []).forEach(function (x) { mapa[x.meetingId] = x; }); return mapa;
+    }).catch(function (err) { console.warn('[2Gather][GC] escala nao carregada', g.id, err); return null; });
     return v39RpcApp('list_gc_meetings', { p_growth_group_id:g.id, p_date_from:null, p_date_to:null }).then(function (rows) {
       rows = v39Lista(rows);
-      return Promise.all(rows.map(function (m) { return v39RpcApp('get_gc_meeting', {p_meeting_id:m.id}).then(v39EncontroLegado).catch(function () { return null; }); }));
+      return Promise.all([pEsc].concat(rows.map(function (m) { return v39RpcApp('get_gc_meeting', {p_meeting_id:m.id}).then(v39EncontroLegado).catch(function () { return null; }); })));
+    }).then(function (r) {
+      var mapa = r[0], encs = r.slice(1);
+      encs.forEach(function (e) { if (e) v39JuntarEscala(e, mapa); });
+      return encs;
     }).catch(function (err) { console.warn('[2Gather][GC] encontros nao carregados', g.id, err); return null; });
   })).then(function (listas) {
     if (listas.some(function (l) { return l === null; })) return null;   // leitura parcial: mantém os encontros locais
@@ -2590,6 +2610,14 @@ async function v39PersistirEncontro(e) {
                  location_text: e.local || null, announcements: e.recados || null, notes: e.obs || null, status: e.deleted ? 'cancelled' : 'planned' },
     p_reason: e.deleted ? 'Encontro excluído no app' : null
   });
+  // sem escala no aparelho (nunca definida aqui ou leitura falhou) não manda nada: não apaga a escala gravada por outro aparelho
+  if (!soChamada && !e.deleted && meeting && meeting.id && e.escala && typeof e.escala === 'object') {
+    // GC_ESCALA_1B: escala do encontro (chave = conta do usuário); falha aqui não segura a chamada.
+    // Só funções conhecidas (FUNCOES_GC); o pregador em texto segue pelo resumo do encontro.
+    var esc = {}; FUNCOES_GC.forEach(function (f) { var v = e.escala && e.escala[f[0]]; esc[f[0]] = v39Uuid(v) ? v : ''; });
+    try { await v39RpcApp('v39_gc_escala_salvar', { p_meeting_id: meeting.id, p_escala: esc }); }
+    catch (err) { console.warn('[2Gather][GC] escala nao gravada', err); if (typeof toast === 'function') toast('A escala deste encontro não foi gravada. Tente salvar de novo.', 4000); }
+  }
   var add = (e.lista && e.lista.add) || [], semUuid = 0;
   var itens = Object.keys(e.presencas || {}).filter(function (pid) { return e.presencas[pid]; }).map(function (pid) {
     if (!v39Uuid(pid)) { semUuid++; return null; }
@@ -3770,7 +3798,7 @@ function cabecalhoEvento(ev) {
 }
 function gcSelectHtml() {
   var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
-  var p = { sexo: v('v-sexo'), nasc: v('v-nasc'), bairro: v('v-bairro'), cidade: v('v-cidade') || 'Matão/SP' };
+  var p = { sexo: v('v-sexo'), nasc: v('v-nasc'), bairro: v('v-bairro'), cidade: v('v-cidade') || cidadeIgreja() };
   var atual = v('v-gc'), op = opcoesGCDirecionar(p);
   var html = op.html;
   if (lvGCManual && atual) html = html.replace(/ selected/g, '').replace('value="' + atual + '"', 'value="' + atual + '" selected');
@@ -3783,7 +3811,7 @@ function lvAtualizarGC() {
   w.innerHTML = gcSelectHtml();
   var b = $('v-bairro') ? $('v-bairro').value.trim() : '';
   if (!b) return;
-  var itens = [{ chave: geoChave(b, $('v-cidade').value), bairro: b, cidade: $('v-cidade').value || 'Matão/SP' }]
+  var itens = [{ chave: geoChave(b, $('v-cidade').value), bairro: b, cidade: $('v-cidade').value || cidadeIgreja() }]
     .concat(GCSativos().filter(function (g) { return g.bairro; }).map(function (g) { return { chave: geoChave(g.bairro, g.cidade), bairro: g.bairro, cidade: g.cidade || 'Matão/SP' }; }));
   buscarGeo(itens).then(function (mudou) { if (mudou && $('v-gcwrap')) $('v-gcwrap').innerHTML = gcSelectHtml(); });
 }
