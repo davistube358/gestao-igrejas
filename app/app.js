@@ -1642,7 +1642,7 @@ function rGCs() {
 /* formulário de GC (novo / editar) */
 var gcForm = null, fotoNova = null, iconeGCNovo = null;
 function rNovoGC() {
-  if (!gcForm || gcForm.id) { gcForm = { cidade: 'Matão/SP', status: 'Ativo', frequencia: 'Semanal', supervisorId: papel() === 'supervisor' ? eu().id : '' }; fotoNova = null; }
+  if (!gcForm || gcForm.id) { gcForm = { cidade: cidadeIgreja(), status: 'Ativo', frequencia: 'Semanal', supervisorId: papel() === 'supervisor' ? eu().id : '' }; fotoNova = null; }
   return formGC(gcForm) + '<div class="g-actions g-actions--form"><button class="g-btn g-btn--primary g-btn--lg" data-a="salvarGC">Salvar GC</button></div>';
 }
 function opts(lista, sel) { return lista.map(function (o) { var v = o[0], t = o[1]; return '<option value="' + esc(v) + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); }
@@ -2544,15 +2544,29 @@ function v39EncontroLegado(detalhe) {
     if (x.justification) justif[x.person_id] = x.justification;   // GC-PERM-1B
     if (x.was_added_during_roll_call) add.push(x.person_id);
   });
-  return { id:m.id, meetingId:m.id, gcId:m.growth_group_id, data:m.meeting_date || '', horario:m.starts_at || '', fim:m.ends_at || '', tema:m.theme || '', recados:m.announcements || '', obs:m.notes || '', status:m.status || 'planned', deleted:m.status === 'cancelled', presencas:pres, justif:justif, lista:{add:add,rem:[]}, _supabase:true, _pend:false };
+  return { id:m.id, meetingId:m.id, gcId:m.growth_group_id, data:m.meeting_date || '', horario:String(m.starts_at || '').slice(0, 5), fim:String(m.ends_at || '').slice(0, 5), tema:m.theme || '', recados:m.announcements || '', obs:m.notes || '', status:m.status || 'planned', deleted:m.status === 'cancelled', presencas:pres, justif:justif, lista:{add:add,rem:[]}, _supabase:true, _pend:false };
+}
+function v39JuntarEscala(e, mapa) {
+  var x = mapa && mapa[e.id];
+  if (x) { e.escala = x.escala || {}; e.anfitriao = x.pregador || ''; return; }
+  var loc = (db.encontros || []).filter(function (o) { return o && (o.id === e.id || o.meetingId === e.id); })[0];
+  if (loc) { if (loc.escala) e.escala = loc.escala; if (loc.anfitriao) e.anfitriao = loc.anfitriao; }
 }
 function v39CarregarEncontrosGC(gcs) {
   if (cfg.token !== 'supabase-v39') return Promise.resolve(null);
   var grupos = (gcs || db.gcs || []).filter(function (g) { return g && v39Uuid(g.id) && !g.deleted; });
   return Promise.all(grupos.map(function (g) {
+    // GC_ESCALA_1: escala e pregador vêm de app.v39_gc_escalas; se a leitura falhar, mantém o que está no aparelho
+    var pEsc = v39RpcApp('v39_gc_escalas', { p_growth_group_id: g.id }).then(function (l) {
+      var mapa = {}; (Array.isArray(l) ? l : []).forEach(function (x) { mapa[x.meetingId] = x; }); return mapa;
+    }).catch(function (err) { console.warn('[2Gather][GC] escala nao carregada', g.id, err); return null; });
     return v39RpcApp('list_gc_meetings', { p_growth_group_id:g.id, p_date_from:null, p_date_to:null }).then(function (rows) {
       rows = v39Lista(rows);
-      return Promise.all(rows.map(function (m) { return v39RpcApp('get_gc_meeting', {p_meeting_id:m.id}).then(v39EncontroLegado).catch(function () { return null; }); }));
+      return Promise.all([pEsc].concat(rows.map(function (m) { return v39RpcApp('get_gc_meeting', {p_meeting_id:m.id}).then(v39EncontroLegado).catch(function () { return null; }); })));
+    }).then(function (r) {
+      var mapa = r[0], encs = r.slice(1);
+      encs.forEach(function (e) { if (e) v39JuntarEscala(e, mapa); });
+      return encs;
     }).catch(function (err) { console.warn('[2Gather][GC] encontros nao carregados', g.id, err); return null; });
   })).then(function (listas) {
     if (listas.some(function (l) { return l === null; })) return null;   // leitura parcial: mantém os encontros locais
@@ -2590,6 +2604,12 @@ async function v39PersistirEncontro(e) {
                  location_text: e.local || null, announcements: e.recados || null, notes: e.obs || null, status: e.deleted ? 'cancelled' : 'planned' },
     p_reason: e.deleted ? 'Encontro excluído no app' : null
   });
+  if (!soChamada && !e.deleted && meeting && meeting.id) {
+    // GC_ESCALA_1: pregador (texto) e escala do encontro; falha aqui não segura a chamada
+    var esc = {}; Object.keys(e.escala || {}).forEach(function (k) { if (v39Uuid(e.escala[k])) esc[k] = e.escala[k]; });
+    try { await v39RpcApp('v39_gc_escala_salvar', { p_meeting_id: meeting.id, p_escala: esc, p_pregador: e.anfitriao || null }); }
+    catch (err) { console.warn('[2Gather][GC] escala nao gravada', err); if (typeof toast === 'function') toast('A escala deste encontro não foi gravada. Tente salvar de novo.', 4000); }
+  }
   var add = (e.lista && e.lista.add) || [], semUuid = 0;
   var itens = Object.keys(e.presencas || {}).filter(function (pid) { return e.presencas[pid]; }).map(function (pid) {
     if (!v39Uuid(pid)) { semUuid++; return null; }
@@ -3770,7 +3790,7 @@ function cabecalhoEvento(ev) {
 }
 function gcSelectHtml() {
   var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
-  var p = { sexo: v('v-sexo'), nasc: v('v-nasc'), bairro: v('v-bairro'), cidade: v('v-cidade') || 'Matão/SP' };
+  var p = { sexo: v('v-sexo'), nasc: v('v-nasc'), bairro: v('v-bairro'), cidade: v('v-cidade') || cidadeIgreja() };
   var atual = v('v-gc'), op = opcoesGCDirecionar(p);
   var html = op.html;
   if (lvGCManual && atual) html = html.replace(/ selected/g, '').replace('value="' + atual + '"', 'value="' + atual + '" selected');
@@ -3783,7 +3803,7 @@ function lvAtualizarGC() {
   w.innerHTML = gcSelectHtml();
   var b = $('v-bairro') ? $('v-bairro').value.trim() : '';
   if (!b) return;
-  var itens = [{ chave: geoChave(b, $('v-cidade').value), bairro: b, cidade: $('v-cidade').value || 'Matão/SP' }]
+  var itens = [{ chave: geoChave(b, $('v-cidade').value), bairro: b, cidade: $('v-cidade').value || cidadeIgreja() }]
     .concat(GCSativos().filter(function (g) { return g.bairro; }).map(function (g) { return { chave: geoChave(g.bairro, g.cidade), bairro: g.bairro, cidade: g.cidade || 'Matão/SP' }; }));
   buscarGeo(itens).then(function (mudou) { if (mudou && $('v-gcwrap')) $('v-gcwrap').innerHTML = gcSelectHtml(); });
 }

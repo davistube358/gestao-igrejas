@@ -1,5 +1,10 @@
 # 2Gather Design Kit — CHANGELOG
 
+## DS-10 — 04/12/2026 (GC-ESCALA-1)
+
+### Corrigido
+- **`.g-attend` no celular (até 520px):** os botões P/F/J/× da chamada iam ao lado do nome e espremiam o texto, que quebrava letra por letra. Agora vão para a linha de baixo, alinhados à direita, e o nome usa a largura toda.
+
 ## v1.3 — 03/12/2026 (implantação no app 2Gather)
 
 **Identidade visual: sem mudança.** Mesmas cores, fontes, logo e medidas da v1.2.
