@@ -1735,6 +1735,9 @@ function salvarGC(fecharModal) {
   var envio = {};
   if (g._restrito) { envio.id = g.id; CAMPOS_LIDER.forEach(function (c) { envio[c] = g[c]; }); }
   else for (var k in g) if (k !== 'temFoto' && k !== 'foto' && k !== 'fotoV' && k !== '_restrito') envio[k] = g[k];
+  // GC-ESCALA-1: a referência da agenda vigente vai sempre (também para o líder, que só edita CAMPOS_LIDER);
+  // sem ela o banco tentava criar uma segunda agenda em vez de atualizar/encerrar a atual
+  ['_agendaId', '_agendaDesde', '_agendaOrig'].forEach(function (c) { if (g[c] != null && g[c] !== '') envio[c] = g[c]; });
   if (fotoNova === '__remover__') envio.foto = '__remover__';
   else if (fotoNova) envio.foto = fotoNova;
   if (iconeGCNovo) envio.icone = iconeGCNovo;
@@ -2546,17 +2549,20 @@ function v39EncontroLegado(detalhe) {
   });
   return { id:m.id, meetingId:m.id, gcId:m.growth_group_id, data:m.meeting_date || '', horario:String(m.starts_at || '').slice(0, 5), fim:String(m.ends_at || '').slice(0, 5), tema:m.theme || '', recados:m.announcements || '', obs:m.notes || '', status:m.status || 'planned', deleted:m.status === 'cancelled', presencas:pres, justif:justif, lista:{add:add,rem:[]}, _supabase:true, _pend:false };
 }
+/* GC_ESCALA_1B: a escala lida do banco vale; se o banco não tem escala para o encontro (ou a leitura falhou),
+   mantém a que está no aparelho. Chave = ID da conta do usuário (mesma de equipeDoGC e de "Sua escala").
+   O pregador NÃO passa por aqui: continua no resumo do encontro (v39_save_gc_meeting_summary / host_name). */
 function v39JuntarEscala(e, mapa) {
-  var x = mapa && mapa[e.id];
-  if (x) { e.escala = x.escala || {}; e.anfitriao = x.pregador || ''; return; }
+  var x = mapa && mapa[e.id], srv = x && x.escala && typeof x.escala === 'object' ? x.escala : null;
+  if (srv && Object.keys(srv).length) { e.escala = srv; return; }
   var loc = (db.encontros || []).filter(function (o) { return o && (o.id === e.id || o.meetingId === e.id); })[0];
-  if (loc) { if (loc.escala) e.escala = loc.escala; if (loc.anfitriao) e.anfitriao = loc.anfitriao; }
+  if (loc && loc.escala) e.escala = loc.escala;
 }
 function v39CarregarEncontrosGC(gcs) {
   if (cfg.token !== 'supabase-v39') return Promise.resolve(null);
   var grupos = (gcs || db.gcs || []).filter(function (g) { return g && v39Uuid(g.id) && !g.deleted; });
   return Promise.all(grupos.map(function (g) {
-    // GC_ESCALA_1: escala e pregador vêm de app.v39_gc_escalas; se a leitura falhar, mantém o que está no aparelho
+    // GC_ESCALA_1B: a escala vem de app.v39_gc_escalas; se a leitura falhar, mantém a que está no aparelho
     var pEsc = v39RpcApp('v39_gc_escalas', { p_growth_group_id: g.id }).then(function (l) {
       var mapa = {}; (Array.isArray(l) ? l : []).forEach(function (x) { mapa[x.meetingId] = x; }); return mapa;
     }).catch(function (err) { console.warn('[2Gather][GC] escala nao carregada', g.id, err); return null; });
@@ -2604,10 +2610,12 @@ async function v39PersistirEncontro(e) {
                  location_text: e.local || null, announcements: e.recados || null, notes: e.obs || null, status: e.deleted ? 'cancelled' : 'planned' },
     p_reason: e.deleted ? 'Encontro excluído no app' : null
   });
-  if (!soChamada && !e.deleted && meeting && meeting.id) {
-    // GC_ESCALA_1: pregador (texto) e escala do encontro; falha aqui não segura a chamada
-    var esc = {}; Object.keys(e.escala || {}).forEach(function (k) { if (v39Uuid(e.escala[k])) esc[k] = e.escala[k]; });
-    try { await v39RpcApp('v39_gc_escala_salvar', { p_meeting_id: meeting.id, p_escala: esc, p_pregador: e.anfitriao || null }); }
+  // sem escala no aparelho (nunca definida aqui ou leitura falhou) não manda nada: não apaga a escala gravada por outro aparelho
+  if (!soChamada && !e.deleted && meeting && meeting.id && e.escala && typeof e.escala === 'object') {
+    // GC_ESCALA_1B: escala do encontro (chave = conta do usuário); falha aqui não segura a chamada.
+    // Só funções conhecidas (FUNCOES_GC); o pregador em texto segue pelo resumo do encontro.
+    var esc = {}; FUNCOES_GC.forEach(function (f) { var v = e.escala && e.escala[f[0]]; esc[f[0]] = v39Uuid(v) ? v : ''; });
+    try { await v39RpcApp('v39_gc_escala_salvar', { p_meeting_id: meeting.id, p_escala: esc }); }
     catch (err) { console.warn('[2Gather][GC] escala nao gravada', err); if (typeof toast === 'function') toast('A escala deste encontro não foi gravada. Tente salvar de novo.', 4000); }
   }
   var add = (e.lista && e.lista.add) || [], semUuid = 0;
