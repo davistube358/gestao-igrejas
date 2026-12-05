@@ -2150,12 +2150,34 @@ function trocarSenha() {
   abrirModal('<h2 class="g-h2">Trocar senha</h2><label>Senha atual</label><input id="ts-a" type="password"><label>Nova senha</label><input id="ts-n" type="password">' +
     '<label>Confirmar nova senha</label><input id="ts-c" type="password"><div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="confirmarSenha">Salvar nova senha</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
+/** SENHA-1: na v39 a troca de senha vai pela Edge "auth" (acao trocarSenha), com a sessão do usuário.
+    A Edge confere a senha atual (exceto senha temporária) e grava no Supabase Auth; senha em texto só no corpo HTTPS, nunca em log. */
+function v39TrocarSenha(atual, nova) {
+  var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), anon = C.supabaseAnonKey || '';
+  var V = window.G2_V39 || {};
+  if (!base || !anon) return Promise.reject(new Error('Configuração do Supabase indisponível.'));
+  if (!V.client || !V.client.auth) return Promise.reject(new Error('Sessão expirada. Entre novamente.'));
+  return V.client.auth.getSession().then(function (r) {
+    var tk = r && r.data && r.data.session && r.data.session.access_token;
+    if (!tk) throw new Error('Sessão expirada. Entre novamente.');
+    return fetch(base + '/functions/v1/auth', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
+      headers: { 'Content-Type': 'application/json', 'apikey': anon, 'Authorization': 'Bearer ' + tk },
+      body: JSON.stringify({ acao: 'trocarSenha', atual: String(atual || ''), nova: String(nova || '') }) });
+  }).then(function (res) {
+    return res.text().then(function (t) {
+      var j = {}; try { j = t ? JSON.parse(t) : {}; } catch (_) {}
+      if (!res.ok || j.ok === false) throw new Error(j.erro || j.message || j.mensagem || 'Não foi possível trocar a senha agora.');
+      return j;
+    });
+  });
+}
 function confirmarSenha() {
   var a = $('ts-a').value, n = $('ts-n').value, c = $('ts-c').value, us = eu().usuario;
   if (n.length < 6) return toast('A nova senha precisa ter pelo menos 6 caracteres.');
   if (n !== c) return toast('As senhas não conferem.');
   carregando(true, 'Salvando...');
-  chamar('trocarSenha', { atual: hashSenha(us, a), nova: hashSenha(us, n) }).then(function () { fechar(); toast('Senha alterada ✓'); })
+  var tr = cfg.token === 'supabase-v39' ? v39TrocarSenha(a, n) : chamar('trocarSenha', { atual: hashSenha(us, a), nova: hashSenha(us, n) });
+  tr.then(function () { fechar(); toast('Senha alterada ✓'); })
     .catch(function (e) { toast(e.message, 4000); }).then(function () { carregando(false); });
 }
 function servidor() {
@@ -6346,7 +6368,7 @@ function salvarSenhaNova() {
   if (n.length < 6) return toast('A senha precisa ter pelo menos 6 caracteres.');
   if (n !== c) return toast('As senhas não conferem.');
   carregando(true, 'Salvando...');
-  chamar('trocarSenha', { atual: '', nova: hashSenha(us, n) }).then(function () {
+  (cfg.token === 'supabase-v39' ? v39TrocarSenha('', n) : chamar('trocarSenha', { atual: '', nova: hashSenha(us, n) })).then(function () {
     senhaObrig = false; cfg.usuario.trocarSenha = false; salvarCfg(); fechar(); toast('Senha criada ✓ Bem-vindo(a)!'); sincronizar(false);
   }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
 }
