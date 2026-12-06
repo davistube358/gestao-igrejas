@@ -1,4 +1,6 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-29 (ACESSOS-CONTRASTE-1): Módulos e níveis com contraste: selecionado/ligado em tinta escura (--g-ink) e texto claro; desligado com fundo claro,
+     texto escuro e borda; interruptor desligado com trilho claro, contorno e bolinha cinza. A cor --pr não existia (o selecionado ficava sem fundo, texto branco).
    USUARIOS-28 (PERFIS_FIM_B): a tela "Níveis e perfis" sai (o atalho leva a Módulos e níveis) e com ela o "+ Novo perfil".
      Na liberação, os perfis deixam de ser marcados: o acesso vem do nível, da equipe dos ministérios e do GC; o que o cadastro
      antigo pediu aparece só como informação. Na ficha, Líder de GC não é mais somado à mão (vem do vínculo com o GC).
@@ -69,7 +71,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-28';
+  var VERSAO = 'USUARIOS-29';   // ACESSOS-CONTRASTE-1
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -535,7 +537,7 @@
       var ab = abertoMod === code;
       return '<div class="g-card" style="margin-bottom:8px;padding:0;overflow:hidden">' +
         '<div data-fm="' + esc(code) + '" data-tem="' + (tem ? '1' : '0') + '" style="display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer">' +
-          '<span style="width:30px;height:30px;border-radius:50%;flex:0 0 30px;display:flex;align-items:center;justify-content:center;font-weight:700;background:' + (tem ? 'var(--pr)' : 'var(--g-cloud)') + ';color:' + (tem ? 'var(--g-on-ink)' : 'var(--g-muted)') + '">' + (tem ? '✓' : '–') + '</span>' +
+          '<span style="width:30px;height:30px;border-radius:50%;flex:0 0 30px;display:flex;align-items:center;justify-content:center;font-weight:700;background:' + (tem ? 'var(--g-ink)' : 'var(--g-cloud)') + ';color:' + (tem ? 'var(--g-surface)' : 'var(--g-ink)') + '">' + (tem ? '✓' : '–') + '</span>' +
           '<div style="flex:1;min-width:0"><b style="font-size:14.5px">' + esc(nome) + '</b><div style="font-size:12px;color:' + (tem ? 'var(--g-success)' : 'var(--g-muted)') + '">' + esc(origem) + '</div></div>' +
           '<span style="color:var(--g-muted);font-size:18px">' + (ab ? '⌄' : '›') + '</span></div>' +
         (ab ? '<div style="padding:0 14px 12px;border-top:1px solid var(--g-line)">' + corpo + '</div>' : '') + '</div>';
@@ -610,7 +612,7 @@
           .map(function (z) { return z.g.nome || 'GC'; });
         var h2 = box.querySelector('[data-fm="gcs"]'); if (!lib.length || !h2 || !h2.children[1]) return;
         var bola = h2.children[0], sub = h2.children[1].children[1];
-        bola.style.background = 'var(--pr)'; bola.style.color = 'var(--g-on-ink)'; bola.textContent = '✓';
+        bola.style.background = 'var(--g-ink)'; bola.style.color = 'var(--g-surface)'; bola.textContent = '✓';
         if (sub) { sub.style.color = 'var(--g-success)'; sub.textContent = 'tem · liberado pelo master: ' + lib.join(', '); }
         h2.setAttribute('data-tem', '1');
       });
@@ -1273,19 +1275,19 @@
   var ADIC_CODES = ['secretary', 'treasury', 'health_professional', 'institute_volunteer', 'institute_teacher'];   // USUARIOS-23 (ADIC_1); USUARIOS-27 (INST_PERM_1)
   /* USUARIOS-21: com o MIN_PERM_1 no banco (v39_min_role_defaults_get responde), Ministérios e Kids passam a seguir o nível e as funções */
   function mnPronto(m) { return !!(m && (m.pronto || ((m.code === 'ministries' || m.code === 'kids') && MN.min))); }
-  var MN_COR = { on: 'var(--pr)', off: 'var(--g-muted)' };
+  var MN_COR = { on: 'var(--g-ink)', onTxt: 'var(--g-surface)', off: 'var(--g-cloud)', offTxt: 'var(--g-ink)', borda: 'var(--g-line-strong)', trilho: 'var(--g-muted)' };   // ACESSOS-CONTRASTE-1: --pr não existia (selecionado ficava sem fundo)
   var MN_TIPO = { nivel: 'Pelo nível', vinculo: 'Pelo vínculo (GC, casa, equipe)', adicional: 'Módulos adicionais' };
   var MN_NIVEL_TXT = { volunteer_level: 'Primeiro nível. Vê o que é da igreja toda e da equipe em que serve.', disciple: 'Participa de um GC.',
     leader: 'Lidera um GC.', supervisor: 'Supervisiona os GCs de um setor.', pastor: 'Tem todos os módulos.' };
   function mnChip(txt, on, attrs, trava) {
-    return '<button type="button" ' + (attrs || '') + ' style="border:0;border-radius:999px;padding:7px 12px;margin:3px 4px 3px 0;font-size:13px;font-weight:600;cursor:' + (trava ? 'default' : 'pointer') + ';' +
-      'background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? 'var(--g-on-ink)' : 'var(--g-muted)') + (trava ? ';opacity:.75' : '') + '">' + (on ? '✓ ' : '') + esc(txt) + (trava ? ' 🔒' : '') + '</button>';
+    return '<button type="button" ' + (attrs || '') + ' style="border:1.5px solid ' + (on ? MN_COR.on : MN_COR.borda) + ';border-radius:999px;padding:6px 12px;margin:3px 4px 3px 0;font-size:13px;font-weight:600;cursor:' + (trava ? 'default' : 'pointer') + ';' +
+      'background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? MN_COR.onTxt : MN_COR.offTxt) + (trava ? ';opacity:.75' : '') + '">' + (on ? '✓ ' : '') + esc(txt) + (trava ? ' 🔒' : '') + '</button>';
   }
   function mnAbas() {
-    return '<div style="display:flex;background:var(--g-cloud);border-radius:12px;padding:3px;margin:4px 0 12px">' +
+    return '<div style="display:flex;background:var(--g-cloud);border:1px solid var(--g-line-strong);border-radius:12px;padding:3px;margin:4px 0 12px">' +
       [['mod', 'Módulos'], ['niv', 'Níveis']].map(function (a) {
         var on = MN.aba === a[0];
-        return '<button type="button" data-mn-aba="' + a[0] + '" style="flex:1;border:0;border-radius:10px;padding:9px;font-weight:700;font-size:14px;cursor:pointer;background:' + (on ? 'var(--g-surface)' : 'transparent') + ';color:' + (on ? 'var(--g-ink)' : 'var(--g-muted)') + (on ? ';box-shadow:var(--g-shadow)' : '') + '">' + a[1] + '</button>';
+        return '<button type="button" data-mn-aba="' + a[0] + '" style="flex:1;border:0;border-radius:10px;padding:9px;font-weight:700;font-size:14px;cursor:pointer;background:' + (on ? MN_COR.on : 'transparent') + ';color:' + (on ? MN_COR.onTxt : MN_COR.offTxt) + (on ? ';box-shadow:var(--g-shadow)' : '') + '">' + a[1] + '</button>';
       }).join('') + '</div>';
   }
   function abrirModulosNiveis() {
@@ -1373,7 +1375,7 @@
           col.map(function (c) {
             var on = !!p[c[0]];
             return '<span style="text-align:center"><button type="button" data-mn-gc="' + esc(p.code) + '|' + c[0] + '"' + (trava ? ' data-trava="1"' : '') +
-              ' style="width:30px;height:30px;border-radius:50%;border:0;cursor:' + (trava ? 'default' : 'pointer') + ';font-size:15px;font-weight:700;background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? 'var(--g-on-ink)' : 'var(--g-muted)') + (trava ? ';opacity:.6' : '') + '">' + (on ? '✓' : '–') + '</button></span>';
+              ' style="width:30px;height:30px;border-radius:50%;border:1.5px solid ' + (on ? MN_COR.on : MN_COR.borda) + ';cursor:' + (trava ? 'default' : 'pointer') + ';font-size:15px;font-weight:700;background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? MN_COR.onTxt : MN_COR.offTxt) + (trava ? ';opacity:.6' : '') + '">' + (on ? '✓' : '–') + '</button></span>';
           }).join('') + '</div>';
       }).join('') +
       '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">Master pode tudo em todos os GCs. Pastor também, menos excluir o GC.</div>';
@@ -1402,7 +1404,7 @@
           col.map(function (c) {
             var on = !!p[c[0]];
             return '<span style="text-align:center"><button type="button" data-mn-min="' + esc(p.code) + '|' + c[0] + '"' + (trava ? ' data-trava="1"' : '') +
-              ' style="width:30px;height:30px;border-radius:50%;border:0;cursor:' + (trava ? 'default' : 'pointer') + ';font-size:15px;font-weight:700;background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? 'var(--g-on-ink)' : 'var(--g-muted)') + (trava ? ';opacity:.6' : '') + '">' + (on ? '✓' : '–') + '</button></span>';
+              ' style="width:30px;height:30px;border-radius:50%;border:1.5px solid ' + (on ? MN_COR.on : MN_COR.borda) + ';cursor:' + (trava ? 'default' : 'pointer') + ';font-size:15px;font-weight:700;background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? MN_COR.onTxt : MN_COR.offTxt) + (trava ? ';opacity:.6' : '') + '">' + (on ? '✓' : '–') + '</button></span>';
           }).join('') + '</div>';
       }).join('') +
       (mod === 'ministries' ? '<div style="display:grid;grid-template-columns:1fr 152px;align-items:center;padding:7px 0;border-top:1px solid var(--g-line)"><span style="font-size:13px">' + esc((MN.min.critica || {}).nome || 'Criar, editar ou inativar o ministério') + '</span>' +
@@ -1487,7 +1489,7 @@
     if (!niv.some(function (n) { return n.code === MN.nivel; })) MN.nivel = (niv[1] || niv[0] || {}).code;
     var h = '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:6px">' + niv.map(function (n) {
       var on = n.code === MN.nivel;
-      return '<button type="button" data-mn-niv="' + esc(n.code) + '" style="flex:0 0 auto;border:1.5px solid ' + (on ? MN_COR.on : 'var(--g-line)') + ';border-radius:999px;padding:7px 14px;font-weight:700;font-size:13.5px;cursor:pointer;background:' + (on ? MN_COR.on : 'var(--g-surface)') + ';color:' + (on ? 'var(--g-on-ink)' : 'var(--g-ink)') + '">' + esc(n.nome) + '</button>';
+      return '<button type="button" data-mn-niv="' + esc(n.code) + '" style="flex:0 0 auto;border:1.5px solid ' + (on ? MN_COR.on : MN_COR.borda) + ';border-radius:999px;padding:7px 14px;font-weight:700;font-size:13.5px;cursor:pointer;background:' + (on ? MN_COR.on : 'var(--g-surface)') + ';color:' + (on ? MN_COR.onTxt : MN_COR.offTxt) + '">' + esc(n.nome) + '</button>';
     }).join('') + '</div>';
     h += '<div class="g-sm g-muted" style="margin-bottom:16px">' + esc(MN_NIVEL_TXT[MN.nivel] || '') + '</div>';
     var nOn = ms.filter(function (m) { return (m.niveis || {})[MN.nivel]; }).length;
@@ -1498,8 +1500,8 @@
         '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + esc(m.nome) + '</div>' +
         '<div style="font-size:11.5px;color:var(--g-muted)">' + esc(MN_TIPO[m.tipo] || '') + (m.pronto ? '' : mnPronto(m) ? ' · funções em Módulos' : ' · próxima etapa') + '</div></div>' +
         '<button type="button" data-mn-liga="' + esc(m.code) + '|' + esc(MN.nivel) + '"' + (trava ? ' data-trava="1"' : '') + ' aria-label="' + esc(m.nome) + '" ' +
-          'style="flex:0 0 auto;width:50px;height:28px;border-radius:999px;border:0;position:relative;cursor:' + (trava ? 'default' : 'pointer') + ';background:' + (on ? MN_COR.on : 'var(--g-line-strong)') + (trava ? ';opacity:.55' : '') + '">' +
-          '<span style="position:absolute;top:3px;left:' + (on ? '25px' : '3px') + ';width:22px;height:22px;border-radius:50%;background:var(--g-surface);box-shadow:var(--g-shadow)"></span></button></div>';
+          'style="flex:0 0 auto;width:50px;height:28px;border-radius:999px;border:0;position:relative;cursor:' + (trava ? 'default' : 'pointer') + ';background:' + (on ? MN_COR.on : MN_COR.off) + ';box-shadow:inset 0 0 0 1.5px ' + (on ? MN_COR.on : MN_COR.trilho) + (trava ? ';opacity:.5' : '') + '">' +
+          '<span style="position:absolute;top:3px;left:' + (on ? '25px' : '3px') + ';width:22px;height:22px;border-radius:50%;background:' + (on ? 'var(--g-surface)' : MN_COR.trilho) + ';box-shadow:var(--g-shadow)"></span></button></div>';
     }).join('');
     h += '<div style="font-size:11.5px;color:var(--g-muted);margin-top:10px;line-height:1.45">Os módulos adicionais (Recepção, Secretaria, Tesouraria, Profissional de saúde) não ficam no nível: são dados na ficha de cada pessoa. GC, casa e equipe valem só onde a pessoa está.</div>';
     return h;
