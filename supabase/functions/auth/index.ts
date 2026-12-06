@@ -727,6 +727,37 @@ async function aGeoLV(c: Clients, b: Json, user: { id: string; jwt: string }, or
   return out(200, { ok: true, temCoordenada: true, fonte }, origin);
 }
 
+// MAPA-GEO-1: posicao dos bairros para o mapa de distribuicao (Relatorios). Na v39 a acao "bairros" caia no Apps Script
+// (bloqueado) e o mapa ficava sem pontos. So bairro e cidade vao ao OpenStreetMap (nunca nome ou dado da pessoa);
+// ate 20 por chamada, 1 consulta por segundo (regra de uso do Nominatim); conta ativa obrigatoria.
+async function aGeoBairros(c: Clients, b: Json, user: { id: string; jwt: string }, origin: string | null) {
+  const acc = await rpc(c.admin, "edge_account_by_auth_user", { p_auth_user_id: user.id });
+  if (acc.code || !acc.data) return fail(404, M.naoEncontrado, origin);
+  if (acc.data.status !== "active") return fail(403, M.bloqueado, origin);
+  const itens = Array.isArray(b.itens) ? (b.itens as any[]).slice(0, 20) : [];
+  const pontos: { chave: string; lat: number | null; lng: number | null }[] = [];
+  for (let i = 0; i < itens.length; i++) {
+    const it = itens[i] ?? {};
+    const chave = String(it.chave ?? "").slice(0, 200), bairro = String(it.bairro ?? "").trim().slice(0, 100);
+    let cidade = String(it.cidade ?? "").trim().slice(0, 80), uf = "";
+    const m = /^(.*?)\s*[\/,-]\s*([A-Za-z]{2})$/.exec(cidade);
+    if (m) { cidade = m[1].trim(); uf = m[2].toUpperCase(); }
+    if (!chave || !bairro || !cidade) continue;
+    if (i > 0) await new Promise((ok) => setTimeout(ok, 1100));
+    const qs = new URLSearchParams({ q: [bairro, cidade, UF_NOME[uf] || "", "Brasil"].filter(Boolean).join(", "),
+      countrycodes: "br", format: "jsonv2", limit: "1", addressdetails: "0" });
+    const r = await fetch("https://nominatim.openstreetmap.org/search?" + qs.toString(), {
+      headers: { "User-Agent": "2Gather/1.0 (gestao de igrejas; https://2gather.app.br)", "Accept-Language": "pt-BR" },
+    }).catch(() => null);
+    const j = r && r.ok ? await r.json().catch(() => null) : null;
+    const a = Array.isArray(j) && j.length ? j[0] : null;
+    const lat = a ? Number(a.lat) : NaN, lng = a ? Number(a.lon) : NaN;
+    if (!r || !r.ok) continue;   // falha do OSM: nao grava "nao encontrado"; o app tenta de novo depois
+    pontos.push({ chave, lat: isFinite(lat) ? lat : null, lng: isFinite(lng) ? lng : null });
+  }
+  return out(200, { ok: true, pontos }, origin);
+}
+
 // ---------- entrada ----------
 export async function handle(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
@@ -755,7 +786,7 @@ export async function handle(req: Request): Promise<Response> {
       case "reenviarConfirmacao": return await aResendConfirm(c, b, req, origin);
       case "despacharEmails": return await aDispatch(c, origin);
     }
-    if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta", "geoLV"].includes(acao)) {
+    if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta", "geoLV", "geoBairros"].includes(acao)) {
       const user = await callerOf(c.admin, req);
       if (!user) return fail(401, "Sessão expirada. Entre novamente.", origin, { sessao: false });
       if (acao === "trocarSenha") return await aChangePassword(c, b, user, origin);
@@ -763,6 +794,7 @@ export async function handle(req: Request): Promise<Response> {
       if (acao === "encerrarSessoes") return await aAdminRevoke(c, b, user, origin);
       if (acao === "anonimizarConta") return await aAnonymizeAccount(c, b, user, origin);
       if (acao === "geoLV") return await aGeoLV(c, b, user, origin);
+      if (acao === "geoBairros") return await aGeoBairros(c, b, user, origin);
       return await aAdminCorrect(c, b, user, origin);
     }
     return fail(400, "Ação desconhecida.", origin);
