@@ -1,4 +1,9 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-30 (MURAL-TODOS-1): "Avisos e mural" aparece como PARA TODOS em Módulos e níveis e na ficha (o banco já libera o mural a qualquer
+     usuário ativo da igreja: ver, publicar recado e pedido de oração, Vou orar, Curti/Amei; private.v39_mural_me). Sai o "próxima etapa";
+     o liga/desliga por nível fica travado. As regras restritas continuam como estão: apagar mensagem só o autor, o pastor ou o master;
+     as funções de gestão da comunicação (gerenciar avisos, mural e pedidos de oração, mensagens externas, integrações, auditoria) seguem
+     só com quem já as tem e continuam na ficha com Padrão / Liberado / Bloqueado.
    USUARIOS-29 (ACESSOS-CONTRASTE-1): Módulos e níveis com contraste: selecionado/ligado em tinta escura (--g-ink) e texto claro; desligado com fundo claro,
      texto escuro e borda; interruptor desligado com trilho claro, contorno e bolinha cinza. A cor --pr não existia (o selecionado ficava sem fundo, texto branco).
    USUARIOS-28 (PERFIS_FIM_B): a tela "Níveis e perfis" sai (o atalho leva a Módulos e níveis) e com ela o "+ Novo perfil".
@@ -71,7 +76,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-29';   // ACESSOS-CONTRASTE-1
+  var VERSAO = 'USUARIOS-30';   // MURAL-TODOS-1. Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -575,9 +580,11 @@
             origem = bloq && !efet.length ? 'bloqueado para esta pessoa' : lib ? 'tem · liberado só para ela' : team ? 'tem · pela equipe' : tem ? 'tem · pelo perfil' : 'não tem';
           }
           if (m.code === 'ministries' || m.code === 'kids') { if (eqNomes.length && !tem) { tem = true; origem = 'tem · pela equipe'; } }
+          if (m.code === 'avisos') { tem = true; origem = 'tem · para todos os usuários'; }   // USUARIOS-30 (MURAL-TODOS-1)
           var corpo = '<div style="font-size:12.5px;color:var(--g-muted);margin:10px 0 6px;line-height:1.45">' + esc(m.descricao || '') + '</div>';
           if (m.code === 'gcs') corpo += '<div id="g2u-gcfm"></div>';
           if (m.code === 'ministries' || m.code === 'kids') corpo += '<div id="g2u-minfm"></div>';   // USUARIOS-21
+          if (m.code === 'avisos') corpo += muralRegras() + (partes.length ? '<div style="font-size:11.5px;color:var(--g-muted);margin-top:8px">Funções de gestão da comunicação (não mudam o mural):</div>' : '');   // USUARIOS-30
           if (partes.length) corpo += '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin:8px 0 2px">' + (m.code === 'gcs' ? 'Aba GCs' : 'Funções') + '</div>' + partes.map(linhaParte).join('');
           else if (m.code !== 'gcs') corpo += '<div style="font-size:12px;color:var(--g-muted)">' + (m.code === 'kids' ? 'Vem da equipe do Kids (aba Ministérios › Kids › Equipe).' : 'As funções deste módulo entram numa próxima etapa. Hoje seguem o nível e os perfis.') + '</div>';
           if (m.code === 'ministries' && eqNomes.length) corpo += '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Equipes: <b>' + esc(eqNomes.join(', ')) + '</b></div>';
@@ -1277,6 +1284,16 @@
   function mnPronto(m) { return !!(m && (m.pronto || ((m.code === 'ministries' || m.code === 'kids') && MN.min))); }
   var MN_COR = { on: 'var(--g-ink)', onTxt: 'var(--g-surface)', off: 'var(--g-cloud)', offTxt: 'var(--g-ink)', borda: 'var(--g-line-strong)', trilho: 'var(--g-muted)' };   // ACESSOS-CONTRASTE-1: --pr não existia (selecionado ficava sem fundo)
   var MN_TIPO = { nivel: 'Pelo nível', vinculo: 'Pelo vínculo (GC, casa, equipe)', adicional: 'Módulos adicionais' };
+  /* USUARIOS-30 (MURAL-TODOS-1): o mural é para todos os usuários ativos da igreja (regra do banco: private.v39_mural_me). Só as regras abaixo ficam restritas. */
+  var MURAL_TODOS = 'avisos';
+  function muralRegras() {
+    var li = function (a, b) { return '<div style="display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--g-line);font-size:12.5px;line-height:1.35"><span style="flex:1">' + a + '</span><span style="flex:0 0 auto;max-width:48%;text-align:right;color:var(--g-muted);font-size:11.5px">' + b + '</span></div>'; };
+    return '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin:12px 0 2px">Regras do mural</div>' +
+      li('Ver o mural, publicar recado e pedido de oração', '✓ todos os usuários') +
+      li('Vou orar, Curti e Amei', '✓ todos os usuários') +
+      li('Apagar a mensagem', '🔒 só o autor, o pastor ou o master') +
+      li('Gerenciar avisos, mural e pedidos de oração; mensagens externas; integrações; auditoria da comunicação', '🔒 só quem já tem hoje (perfil master)');
+  }
   var MN_NIVEL_TXT = { volunteer_level: 'Primeiro nível. Vê o que é da igreja toda e da equipe em que serve.', disciple: 'Participa de um GC.',
     leader: 'Lidera um GC.', supervisor: 'Supervisiona os GCs de um setor.', pastor: 'Tem todos os módulos.' };
   function mnChip(txt, on, attrs, trava) {
@@ -1329,11 +1346,11 @@
         '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Dados só a uma pessoa, na ficha dela (Usuários). Não entram em nenhum nível.</div>'; }
       var aberto = MN.aberto === m.code, liga = 0;
       if (m.niveis) niv.forEach(function (n) { if (m.niveis[n.code]) liga++; });
-      var resumo = m.tipo === 'adicional' ? (m.usuarios || 0) + ' pessoa(s)' : liga === niv.length ? 'todos os níveis' : liga ? liga + ' de ' + niv.length + ' níveis' : 'nenhum nível';
+      var resumo = m.tipo === 'adicional' ? (m.usuarios || 0) + ' pessoa(s)' : m.code === MURAL_TODOS ? 'para todos os usuários' : liga === niv.length ? 'todos os níveis' : liga ? liga + ' de ' + niv.length + ' níveis' : 'nenhum nível';   // USUARIOS-30
       h += '<div class="g-card" style="margin-bottom:8px;padding:0;overflow:hidden">' +
         '<div data-mn-mod="' + esc(m.code) + '" style="display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer">' +
           '<div style="flex:1;min-width:0"><b style="font-size:15px">' + esc(m.nome) + '</b>' +
-          '<div style="font-size:12px;color:var(--g-muted)">' + esc(resumo) + (mnPronto(m) || m.tipo === 'adicional' ? '' : ' · próxima etapa') + (m.ajustado ? ' · <span style="color:var(--g-warning-ink)">ajustado nesta igreja</span>' : '') + '</div></div>' +
+          '<div style="font-size:12px;color:var(--g-muted)">' + esc(resumo) + (mnPronto(m) || m.tipo === 'adicional' || m.code === MURAL_TODOS ? '' : ' · próxima etapa') + (m.ajustado ? ' · <span style="color:var(--g-warning-ink)">ajustado nesta igreja</span>' : '') + '</div></div>' +
           '<span style="color:var(--g-muted);font-size:18px;transform:rotate(' + (aberto ? '90' : '0') + 'deg)">›</span></div>' +
         (aberto ? '<div style="padding:0 14px 12px;border-top:1px solid var(--g-line)">' + mnDetalheModulo(m, niv, podeAlt) + '</div>' : '') + '</div>';
     });
@@ -1345,6 +1362,12 @@
       return h + '<div style="font-size:13px"><b>' + (m.usuarios || 0) + '</b> pessoa(s) com este módulo.</div>' +
         '<button type="button" class="g-btn g-btn--outline" data-mn-usu="1" style="width:100%;margin-top:8px">Dar ou tirar na ficha do usuário ›</button>' +
         mnFuncoesAdic(m, podeAlt);   // USUARIOS-23 (ADIC_1)
+    }
+    if (m.code === MURAL_TODOS) {   // USUARIOS-30: para todos, sem liga/desliga por nível
+      return h + '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin-bottom:2px">Quem tem</div><div>' +
+        niv.map(function (n) { return mnChip(n.nome, true, 'data-mn-liga="' + esc(m.code) + '|' + esc(n.code) + '" data-trava="1"', true); }).join('') + '</div>' +
+        '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Liberado a todos os usuários ativos da igreja, em qualquer nível e também a quem só tem módulos adicionais.</div>' +
+        muralRegras() + (MN.fn ? mnFuncoesNivel(m, niv, podeAlt) : '');
     }
     var edita = podeAlt && m.pronto;   // ligar/desligar por nível: só módulo pronto no banco (v39_level_module_set)
     h += '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin-bottom:2px">Quem tem</div><div>' +
@@ -1495,10 +1518,10 @@
     var nOn = ms.filter(function (m) { return (m.niveis || {})[MN.nivel]; }).length;
     h += '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px"><b style="color:var(--g-ink)">' + nOn + '</b> de ' + ms.length + ' módulos ligados</div>';
     h += ms.map(function (m) {
-      var on = !!(m.niveis || {})[MN.nivel], trava = !podeAlt || !m.pronto || MN.nivel === 'pastor';
+      var on = m.code === MURAL_TODOS || !!(m.niveis || {})[MN.nivel], trava = !podeAlt || !m.pronto || MN.nivel === 'pastor' || m.code === MURAL_TODOS;   // USUARIOS-30
       return '<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid var(--g-line)">' +
         '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + esc(m.nome) + '</div>' +
-        '<div style="font-size:11.5px;color:var(--g-muted)">' + esc(MN_TIPO[m.tipo] || '') + (m.pronto ? '' : mnPronto(m) ? ' · funções em Módulos' : ' · próxima etapa') + '</div></div>' +
+        '<div style="font-size:11.5px;color:var(--g-muted)">' + (m.code === MURAL_TODOS ? 'Para todos os usuários' : esc(MN_TIPO[m.tipo] || '') + (m.pronto ? '' : mnPronto(m) ? ' · funções em Módulos' : ' · próxima etapa')) + '</div></div>' +   // USUARIOS-30
         '<button type="button" data-mn-liga="' + esc(m.code) + '|' + esc(MN.nivel) + '"' + (trava ? ' data-trava="1"' : '') + ' aria-label="' + esc(m.nome) + '" ' +
           'style="flex:0 0 auto;width:50px;height:28px;border-radius:999px;border:0;position:relative;cursor:' + (trava ? 'default' : 'pointer') + ';background:' + (on ? MN_COR.on : MN_COR.off) + ';box-shadow:inset 0 0 0 1.5px ' + (on ? MN_COR.on : MN_COR.trilho) + (trava ? ';opacity:.5' : '') + '">' +
           '<span style="position:absolute;top:3px;left:' + (on ? '25px' : '3px') + ';width:22px;height:22px;border-radius:50%;background:' + (on ? 'var(--g-surface)' : MN_COR.trilho) + ';box-shadow:var(--g-shadow)"></span></button></div>';
@@ -1516,6 +1539,7 @@
     if (t.hasAttribute('data-mn-usu')) return abrirUsuarios();
     if (t.getAttribute('data-trava')) {
       var d = MN.dados || {};
+      if ((t.getAttribute('data-mn-liga') || '').split('|')[0] === MURAL_TODOS) return toast('O mural é para todos os usuários da igreja.');   // USUARIOS-30
       return toast(!d.podeAlterar ? 'Só o master altera.' : (t.getAttribute('data-mn-liga') || '').split('|')[1] === 'pastor' ? 'O Pastor tem todos os módulos.' :
         (t.getAttribute('data-mn-fn') || '').split('|')[1] === 'pastor' ? 'O Pastor tem todas as funções.' : 'Este item entra numa próxima etapa ou não se libera por aqui.');
     }
