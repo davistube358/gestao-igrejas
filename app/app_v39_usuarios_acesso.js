@@ -1,4 +1,6 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-31 (CAD-COMPLETAR-1): aviso "Complete seus dados" no Início para a própria pessoa quando faltam nascimento, sexo, WhatsApp ou
+     endereço; "Completar agora" abre Meus dados e "Agora não" esconde por 3 dias neste aparelho. Só leitura (v39_get_my_profile); CPF fica fora (opcional).
    USUARIOS-30 (MURAL-TODOS-1): "Avisos e mural" aparece como PARA TODOS em Módulos e níveis e na ficha (o banco já libera o mural a qualquer
      usuário ativo da igreja: ver, publicar recado e pedido de oração, Vou orar, Curti/Amei; private.v39_mural_me). Sai o "próxima etapa";
      o liga/desliga por nível fica travado. As regras restritas continuam como estão: apagar mensagem só o autor, o pastor ou o master;
@@ -76,7 +78,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-30';   // MURAL-TODOS-1. Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-31';   // CAD-COMPLETAR-1. Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -1206,6 +1208,7 @@
                       numero: v('numero'), complemento: v('complemento'), bairro: v('bairro'), cidade: v('cidade') };
         var trocaEmail = email && email !== String(atual.email || '').toLowerCase();
         rpc('v39_update_my_profile', { p_data: dados }).then(function () {
+          cmpLimpar();   // CAD-COMPLETAR-1: o aviso do Início confere de novo o que ainda falta
           if (!trocaEmail) return false;
           var V = window.G2_V39 || {};
           return V.client.auth.updateUser({ email: email }).then(function (r) { if (r && r.error) throw r.error; return true; });
@@ -1749,6 +1752,66 @@
     if (podeAprovar !== false) carregar(false);
   }, 2000);
   setInterval(function () { if (logado() && podeAprovar) carregar(true); }, 120000);
+
+  /* ═══════════ CAD-COMPLETAR-1: aviso "Complete seus dados" no Início ═══════════
+     Aparece só na tela de Início, para a própria pessoa, quando faltam nascimento, sexo, WhatsApp ou endereço (os mesmos campos de
+     Meus dados; o CPF continua opcional e não entra no aviso). "Completar agora" abre Meus dados; "Agora não" esconde por 3 dias neste
+     aparelho. Lê só os próprios dados (v39_get_my_profile), no máximo a cada 10 minutos; nada muda no banco. */
+  var CMP = { dados: null, t: 0, lendo: false, uid: '' };
+  function cmpLimpar() { CMP.dados = null; CMP.t = 0; }
+  function cmpChave() { var u = cfg().usuario || {}; return 'g2_completar_adiado_' + (u.usuario || u.id || '') + '_' + (igrejaId() || ''); }
+  function cmpAdiado() { try { return +(localStorage.getItem(cmpChave()) || 0) > Date.now(); } catch (e) { return false; } }
+  function cmpFaltam(d) {
+    if (!d || d.__erro) return [];
+    var f = [];
+    if (!d.nasc) f.push('data de nascimento');
+    if (!d.sexo) f.push('sexo');
+    if (soDig(d.fone).length < 10) f.push('WhatsApp');
+    if (!String(d.endereco || '').trim() || !String(d.bairro || '').trim() || !String(d.cidade || '').trim()) f.push('endereço');
+    return f;
+  }
+  function cmpInicioAba() { var nav = document.querySelector('nav'), b = nav && nav.querySelector('button[data-v]'); return b ? String(b.getAttribute('data-v') || '') : ''; }
+  function cmpTelaInicio(main) {   // mesma regra do destaque do Início (app_v39_correcoes.js): bloco "ini-ola" + aba do primeiro botão do menu
+    var a = String(cfg().aba || ''), ini = cmpInicioAba();
+    return !!main.querySelector('.ini-ola') && (a === '' || (ini !== '' && a === ini));
+  }
+  function cmpLer() {
+    if (CMP.lendo) return;
+    CMP.lendo = true;
+    rpc('v39_get_my_profile', {}).then(function (d) { CMP.dados = d || {}; })
+      .catch(function () { CMP.dados = { __erro: true }; })   // sem cadastro ligado ou banco fora: não mostra o aviso; tenta de novo em 10 min
+      .then(function () { CMP.t = Date.now(); CMP.lendo = false; });
+  }
+  function cmpPintar() {
+    var main = $('main'), velho = $('g2-completar');
+    if (!main || !logado()) { if (velho) velho.remove(); return; }
+    var uid = igrejaId() + '|' + ((cfg().usuario || {}).usuario || '');
+    if (CMP.uid !== uid) { CMP.uid = uid; cmpLimpar(); }
+    if (!cmpTelaInicio(main) || cmpAdiado()) { if (velho) velho.remove(); return; }
+    if (!CMP.dados || Date.now() - CMP.t > 600000) cmpLer();
+    var falta = cmpFaltam(CMP.dados);
+    if (!falta.length) { if (velho) velho.remove(); return; }
+    var txt = falta.length > 1 ? falta.slice(0, -1).join(', ') + ' e ' + falta[falta.length - 1] : falta[0];
+    if (velho && velho.getAttribute('data-txt') === txt && main.contains(velho)) return;
+    if (velho) velho.remove();
+    var ola = main.querySelector('.ini-ola'), sub = ola.nextElementSibling, ref = sub && sub.classList.contains('ini-sub') ? sub : ola;
+    var c = document.createElement('div');
+    c.id = 'g2-completar'; c.className = 'g-card'; c.setAttribute('role', 'status'); c.setAttribute('data-txt', txt);
+    c.style.cssText = 'margin:12px 0 4px;padding:14px 16px;background:var(--g-warning-soft);border-color:var(--g-warning-soft);border-left:4px solid var(--g-warning);box-shadow:none';
+    c.innerHTML = '<div style="font-weight:700;color:var(--g-ink)">Complete seus dados</div>' +
+      '<div style="font-size:13.5px;color:var(--g-warning-ink, var(--g-ink));margin:4px 0 10px">Falta: ' + esc(txt) + '. Assim a liderança consegue falar com você, ' +
+      'lembrar do seu aniversário e achar o GC mais perto da sua casa.</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="g-btn g-btn--primary g-btn--sm" data-cmp="abrir">Completar agora</button>' +
+      '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-cmp="depois">Agora não</button></div>';
+    ref.parentNode.insertBefore(c, ref.nextSibling);
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('#g2-completar [data-cmp]'); if (!b) return;
+    if (b.getAttribute('data-cmp') === 'abrir') { abrirMeusDados(); return; }
+    try { localStorage.setItem(cmpChave(), String(Date.now() + 3 * 24 * 3600 * 1000)); } catch (e) {}
+    var c = $('g2-completar'); if (c) c.remove();
+  });
+  setInterval(cmpPintar, 1000);
 
   window.G2_USUARIOS = { versao: VERSAO, abrir: function () { carregar(true).then(abrirLista); }, usuarios: abrirUsuarios, hub: abrirHub, perfis: abrirPerfis, modulos: abrirModulosNiveis, cadastro: abrirCadIgreja, irPerfisAcessos: function () { var g = G(); if (g) g.irAba('conta'); }, meusDados: abrirMeusDados, recarregar: function () { return carregar(true); } };
 })();
