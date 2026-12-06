@@ -9902,6 +9902,13 @@ window.__gcLV = {
     if (/jwt|token.*expir|sess[aã]o expir|not authenticated|invalid refresh/i.test(t)) return 'Sua sessão expirou. Saia e entre novamente.';
     if (/sem permiss|permission denied|row-level security|42501/i.test(t)) return COD.PERMISSION_DENIED;
     if (/duplicate key|unique constraint|23505/i.test(t)) return 'Este registro já existe.';
+    /* CAMPOS-1: mensagem pelo tipo do campo que o banco recusou */
+    if (/invalid input syntax for type (date|timestamp)|date\/time field value out of range|22008|22007/i.test(t)) return 'Data inválida. Confira dia, mês e ano (dd/mm/aaaa).';
+    if (/invalid input syntax for type time/i.test(t)) return 'Horário inválido. Use de 00:00 a 23:59.';
+    if (/invalid input syntax for type (numeric|integer|bigint|smallint|double)|numeric field overflow|out of range for type (integer|bigint|smallint)|22003/i.test(t)) return 'Número inválido ou grande demais. Use só números, ex.: 150,00.';
+    if (/value too long for type|22001/i.test(t)) return 'Texto longo demais em algum campo. Encurte e tente de novo.';
+    if (/people_birth_date_range/i.test(t)) return 'Data de nascimento inválida.';
+    if (/(person_contacts_phone_digits|_phone_digits)/i.test(t)) return 'Telefone inválido: DDD + número, ex.: (16) 99999-0000.';
     if (/invalid input syntax|violates check|22P02|23514/i.test(t)) return 'Algum dado está em formato inválido. Confira os campos.';
     if (/could not find the function|PGRST202/i.test(t)) return 'O servidor ainda não tem esta função. Avise o administrador do sistema.';
     if (/cliente supabase indispon/i.test(t)) return COD.V39_CLIENT_UNAVAILABLE;
