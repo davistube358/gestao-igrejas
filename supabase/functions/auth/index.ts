@@ -682,14 +682,38 @@ const UF_NOME: Record<string, string> = {
   PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
   SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
 };
-async function nominatim(params: Record<string, string>): Promise<any | null> {
-  const qs = new URLSearchParams({ ...params, country: "Brasil", countrycodes: "br", format: "jsonv2", limit: "1", addressdetails: "0" });
-  const r = await fetch("https://nominatim.openstreetmap.org/search?" + qs.toString(), {
-    headers: { "User-Agent": "2Gather/1.0 (gestao de igrejas; https://2gather.app.br)", "Accept-Language": "pt-BR" },
-  }).catch(() => null);
-  if (!r || !r.ok) return null;
+// LV-GEO-2: o Nominatim recusa pedidos vindos dos servidores do Supabase (nenhum endereco ganhou coordenada). Agora:
+//   - falha do servico (HTTP/rede) e diferente de "nao encontrado" e NAO e gravada como osm:nao_encontrado;
+//   - com o Nominatim fora, tenta o Photon (komoot), com os mesmos dados do OpenStreetMap, aceitando so resultado
+//     da MESMA cidade (sem isso "Rua Sete de Setembro, Matao" caia em Timburi) e do tipo pedido.
+const UA_OSM = { "User-Agent": "2Gather/1.0 (gestao de igrejas; https://2gather.app.br)", "Accept-Language": "pt-BR" };
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+type Busca = { a: { lat: number; lng: number; tipo: string } | null; falhou: boolean };
+async function nominatimB(params: Record<string, string>): Promise<Busca> {
+  const qs = new URLSearchParams({ ...params, format: "jsonv2", limit: "1", addressdetails: "0", countrycodes: "br" });
+  if (!params.q) qs.set("country", "Brasil");
+  const r = await fetch("https://nominatim.openstreetmap.org/search?" + qs.toString(), { headers: UA_OSM }).catch(() => null);
+  if (!r || !r.ok) return { a: null, falhou: true };
   const j = await r.json().catch(() => null);
-  return Array.isArray(j) && j.length ? j[0] : null;
+  if (!Array.isArray(j)) return { a: null, falhou: true };
+  const x = j[0], lat = x ? Number(x.lat) : NaN, lng = x ? Number(x.lon) : NaN;
+  if (!x || !isFinite(lat) || !isFinite(lng)) return { a: null, falhou: false };
+  return { a: { lat, lng, tipo: String(x.addresstype ?? x.type ?? "") }, falhou: false };
+}
+async function photonB(texto: string, cidade: string, tipos: string[]): Promise<Busca> {
+  const qs = new URLSearchParams({ q: texto.slice(0, 200), limit: "8", bbox: "-74,-34,-34,6" });
+  const r = await fetch("https://photon.komoot.io/api/?" + qs.toString(), { headers: UA_OSM }).catch(() => null);
+  if (!r || !r.ok) return { a: null, falhou: true };
+  const j = await r.json().catch(() => null);
+  if (!j || !Array.isArray(j.features)) return { a: null, falhou: true };
+  const c = semAcento(cidade);
+  const f = j.features.find((x: any) => {
+    const p = x?.properties ?? {};
+    return p.countrycode === "BR" && tipos.includes(String(p.type ?? "")) && semAcento(String(p.city ?? p.county ?? "")) === c;
+  });
+  const co = f?.geometry?.coordinates, lat = co ? Number(co[1]) : NaN, lng = co ? Number(co[0]) : NaN;
+  if (!f || !isFinite(lat) || !isFinite(lng)) return { a: null, falhou: false };
+  return { a: { lat, lng, tipo: String(f.properties.type) }, falhou: false };
 }
 async function aGeoLV(c: Clients, b: Json, user: { id: string; jwt: string }, origin: string | null) {
   const church = String(b.igrejaId ?? ""), pessoa = String(b.pessoaId ?? "");
@@ -711,13 +735,20 @@ async function aGeoLV(c: Clients, b: Json, user: { id: string; jwt: string }, or
   if (!rua || !cidade) return out(200, { ok: true, naoEncontrado: true }, origin);
   const base: Record<string, string> = { city: cidade.slice(0, 80) };
   if (UF_NOME[uf]) base.state = UF_NOME[uf];
-  let fonte = "", achou: any = null;
+  let fonte = "", achou: { lat: number; lng: number; tipo: string } | null = null, falhas = 0;   // LV-GEO-2
   if (num) {
-    achou = await nominatim({ ...base, street: `${num} ${rua}`, ...(cep.length === 8 ? { postalcode: `${cep.slice(0, 5)}-${cep.slice(5)}` } : {}) });
-    if (achou) fonte = ["house", "building", "residential", "place"].includes(String(achou.addresstype ?? achou.type ?? "")) ? "osm:endereco" : "osm:rua";
+    const r1 = await nominatimB({ ...base, street: `${num} ${rua}`, ...(cep.length === 8 ? { postalcode: `${cep.slice(0, 5)}-${cep.slice(5)}` } : {}) });
+    if (r1.falhou) falhas++;
+    achou = r1.a;
+    if (achou) fonte = ["house", "building", "residential", "place"].includes(achou.tipo) ? "osm:endereco" : "osm:rua";
   }
-  if (!achou) { achou = await nominatim({ ...base, street: rua }); if (achou) fonte = "osm:rua"; }
-  const lat = achou ? Number(achou.lat) : NaN, lng = achou ? Number(achou.lon) : NaN;
+  if (!achou) { const r2 = await nominatimB({ ...base, street: rua }); if (r2.falhou) falhas++; achou = r2.a; if (achou) fonte = "osm:rua"; }
+  if (!achou && falhas) {
+    const ph = await photonB(`${rua}${num ? " " + num : ""}, ${cidade}${UF_NOME[uf] ? ", " + UF_NOME[uf] : ""}`, cidade, ["house", "street"]);
+    if (ph.falhou) return out(200, { ok: true, osmIndisponivel: true }, origin);   // servico fora: nao grava "nao encontrado"
+    achou = ph.a; if (achou) fonte = achou.tipo === "house" ? "osm:endereco" : "osm:rua";
+  }
+  const lat = achou ? achou.lat : NaN, lng = achou ? achou.lng : NaN;
   if (!achou || !isFinite(lat) || !isFinite(lng)) {
     await rpc(c.admin, "edge_lv_geo_salvar", { p_address_id: d.enderecoId, p_lat: null, p_lng: null, p_fonte: "osm:nao_encontrado" });
     return out(200, { ok: true, naoEncontrado: true }, origin);
@@ -744,16 +775,11 @@ async function aGeoBairros(c: Clients, b: Json, user: { id: string; jwt: string 
     if (m) { cidade = m[1].trim(); uf = m[2].toUpperCase(); }
     if (!chave || !bairro || !cidade) continue;
     if (i > 0) await new Promise((ok) => setTimeout(ok, 1100));
-    const qs = new URLSearchParams({ q: [bairro, cidade, UF_NOME[uf] || "", "Brasil"].filter(Boolean).join(", "),
-      countrycodes: "br", format: "jsonv2", limit: "1", addressdetails: "0" });
-    const r = await fetch("https://nominatim.openstreetmap.org/search?" + qs.toString(), {
-      headers: { "User-Agent": "2Gather/1.0 (gestao de igrejas; https://2gather.app.br)", "Accept-Language": "pt-BR" },
-    }).catch(() => null);
-    const j = r && r.ok ? await r.json().catch(() => null) : null;
-    const a = Array.isArray(j) && j.length ? j[0] : null;
-    const lat = a ? Number(a.lat) : NaN, lng = a ? Number(a.lon) : NaN;
-    if (!r || !r.ok) continue;   // falha do OSM: nao grava "nao encontrado"; o app tenta de novo depois
-    pontos.push({ chave, lat: isFinite(lat) ? lat : null, lng: isFinite(lng) ? lng : null });
+    const texto = [bairro, cidade, UF_NOME[uf] || "", "Brasil"].filter(Boolean).join(", ");
+    let b1 = await nominatimB({ q: texto });   // LV-GEO-2: com o Nominatim fora, Photon (mesma cidade)
+    if (b1.falhou) b1 = await photonB(texto, cidade, ["district", "locality", "neighbourhood", "suburb", "quarter", "street"]);
+    if (b1.falhou) continue;   // servico fora: nao grava "nao encontrado"; o app tenta de novo depois
+    pontos.push({ chave, lat: b1.a ? b1.a.lat : null, lng: b1.a ? b1.a.lng : null });
   }
   return out(200, { ok: true, pontos }, origin);
 }
