@@ -1,4 +1,8 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-32 (USU_GESTAO_1): cadastro aguardando liberação ganha "Trocar e-mail" e "Reenviar confirmação" (Edge auth, quem aprova);
+     ficha do usuário ganha "Corrigir usuário ou e-mail" (Edge corrigirUsuario) e "Excluir usuário" (só master; revoga, nada é apagado).
+     Reativar: conta suspensa na conta toda (user_accounts) usa reactivate_user_account_global; antes o botão chamava a reativação
+     por igreja e o banco recusava (ACCESS_NOT_SUSPENDED). Suspenso nas duas: reativa a conta e depois o acesso da igreja.
    USUARIOS-31 (CAD-COMPLETAR-1): aviso "Complete seus dados" no Início para a própria pessoa quando faltam nascimento, sexo, WhatsApp ou
      endereço; "Completar agora" abre Meus dados e "Agora não" esconde por 3 dias neste aparelho. Só leitura (v39_get_my_profile); CPF fica fora (opcional).
    USUARIOS-30 (MURAL-TODOS-1): "Avisos e mural" aparece como PARA TODOS em Módulos e níveis e na ficha (o banco já libera o mural a qualquer
@@ -78,7 +82,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-31';   // CAD-COMPLETAR-1. Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-32';   // USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -145,7 +149,10 @@
     CRITICAL_PERMISSION: 'Criar, encerrar e excluir GC não se liberam por aqui.',
     ADDON_MOVED: 'Secretaria, Tesouraria e Profissional de saúde agora se ajustam em Módulos e níveis › Módulos adicionais.',   // USUARIOS-23 (ADIC_1)
     ADDON_INVALID: 'Módulo adicional inválido.',
-    FUNCTION_LOCKED: 'Função crítica: só o Pastor.'
+    FUNCTION_LOCKED: 'Função crítica: só o Pastor.',
+    ACCOUNT_NOT_SUSPENDED: 'A conta não está suspensa. Atualize a lista.',   // USUARIOS-32
+    ACCESS_NOT_SUSPENDED: 'O acesso desta igreja não está suspenso. Atualize a lista.',
+    ACCESS_NOT_REACTIVABLE: 'Este acesso não pode ser reativado (nunca foi liberado). Peça um novo cadastro.'
   };
   function traduz(e) {
     var t = String((e && (e.details || e.message || e.code)) || e || '');
@@ -165,6 +172,25 @@
       .then(function (r) { if (r.error) throw r.error; return r.data; });
   }
   function lista(x) { return Array.isArray(x) ? x : (x && Array.isArray(x.items) ? x.items : []); }
+  /* USUARIOS-32 (USU_GESTAO_1): ação protegida da Edge "auth" com a sessão de quem está logado; a Edge e o banco conferem a permissão. */
+  function edgeAuth(acao, dados) {
+    var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), key = C.supabaseAnonKey || '';
+    var V = window.G2_V39 || {};
+    if (!base || !key) return Promise.reject(new Error('Configuração do servidor indisponível. Atualize a página.'));
+    return app().then(function () { return V.client.auth.getSession(); }).then(function (r) {
+      var tk = r && r.data && r.data.session && r.data.session.access_token; if (!tk) throw new Error('Sessão expirada. Entre novamente.');
+      var corpo = {}; for (var k in (dados || {})) corpo[k] = dados[k]; corpo.acao = acao;
+      return fetch(base + '/functions/v1/auth', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
+        headers: { 'Content-Type': 'application/json', apikey: key, Authorization: 'Bearer ' + tk }, body: JSON.stringify(corpo) });
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        var j = {}; try { j = t ? JSON.parse(t) : {}; } catch (_) {}
+        if (!res.ok && res.status !== 207 || j.ok === false) throw new Error(j.erro || 'Não foi possível concluir agora. Tente novamente.');
+        return j;
+      });
+    });
+  }
+  function validaEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim()); }
 
   function nomePerfil(p) {
     var m = { master: 'Master', pastor: 'Pastor', supervisor: 'Supervisor', leader: 'Líder', disciple: 'Discípulo', secretary: 'Secretaria',
@@ -273,7 +299,10 @@
         '<div class="g-actions">' +
         '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-g2acao="liberar" data-i="' + i + '"' + (emailOk && emailOk[r.id] === false ? ' disabled title="Aguardando a confirmação do e-mail"' : '') + '>Liberar acesso</button>' +
         (r.status !== 'correction_requested' ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2acao="corrigir" data-i="' + i + '">Pedir correção</button>' : '') +
-        '<button class="g-btn g-btn--danger g-btn--sm" data-g2acao="recusar" data-i="' + i + '">Recusar</button></div></div>';
+        '<button class="g-btn g-btn--danger g-btn--sm" data-g2acao="recusar" data-i="' + i + '">Recusar</button></div>' +
+        // USUARIOS-32: e-mail digitado errado ou confirmação que não chegou
+        '<div class="g-actions" style="margin-top:6px"><button class="g-btn g-btn--outline g-btn--sm" data-g2acao="email" data-i="' + i + '">Trocar e-mail</button>' +
+        (emailOk && emailOk[r.id] === false ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2acao="reenviar" data-i="' + i + '">Reenviar confirmação</button>' : '') + '</div></div>';
     });
     h += '<button class="g-btn g-btn--outline" data-g2acao="fechar" style="width:100%;margin-top:6px">Fechar</button>';
     var o = janela(h);
@@ -283,7 +312,30 @@
       if (a === 'fechar') return ehMaster() ? abrirHub() : fecharJanela();
       if (a === 'liberar') return abrirLiberar(r);
       if (a === 'corrigir' || a === 'recusar') return decidir(r, a);
+      if (a === 'email') return trocarEmailPedido(r);
+      if (a === 'reenviar') return reenviarPedido(r, b);
     });
+  }
+  /* USUARIOS-32 (USU_GESTAO_1): troca o e-mail do cadastro aguardando (o novo volta a "não confirmado" e recebe a confirmação) */
+  function trocarEmailPedido(r) {
+    var novo = prompt('E-mail correto de ' + (nomes[r.person_id] || r.requested_username || 'a pessoa') + ':\n(atual: ' + (r.email || '—') + ')\n\nA confirmação será enviada para o novo e-mail.', r.email || '');
+    if (novo === null) return; novo = String(novo).trim().toLowerCase();
+    if (!validaEmail(novo)) return toast('Informe um e-mail válido.');
+    if (novo === String(r.email || '').toLowerCase()) return toast('O e-mail é o mesmo.');
+    toast('Trocando o e-mail...', 8000);
+    edgeAuth('pedidoEmail', { pedidoId: r.id, email: novo }).then(function (j) {
+      toast(j.emailEnviado === false ? 'E-mail trocado ✓ A confirmação não saiu agora: use "Reenviar confirmação" em 1 minuto.' : 'E-mail trocado ✓ Confirmação enviada para ' + novo + '.', 6000);
+      return carregar(true);
+    }).then(function () { if ($('g2-acessos-modal')) abrirLista(); })
+      .catch(function (e) { toast((e && e.message) || 'Não foi possível trocar o e-mail.', 6000); });
+  }
+  function reenviarPedido(r, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; }
+    edgeAuth('pedidoReenviar', { pedidoId: r.id }).then(function (j) {
+      if (j.jaConfirmado) { toast('Este e-mail já foi confirmado. Pode liberar.', 5000); return carregar(true).then(function () { if ($('g2-acessos-modal')) abrirLista(); }); }
+      toast('Confirmação reenviada para ' + (r.email || 'o e-mail do cadastro') + ' ✓ Peça para a pessoa olhar também o spam.', 6000);
+    }).catch(function (e) { toast((e && e.message) || 'Não foi possível reenviar agora.', 6000); })
+      .then(function () { if (btn) { btn.disabled = false; btn.textContent = 'Reenviar confirmação'; } });
   }
 
   function nomeItem(x) { return (x.name || x.code) + (x.ministerioNome ? ' · ' + x.ministerioNome : ''); }
@@ -458,6 +510,12 @@
   function uNome(x) { return x.full_name || x.person_name || x.nome || x.name || x.username || '—'; }
   function uPerfil(x) { return x.profile_code || x.primary_profile_code || (Array.isArray(x.profiles) && x.profiles[0] && (x.profiles[0].code || x.profiles[0])) || x.profile || ''; }
   function uStatus(x) { return String(x.status || x.account_status || x.access_status || 'active'); }
+  /* USUARIOS-32: onde está a suspensão — conta toda (user_accounts) e/ou acesso desta igreja (church_user_access) */
+  function uSusp(x) {
+    var conta = /susp/i.test(String(x.account_status || '')), igreja = /susp/i.test(String(x.access_status || ''));
+    if (!conta && !igreja && /susp|inativ|block/i.test(uStatus(x))) igreja = true;   // formato antigo da lista
+    return { conta: conta, igreja: igreja, algum: conta || igreja };
+  }
   function nomeCodigo(c) { for (var i = 0; i < perfis.length; i++) if (perfis[i].code === c) return nomePerfil(perfis[i]); return nomePerfil({ code: c }); }
   function carregarUsuarios(busca) {
     var pp = perfis.length ? Promise.resolve() : rpc('v39_list_access_profiles', {}).then(function (l) { perfis = lista(l).filter(function (p) { return p.code !== 'master'; }); }).catch(function () {});
@@ -476,7 +534,7 @@
     function pintarLista(l) {
       if (!l.length) { alvo.innerHTML = '<div class="g-empty">Nenhum usuário encontrado.</div>'; return; }
       alvo.innerHTML = '<div class="g-list">' + l.map(function (x, i) {
-        var susp = /susp|inativ|block/i.test(uStatus(x));
+        var susp = uSusp(x).algum;
         var nm = uNome(x), iniciais = String(nm).trim().split(/\s+/).map(function (w) { return w[0] || ''; }).slice(0, 2).join('').toUpperCase();
         return '<button type="button" class="g-list__item' + (susp ? ' is-muted' : '') + '" data-u="' + i + '"><span class="g-avatar" aria-hidden="true">' + esc(iniciais) + '</span>' +
           '<span class="g-list__body"><span class="g-list__title" style="display:block">' + esc(nm) + '</span><span class="g-list__meta">@' + esc(x.username || '') +
@@ -492,8 +550,59 @@
     alvo.addEventListener('click', function (ev) { var c = ev.target.closest('[data-u]'); if (c) abrirUsuario(usuarios[+c.getAttribute('data-u')]); });
     buscar();
   }
+  /* USUARIOS-32 (USU_GESTAO_1): corrigir usuário de acesso e e-mail (Edge identidadeUsuario + corrigirUsuario; master corrige master) */
+  function abrirCorrigirLogin(x) {
+    var id = uId(x);
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Corrigir usuário ou e-mail</h2><div class="g-sm g-muted" style="margin-bottom:12px">' + esc(uNome(x)) + '</div>' +
+      '<div id="g2c-corpo"><div class="g-empty">Carregando...</div></div>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2c-voltar" style="width:100%">Voltar</button>');
+    o.querySelector('#g2c-voltar').addEventListener('click', function () { abrirUsuario(x); });
+    edgeAuth('identidadeUsuario', { user_account_id: id }).then(function (j) {
+      var c = o.querySelector('#g2c-corpo'); if (!c) return;
+      c.innerHTML = '<label for="g2c-user">Usuário de acesso</label><input id="g2c-user" class="g-input" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(j.usuario) + '">' +
+        '<label for="g2c-mail">E-mail</label><input id="g2c-mail" class="g-input" type="email" autocapitalize="none" value="' + esc(j.email) + '">' +
+        '<div class="g-sm g-muted" style="margin:8px 0 12px;line-height:1.5">O e-mail é usado para recuperar a senha. Trocando aqui, ele já vale (a pessoa não precisa confirmar). ' +
+        'Trocando o usuário, a pessoa sai dos aparelhos e entra com o usuário novo e a mesma senha. O nome e o telefone se corrigem no cadastro da pessoa (Pessoas).</div>' +
+        '<button class="g-btn g-btn--primary" id="g2c-salvar" style="width:100%">Salvar</button>';
+      c.querySelector('#g2c-salvar').addEventListener('click', function () {
+        var u = c.querySelector('#g2c-user').value.trim().toLowerCase(), m = c.querySelector('#g2c-mail').value.trim().toLowerCase(), btn = this;
+        if (!/^[a-z0-9._-]{3,30}$/.test(u)) return toast('Usuário: 3 a 30 caracteres, sem espaços ou acentos.');
+        if (!validaEmail(m)) return toast('Informe um e-mail válido.');
+        if (u === j.usuario && m === String(j.email || '').toLowerCase()) return toast('Nada mudou.');
+        btn.disabled = true; btn.textContent = 'Salvando...';
+        edgeAuth('corrigirUsuario', { user_account_id: id, usuario: u, email: m }).then(function (r) {
+          toast(r.trocouLogin ? 'Corrigido ✓ Informe à pessoa o novo usuário: ' + u + ' (a senha continua a mesma).' : 'Corrigido ✓', 7000);
+          x.username = u; abrirUsuario(x);
+        }).catch(function (e) { toast((e && e.message) || 'Não foi possível corrigir.', 6000); btn.disabled = false; btn.textContent = 'Salvar'; });
+      });
+    }).catch(function (e) { var c = o.querySelector('#g2c-corpo'); if (c) c.innerHTML = '<div class="g-empty">' + esc((e && e.message) || 'Sem permissão.') + '</div>'; });
+  }
+  /* USUARIOS-32 (USU_GESTAO_1): excluir usuário (cadastro feito errado). Só master. Revoga a conta e libera usuário e e-mail para um novo cadastro;
+     a pessoa (cadastro, GC, presenças, histórico) continua. Pede motivo e a confirmação digitando o usuário. */
+  function abrirExcluirUsuario(x) {
+    var id = uId(x), us = String(x.username || '');
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Excluir usuário</h2><div class="g-sm g-muted" style="margin-bottom:12px">' + esc(uNome(x)) + ' · @' + esc(us) + '</div>' +
+      '<div class="g-alert g-alert--warning" style="margin-bottom:12px;line-height:1.5">A pessoa perde o acesso ao app na hora, em todas as igrejas, e sai dos aparelhos. ' +
+      'O usuário e o e-mail ficam livres para um novo cadastro. <b>Não dá para desfazer</b> (para só bloquear, use "Suspender acesso"). ' +
+      'O cadastro da pessoa, o GC, as presenças e o histórico continuam.</div>' +
+      '<label for="g2x-mot">Motivo *</label><textarea id="g2x-mot" class="g-input" rows="3" placeholder="Ex.: cadastro feito com dados errados (mínimo de 10 caracteres)"></textarea>' +
+      '<label for="g2x-conf">Para confirmar, digite o usuário: <b>' + esc(us) + '</b></label><input id="g2x-conf" class="g-input" autocapitalize="none" autocorrect="off" spellcheck="false">' +
+      '<div style="height:12px"></div><button class="g-btn g-btn--danger" id="g2x-ok" style="width:100%">Excluir usuário</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2x-voltar" style="width:100%">Voltar</button>');
+    o.querySelector('#g2x-voltar').addEventListener('click', function () { abrirUsuario(x); });
+    o.querySelector('#g2x-ok').addEventListener('click', function () {
+      var mot = o.querySelector('#g2x-mot').value.trim(), conf = o.querySelector('#g2x-conf').value.trim().toLowerCase(), btn = this;
+      if (mot.length < 10) return toast('Informe o motivo (mínimo de 10 caracteres).');
+      if (!us || conf !== us.toLowerCase()) return toast('Digite o usuário exatamente como aparece para confirmar.');
+      btn.disabled = true; btn.textContent = 'Excluindo...';
+      edgeAuth('excluirUsuario', { user_account_id: id, motivo: mot }).then(function (j) {
+        toast(j.aviso || 'Usuário excluído. O usuário e o e-mail estão livres para um novo cadastro.', 7000);
+        abrirUsuarios();
+      }).catch(function (e) { toast((e && e.message) || 'Não foi possível excluir.', 6000); btn.disabled = false; btn.textContent = 'Excluir usuário'; });
+    });
+  }
   function abrirUsuario(x) {
-    var id = uId(x), susp = /susp|inativ|block/i.test(uStatus(x)), perfilAtual = uPerfil(x);
+    var id = uId(x), sp = uSusp(x), susp = sp.algum, perfilAtual = uPerfil(x);
     var opts = perfis.slice().sort(ordemPerfil)
       .map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === perfilAtual ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     if (perfilAtual === 'master') opts = '<option value="master" selected>Master</option>' + opts;
@@ -503,7 +612,11 @@
       '<div style="font-weight:700;margin:16px 0 4px">Módulos da pessoa</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Toque no módulo para ver as funções. "Padrão" segue o nível e os perfis; "Liberado" ou "Bloqueado" valem só para esta pessoa.</div>' +
       '<div id="g2u-mods"><div class="g-empty">Carregando...</div></div>' +
       '<div id="g2u-gc"></div>' +   // USUARIOS-14: exceções no GC (por GC em que a pessoa participa)
+      (sp.conta ? '<div class="g-alert g-alert--warning" style="margin-top:12px">Conta suspensa em todas as igrejas' + (x.suspension_reason ? ': ' + esc(x.suspension_reason) : '') + '.</div>' : '') +
       '<div style="height:12px"></div><button class="g-btn ' + (susp ? 'g-btn--primary' : 'g-btn--danger') + '" id="g2u-susp" style="width:100%">' + (susp ? 'Reativar acesso' : 'Suspender acesso') + '</button>' +
+      // USUARIOS-32 (USU_GESTAO_1): login e e-mail; excluir só master
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-login" style="width:100%">Corrigir usuário ou e-mail</button>' +
+      (ehMaster() ? '<div class="gap"></div><button class="g-btn g-btn--danger" id="g2u-excluir" style="width:100%">Excluir usuário</button>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-voltar" style="width:100%">Voltar</button>');
     o.querySelector('#g2u-voltar').addEventListener('click', abrirUsuarios);
     o.querySelector('#g2u-salvarp').addEventListener('click', function () {
@@ -515,10 +628,14 @@
     });
     o.querySelector('#g2u-susp').addEventListener('click', function () {
       var m = prompt(susp ? 'Motivo da reativação:' : 'Motivo da suspensão (a pessoa perde o acesso):', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      rpc(susp ? 'reactivate_user_account' : 'suspend_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m })
-        .then(function () { toast(susp ? 'Acesso reativado ✓' : 'Acesso suspenso.'); abrirUsuarios(); })
-        .catch(function (e) { toast(traduz(e), 5000); });
+      var feito = !susp ? rpc('suspend_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m })
+        : (sp.conta ? rpc('reactivate_user_account_global', { p_user_account_id: id, p_reason: m }) : Promise.resolve())   // USUARIOS-32
+            .then(function () { if (sp.igreja) return rpc('reactivate_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m }); });
+      feito.then(function () { toast(susp ? 'Acesso reativado ✓' : 'Acesso suspenso.'); abrirUsuarios(); })
+        .catch(function (e) { toast(traduz(e), 5000); if (susp && sp.conta) abrirUsuarios(); });
     });
+    o.querySelector('#g2u-login').addEventListener('click', function () { abrirCorrigirLogin(x); });
+    if (o.querySelector('#g2u-excluir')) o.querySelector('#g2u-excluir').addEventListener('click', function () { abrirExcluirUsuario(x); });
     var box = o.querySelector('#g2u-mods');
     /* USUARIOS-18 (ACESSO-TELA-1): ficha por módulo. Mostra os módulos do novo modelo (nível, vínculo e adicionais) com o que a pessoa tem
        e de onde vem; tocando no módulo aparecem as funções dele: no GC, cada função (Padrão do GC / Liberado / Bloqueado, por GC);
