@@ -57,6 +57,15 @@ a{color:inherit}
 .s-tit p{margin:0;font-size:18px;line-height:28px;color:var(--g-graphite)}
 .s-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--g-s4)}
 .s-grade .g-card{margin:0}
+.s-ia{grid-column:1/-1;display:grid;grid-template-columns:1.1fr 1fr;gap:var(--g-s6);align-items:center;padding:var(--g-s6)}
+.s-ia .s-ic{background:var(--g-coral);color:var(--g-on-coral);margin:0}
+.s-ia-top{display:flex;align-items:center;gap:var(--g-s3);margin-bottom:var(--g-s4);flex-wrap:wrap}
+.s-grade .s-ia h3{font:800 24px/30px var(--g-font-display);margin:0 0 8px;color:var(--g-on-ink)}
+.s-grade .s-ia p{margin:0;font-size:16px;line-height:24px;color:var(--g-on-ink);opacity:.86}
+.s-grade .s-ia ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--g-s3)}
+.s-grade .s-ia li{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:22px;color:var(--g-on-ink)}
+.s-ia li svg{width:18px;height:18px;flex-shrink:0;margin-top:2px;color:var(--g-coral)}
+.s-ia .g-badge{background:var(--g-lavender);color:var(--g-ink)}
 .s-ic{width:44px;height:44px;border-radius:var(--g-r-md);background:var(--g-coral-soft);color:var(--g-coral-deep);display:grid;place-items:center;margin-bottom:var(--g-s4)}
 .s-grade h3,.s-pilar h3{font:700 18px/26px var(--g-font-display);margin:0 0 6px}
 .s-grade p,.s-pilar p{margin:0;font-size:15px;line-height:22px;color:var(--g-graphite)}
@@ -86,6 +95,7 @@ a{color:inherit}
   .s-art{height:380px}
   .s-strip .s-wrap{grid-template-columns:1fr;gap:16px}
   .s-grade{grid-template-columns:repeat(2,1fr)}
+  .s-ia{grid-template-columns:1fr;gap:var(--g-s5);padding:var(--g-s5)}
   .s-pilares{grid-template-columns:repeat(2,1fr)}
   .s-sec{padding:56px 0}
   .s-tit h2,.s-final h2{font-size:30px;line-height:36px}
@@ -161,6 +171,20 @@ a{color:inherit}
         <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg></div><h3>Financeiro</h3><p>Entradas, despesas, contas, cartões e transferências, com plano de contas e relatórios.</p><ul><li>Compromisso, aprovação e pagamento separados</li><li>Convênios por conta bancária</li><li>Comprovantes anexados</li></ul></article>
         <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7.2 4.5 4.5 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/></svg></div><h3>Ação social (Instituto)</h3><p>Atendimentos, Mercado Solidário e Farmácia Solidária, com estoque e entregas.</p><ul><li>Prontuário com acesso restrito</li><li>Fechamento e compras</li></ul></article>
         <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V8l5-3v16M14 21V3l5 3v15M8 10h.01M8 14h.01M17 9h.01M17 13h.01M17 17h.01"/></svg></div><h3>Várias igrejas e filiais</h3><p>Cada igreja com seus dados separados; filiais ligadas à igreja principal.</p><ul><li>Troca de igreja para quem tem acesso</li><li>Marca e cores de cada igreja</li></ul></article>
+        <article class="g-card g-card--ink s-ia" aria-labelledby="s-ia-t">
+          <div>
+            <div class="s-ia-top"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 20l1.1-4.4A8.4 8.4 0 1 1 21 11.5z"/><path d="M12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg></div><span class="g-badge">Em breve</span></div>
+            <h3 id="s-ia-t">Atendimento automático com IA no WhatsApp</h3>
+            <p>A IA atende as mensagens que chegam ao WhatsApp da igreja, e a equipe assume a conversa quando precisa de uma pessoa.</p>
+          </div>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Respostas com IA às dúvidas de quem escreve para a igreja</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Mensagens automáticas por ação, como boas-vindas ao visitante e lembretes</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Pastor e secretaria veem e respondem as conversas pelo app</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Contato só vira visitante quando a equipe confirma, na mesma base de pessoas</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Mensagens automáticas com limites: só das 8h às 21h, sem excesso de envios e com opção de sair</span></li>
+          </ul>
+        </article>
       </div>
     </div>
   </section>
