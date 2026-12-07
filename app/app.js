@@ -9186,7 +9186,8 @@ var ACOES = {
     lvConfirmarTroca: lvConfirmarTroca, lvHistorico: lvHistorico, lvAbrirGC: function (v) { navegar(function () { cfg.modo = 'gc'; cfg.gcAtual = v; cfg.aba = 'lar'; }); },
     lvFiltro: function (v) { lvFiltroSel = v; render(); },
     filtroCulto: function (v) { filtroCulto = v; render(); },
-    calEv: calEv, calMinEv: calMinEv, calAbrirMin: function (v) { fechar(); if (window.G2_MIN && G2_MIN.abrir) G2_MIN.abrir(v, 'agenda'); },   // CAL-1A evNovo: evNovo, evEditar: evEditar, evSalvar: evSalvar, evLiberar: evLiberar,
+    calEv: calEv, calMinEv: calMinEv, calAbrirMin: function (v) { fechar(); if (window.G2_MIN && G2_MIN.abrir) G2_MIN.abrir(v, 'agenda'); },   // CAL-1A
+    evNovo: evNovo, evEditar: evEditar, evSalvar: evSalvar, evLiberar: evLiberar,
     evExcluir: evExcluir, evValores: evValores, evSalvarValores: evSalvarValores, evRecados: evRecados, evSalvarRecados: evSalvarRecados,
     evFicha: evFicha, evSemana: evSemana, escolherLogo: function () { $('logo-input').click(); },
     removerLogo: function () { cfgDraft = lerCfgForm(); logoNovo = '__remover__'; render(); },
