@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-12';
+  var VERSAO = 'KIDS-13';   // PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -276,13 +276,14 @@
     rpc('v39_kids_member_save', { p: p }).then(function () { fechar(); toast('Salvo.'); return recarregar(); })
       .catch(function (e) { toast(traduz(e), true); });
   }
+  function semMotivo(v) { return v.trim() ? '' : 'Informe o motivo.'; }   // PROMPT-1: validação das janelas de motivo do Kids
   function encerrarMembro(fmId) {
     var f = familia(S.aberta), p = membro(f, fmId); if (!p) return;
-    var motivo = window.prompt('Motivo para tirar ' + p.nome + ' da família ' + f.nome + ':');
-    if (motivo === null) return;
-    if (!motivo.trim()) return toast('Informe o motivo.', true);
-    rpc('v39_kids_member_save', { p: { ministerioId: S.min, id: fmId, status: 'ended', motivo: motivo.trim() } })
-      .then(function () { toast('Retirado da família.'); return recarregar(); }).catch(function (e) { toast(traduz(e), true); });
+    window.gPedirTexto({ texto: 'Motivo para tirar ' + p.nome + ' da família ' + f.nome + ':', erro: semMotivo }).then(function (motivo) {   // PROMPT-1
+      if (motivo === null) return;
+      rpc('v39_kids_member_save', { p: { ministerioId: S.min, id: fmId, status: 'ended', motivo: motivo.trim() } })
+        .then(function () { toast('Retirado da família.'); return recarregar(); }).catch(function (e) { toast(traduz(e), true); });
+    });
   }
 
   /* autorização (LGPD) */
@@ -870,10 +871,11 @@
       .catch(function (e) { toast(traduz(e), true); });
   }
   function desvincular(id, t) {
-    var motivo = window.prompt('Motivo para desfazer o vínculo:'); if (motivo === null) return;
-    if (!motivo.trim()) return toast('Informe o motivo.', true);
-    rpc('v39_family_link_end', { p: { id: id, motivo: motivo.trim() } }).then(function () { toast('Vínculo desfeito.'); carregarVinculos(t.getAttribute('data-p')); S.lista = null; })
-      .catch(function (e) { toast(traduz(e), true); });
+    window.gPedirTexto({ texto: 'Motivo para desfazer o vínculo:', erro: semMotivo }).then(function (motivo) {   // PROMPT-1
+      if (motivo === null) return;
+      rpc('v39_family_link_end', { p: { id: id, motivo: motivo.trim() } }).then(function () { toast('Vínculo desfeito.'); carregarVinculos(t.getAttribute('data-p')); S.lista = null; })
+        .catch(function (e) { toast(traduz(e), true); });
+    });
   }
 
   /* ═════════ KIDS-3: entrada e retirada (sala) ═════════ */
@@ -1092,11 +1094,11 @@
   }
   function cancelarEntrada(checkinId) {
     var x = ((SALA.board || {}).entradas || []).filter(function (e) { return e.id === checkinId; })[0]; if (!x) return;
-    var motivo = window.prompt('Motivo para cancelar a entrada de ' + x.crianca + ':');
-    if (motivo === null) return;
-    if (!motivo.trim()) return toast('Informe o motivo.', true);
-    rpc('v39_kids_checkin_cancel', { p: { ministerioId: S.min, checkinId: checkinId, motivo: motivo.trim() } })
-      .then(function () { toast('Entrada cancelada.'); carregarSala({ id: S.min }, true); }).catch(function (e) { toast(traduz(e), true); });
+    window.gPedirTexto({ texto: 'Motivo para cancelar a entrada de ' + x.crianca + ':', erro: semMotivo }).then(function (motivo) {   // PROMPT-1
+      if (motivo === null) return;
+      rpc('v39_kids_checkin_cancel', { p: { ministerioId: S.min, checkinId: checkinId, motivo: motivo.trim() } })
+        .then(function () { toast('Entrada cancelada.'); carregarSala({ id: S.min }, true); }).catch(function (e) { toast(traduz(e), true); });
+    });
   }
 
   /* contagem do Kids no culto (lida pelo app.js) */

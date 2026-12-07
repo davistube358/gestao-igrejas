@@ -76,7 +76,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-30';   // MURAL-TODOS-1. Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-31';   // PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-30 · MURAL-TODOS-1. Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -416,15 +416,19 @@
     });
   }
 
+  /* PROMPT-1: janela própria (app.js, gPedirTexto) no lugar da caixa nativa, que o app instalado no Android recusa ("...is not supported", log de 04/12/2026) */
+  function gPedirTexto(o) { return window.gPedirTexto(o); }
+  function MOTIVO3(v) { return String(v).trim().length < 3 ? 'Informe o motivo com pelo menos 3 caracteres.' : ''; }
   function decidir(r, tipo) {
     var corrigir = tipo === 'corrigir';
-    var motivo = prompt(corrigir ? 'O que a pessoa precisa corrigir?' : 'Motivo da recusa (a pessoa não terá acesso):', '');
-    if (motivo === null) return;
-    motivo = String(motivo).trim(); if (motivo.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-    rpc(corrigir ? 'request_access_correction' : 'reject_access_request', { p_access_request_id: r.id, p_reason: motivo })
-      .then(function () { toast(corrigir ? 'Correção pedida ✓' : 'Cadastro recusado.'); return carregar(true); })
-      .then(function () { if ($('g2-acessos-modal')) abrirLista(); })
-      .catch(function (e) { toast(traduz(e), 5000); });
+    gPedirTexto({ texto: corrigir ? 'O que a pessoa precisa corrigir?' : 'Motivo da recusa (a pessoa não terá acesso):', valor: '', erro: MOTIVO3 }).then(function (motivo) {   // PROMPT-1
+      if (motivo === null) return;
+      motivo = String(motivo).trim();
+      rpc(corrigir ? 'request_access_correction' : 'reject_access_request', { p_access_request_id: r.id, p_reason: motivo })
+        .then(function () { toast(corrigir ? 'Correção pedida ✓' : 'Cadastro recusado.'); return carregar(true); })
+        .then(function () { if ($('g2-acessos-modal')) abrirLista(); })
+        .catch(function (e) { toast(traduz(e), 5000); });
+    });
   }
 
 
@@ -506,16 +510,18 @@
     o.querySelector('#g2u-voltar').addEventListener('click', abrirUsuarios);
     o.querySelector('#g2u-salvarp').addEventListener('click', function () {
       var novo = o.querySelector('#g2u-perfil').value; if (novo === perfilAtual) return toast('O perfil já é este.');
-      var m = prompt('Motivo da troca de perfil:', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      rpc('change_user_profile', { p_user_account_id: id, p_church_id: igrejaId(), p_profile_code: novo, p_reason: m })
-        .then(function () { toast('Perfil alterado para ' + nomeCodigo(novo) + ' ✓. Vale no próximo acesso da pessoa.', 5000); x.profile_code = novo; perfilAtual = novo; carregarMods(); carregarFun(); })
-        .catch(function (e) { toast(traduz(e), 5000); });
+      gPedirTexto({ texto: 'Motivo da troca de perfil:', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) return; m = m.trim();   // PROMPT-1
+        rpc('change_user_profile', { p_user_account_id: id, p_church_id: igrejaId(), p_profile_code: novo, p_reason: m })
+          .then(function () { toast('Perfil alterado para ' + nomeCodigo(novo) + ' ✓. Vale no próximo acesso da pessoa.', 5000); x.profile_code = novo; perfilAtual = novo; carregarMods(); carregarFun(); })
+          .catch(function (e) { toast(traduz(e), 5000); });
+      });
     });
     o.querySelector('#g2u-susp').addEventListener('click', function () {
-      var m = prompt(susp ? 'Motivo da reativação:' : 'Motivo da suspensão (a pessoa perde o acesso):', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      rpc(susp ? 'reactivate_user_account' : 'suspend_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m })
-        .then(function () { toast(susp ? 'Acesso reativado ✓' : 'Acesso suspenso.'); abrirUsuarios(); })
-        .catch(function (e) { toast(traduz(e), 5000); });
+      gPedirTexto({ texto: susp ? 'Motivo da reativação:' : 'Motivo da suspensão (a pessoa perde o acesso):', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) return; m = m.trim();   // PROMPT-1
+        rpc(susp ? 'reactivate_user_account' : 'suspend_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m })
+          .then(function () { toast(susp ? 'Acesso reativado ✓' : 'Acesso suspenso.'); abrirUsuarios(); })
+          .catch(function (e) { toast(traduz(e), 5000); });
+      });
     });
     var box = o.querySelector('#g2u-mods');
     /* USUARIOS-18 (ACESSO-TELA-1): ficha por módulo. Mostra os módulos do novo modelo (nível, vínculo e adicionais) com o que a pessoa tem
@@ -633,11 +639,12 @@
     box.addEventListener('change', function (ev) {
       var sel = ev.target; if (!sel.getAttribute('data-mod')) return;
       var mod = sel.getAttribute('data-mod'), atual = sel.getAttribute('data-atual');
-      var m = prompt('Motivo da alteração em "' + nomeModulo(mod) + '":', ''); if (m === null || m.trim().length < 3) { sel.value = atual; if (m !== null) toast('Informe o motivo com pelo menos 3 caracteres.'); return; }
-      sel.disabled = true;
-      rpc('v39_set_user_module_access', { p_church_id: igrejaId(), p_user_account_id: id, p_module_code: mod, p_mode: sel.value, p_reason: m.trim() })
-        .then(function () { toast('Acesso a ' + nomeModulo(mod) + ' atualizado ✓'); carregarMods(); })
-        .catch(function (e) { sel.value = atual; sel.disabled = false; toast(traduz(e), 5000); });
+      gPedirTexto({ texto: 'Motivo da alteração em "' + nomeModulo(mod) + '":', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) { sel.value = atual; return; }   // PROMPT-1
+        sel.disabled = true;
+        rpc('v39_set_user_module_access', { p_church_id: igrejaId(), p_user_account_id: id, p_module_code: mod, p_mode: sel.value, p_reason: m.trim() })
+          .then(function () { toast('Acesso a ' + nomeModulo(mod) + ' atualizado ✓'); carregarMods(); })
+          .catch(function (e) { sel.value = atual; sel.disabled = false; toast(traduz(e), 5000); });
+      });
     });
     /* USUARIOS-7 (JORNADA_1): a jornada (perfil principal) diz o nível e o alcance; as funções e ministérios dizem os módulos.
        Manuais: o master soma ou tira, com motivo (tirar encerra, não apaga). Automáticas: vêm da equipe do ministério ou da
@@ -671,13 +678,13 @@
     }
     function mudarFun(code, ligar, minId, rotulo) {
       var p2 = minId !== undefined;   // USUARIOS-9: chamada do bloco Perfis (PERFIS_2)
-      var m = prompt((ligar ? (p2 ? 'Motivo para somar o perfil' : 'Motivo para somar a função') : (p2 ? 'Motivo para tirar o perfil' : 'Motivo para tirar a função')) +
-        (rotulo ? ' "' + rotulo + '"' : '') + ':', ''); if (m === null) return; m = m.trim();
-      if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      (p2 ? rpc('v39_user_profile_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ministry_id: minId || null, p_ligar: ligar, p_reason: m })
-          : rpc('v39_user_function_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ligar: ligar, p_reason: m }))
-        .then(function () { toast((ligar ? (p2 ? 'Perfil somado' : 'Função somada') : (p2 ? 'Perfil retirado' : 'Função retirada')) + ' ✓. Vale no próximo acesso da pessoa.', 5000); carregarFun(); carregarMods(); })
-        .catch(function (e) { toast(traduz(e), 5000); });
+      gPedirTexto({ texto: (ligar ? (p2 ? 'Motivo para somar o perfil' : 'Motivo para somar a função') : (p2 ? 'Motivo para tirar o perfil' : 'Motivo para tirar a função')) +   // PROMPT-1
+        (rotulo ? ' "' + rotulo + '"' : '') + ':', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) return; m = m.trim();
+        (p2 ? rpc('v39_user_profile_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ministry_id: minId || null, p_ligar: ligar, p_reason: m })
+            : rpc('v39_user_function_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ligar: ligar, p_reason: m }))
+          .then(function () { toast((ligar ? (p2 ? 'Perfil somado' : 'Função somada') : (p2 ? 'Perfil retirado' : 'Função retirada')) + ' ✓. Vale no próximo acesso da pessoa.', 5000); carregarFun(); carregarMods(); })
+          .catch(function (e) { toast(traduz(e), 5000); });
+      });
     }
     /* USUARIOS-9 (PERFIS_2): nível em cima; perfis com ministério aqui. Automáticos: equipe do ministério e liderança de GC. */
     function pintarPerfisP2(r) {
@@ -836,10 +843,8 @@
   var GC_ORDEM = ['gcs.view', 'gcs.meetings.view', 'gcs.attendance.manage', 'gcs.meetings.update', 'gcs.assignments.manage', 'gcs.meetings.create',
     'gcs.manage_memberships', 'gcs.financial.report', 'gcs.update', 'gcs.create', 'gcs.status', 'gcs.delete'];
   function ordemGC(a, b) { return GC_ORDEM.indexOf(a.code) - GC_ORDEM.indexOf(b.code); }
-  function pedirMotivo(txt) {
-    var m = prompt(txt + '\n\nMotivo (obrigatório):', ''); if (m === null) return null;
-    m = m.trim(); if (m.length < 3) { toast('Informe o motivo com pelo menos 3 caracteres.'); return null; }
-    return m;
+  function pedirMotivo(txt) {   // PROMPT-1: devolve Promise<string|null> (null = cancelou)
+    return gPedirTexto({ texto: txt + '\n\nMotivo (obrigatório):', valor: '', erro: MOTIVO3 }).then(function (m) { return m === null ? null : m.trim(); });
   }
   function recarregarAcessoGC() {   // o app relê as permissões do GC (app.js: ACESSO_GC / carregarAcessoGC)
     try { if (typeof ACESSO_GC === 'object' && typeof carregarAcessoGC === 'function') Object.keys(ACESSO_GC).forEach(function (k) { carregarAcessoGC(k, true); }); } catch (e) {}
@@ -868,12 +873,13 @@
       alvo.querySelector('details').addEventListener('change', function (ev) {
         var c = ev.target.closest && ev.target.closest('input[data-gcd]'); if (!c) return;
         var code = c.getAttribute('data-gcd'), p = l.filter(function (x) { return x.code === code; })[0] || {};
-        var m = pedirMotivo((c.checked ? 'Ligar' : 'Desligar') + ' "' + (p.nome || code) + '" para ' + (lid ? 'a liderança' : 'os participantes') + ' de todos os GCs.');
-        if (!m) { c.checked = !c.checked; return; }
-        c.disabled = true;
-        rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: papel, p_permission_code: code, p_allowed: c.checked, p_reason: m })
-          .then(function () { toast('Padrão do GC atualizado ✓'); recarregarAcessoGC(); blocoPadraoGC(alvo, papel, codePerfil); })
-          .catch(function (e) { c.checked = !c.checked; c.disabled = false; toast(traduz(e), 5000); });
+        return pedirMotivo((c.checked ? 'Ligar' : 'Desligar') + ' "' + (p.nome || code) + '" para ' + (lid ? 'a liderança' : 'os participantes') + ' de todos os GCs.').then(function (m) {   // PROMPT-1
+          if (!m) { c.checked = !c.checked; return; }
+          c.disabled = true;
+          rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: papel, p_permission_code: code, p_allowed: c.checked, p_reason: m })
+            .then(function () { toast('Padrão do GC atualizado ✓'); recarregarAcessoGC(); blocoPadraoGC(alvo, papel, codePerfil); })
+            .catch(function (e) { c.checked = !c.checked; c.disabled = false; toast(traduz(e), 5000); });
+        });
       });
     }).catch(function (e) { alvo.innerHTML = '<div class="g-card" style="margin-bottom:10px;font-size:12.5px;color:var(--g-muted)">No GC da pessoa: ' + esc(traduz(e)) + '</div>'; });
   }
@@ -917,12 +923,13 @@
         var s = ev.target.closest && ev.target.closest('select[data-gcu]'); if (!s) return;
         var par = s.getAttribute('data-gcu').split('|'), z = meus.filter(function (y) { return y.g.id === par[0]; })[0] || {};
         var p = (z.perms || []).filter(function (y) { return y.code === par[1]; })[0] || {};
-        var m = pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_GC[s.value]) + ': "' + (p.nome || par[1]) + '" no GC ' + ((z.g && z.g.nome) || '') + '.');
-        if (!m) { s.value = s.getAttribute('data-atual'); return; }
-        s.disabled = true;
-        rpc('v39_gc_member_access_set', { p_growth_group_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: m })
-          .then(function () { toast('Acesso no GC atualizado ✓'); blocoUsuarioGC(alvo, pessoaId); })
-          .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+        return pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_GC[s.value]) + ': "' + (p.nome || par[1]) + '" no GC ' + ((z.g && z.g.nome) || '') + '.').then(function (m) {   // PROMPT-1
+          if (!m) { s.value = s.getAttribute('data-atual'); return; }
+          s.disabled = true;
+          rpc('v39_gc_member_access_set', { p_growth_group_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: m })
+            .then(function () { toast('Acesso no GC atualizado ✓'); blocoUsuarioGC(alvo, pessoaId); })
+            .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+        });
       };
     });
   }
@@ -963,12 +970,13 @@
         var s = ev.target.closest && ev.target.closest('select[data-minu]'); if (!s) return;
         var par = s.getAttribute('data-minu').split('|'), z = meus.filter(function (y) { return y.m.id === par[0]; })[0] || {};
         var p = (z.fs || []).filter(function (y) { return y.code === par[1]; })[0] || {};
-        var mo = pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_MIN[s.value]) + ': "' + nomeMin(p) + '" no ministério ' + ((z.m && z.m.nome) || '') + '.');
-        if (!mo) { s.value = s.getAttribute('data-atual'); return; }
-        s.disabled = true;
-        rpc('v39_min_member_access_set', { p_church_id: igrejaId(), p_ministry_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: mo })
-          .then(function () { toast('Acesso no ministério atualizado ✓'); blocoUsuarioMin(alvo, pessoaId, mod); })
-          .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+        return pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_MIN[s.value]) + ': "' + nomeMin(p) + '" no ministério ' + ((z.m && z.m.nome) || '') + '.').then(function (mo) {   // PROMPT-1
+          if (!mo) { s.value = s.getAttribute('data-atual'); return; }
+          s.disabled = true;
+          rpc('v39_min_member_access_set', { p_church_id: igrejaId(), p_ministry_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: mo })
+            .then(function () { toast('Acesso no ministério atualizado ✓'); blocoUsuarioMin(alvo, pessoaId, mod); })
+            .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+        });
       };
     }).catch(function (e) { alvo.innerHTML = cab + '<div class="g-empty" style="padding:8px">' + esc(traduz(e)) + '</div>'; });
   }
@@ -1062,12 +1070,14 @@
     salvar.addEventListener('click', function () {
       var l = mudancas(); if (!l.length) return;
       var sens = l.filter(function (x) { return x.liberada; }).length;
-      var m = prompt('Motivo da alteração no perfil ' + nomePerfil(perf) + ' (' + l.length + ' item(ns)' + (sens ? ', ' + sens + ' liberado(s)' : '') + '):', ''); if (m === null) return;
-      m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      salvar.disabled = true;
-      rpc('v39_set_profile_permissions', { p_church_id: igrejaId(), p_profile_code: perf.code, p_grants: l, p_reason: m })
-        .then(function (r) { toast('Perfil ' + nomePerfil(perf) + ' atualizado ✓ (' + (r.liberadas || 0) + ' liberada(s), ' + (r.removidas || 0) + ' removida(s)). Vale no próximo acesso das pessoas.', 6000); carregarPerfil(); })
-        .catch(function (e) { toast(traduz(e), 5000); }).then(function () { salvar.disabled = false; });
+      gPedirTexto({ texto: 'Motivo da alteração no perfil ' + nomePerfil(perf) + ' (' + l.length + ' item(ns)' + (sens ? ', ' + sens + ' liberado(s)' : '') + '):', valor: '', erro: MOTIVO3 }).then(function (m) {   // PROMPT-1
+        if (m === null) return;
+        m = m.trim();
+        salvar.disabled = true;
+        rpc('v39_set_profile_permissions', { p_church_id: igrejaId(), p_profile_code: perf.code, p_grants: l, p_reason: m })
+          .then(function (r) { toast('Perfil ' + nomePerfil(perf) + ' atualizado ✓ (' + (r.liberadas || 0) + ' liberada(s), ' + (r.removidas || 0) + ' removida(s)). Vale no próximo acesso das pessoas.', 6000); carregarPerfil(); })
+          .catch(function (e) { toast(traduz(e), 5000); }).then(function () { salvar.disabled = false; });
+      });
     });
     carregarPerfil();
     if (GC_PAPEL[perf.code]) blocoPadraoGC(o.querySelector('#g2p-gc'), GC_PAPEL[perf.code], perf.code);
@@ -1092,12 +1102,16 @@
     });
     var ba = o.querySelector('#g2e-ativo');
     if (ba) ba.addEventListener('click', function () {
-      var ativar = perf.ativo === false, m = null;
-      if (!ativar) { m = prompt(proprio ? 'Motivo para inativar o perfil ' + nomePerfil(perf) + ' (quem tem o perfil perde o que ele libera):' : 'Motivo para inativar a visão ' + nomePerfil(perf) + ' (a equipe perde o que foi liberado aqui; a equipe do ministério não muda):', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.'); }
-      ba.disabled = true;
-      rpc('v39_profile_set_active', { p_church_id: igrejaId(), p_profile_code: perf.code, p_ativo: ativar, p_motivo: m })
-        .then(function () { toast(proprio ? (ativar ? 'Perfil reativado ✓' : 'Perfil inativado.') : (ativar ? 'Visão reativada ✓' : 'Visão inativada.')); return reabrir(perf.code); })
-        .catch(function (e) { toast(traduz(e), 5000); }).then(function () { ba.disabled = false; });
+      var ativar = perf.ativo === false;
+      var enviar = function (m) {
+        ba.disabled = true;
+        rpc('v39_profile_set_active', { p_church_id: igrejaId(), p_profile_code: perf.code, p_ativo: ativar, p_motivo: m })
+          .then(function () { toast(proprio ? (ativar ? 'Perfil reativado ✓' : 'Perfil inativado.') : (ativar ? 'Visão reativada ✓' : 'Visão inativada.')); return reabrir(perf.code); })
+          .catch(function (e) { toast(traduz(e), 5000); }).then(function () { ba.disabled = false; });
+      };
+      if (ativar) return enviar(null);
+      gPedirTexto({ texto: proprio ? 'Motivo para inativar o perfil ' + nomePerfil(perf) + ' (quem tem o perfil perde o que ele libera):' : 'Motivo para inativar a visão ' + nomePerfil(perf) + ' (a equipe perde o que foi liberado aqui; a equipe do ministério não muda):', valor: '', erro: MOTIVO3 })   // PROMPT-1
+        .then(function (m) { if (m === null) return; enviar(m.trim()); });
     });
   }
 
@@ -1546,53 +1560,58 @@
     if (t.hasAttribute('data-mn-liga')) {
       var p = t.getAttribute('data-mn-liga').split('|'), m = (MN.dados.modulos || []).filter(function (x) { return x.code === p[0]; })[0] || {};
       var ligar = !(m.niveis || {})[p[1]];
-      var mot = pedirMotivo((ligar ? 'Ligar' : 'Desligar') + ' o módulo "' + (m.nome || p[0]) + '" no nível ' + mnNomeNivel(p[1]) + '.' + (p[0] === 'gcs' && p[1] === 'volunteer_level' ? '\nVale para todos os voluntários que participam de GC.' : ''));
-      if (!mot) return;
-      t.disabled = true;
-      return rpc('v39_level_module_set', { p_church_id: igrejaId(), p_level_code: p[1], p_module_code: p[0], p_enabled: ligar, p_reason: mot })
-        .then(function () { toast('Módulo ' + (ligar ? 'ligado' : 'desligado') + ' ✓'); recarregarAcessoGC(); return mnCarregar(o); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((ligar ? 'Ligar' : 'Desligar') + ' o módulo "' + (m.nome || p[0]) + '" no nível ' + mnNomeNivel(p[1]) + '.' + (p[0] === 'gcs' && p[1] === 'volunteer_level' ? '\nVale para todos os voluntários que participam de GC.' : '')).then(function (mot) {   // PROMPT-1
+        if (!mot) return;
+        t.disabled = true;
+        return rpc('v39_level_module_set', { p_church_id: igrejaId(), p_level_code: p[1], p_module_code: p[0], p_enabled: ligar, p_reason: mot })
+          .then(function () { toast('Módulo ' + (ligar ? 'ligado' : 'desligado') + ' ✓'); recarregarAcessoGC(); return mnCarregar(o); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
     if (t.hasAttribute('data-mn-gc')) {
       var q = t.getAttribute('data-mn-gc').split('|'), f = (MN.gc || []).filter(function (x) { return x.code === q[0]; })[0] || {};
       var lig = !f[q[1]];
-      var mo = pedirMotivo((lig ? 'Ligar' : 'Desligar') + ' "' + (f.nome || q[0]) + '" para ' + (q[1] === 'lideranca' ? 'a liderança' : 'os participantes') + ' de todos os GCs.');
-      if (!mo) return;
-      t.disabled = true;
-      return rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: q[1], p_permission_code: q[0], p_allowed: lig, p_reason: mo })
-        .then(function () { toast('Função do GC atualizada ✓'); recarregarAcessoGC(); return mnCarregar(o); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((lig ? 'Ligar' : 'Desligar') + ' "' + (f.nome || q[0]) + '" para ' + (q[1] === 'lideranca' ? 'a liderança' : 'os participantes') + ' de todos os GCs.').then(function (mo) {   // PROMPT-1
+        if (!mo) return;
+        t.disabled = true;
+        return rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: q[1], p_permission_code: q[0], p_allowed: lig, p_reason: mo })
+          .then(function () { toast('Função do GC atualizada ✓'); recarregarAcessoGC(); return mnCarregar(o); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
     if (t.hasAttribute('data-mn-ad')) {   // USUARIOS-23 (ADIC_1)
       var ad = t.getAttribute('data-mn-ad').split('|'), da = MN.adic[ad[0]] || {}, fa = (da.funcoes || []).filter(function (x) { return x.code === ad[1]; })[0] || {};
       var mod = ((MN.dados || {}).modulos || []).filter(function (x) { return x.code === ad[0]; })[0] || {};
       var la = !fa.liberada;
-      var ma = pedirMotivo((la ? 'Liberar' : 'Tirar') + ' "' + (FN_NOME[fa.code] || fa.nome || ad[1]) + '" do módulo adicional ' + (mod.nome || ad[0]) + ' nesta igreja.\nVale para todas as pessoas que têm este módulo.');
-      if (!ma) return;
-      t.disabled = true;
-      return rpc('v39_addon_function_set', { p_church_id: igrejaId(), p_code: ad[0], p_permission_code: ad[1], p_allowed: la, p_reason: ma })
-        .then(function () { toast('Função ' + (la ? 'liberada' : 'tirada') + ' ✓. Vale no próximo acesso das pessoas.', 5000); return mnAdicCarregar(ad[0]).then(function () { if (ad[0] === 'secretary') return mnCarregar(o); }); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((la ? 'Liberar' : 'Tirar') + ' "' + (FN_NOME[fa.code] || fa.nome || ad[1]) + '" do módulo adicional ' + (mod.nome || ad[0]) + ' nesta igreja.\nVale para todas as pessoas que têm este módulo.').then(function (ma) {   // PROMPT-1
+        if (!ma) return;
+        t.disabled = true;
+        return rpc('v39_addon_function_set', { p_church_id: igrejaId(), p_code: ad[0], p_permission_code: ad[1], p_allowed: la, p_reason: ma })
+          .then(function () { toast('Função ' + (la ? 'liberada' : 'tirada') + ' ✓. Vale no próximo acesso das pessoas.', 5000); return mnAdicCarregar(ad[0]).then(function () { if (ad[0] === 'secretary') return mnCarregar(o); }); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
     if (t.hasAttribute('data-mn-fn')) {   // USUARIOS-22 (ACESSO_MOD_2)
       var w = t.getAttribute('data-mn-fn').split('|'), ff = ((MN.fn || {}).funcoes || []).filter(function (x) { return x.code === w[0]; })[0] || {};
       var on2 = !(ff.niveis || {})[w[1]];
-      var mf = pedirMotivo((on2 ? 'Ligar' : 'Desligar') + ' "' + (FN_NOME[ff.code] || ff.nome || w[0]) + '" para o nível ' + mnNomeNivel(w[1]) + '.');
-      if (!mf) return;
-      t.disabled = true;
-      return rpc('v39_level_function_set', { p_church_id: igrejaId(), p_level_code: w[1], p_permission_code: w[0], p_allowed: on2, p_reason: mf })
-        .then(function () { toast('Função ' + (on2 ? 'ligada' : 'desligada') + ' ✓. Vale no próximo acesso das pessoas.', 5000); return mnCarregar(o); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((on2 ? 'Ligar' : 'Desligar') + ' "' + (FN_NOME[ff.code] || ff.nome || w[0]) + '" para o nível ' + mnNomeNivel(w[1]) + '.').then(function (mf) {   // PROMPT-1
+        if (!mf) return;
+        t.disabled = true;
+        return rpc('v39_level_function_set', { p_church_id: igrejaId(), p_level_code: w[1], p_permission_code: w[0], p_allowed: on2, p_reason: mf })
+          .then(function () { toast('Função ' + (on2 ? 'ligada' : 'desligada') + ' ✓. Vale no próximo acesso das pessoas.', 5000); return mnCarregar(o); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
     if (t.hasAttribute('data-mn-min')) {   // USUARIOS-21 (MIN_PERM_1)
       var r = t.getAttribute('data-mn-min').split('|'), fm = ((MN.min || {}).funcoes || []).filter(function (x) { return x.code === r[0]; })[0] || {};
       var lg = !fm[r[1]];
-      var mt = pedirMotivo((lg ? 'Ligar' : 'Desligar') + ' "' + nomeMin(fm) + '" para ' + (r[1] === 'lider' ? 'os líderes' : 'os voluntários') + ' de todas as equipes.');
-      if (!mt) return;
-      t.disabled = true;
-      return rpc('v39_min_role_defaults_set', { p_church_id: igrejaId(), p_role: r[1], p_permission_code: r[0], p_allowed: lg, p_reason: mt })
-        .then(function () { toast('Função do ministério atualizada ✓'); return mnCarregar(o); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((lg ? 'Ligar' : 'Desligar') + ' "' + nomeMin(fm) + '" para ' + (r[1] === 'lider' ? 'os líderes' : 'os voluntários') + ' de todas as equipes.').then(function (mt) {   // PROMPT-1
+        if (!mt) return;
+        t.disabled = true;
+        return rpc('v39_min_role_defaults_set', { p_church_id: igrejaId(), p_role: r[1], p_permission_code: r[0], p_allowed: lg, p_reason: mt })
+          .then(function () { toast('Função do ministério atualizada ✓'); return mnCarregar(o); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
   }
   /* USUARIOS-24 (CADASTRO_2): o que aparece na tela Solicitar acesso (antes, na ficha de cada perfil em Níveis e perfis) */
