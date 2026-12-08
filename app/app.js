@@ -2539,12 +2539,14 @@ function abrirPessoa(id, ctx) {
     '<div class="g2"><div><label>Convidado por</label><input id="f-conv" value="' + g('conv') + '"' + dis + '></div>' +
     '<div><label>Discipulador</label><input id="f-disc" value="' + g('disc') + '"' + dis + '></div></div>' +
     (ehGestor() ? '<label>GC</label><select id="f-gc">' + opts(GCS().map(function (x) { return [x.id, x.nome]; }), p ? p.gcId : gcA()) + '</select>' : '') +
+    (p && cfg.token === 'supabase-v39' && pode('usuarios') ? '<div id="f-nivel-box"' + (ro ? ' data-ro="1"' : '') + '></div>' : '') +   // PESSOAS-NIVEL-1
     camposConsent('f', p, dis) +
     (auxiliosInstituto(p) ? '<div class="g-alert g-alert--warning" style="margin:12px 0 0;font-size:12.5px;line-height:1.5;background:var(--pri-s);border-left-color:var(--pri);color:var(--pri)"><b>' + esc(auxiliosInstituto(p)) + '</b><br><span style="font-size:11px">Atualizado automaticamente pelas entregas, atendimentos e cursos do Instituto.</span></div>' : '') +
     '<label>Observações</label><textarea id="f-obs" rows="2"' + dis + '>' + g('obs') + '</textarea><div style="height:16px"></div>' +
     (ro ? '' : '<button class="g-btn g-btn--primary" data-a="salvarPessoa">Salvar</button><div class="gap"></div>') +
     (p && !ro ? '<button class="g-btn g-btn--danger" data-a="excluirPessoa">Excluir pessoa</button><div class="gap"></div>' : '') +
     '<button class="g-btn g-btn--outline" data-a="fechar">' + (ro ? 'Fechar' : 'Cancelar') + '</button>');
+  if ($('f-nivel-box')) { if (contasPessoas) pintarNivelPessoa(id); else carregarContasPessoas(); }   // PESSOAS-NIVEL-1
 }
 function salvarPessoa(forcar) {
   var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
@@ -2553,6 +2555,7 @@ function salvarPessoa(forcar) {
   if (ant && travaLgpd(ant)) return toast(msgTravaLgpd(travaLgpd(ant)), 5500);                // QA63R-04: não grava nem enfileira
   if (ant && !podeAlterarPessoa(ant)) return toast('Somente secretaria, pastor ou master alteram este cadastro.', 4500);
   var errC = validarConsent('f', !ant); if (errC) return toast(errC, 4500);
+  if (trocarNivelAntes(ant, function () { salvarPessoa(forcar); })) return;   // PESSOAS-NIVEL-1: nível primeiro (direto no banco, com motivo)
   var o = {};
   if (ant) for (var kk in ant) o[kk] = ant[kk];      // preserva campos que o formulário não mostra (Lar de Vida, origem...)
   var novoO = { id: editP || ('p' + Date.now() + Math.floor(Math.random() * 1000)), nome: v('f-nome'), tipo: v('f-tipo'), status: v('f-status'),
@@ -5971,19 +5974,84 @@ function carregarContasPessoas() {
   function pagina(off) {
     return v39RpcApp('list_active_users', { p_church_id: ig, p_search: null, p_profile_code: null, p_gc_id: null, p_limit: 200, p_offset: off }).then(function (r) {
       var it = (r && r.items) || [];
-      it.forEach(function (u) { if (u.person_id && u.username) mapa[u.person_id] = { usuario: u.username, conta: u.account_status, acesso: u.access_status }; });
+      it.forEach(function (u) { if (u.person_id && u.username) mapa[u.person_id] = { usuario: u.username, conta: u.account_status, acesso: u.access_status,
+        id: u.user_account_id || '', perfis: Array.isArray(u.profiles) ? u.profiles : [] }; });   // PESSOAS-NIVEL-1: id e perfis (o nível vem primeiro)
       if (it.length === 200 && off < 5000) return pagina(off + 200);
     });
   }
-  pagina(0).then(function () { contasPessoas = mapa; if (cfg.aba === 'membros') render(); })
+  pagina(0).then(function () { contasPessoas = mapa; if (cfg.aba === 'membros') render(); if ($('f-nivel-box') && editP) pintarNivelPessoa(editP); })
     .catch(function (e) { console.warn('[2Gather][pessoas] usuários não carregados', e); contasPessoas = {}; })
     .then(function () { contasPessoasCarregando = false; });
 }
 function contaDaPessoa(p) { return (contasPessoas && p && contasPessoas[p.id]) || null; }
+/* PESSOAS-NIVEL-1 (CAD_LIDER_1, Diogo 08/12/2026): "Nível na igreja" na ficha da pessoa (Pessoas › Editar), para corrigir quem escolheu
+   o nível errado no cadastro. Só aparece para quem vê os usuários (pode('usuarios'), a mesma regra da lista de contas) e só para pessoa
+   com usuário no app. Grava na hora pelo banco (change_user_profile: motivo, access.user.change_profile, master/pastor só pelo master,
+   nunca o próprio nível), antes dos demais campos da ficha. Nada muda para quem não tem a permissão. */
+var niveisApp = null;
+function carregarNiveisApp() {
+  if (niveisApp) return Promise.resolve(niveisApp);
+  return v39RpcApp('v39_list_access_profiles', {}).then(function (l) {
+    niveisApp = (Array.isArray(l) ? l : []).filter(function (n) { return n.grupo === 'jornada' || n.code === 'master'; })
+      .sort(function (a, b) { return (+(a.ordem || 99)) - (+(b.ordem || 99)); });
+    return niveisApp;
+  });
+}
+function nivelDaConta(c) {
+  var l = (c && c.perfis) || [], cods = (niveisApp || []).map(function (n) { return n.code; });
+  for (var i = 0; i < l.length; i++) if (!cods.length || cods.indexOf(l[i]) >= 0) return l[i];
+  return '';
+}
+function nomeNivelApp(code) { var n = (niveisApp || []).filter(function (x) { return x.code === code; })[0]; return n ? (n.name || n.code) : code; }
+function pintarNivelPessoa(pid) {
+  var box = $('f-nivel-box'); if (!box) return;
+  var p = pessoaPor(pid), c = p ? contaDaPessoa(p) : null;
+  if (!c || !c.id) { box.innerHTML = ''; return; }
+  carregarNiveisApp().then(function (l) {
+    if (!$('f-nivel-box') || editP !== pid) return;
+    var atual = nivelDaConta(c), souMaster = papel() === 'master', proprio = c.id === eu().id;
+    var lista = l.filter(function (n) { return n.code !== 'master' || atual === 'master' || souMaster; });
+    var travado = !!box.getAttribute('data-ro') || proprio || ((atual === 'master' || atual === 'pastor') && !souMaster);
+    var dica = proprio ? 'Você não pode trocar o próprio nível.' : travado && !box.getAttribute('data-ro') ? 'Só o master troca o nível de pastor ou master.'
+      : 'Corrija aqui se a pessoa escolheu o nível errado no cadastro. Ao salvar, pedimos o motivo; vale no próximo acesso dela.';
+    box.innerHTML = '<label for="f-nivel">Nível na igreja <span style="font-weight:500;color:var(--g-muted)">(acesso ao app · usuário ' + esc(c.usuario) + ')</span></label>' +
+      '<select id="f-nivel" data-atual="' + esc(atual) + '"' + (travado ? ' disabled' : '') + '>' +
+      (atual && !lista.some(function (n) { return n.code === atual; }) ? '<option value="' + esc(atual) + '" selected>' + esc(nomeNivelApp(atual)) + '</option>' : '') +
+      (!atual ? '<option value="" selected>— sem nível —</option>' : '') +
+      lista.map(function (n) { return '<option value="' + esc(n.code) + '"' + (n.code === atual ? ' selected' : '') + '>' + esc(n.name || n.code) + '</option>'; }).join('') +
+      '</select><div class="g-hint">' + esc(dica) + '</div>';
+  }).catch(function (e) { console.warn('[2Gather][pessoas] níveis não carregados', e); box.innerHTML = ''; });
+}
+/** Grava a troca de nível (se houve) e depois segue. Devolve true quando assumiu o fluxo (pediu motivo). */
+function trocarNivelAntes(ant, depois) {
+  var nv = $('f-nivel'), c = ant ? contaDaPessoa(ant) : null;
+  if (!nv || nv.disabled || !c || !c.id || !nv.value || nv.value === nv.getAttribute('data-atual')) return false;
+  var novo = nv.value;
+  gPedirTexto({ texto: 'Motivo da troca de nível de ' + pri(ant.nome) + ' para "' + nomeNivelApp(novo) + '":', valor: '',
+    erro: function (v) { return String(v || '').trim().length < 3 ? 'Informe o motivo (mínimo de 3 caracteres).' : ''; } }).then(function (m) {
+    if (m === null) return; m = m.trim();
+    carregando(true, 'Trocando o nível...');
+    v39RpcApp('change_user_profile', { p_user_account_id: c.id, p_church_id: cfg.usuario && cfg.usuario.igrejaId, p_profile_code: novo, p_reason: m }).then(function () {
+      var ve = nivelDaConta(c); c.perfis = [novo].concat((c.perfis || []).filter(function (x) { return x !== novo && x !== ve; }));
+      nv.setAttribute('data-atual', novo);
+      toast('Nível alterado para ' + nomeNivelApp(novo) + ' ✓. Vale no próximo acesso da pessoa.', 4500);
+      carregando(false); depois();
+    }).catch(function (e) {
+      carregando(false);
+      var cod = String((e && (e.message || e.code)) || '');
+      toast(({ PERMISSION_DENIED: 'Você não tem permissão para trocar o nível.', SELF_ACTION_FORBIDDEN: 'Você não pode trocar o próprio nível.',
+               MASTER_ONLY: 'Somente o master dá ou tira o nível master.', PROFILE_CHANGE_RESTRICTED: 'Somente o master dá o nível pastor ou altera um pastor.',
+               PROFILE_UNCHANGED: 'A pessoa já tem este nível.', USER_ACCESS_NOT_FOUND: 'Esta pessoa não tem acesso ativo nesta igreja.',
+               REASON_REQUIRED: 'Informe o motivo.' })[cod] || cod || 'Não foi possível trocar o nível.', 6000);
+    });
+  });
+  return true;
+}
 function textoConta(c) {
   if (!c) return '';
   var susp = c.conta !== 'active' || c.acesso !== 'active';
-  return 'usuário ' + esc(c.usuario) + (susp ? ' (suspenso)' : '');
+  var nv = niveisApp ? nivelDaConta(c) : '';   // PESSOAS-NIVEL-1: nível junto do usuário (quando a lista de níveis já veio)
+  return 'usuário ' + esc(c.usuario) + (susp ? ' (suspenso)' : '') + (nv ? ' · nível ' + esc(nomeNivelApp(nv)) : '');
 }
 function rConsulta() {
   carregarContasPessoas();
