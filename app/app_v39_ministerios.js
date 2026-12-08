@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-17';   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
+  var VERSAO = 'MIN-18';   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
   var VERSAO_ANT = 'MIN-15';   // MIN-15 (PERFIS_FIM_B): sai o quadro Perfis padrão do ministério (a equipe dá o acesso; adicional vai na ficha)
   var VERSAO_ANT2 = 'MIN-14';   // MIN-14 (MIN_PERM_2): líder edita os detalhes do ministério
@@ -204,6 +204,7 @@
   };
   function traduz(e) {
     var t = String((e && (e.message || e.code)) || e || '');
+    if (window.G2_LOC && /^(LOCATION_|VISIBILITY_)/.test(t)) return G2_LOC.msg(e);   // CAL-1B: choque de local e Quem vê (texto do banco)
     for (var k in MSG) if (t.indexOf(k) === 0) return MSG[k];
     if (/PGRST202|find the function/i.test(t)) return 'O servidor ainda não tem o módulo de Ministérios (rodar o KIDS_1).';
     if (/Failed to fetch|NetworkError/i.test(t)) return 'Sem conexão. Tente novamente.';
@@ -411,7 +412,7 @@
       '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
         '<div style="font-weight:800;color:var(--pri);text-transform:uppercase;letter-spacing:.2px;font-size:14.5px">' + (e.travado ? '🔒 ' : '') + esc(e.nome) + '</div>' +
         '<div class="sb" style="margin-top:2px">' + esc(horaBr(e.inicio)) + (e.fim ? '–' + esc(horaBr(e.fim)) : '') + (e.local ? ' · ' + esc(e.local) : '') +
-          (e.cultoId ? ' · acompanha: ' + esc(e.cultoNome || 'culto') : ' · evento próprio') + '</div></div>' + pill(s[0], s[1]) + '</div>' +
+          (e.cultoId ? ' · acompanha: ' + esc(e.cultoNome || 'culto') : ' · evento próprio') + '</div>' + (window.G2_LOC ? G2_LOC.seloAprovacao(e) : '') + '</div>' + pill(s[0], s[1]) + '</div>' +   // CAL-1B: Quem vê / aprovação
       (e.status === 'cancelled' && e.motivoCancelamento ? '<div class="sb">Motivo: ' + esc(e.motivoCancelamento) + '</div>' : '') + res + linhaEscala(m, e) +
       (acao ? '<div style="margin-top:8px;text-align:right"><span class="sb" style="font-weight:700;color:var(--pri)">' +
         (acao === 'ajustarEv' ? (e.cultoId ? 'Ajustar' : 'Editar') + (m.tipo === 'kids' ? ' · salas e escala' : '') : 'Salas e escala') + ' ›</span></div>' : '') +
@@ -827,25 +828,29 @@
     var filho = e && e.cultoId;
     if (filho) {
       modal('<h2 class="g-h2">Ajustar evento</h2><div class="ini-sub">' + esc(e.nome) + ' · ' + esc(dataBr(e.inicio)) + ' ' + esc(horaBr(e.inicio)) + '<br>Data e horário acompanham o culto.</div>' +
-        '<label>Local</label><input id="me-local" value="' + esc(e.local) + '" placeholder="Ex.: Sala Kids">' +
+        (window.G2_LOC ? G2_LOC.select('me-locid', e.localId, e.localNome, 'Local (cadastro de Locais)') : '') +   // CAL-1B
+        '<label>' + (window.G2_LOC && G2_LOC.disponivel() ? 'Local (descrição)' : 'Local') + '</label><input id="me-local" value="' + esc(e.local) + '" placeholder="Ex.: Sala Kids">' +
         '<label>Observação</label><input id="me-obs" value="' + esc(e.obs) + '">' +
         '<label>Situação</label><select id="me-status">' + [['planned', 'Planejado'], ['open', 'Aberto'], ['cancelled', 'Cancelar (não haverá neste culto)']].map(function (o) {
           return '<option value="' + o[0] + '"' + (e.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<label>Motivo (obrigatório para cancelar)</label><input id="me-motivo">' +
         '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarEv" data-v="' + esc(e.id) + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>' + blocoKids(e));
+      if (window.G2_LOC) G2_LOC.vigiar({ sel: 'me-locid', dataFixa: dia(e.inicio), iniFixo: hhmm(e.inicio), fimFixo: hhmm(e.fim), evento: e.id, culto: e.cultoId, texto: 'me-local' });   // CAL-1B
       return;
     }
     e = e || { status: 'planned' };
     modal('<h2 class="g-h2">' + (e.id ? 'Editar evento' : 'Novo evento do ministério') + '</h2>' +
       '<label>Nome *</label><input id="me-nome" value="' + esc(e.nome) + '" placeholder="Ex.: Tarde Kids">' +
       '<div class="g2"><div><label>Data *</label><input id="me-data" type="date" value="' + esc(e.inicio ? dia(e.inicio) : '') + '"></div>' +
-      '<div><label>Local</label><input id="me-local" value="' + esc(e.local) + '"></div></div>' +
+      '<div><label>' + (window.G2_LOC && G2_LOC.disponivel() ? 'Local (descrição)' : 'Local') + '</label><input id="me-local" value="' + esc(e.local) + '"></div></div>' +
       '<div class="g2"><div><label>Início</label><input id="me-ini" type="time" value="' + esc(horaBr(e.inicio)) + '"></div><div><label>Término</label><input id="me-fim" type="time" value="' + esc(horaBr(e.fim)) + '"></div></div>' +
+      (window.G2_LOC ? G2_LOC.select('me-locid', e.localId, e.localNome, 'Local (cadastro de Locais)') + G2_LOC.selectVis('me-vis', e.visibilidade) + (e.id ? G2_LOC.seloAprovacao(e) : '') : '') +   // CAL-1B
       '<label>Observação</label><input id="me-obs" value="' + esc(e.obs) + '">' +
       '<label>Situação</label><select id="me-status">' + [['planned', 'Planejado'], ['open', 'Aberto']].concat(e.id ? [['cancelled', 'Cancelar evento']] : []).map(function (o) {
         return '<option value="' + o[0] + '"' + (e.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       (e.id ? '<label>Motivo (obrigatório para cancelar)</label><input id="me-motivo">' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarEv" data-v="' + esc(e.id || '') + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>' + blocoKids(e));
+    if (window.G2_LOC) G2_LOC.vigiar({ sel: 'me-locid', data: 'me-data', ini: 'me-ini', fim: 'me-fim', evento: e.id, texto: 'me-local' });   // CAL-1B
   }
   /* MIN-7: visualizar salas e escala (equipe sem edição, ou evento encerrado) */
   function verSalasEv(e) {
@@ -861,6 +866,7 @@
       if (!p.data) return toast('Informe a data.', true);
     }
     if (p.status === 'cancelled' && !p.motivo) return toast('Informe o motivo do cancelamento.', true);
+    if (window.G2_LOC) { var lid = G2_LOC.valor('me-locid'); if (lid !== undefined) p.localId = lid || null; if ($('me-vis')) p.visibilidade = $('me-vis').value; }   // CAL-1B: sem o campo, o banco mantém local e Quem vê
     var mAt = minAtual(), reabrir = !id && mAt && mAt.tipo === 'kids' && window.G2_KIDS && G2_KIDS.blocoEvento;
     rpc('v39_min_event_save', { p: p }).then(function (r) {
       fecharModal(); toast('Evento salvo.' + (reabrir ? ' Agora monte as salas e a escala.' : '')); carregarDetalhe(S.atual, true);
