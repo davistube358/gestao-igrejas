@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-18';   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
+  var VERSAO = 'MIN-19';   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
   var VERSAO_ANT = 'MIN-15';   // MIN-15 (PERFIS_FIM_B): sai o quadro Perfis padrão do ministério (a equipe dá o acesso; adicional vai na ficha)
   var VERSAO_ANT2 = 'MIN-14';   // MIN-14 (MIN_PERM_2): líder edita os detalhes do ministério
@@ -451,7 +451,9 @@
         var a = acaoEvento(m, lid, e);
         return { id: e.id, titulo: e.nome || m.nome, data: dia(e.inicio), ini: hhmm(e.inicio), fim: hhmm(e.fim), camada: 'min', cor: 'var(--g-lavender)', tipo: m.nome, local: e.local || '',
           cancelado: e.status === 'cancelled', icone: e.travado ? '🔒' : '', sub: (e.cultoId ? 'acompanha: ' + (e.cultoNome || 'culto') : 'evento próprio') + (e.local ? ' · ' + e.local : ''),
-          attrs: a ? 'data-m="' + a + '" data-v="' + esc(e.id) + '"' : 'data-m="calInfoEv" data-v="' + esc(e.id) + '"' };
+          attrs: a ? 'data-m="' + a + '" data-v="' + esc(e.id) + '"' : 'data-m="calInfoEv" data-v="' + esc(e.id) + '"',
+          movel: a === 'ajustarEv' && !e.cultoId,   // CAL-1C: só quem edita (líder), sem trava, não encerrado/cancelado; evento do culto acompanha o culto
+          notaMover: (e.visibilidade === 'church' && e.aprovacao === 'approved' ? 'Ele está aprovado para a igreja toda: ao mudar o horário, volta para aprovação (a não ser que você seja quem aprova). ' : '') + 'O banco confere se o local está livre.' };
       });
       cultosIgreja().forEach(function (c) {
         itens.push({ id: 'c-' + c.id, titulo: c.titulo || 'Culto', data: c.data, ini: c.inicio || '', fim: c.fim || '', camada: 'igreja', cor: 'var(--g-muted)', cinza: true, tipo: c.tipo || 'Culto', local: c.local || '',
@@ -461,6 +463,7 @@
     }, {
       nomeArquivo: 'ministerio-' + String(m.nome || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       novoAttrs: lid && m.status === 'active' ? 'data-m="novoEv"' : '', novoRotulo: 'Evento do ministério',
+      onMover: function (it, novo) { return moverEv(m, it.id, novo); },   // CAL-1C
       notaCamadas: 'Os cultos aparecem em cinza, só para consulta: servem para encaixar ensaio, sala e escala.',
       legenda: '<span>cinza = culto da igreja (só consulta)</span><span>🔒 travado</span><span>riscado = cancelado</span>'
     });
@@ -856,6 +859,18 @@
   function verSalasEv(e) {
     modal('<h2 class="g-h2">' + esc(e.nome) + '</h2><div class="ini-sub">' + esc(dataBr(e.inicio)) + ' · ' + esc(horaBr(e.inicio)) + '</div>' + blocoKids(e) +
       '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+  }
+  /* CAL-1C: arrastar no calendário = o mesmo v39_min_event_save do Editar, com os dados atuais do evento e só data/horário novos.
+     Sem localId e visibilidade no envio: o banco mantém local e Quem vê (e confere choque de local e aprovação). */
+  function moverEv(m, id, novo) {
+    var l = S.eventos[m.id], e = Array.isArray(l) && l.filter(function (x) { return x.id === id; })[0];
+    if (!e) { toast('Evento não encontrado. Atualize a agenda.', true); return; }
+    if (e.cultoId) { toast('Este evento acompanha o culto: mude a data do culto em Cultos e eventos.', true); return; }
+    var p = { id: e.id, ministerioId: m.id, nome: e.nome, data: novo.data, inicio: novo.ini || null, fim: novo.fim || null,
+              local: e.local || null, obs: e.obs || null, status: e.status, motivo: null };
+    return rpc('v39_min_event_save', { p: p }).then(function () {
+      toast('Evento reagendado.'); delete AG.resumo[m.id]; carregarDetalhe(m.id, true);
+    }).catch(function (x) { toast(traduz(x), true); });
   }
   function salvarEv(id) {
     var p = { id: id || null, ministerioId: S.atual, local: $('me-local').value.trim() || null, obs: $('me-obs').value.trim() || null,
