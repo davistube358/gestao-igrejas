@@ -144,7 +144,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
    - Pop-up: não fecha mais ao clicar fora. Só pelo botão X no canto, por Cancelar ou por Esc. Botões do rodapé alinhados. */
 (function () {
   'use strict';
-  var VERSAO = 'FIN-ALL-27';
+  var VERSAO = 'FIN-ALL-28';   // LOG-1C (lista de entidades só com permissão do Financeiro). Antes: FIN-ALL-27
   if (window.G2_FIN) return;
   window.G2_FIN = { versao: VERSAO };
   console.info('[2Gather] financeiro ' + VERSAO);
@@ -962,8 +962,16 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     var ig = igrejaId();
     if (!forcar && S.ctx && CTX.ig === ig && Date.now() - CTX.em < 30000) return Promise.resolve();
     if (!forcar && CTX.p && CTX.ig === ig) return CTX.p;
+    /* LOG-1C: a lista de entidades exige alguma permissão financial.* (a mesma conta que v39_fin_context devolve em perms).
+       Quem já tem permissão conhecida nesta igreja carrega as duas juntas, como antes; senão, o contexto vem primeiro e a
+       lista só sai se houver permissão. Antes, quem não tinha Financeiro recebia "permissão negada" na lista a cada abertura. */
+    var jaTem = !!(S.ctx && CTX.ig === ig && (S.ctx.perms || []).length);
     CTX.ig = ig;
-    var pr = CTX.p = Promise.all([rpc('v39_fin_context', C({})), carregarEntidades(forcar)]).then(function (r) {
+    var duas = jaTem ? Promise.all([rpc('v39_fin_context', C({})), carregarEntidades(forcar)])
+      : rpc('v39_fin_context', C({})).then(function (ctx) {
+          return ((ctx && ctx.perms) || []).length ? carregarEntidades(forcar).then(function () { return [ctx]; }) : [ctx];
+        });
+    var pr = CTX.p = duas.then(function (r) {
       if (CTX.p === pr) { CTX.p = null; CTX.em = Date.now(); }
       S.ctx = r[0] || { perms: [] };
     }, function (e) { if (CTX.p === pr) CTX.p = null; throw e; });
