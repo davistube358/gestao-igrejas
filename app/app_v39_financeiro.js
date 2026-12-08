@@ -2385,7 +2385,7 @@ function itensAbertos(f) {
     if (!SENT) return '<div class="g-alert g-alert--warning">Para controlar as mensagens da campanha, rode o <b>v39_campanhas_equipe_c2.sql</b> no Supabase.</div>';
     FILA = filaMsgs(); if (!FILA.length) return '';
     var tt = { inicio: 'Início da campanha', venc: 'Vencimento hoje', atraso: 'Parcela atrasada' };
-    return '<h2 class="g-section-title">Mensagens para enviar (' + FILA.length + ')</h2><div class="g-card lp">' + FILA.map(function (q, i) {
+    return '<h2 class="g-section-title">Mensagens para enviar (' + FILA.length + ')</h2>' + (window.G2_AUTO ? G2_AUTO.marca('financeiro_compromisso') : '') + '<div class="g-card lp">' + FILA.map(function (q, i) {
       var g = CAMPS[q.gi], c = g.compromissos[q.ci], url = waLink(foneDe(c), msgTexto(q.tipo, g, c, { n: q.n }));
       return '<div class="row g2f-mv"><span class="g2f-ri ' + (q.tipo === 'atraso' ? 'out' : q.tipo === 'venc' ? 'amb' : 'in') + '">' + ic('chat') + '</span><div class="info"><div class="nm">' + esc(c.pessoa) + '</div>' +
         '<div class="sb">' + esc(tt[q.tipo] + ' · ' + g.nome + (q.tipo === 'atraso' ? ' · há ' + q.dias + ' dia(s)' : '') + (foneDe(c) ? '' : ' · sem telefone')) + '</div></div>' +
