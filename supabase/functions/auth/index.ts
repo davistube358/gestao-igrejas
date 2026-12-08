@@ -17,6 +17,7 @@
 //   segredos RESEND_API_KEY e MAIL_FROM); "recuperar" tambem manda o link de nova senha (e-mail ou usuario).
 //   APP_URL (opcional): endereco do app nos links (padrao https://2gather.app.br/app/).
 // CAD_MIN_1: perfisCadastro devolve porMinisterio; cadastro aceita ministerios[] ({ministerioId, lider}) e grava pela _v4.
+// CAD_LIDER_1: cadastro aceita gcLider (true/false: lider ou participante do GC pedido) e grava pela _v5; sem ela, pela _v4.
 // CAD-EMAIL-1: cadastro com e-mail que ja tem conta de login devolve EMAIL_IN_USE com mensagem clara.
 // CAD_RECUSA_1: se essa conta e de um pedido recusado/cancelado (sem conta no app), e reaproveitada (edge_signup_reuse_auth).
 // LV_VISITA_1: acao protegida "geoLV" (igrejaId, pessoaId): posicao da casa do Lar de Vida pelo OpenStreetMap (Nominatim, gratis,
@@ -294,8 +295,13 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
   const ministerios = (Array.isArray(b.ministerios) ? b.ministerios : []).slice(0, 20)
     .filter((m: any) => RE_UUID.test(String(m?.ministerioId ?? "")))
     .map((m: any) => ({ ministerioId: String(m.ministerioId), lider: m?.lider === true }));
+  // CAD_LIDER_1: "sou lider deste GC" (so com GC). O banco so aceita para nivel que lidera; sem a _v5 no banco, segue pela _v4.
+  const gcLider = gc && typeof b.gcLider === "boolean" ? b.gcLider : null;
   let r: { data: any; code: string | null } = { data: null, code: "RPC_MISSING" };
-  if (ministerios.length && !args.p_requested_extra_profile_code) {
+  if ((ministerios.length || gcLider !== null) && !args.p_requested_extra_profile_code) {
+    r = await rpc(c.admin, "edge_create_access_request_with_consent_v5", { ...args, p_perfis: perfis, p_ministerios: ministerios, p_gc_lider: gcLider });
+  }
+  if (r.code === "RPC_MISSING" && ministerios.length && !args.p_requested_extra_profile_code) {
     r = await rpc(c.admin, "edge_create_access_request_with_consent_v4", { ...args, p_perfis: perfis, p_ministerios: ministerios });
   }
   if (r.code === "RPC_MISSING" && perfis.length && !args.p_requested_extra_profile_code) {
