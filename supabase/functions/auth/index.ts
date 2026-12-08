@@ -174,6 +174,16 @@ async function callerOf(admin: any, req: Request) {
   return { ...(data.user as { id: string; email?: string }), jwt: m[1] };
 }
 
+// LOG-1C: recusa de login sem senha errada vai para a lista Acessos e erros (app.edge_login_register_event).
+//   Usuario inexistente fica na igreja configurada (DEFAULT_CHURCH_ID), mascarado pelo banco. Nunca atrapalha o login:
+//   sem a funcao no banco (LOG_1C nao aplicado) ou com erro, segue igual.
+async function logRecusa(c: Clients, usuario: string, motivo: string) {
+  const padrao = first("DEFAULT_CHURCH_ID");
+  await rpc(c.admin, "edge_login_register_event", {
+    p_username: usuario, p_motivo: motivo, p_church_id: RE_UUID.test(padrao) ? padrao : null,
+  }).catch(() => {});
+}
+
 // ---------- acoes ----------
 async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) {
   const usuario = norm(b.usuario), senha = String(b.senha ?? "");
@@ -184,12 +194,18 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
   const st = pre.data?.state as string;
   const fp = await fingerprint(req);
 
-  if (st === "locked") return fail(429, M.bloqueio, origin);
-  if (st === "unknown" || !pre.data?.login_email) return fail(401, M.invalido, origin);
+  if (st === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, M.bloqueio, origin); }
+  if (st === "unknown" || !pre.data?.login_email) {
+    if (st === "unknown") await logRecusa(c, usuario, "usuario_inexistente");
+    return fail(401, M.invalido, origin);
+  }
 
   const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
   // EMAIL-1: senha certa, mas e-mail ainda nao confirmado (o Auth so diz isso com a senha correta)
-  if (error && emailNaoConfirmado(error)) return fail(403, M.emailNaoConfirmado, origin, { codigo: "EMAIL_NAO_CONFIRMADO" });
+  if (error && emailNaoConfirmado(error)) {
+    await logRecusa(c, usuario, "email_nao_confirmado");
+    return fail(403, M.emailNaoConfirmado, origin, { codigo: "EMAIL_NAO_CONFIRMADO" });
+  }
   if (error || !data?.session) {
     if (pre.data.user_account_id) {
       await rpc(c.admin, "edge_login_register_failure", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
@@ -200,6 +216,7 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
   // senha correta: so agora revela a situacao do cadastro (como no v38)
   if (st !== "active") {
     await c.admin.auth.admin.signOut(data.session.access_token).catch(() => {});
+    await logRecusa(c, usuario, st === "pending" ? "cadastro_pendente" : st === "refused" ? "cadastro_recusado" : "conta_bloqueada");
     if (st === "pending") return fail(403, M.pendente, origin);
     if (st === "refused") return fail(403, M.recusado, origin);
     return fail(403, M.bloqueado, origin);

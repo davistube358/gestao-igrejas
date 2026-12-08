@@ -82,7 +82,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-33';   // PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-34';   // LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -211,29 +211,40 @@
     if (!logado() || carregando) return Promise.resolve();
     if (!forcar && Date.now() - ultimaCarga < 60000) return Promise.resolve();
     carregando = true;
-    return rpc('list_access_requests', { p_church_id: igrejaId(), p_status: null, p_limit: 100, p_offset: 0 })
-      .then(function (l) {
-        podeAprovar = true;
-        pendentes = lista(l).filter(function (r) { return ['pending', 'under_review', 'correction_requested'].indexOf(r.status) >= 0; });
-        var ids = pendentes.map(function (r) { return r.person_id; }).filter(Boolean);
-        var p1 = ids.length ? rpc('v39_access_request_names', { p_church_id: igrejaId() })
-          .then(function (m) { for (var k in (m || {})) if (m[k]) nomes[k] = m[k]; })
-          .catch(function () { return app().then(function (b) { return b.from('people').select('id,full_name,preferred_name').in('id', ids); })
-            .then(function (r) { (r.data || []).forEach(function (p) { nomes[p.id] = p.full_name || p.preferred_name; }); }).catch(function () {}); }) : Promise.resolve();
-        var p2 = perfis.length ? Promise.resolve() : rpc('v39_list_access_profiles', {})
-          .then(function (l) { perfis = lista(l).filter(function (p) { return p.code !== 'master'; }); })
-          .catch(function (e) { console.warn('[2Gather][acessos] perfis: rode v39_acesso_apoio.sql', e); });
-        var p3 = rpc('v39_access_request_profiles', { p_church_id: igrejaId() })   // USUARIOS-9 (PERFIS_2)
-          .then(function (m) { perfisPedidos = m || {}; temP2 = true; })
-          .catch(function (e) { perfisPedidos = {}; temP2 = !semFuncao(e); });
-        var p4 = rpc('v39_access_requests_email_status', { p_church_id: igrejaId() })   // EMAIL-1
-          .then(function (m) { emailOk = m || {}; }).catch(function () { emailOk = null; });
-        var p5 = rpc('v39_access_request_ministries', { p_church_id: igrejaId() })   // CAD-MIN-1
-          .then(function (m) { minPedidos = m || {}; }).catch(function () { minPedidos = {}; });
-        return Promise.all([p1, p2, p3, p4, p5]);
+    /* LOG-1C: antes de pedir a lista, pergunta ao banco se a pessoa pode ver os pedidos (mesma regra da list_access_requests).
+       Sem a permissão não chama a lista, que só voltava "permissão negada" e sujava o registro de erros. Se a pergunta falhar,
+       segue como antes (tenta a lista). */
+    var ig = igrejaId();
+    var pre = podeAprovar === null
+      ? rpc('has_permission', { p_permission_code: 'access.request.view', p_church_id: ig, p_scope_type: 'church', p_scope_id: ig })
+          .then(function (r) { return r !== false; }, function () { return true; })
+      : Promise.resolve(true);
+    return pre.then(function (pode) {
+        if (!pode) { podeAprovar = false; pendentes = []; return null; }
+        return rpc('list_access_requests', { p_church_id: ig, p_status: null, p_limit: 100, p_offset: 0 }).then(trataLista);
       })
       .catch(function (e) { if (/autoriza|permiss|PERMISSION/i.test(String(e && (e.message || e.details)))) podeAprovar = false; else console.warn('[2Gather][acessos]', e); })
       .then(function () { carregando = false; ultimaCarga = Date.now(); pintar(); });
+  }
+  function trataLista(l) {
+    podeAprovar = true;
+    pendentes = lista(l).filter(function (r) { return ['pending', 'under_review', 'correction_requested'].indexOf(r.status) >= 0; });
+    var ids = pendentes.map(function (r) { return r.person_id; }).filter(Boolean);
+    var p1 = ids.length ? rpc('v39_access_request_names', { p_church_id: igrejaId() })
+      .then(function (m) { for (var k in (m || {})) if (m[k]) nomes[k] = m[k]; })
+      .catch(function () { return app().then(function (b) { return b.from('people').select('id,full_name,preferred_name').in('id', ids); })
+        .then(function (r) { (r.data || []).forEach(function (p) { nomes[p.id] = p.full_name || p.preferred_name; }); }).catch(function () {}); }) : Promise.resolve();
+    var p2 = perfis.length ? Promise.resolve() : rpc('v39_list_access_profiles', {})
+      .then(function (l) { perfis = lista(l).filter(function (p) { return p.code !== 'master'; }); })
+      .catch(function (e) { console.warn('[2Gather][acessos] perfis: rode v39_acesso_apoio.sql', e); });
+    var p3 = rpc('v39_access_request_profiles', { p_church_id: igrejaId() })   // USUARIOS-9 (PERFIS_2)
+      .then(function (m) { perfisPedidos = m || {}; temP2 = true; })
+      .catch(function (e) { perfisPedidos = {}; temP2 = !semFuncao(e); });
+    var p4 = rpc('v39_access_requests_email_status', { p_church_id: igrejaId() })   // EMAIL-1
+      .then(function (m) { emailOk = m || {}; }).catch(function () { emailOk = null; });
+    var p5 = rpc('v39_access_request_ministries', { p_church_id: igrejaId() })   // CAD-MIN-1
+      .then(function (m) { minPedidos = m || {}; }).catch(function () { minPedidos = {}; });
+    return Promise.all([p1, p2, p3, p4, p5]);
   }
 
   /* ── aviso nas abas Avisos e Pessoas ── */
