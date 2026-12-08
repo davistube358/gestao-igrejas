@@ -693,10 +693,30 @@ const MU: Record<string, string> = {
   MASTER_ONLY: "Somente o master exclui usuários.",
   LAST_MASTER_PROTECTED: "Não é possível excluir o único master ativo da igreja.",
   RPC_MISSING: "Função ainda não ativada no servidor (USU_GESTAO_1).",
+  MASTER_ONLY_CONFIRM: "Somente o master confirma o e-mail na mão.",
+  EMAIL_MISMATCH: "O e-mail deste cadastro mudou. Feche e abra o pedido de novo.",
+  EMAIL_NOT_CONFIRMED: "Não foi possível confirmar o e-mail. Tente de novo.",
 };
 function failU(code: string, origin: string | null) {
-  const st = code === "PERMISSION_DENIED" || code === "MASTER_ONLY" ? 403 : code === "RPC_MISSING" ? 503 : code.endsWith("NOT_FOUND") ? 404 : code === "DB_ERROR" ? 500 : 409;
+  const st = code === "PERMISSION_DENIED" || code === "MASTER_ONLY" || code === "MASTER_ONLY_CONFIRM" ? 403 : code === "RPC_MISSING" ? 503 : code.endsWith("NOT_FOUND") ? 404 : code === "DB_ERROR" ? 500 : 409;
   return fail(st, MU[code] ?? M.erroGeral, origin, { codigo: code });
+}
+
+// CONF_EMAIL_1: o master confirma na mao o e-mail de um cadastro aguardando (pessoa conferida pessoalmente), com motivo.
+//   1) banco confere (so master, pedido aguardando, e-mail igual ao da tela, motivo >= 10); 2) Auth marca o e-mail como confirmado;
+//   3) banco grava historico do pedido e auditoria. Se o passo 3 falhar, o e-mail ja ficou confirmado: responde ok com aviso.
+async function aPedidoConfirmarEmail(c: Clients, b: Json, user: { id: string }, origin: string | null) {
+  const pedido = String(b.pedidoId ?? ""), email = norm(b.email), motivo = String(b.motivo ?? "").trim().slice(0, 500);
+  if (!RE_UUID.test(pedido)) return failU("ACCESS_REQUEST_NOT_FOUND", origin);
+  if (motivo.length < 10) return failU("REASON_REQUIRED", origin);
+  const args = { p_actor_auth_user_id: user.id, p_request_id: pedido, p_email: email, p_motivo: motivo };
+  const r = await rpc(c.admin, "edge_usu_pedido_confirmar_email", { ...args, p_registrar: false });
+  if (r.code) return r.code === "RPC_MISSING" ? fail(503, "Função ainda não ativada no servidor (CONF_EMAIL_1).", origin) : failU(r.code, origin);
+  if (r.data?.confirmado) return out(200, { ok: true, jaConfirmado: true }, origin);
+  const up = await c.admin.auth.admin.updateUserById(String(r.data.auth_user_id), { email_confirm: true });
+  if (up.error) return failU("DB_ERROR", origin);
+  const g = await rpc(c.admin, "edge_usu_pedido_confirmar_email", { ...args, p_registrar: true });
+  return out(200, { ok: true, confirmado: true, registrado: !g.code }, origin);
 }
 
 async function aPedidoReenviar(c: Clients, b: Json, user: { id: string }, origin: string | null) {
@@ -917,7 +937,7 @@ export async function handle(req: Request): Promise<Response> {
       case "despacharEmails": return await aDispatch(c, origin);
     }
     if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta", "geoLV", "geoBairros",
-         "pedidoEmail", "pedidoReenviar", "identidadeUsuario", "excluirUsuario"].includes(acao)) {
+         "pedidoEmail", "pedidoReenviar", "pedidoConfirmarEmail", "identidadeUsuario", "excluirUsuario"].includes(acao)) {
       const user = await callerOf(c.admin, req);
       if (!user) return fail(401, "Sessão expirada. Entre novamente.", origin, { sessao: false });
       if (acao === "trocarSenha") return await aChangePassword(c, b, user, origin);
@@ -928,6 +948,7 @@ export async function handle(req: Request): Promise<Response> {
       if (acao === "geoBairros") return await aGeoBairros(c, b, user, origin);
       if (acao === "pedidoEmail") return await aPedidoEmail(c, b, user, origin);        // USU_GESTAO_1
       if (acao === "pedidoReenviar") return await aPedidoReenviar(c, b, user, origin);
+      if (acao === "pedidoConfirmarEmail") return await aPedidoConfirmarEmail(c, b, user, origin);   // CONF_EMAIL_1
       if (acao === "identidadeUsuario") return await aIdentidade(c, b, user, origin);
       if (acao === "excluirUsuario") return await aExcluirUsuario(c, b, user, origin);
       return await aAdminCorrect(c, b, user, origin);

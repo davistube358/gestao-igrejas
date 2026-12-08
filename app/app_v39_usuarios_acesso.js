@@ -82,7 +82,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-35';   // LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-36';   // CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -313,7 +313,9 @@
         '<button class="g-btn g-btn--danger g-btn--sm" data-g2acao="recusar" data-i="' + i + '">Recusar</button></div>' +
         // USUARIOS-32: e-mail digitado errado ou confirmação que não chegou
         '<div class="g-actions" style="margin-top:6px"><button class="g-btn g-btn--outline g-btn--sm" data-g2acao="email" data-i="' + i + '">Trocar e-mail</button>' +
-        (emailOk && emailOk[r.id] === false ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2acao="reenviar" data-i="' + i + '">Reenviar confirmação</button>' : '') + '</div></div>';
+        (emailOk && emailOk[r.id] === false ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2acao="reenviar" data-i="' + i + '">Reenviar confirmação</button>' : '') +
+        // CONF-EMAIL-1: só o master; o banco e a Edge conferem de novo
+        (emailOk && emailOk[r.id] === false && ehMaster() ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2acao="confirmarEmail" data-i="' + i + '">Confirmar e-mail na mão</button>' : '') + '</div></div>';
     });
     h += '<button class="g-btn g-btn--outline" data-g2acao="fechar" style="width:100%;margin-top:6px">Fechar</button>';
     var o = janela(h);
@@ -325,6 +327,25 @@
       if (a === 'corrigir' || a === 'recusar') return decidir(r, a);
       if (a === 'email') return trocarEmailPedido(r);
       if (a === 'reenviar') return reenviarPedido(r, b);
+      if (a === 'confirmarEmail') return confirmarEmailPedido(r);
+    });
+  }
+  /* CONF-EMAIL-1 (CONF_EMAIL_1): o master confirma na mão o e-mail de quem não recebe ou não abre a confirmação.
+     Pede o motivo (mínimo 10 caracteres); o e-mail mostrado vai junto e o banco recusa se o pedido tiver outro.
+     Fica no histórico do pedido e na auditoria. O acesso continua sendo liberado pelo botão Liberar acesso. */
+  function confirmarEmailPedido(r) {
+    var quem = nomes[r.person_id] || r.requested_username || 'a pessoa';
+    gPedirTexto({ texto: 'Confirmar na mão o e-mail de ' + quem + ':\n' + (r.email || '—') + '\n\nUse só depois de conferir com a pessoa que este e-mail é dela e está escrito certo ' +
+        '(o "Esqueci a senha" e os avisos vão para ele). Se estiver errado, use "Trocar e-mail".\n\nMotivo (ex.: conferido pessoalmente no culto):', valor: '',
+      erro: function (v) { return String(v || '').trim().length < 10 ? 'Informe o motivo (mínimo de 10 caracteres).' : ''; } }).then(function (motivo) {
+      if (motivo === null) return; motivo = String(motivo).trim();
+      toast('Confirmando o e-mail...', 8000);
+      edgeAuth('pedidoConfirmarEmail', { pedidoId: r.id, email: r.email || '', motivo: motivo }).then(function (j) {
+        toast(j.jaConfirmado ? 'Este e-mail já estava confirmado. Pode liberar.' :
+          (j.registrado === false ? 'E-mail confirmado ✓ (o registro no histórico falhou; avise o suporte). Agora é só liberar o acesso.' : 'E-mail confirmado ✓ Agora é só liberar o acesso.'), 6000);
+        return carregar(true);
+      }).then(function () { if ($('g2-acessos-modal')) abrirLista(); })
+        .catch(function (e) { toast((e && e.message) || 'Não foi possível confirmar o e-mail agora.', 6000); });
     });
   }
   /* USUARIOS-32 (USU_GESTAO_1): troca o e-mail do cadastro aguardando (o novo volta a "não confirmado" e recebe a confirmação) */
