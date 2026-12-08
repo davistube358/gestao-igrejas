@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-12';
+  var VERSAO = 'KIDS-14';   // KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -276,13 +276,14 @@
     rpc('v39_kids_member_save', { p: p }).then(function () { fechar(); toast('Salvo.'); return recarregar(); })
       .catch(function (e) { toast(traduz(e), true); });
   }
+  function semMotivo(v) { return v.trim() ? '' : 'Informe o motivo.'; }   // PROMPT-1: validação das janelas de motivo do Kids
   function encerrarMembro(fmId) {
     var f = familia(S.aberta), p = membro(f, fmId); if (!p) return;
-    var motivo = window.prompt('Motivo para tirar ' + p.nome + ' da família ' + f.nome + ':');
-    if (motivo === null) return;
-    if (!motivo.trim()) return toast('Informe o motivo.', true);
-    rpc('v39_kids_member_save', { p: { ministerioId: S.min, id: fmId, status: 'ended', motivo: motivo.trim() } })
-      .then(function () { toast('Retirado da família.'); return recarregar(); }).catch(function (e) { toast(traduz(e), true); });
+    window.gPedirTexto({ texto: 'Motivo para tirar ' + p.nome + ' da família ' + f.nome + ':', erro: semMotivo }).then(function (motivo) {   // PROMPT-1
+      if (motivo === null) return;
+      rpc('v39_kids_member_save', { p: { ministerioId: S.min, id: fmId, status: 'ended', motivo: motivo.trim() } })
+        .then(function () { toast('Retirado da família.'); return recarregar(); }).catch(function (e) { toast(traduz(e), true); });
+    });
   }
 
   /* autorização (LGPD) */
@@ -662,7 +663,7 @@
     if (lider(m)) h += '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="novaSala">+ Sala</button>';
     h += '<div class="g-card" style="padding:4px 16px;margin-top:12px">' + (SALAS.lista.length ? SALAS.lista.map(function (r) {
       return '<div class="row' + (lider(m) ? ' cl" data-k="editarSala" data-v="' + esc(r.id) + '" style="cursor:pointer' : '" style="') + ';' + (r.status === 'active' ? '' : 'opacity:.55') + '"><div class="info"><div class="nm">' + esc(r.nome) +
-        (r.status === 'active' ? '' : ' ' + pill('inativa', 'var(--g-muted)')) + '</div><div class="sb">' + esc(faixa(r)) + ' · ' + esc(GEN[r.genero || '']) + (r.capacidade ? ' · até ' + esc(r.capacidade) : '') + '</div></div></div>';
+        (r.status === 'active' ? '' : ' ' + pill('inativa', 'var(--g-muted)')) + '</div><div class="sb">' + esc(faixa(r)) + ' · ' + esc(GEN[r.genero || '']) + (r.capacidade ? ' · até ' + esc(r.capacidade) : '') + (r.localNome ? ' · local: ' + esc(r.localNome) : '') + '</div></div></div>';   // CAL-1B
     }).join('') : '<div class="g-empty">Nenhuma sala cadastrada.</div>') + '</div>';
     return h;
   }
@@ -682,13 +683,28 @@
              capacidade: $('ks-cap').value || null, ordem: $('ks-ord').value || 0, status: $('ks-st') ? $('ks-st').value : undefined, motivo: $('ks-mot') ? $('ks-mot').value.trim() || null : null };
   }
   function formSala(r) {
-    modal('<h2 class="g-h2">' + (r ? 'Editar sala' : 'Nova sala') + '</h2>' + camposSala(r, !!r, false) +
+    SALAS.localAntes = r ? ('localId' in r ? (r.localId || '') : '__?') : '';   // CAL-1B: '__?' = servidor sem CAL_1B2 (local atual desconhecido)
+    modal('<h2 class="g-h2">' + (r ? 'Editar sala' : 'Nova sala') + '</h2>' + camposSala(r, !!r, false) + campoLocalSala(r) +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarSala" data-v="' + esc(r ? r.id : '') + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+  }
+  /* CAL-1B: a sala padrão do Kids pode ficar ligada a um local da igreja; no culto, a sala aberta reserva o local no horário do culto */
+  function campoLocalSala(r) {
+    if (!window.G2_LOC) return '';
+    var h = G2_LOC.select('ks-local', r && r.localId, r && r.localNome, 'Local da sala');
+    if (!h) return '';
+    return h + (r && !('localId' in r) ? '<div class="sb" style="margin-top:2px">O local já escolhido para esta sala ainda não aparece aqui; escolha só se for trocar.</div>' : '') +
+      '<div class="sb" style="margin-top:2px">Com local escolhido, a sala aberta no culto reserva esse local durante o culto.</div>';
   }
   function salvarSala(id) {
     var p = lerSala(); p.ministerioId = S.min || SALAS.min; p.id = id || null;
     if (!p.nome || p.idadeMax === '') return toast('Informe o nome e a idade máxima.', true);
-    rpc('v39_kids_room_save', { p: p }).then(function () { fechar(); toast('Sala salva.'); SALAS.lista = null; pintar(); }).catch(function (e) { toast(traduz(e), true); });
+    var locDepois = window.G2_LOC ? G2_LOC.valor('ks-local') : undefined, locAntes = SALAS.localAntes;
+    if (locAntes === '__?' && !locDepois) locDepois = undefined;   // sem saber o local atual, "sem local" não apaga nada
+    rpc('v39_kids_room_save', { p: p }).then(function (r) {
+      var salaId = id || (r && (r.id || r.salaId)) || (typeof r === 'string' ? r : null);
+      var loc = window.G2_LOC ? G2_LOC.gravarSalaKids(salaId, locAntes === '__?' ? '' : locAntes, locDepois).catch(function (e) { toast('Sala salva, mas o local não: ' + G2_LOC.msg(e), true); return 'erro'; }) : Promise.resolve(false);
+      return loc.then(function (x) { fechar(); if (x !== 'erro') toast('Sala salva.'); SALAS.lista = null; pintar(); });
+    }).catch(function (e) { toast(traduz(e), true); });
   }
   /* salas deste culto (líder): ajustar, abrir/fechar, professores, sala só deste culto */
   /* KIDS-12: salas e escala no estilo de app de escalas (cards, fotos, cor da resposta, contadores) */
@@ -870,10 +886,11 @@
       .catch(function (e) { toast(traduz(e), true); });
   }
   function desvincular(id, t) {
-    var motivo = window.prompt('Motivo para desfazer o vínculo:'); if (motivo === null) return;
-    if (!motivo.trim()) return toast('Informe o motivo.', true);
-    rpc('v39_family_link_end', { p: { id: id, motivo: motivo.trim() } }).then(function () { toast('Vínculo desfeito.'); carregarVinculos(t.getAttribute('data-p')); S.lista = null; })
-      .catch(function (e) { toast(traduz(e), true); });
+    window.gPedirTexto({ texto: 'Motivo para desfazer o vínculo:', erro: semMotivo }).then(function (motivo) {   // PROMPT-1
+      if (motivo === null) return;
+      rpc('v39_family_link_end', { p: { id: id, motivo: motivo.trim() } }).then(function () { toast('Vínculo desfeito.'); carregarVinculos(t.getAttribute('data-p')); S.lista = null; })
+        .catch(function (e) { toast(traduz(e), true); });
+    });
   }
 
   /* ═════════ KIDS-3: entrada e retirada (sala) ═════════ */
@@ -1092,11 +1109,11 @@
   }
   function cancelarEntrada(checkinId) {
     var x = ((SALA.board || {}).entradas || []).filter(function (e) { return e.id === checkinId; })[0]; if (!x) return;
-    var motivo = window.prompt('Motivo para cancelar a entrada de ' + x.crianca + ':');
-    if (motivo === null) return;
-    if (!motivo.trim()) return toast('Informe o motivo.', true);
-    rpc('v39_kids_checkin_cancel', { p: { ministerioId: S.min, checkinId: checkinId, motivo: motivo.trim() } })
-      .then(function () { toast('Entrada cancelada.'); carregarSala({ id: S.min }, true); }).catch(function (e) { toast(traduz(e), true); });
+    window.gPedirTexto({ texto: 'Motivo para cancelar a entrada de ' + x.crianca + ':', erro: semMotivo }).then(function (motivo) {   // PROMPT-1
+      if (motivo === null) return;
+      rpc('v39_kids_checkin_cancel', { p: { ministerioId: S.min, checkinId: checkinId, motivo: motivo.trim() } })
+        .then(function () { toast('Entrada cancelada.'); carregarSala({ id: S.min }, true); }).catch(function (e) { toast(traduz(e), true); });
+    });
   }
 
   /* contagem do Kids no culto (lida pelo app.js) */

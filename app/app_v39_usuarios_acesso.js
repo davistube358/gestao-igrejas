@@ -1,4 +1,8 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-32 (USU_GESTAO_1): cadastro aguardando liberação ganha "Trocar e-mail" e "Reenviar confirmação" (Edge auth, quem aprova);
+     ficha do usuário ganha "Corrigir usuário ou e-mail" (Edge corrigirUsuario) e "Excluir usuário" (só master; revoga, nada é apagado).
+     Reativar: conta suspensa na conta toda (user_accounts) usa reactivate_user_account_global; antes o botão chamava a reativação
+     por igreja e o banco recusava (ACCESS_NOT_SUSPENDED). Suspenso nas duas: reativa a conta e depois o acesso da igreja.
    USUARIOS-31 (CAD-COMPLETAR-1): aviso "Complete seus dados" no Início para a própria pessoa quando faltam nascimento, sexo, WhatsApp ou
      endereço; "Completar agora" abre Meus dados e "Agora não" esconde por 3 dias neste aparelho. Só leitura (v39_get_my_profile); CPF fica fora (opcional).
    USUARIOS-30 (MURAL-TODOS-1): "Avisos e mural" aparece como PARA TODOS em Módulos e níveis e na ficha (o banco já libera o mural a qualquer
@@ -78,7 +82,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-31';   // CAD-COMPLETAR-1. Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-35';   // LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -145,7 +149,10 @@
     CRITICAL_PERMISSION: 'Criar, encerrar e excluir GC não se liberam por aqui.',
     ADDON_MOVED: 'Secretaria, Tesouraria e Profissional de saúde agora se ajustam em Módulos e níveis › Módulos adicionais.',   // USUARIOS-23 (ADIC_1)
     ADDON_INVALID: 'Módulo adicional inválido.',
-    FUNCTION_LOCKED: 'Função crítica: só o Pastor.'
+    FUNCTION_LOCKED: 'Função crítica: só o Pastor.',
+    ACCOUNT_NOT_SUSPENDED: 'A conta não está suspensa. Atualize a lista.',   // USUARIOS-32
+    ACCESS_NOT_SUSPENDED: 'O acesso desta igreja não está suspenso. Atualize a lista.',
+    ACCESS_NOT_REACTIVABLE: 'Este acesso não pode ser reativado (nunca foi liberado). Peça um novo cadastro.'
   };
   function traduz(e) {
     var t = String((e && (e.details || e.message || e.code)) || e || '');
@@ -165,6 +172,25 @@
       .then(function (r) { if (r.error) throw r.error; return r.data; });
   }
   function lista(x) { return Array.isArray(x) ? x : (x && Array.isArray(x.items) ? x.items : []); }
+  /* USUARIOS-32 (USU_GESTAO_1): ação protegida da Edge "auth" com a sessão de quem está logado; a Edge e o banco conferem a permissão. */
+  function edgeAuth(acao, dados) {
+    var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), key = C.supabaseAnonKey || '';
+    var V = window.G2_V39 || {};
+    if (!base || !key) return Promise.reject(new Error('Configuração do servidor indisponível. Atualize a página.'));
+    return app().then(function () { return V.client.auth.getSession(); }).then(function (r) {
+      var tk = r && r.data && r.data.session && r.data.session.access_token; if (!tk) throw new Error('Sessão expirada. Entre novamente.');
+      var corpo = {}; for (var k in (dados || {})) corpo[k] = dados[k]; corpo.acao = acao;
+      return fetch(base + '/functions/v1/auth', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
+        headers: { 'Content-Type': 'application/json', apikey: key, Authorization: 'Bearer ' + tk }, body: JSON.stringify(corpo) });
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        var j = {}; try { j = t ? JSON.parse(t) : {}; } catch (_) {}
+        if (!res.ok && res.status !== 207 || j.ok === false) throw new Error(j.erro || 'Não foi possível concluir agora. Tente novamente.');
+        return j;
+      });
+    });
+  }
+  function validaEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim()); }
 
   function nomePerfil(p) {
     var m = { master: 'Master', pastor: 'Pastor', supervisor: 'Supervisor', leader: 'Líder', disciple: 'Discípulo', secretary: 'Secretaria',
@@ -185,29 +211,40 @@
     if (!logado() || carregando) return Promise.resolve();
     if (!forcar && Date.now() - ultimaCarga < 60000) return Promise.resolve();
     carregando = true;
-    return rpc('list_access_requests', { p_church_id: igrejaId(), p_status: null, p_limit: 100, p_offset: 0 })
-      .then(function (l) {
-        podeAprovar = true;
-        pendentes = lista(l).filter(function (r) { return ['pending', 'under_review', 'correction_requested'].indexOf(r.status) >= 0; });
-        var ids = pendentes.map(function (r) { return r.person_id; }).filter(Boolean);
-        var p1 = ids.length ? rpc('v39_access_request_names', { p_church_id: igrejaId() })
-          .then(function (m) { for (var k in (m || {})) if (m[k]) nomes[k] = m[k]; })
-          .catch(function () { return app().then(function (b) { return b.from('people').select('id,full_name,preferred_name').in('id', ids); })
-            .then(function (r) { (r.data || []).forEach(function (p) { nomes[p.id] = p.full_name || p.preferred_name; }); }).catch(function () {}); }) : Promise.resolve();
-        var p2 = perfis.length ? Promise.resolve() : rpc('v39_list_access_profiles', {})
-          .then(function (l) { perfis = lista(l).filter(function (p) { return p.code !== 'master'; }); })
-          .catch(function (e) { console.warn('[2Gather][acessos] perfis: rode v39_acesso_apoio.sql', e); });
-        var p3 = rpc('v39_access_request_profiles', { p_church_id: igrejaId() })   // USUARIOS-9 (PERFIS_2)
-          .then(function (m) { perfisPedidos = m || {}; temP2 = true; })
-          .catch(function (e) { perfisPedidos = {}; temP2 = !semFuncao(e); });
-        var p4 = rpc('v39_access_requests_email_status', { p_church_id: igrejaId() })   // EMAIL-1
-          .then(function (m) { emailOk = m || {}; }).catch(function () { emailOk = null; });
-        var p5 = rpc('v39_access_request_ministries', { p_church_id: igrejaId() })   // CAD-MIN-1
-          .then(function (m) { minPedidos = m || {}; }).catch(function () { minPedidos = {}; });
-        return Promise.all([p1, p2, p3, p4, p5]);
+    /* LOG-1C: antes de pedir a lista, pergunta ao banco se a pessoa pode ver os pedidos (mesma regra da list_access_requests).
+       Sem a permissão não chama a lista, que só voltava "permissão negada" e sujava o registro de erros. Se a pergunta falhar,
+       segue como antes (tenta a lista). */
+    var ig = igrejaId();
+    var pre = podeAprovar === null
+      ? rpc('has_permission', { p_permission_code: 'access.request.view', p_church_id: ig, p_scope_type: 'church', p_scope_id: ig })
+          .then(function (r) { return r !== false; }, function () { return true; })
+      : Promise.resolve(true);
+    return pre.then(function (pode) {
+        if (!pode) { podeAprovar = false; pendentes = []; return null; }
+        return rpc('list_access_requests', { p_church_id: ig, p_status: null, p_limit: 100, p_offset: 0 }).then(trataLista);
       })
       .catch(function (e) { if (/autoriza|permiss|PERMISSION/i.test(String(e && (e.message || e.details)))) podeAprovar = false; else console.warn('[2Gather][acessos]', e); })
       .then(function () { carregando = false; ultimaCarga = Date.now(); pintar(); });
+  }
+  function trataLista(l) {
+    podeAprovar = true;
+    pendentes = lista(l).filter(function (r) { return ['pending', 'under_review', 'correction_requested'].indexOf(r.status) >= 0; });
+    var ids = pendentes.map(function (r) { return r.person_id; }).filter(Boolean);
+    var p1 = ids.length ? rpc('v39_access_request_names', { p_church_id: igrejaId() })
+      .then(function (m) { for (var k in (m || {})) if (m[k]) nomes[k] = m[k]; })
+      .catch(function () { return app().then(function (b) { return b.from('people').select('id,full_name,preferred_name').in('id', ids); })
+        .then(function (r) { (r.data || []).forEach(function (p) { nomes[p.id] = p.full_name || p.preferred_name; }); }).catch(function () {}); }) : Promise.resolve();
+    var p2 = perfis.length ? Promise.resolve() : rpc('v39_list_access_profiles', {})
+      .then(function (l) { perfis = lista(l).filter(function (p) { return p.code !== 'master'; }); })
+      .catch(function (e) { console.warn('[2Gather][acessos] perfis: rode v39_acesso_apoio.sql', e); });
+    var p3 = rpc('v39_access_request_profiles', { p_church_id: igrejaId() })   // USUARIOS-9 (PERFIS_2)
+      .then(function (m) { perfisPedidos = m || {}; temP2 = true; })
+      .catch(function (e) { perfisPedidos = {}; temP2 = !semFuncao(e); });
+    var p4 = rpc('v39_access_requests_email_status', { p_church_id: igrejaId() })   // EMAIL-1
+      .then(function (m) { emailOk = m || {}; }).catch(function () { emailOk = null; });
+    var p5 = rpc('v39_access_request_ministries', { p_church_id: igrejaId() })   // CAD-MIN-1
+      .then(function (m) { minPedidos = m || {}; }).catch(function () { minPedidos = {}; });
+    return Promise.all([p1, p2, p3, p4, p5]);
   }
 
   /* ── aviso nas abas Avisos e Pessoas ── */
@@ -273,7 +310,10 @@
         '<div class="g-actions">' +
         '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-g2acao="liberar" data-i="' + i + '"' + (emailOk && emailOk[r.id] === false ? ' disabled title="Aguardando a confirmação do e-mail"' : '') + '>Liberar acesso</button>' +
         (r.status !== 'correction_requested' ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2acao="corrigir" data-i="' + i + '">Pedir correção</button>' : '') +
-        '<button class="g-btn g-btn--danger g-btn--sm" data-g2acao="recusar" data-i="' + i + '">Recusar</button></div></div>';
+        '<button class="g-btn g-btn--danger g-btn--sm" data-g2acao="recusar" data-i="' + i + '">Recusar</button></div>' +
+        // USUARIOS-32: e-mail digitado errado ou confirmação que não chegou
+        '<div class="g-actions" style="margin-top:6px"><button class="g-btn g-btn--outline g-btn--sm" data-g2acao="email" data-i="' + i + '">Trocar e-mail</button>' +
+        (emailOk && emailOk[r.id] === false ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2acao="reenviar" data-i="' + i + '">Reenviar confirmação</button>' : '') + '</div></div>';
     });
     h += '<button class="g-btn g-btn--outline" data-g2acao="fechar" style="width:100%;margin-top:6px">Fechar</button>';
     var o = janela(h);
@@ -283,7 +323,30 @@
       if (a === 'fechar') return ehMaster() ? abrirHub() : fecharJanela();
       if (a === 'liberar') return abrirLiberar(r);
       if (a === 'corrigir' || a === 'recusar') return decidir(r, a);
+      if (a === 'email') return trocarEmailPedido(r);
+      if (a === 'reenviar') return reenviarPedido(r, b);
     });
+  }
+  /* USUARIOS-32 (USU_GESTAO_1): troca o e-mail do cadastro aguardando (o novo volta a "não confirmado" e recebe a confirmação) */
+  function trocarEmailPedido(r) {
+    gPedirTexto({ texto: 'E-mail correto de ' + (nomes[r.person_id] || r.requested_username || 'a pessoa') + ':\n(atual: ' + (r.email || '—') + ')\n\nA confirmação será enviada para o novo e-mail.', valor: r.email || '',   // PROMPT-1
+      erro: function (v) { v = String(v).trim().toLowerCase(); return !validaEmail(v) ? 'Informe um e-mail válido.' : (v === String(r.email || '').toLowerCase() ? 'O e-mail é o mesmo.' : ''); } }).then(function (novo) {
+      if (novo === null) return; novo = String(novo).trim().toLowerCase();
+      toast('Trocando o e-mail...', 8000);
+      edgeAuth('pedidoEmail', { pedidoId: r.id, email: novo }).then(function (j) {
+        toast(j.emailEnviado === false ? 'E-mail trocado ✓ A confirmação não saiu agora: use "Reenviar confirmação" em 1 minuto.' : 'E-mail trocado ✓ Confirmação enviada para ' + novo + '.', 6000);
+        return carregar(true);
+      }).then(function () { if ($('g2-acessos-modal')) abrirLista(); })
+        .catch(function (e) { toast((e && e.message) || 'Não foi possível trocar o e-mail.', 6000); });
+    });
+  }
+  function reenviarPedido(r, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; }
+    edgeAuth('pedidoReenviar', { pedidoId: r.id }).then(function (j) {
+      if (j.jaConfirmado) { toast('Este e-mail já foi confirmado. Pode liberar.', 5000); return carregar(true).then(function () { if ($('g2-acessos-modal')) abrirLista(); }); }
+      toast('Confirmação reenviada para ' + (r.email || 'o e-mail do cadastro') + ' ✓ Peça para a pessoa olhar também o spam.', 6000);
+    }).catch(function (e) { toast((e && e.message) || 'Não foi possível reenviar agora.', 6000); })
+      .then(function () { if (btn) { btn.disabled = false; btn.textContent = 'Reenviar confirmação'; } });
   }
 
   function nomeItem(x) { return (x.name || x.code) + (x.ministerioNome ? ' · ' + x.ministerioNome : ''); }
@@ -418,15 +481,19 @@
     });
   }
 
+  /* PROMPT-1: janela própria (app.js, gPedirTexto) no lugar da caixa nativa, que o app instalado no Android recusa ("...is not supported", log de 04/12/2026) */
+  function gPedirTexto(o) { return window.gPedirTexto(o); }
+  function MOTIVO3(v) { return String(v).trim().length < 3 ? 'Informe o motivo com pelo menos 3 caracteres.' : ''; }
   function decidir(r, tipo) {
     var corrigir = tipo === 'corrigir';
-    var motivo = prompt(corrigir ? 'O que a pessoa precisa corrigir?' : 'Motivo da recusa (a pessoa não terá acesso):', '');
-    if (motivo === null) return;
-    motivo = String(motivo).trim(); if (motivo.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-    rpc(corrigir ? 'request_access_correction' : 'reject_access_request', { p_access_request_id: r.id, p_reason: motivo })
-      .then(function () { toast(corrigir ? 'Correção pedida ✓' : 'Cadastro recusado.'); return carregar(true); })
-      .then(function () { if ($('g2-acessos-modal')) abrirLista(); })
-      .catch(function (e) { toast(traduz(e), 5000); });
+    gPedirTexto({ texto: corrigir ? 'O que a pessoa precisa corrigir?' : 'Motivo da recusa (a pessoa não terá acesso):', valor: '', erro: MOTIVO3 }).then(function (motivo) {   // PROMPT-1
+      if (motivo === null) return;
+      motivo = String(motivo).trim();
+      rpc(corrigir ? 'request_access_correction' : 'reject_access_request', { p_access_request_id: r.id, p_reason: motivo })
+        .then(function () { toast(corrigir ? 'Correção pedida ✓' : 'Cadastro recusado.'); return carregar(true); })
+        .then(function () { if ($('g2-acessos-modal')) abrirLista(); })
+        .catch(function (e) { toast(traduz(e), 5000); });
+    });
   }
 
 
@@ -458,6 +525,12 @@
   function uNome(x) { return x.full_name || x.person_name || x.nome || x.name || x.username || '—'; }
   function uPerfil(x) { return x.profile_code || x.primary_profile_code || (Array.isArray(x.profiles) && x.profiles[0] && (x.profiles[0].code || x.profiles[0])) || x.profile || ''; }
   function uStatus(x) { return String(x.status || x.account_status || x.access_status || 'active'); }
+  /* USUARIOS-32: onde está a suspensão — conta toda (user_accounts) e/ou acesso desta igreja (church_user_access) */
+  function uSusp(x) {
+    var conta = /susp/i.test(String(x.account_status || '')), igreja = /susp/i.test(String(x.access_status || ''));
+    if (!conta && !igreja && /susp|inativ|block/i.test(uStatus(x))) igreja = true;   // formato antigo da lista
+    return { conta: conta, igreja: igreja, algum: conta || igreja };
+  }
   function nomeCodigo(c) { for (var i = 0; i < perfis.length; i++) if (perfis[i].code === c) return nomePerfil(perfis[i]); return nomePerfil({ code: c }); }
   function carregarUsuarios(busca) {
     var pp = perfis.length ? Promise.resolve() : rpc('v39_list_access_profiles', {}).then(function (l) { perfis = lista(l).filter(function (p) { return p.code !== 'master'; }); }).catch(function () {});
@@ -476,7 +549,7 @@
     function pintarLista(l) {
       if (!l.length) { alvo.innerHTML = '<div class="g-empty">Nenhum usuário encontrado.</div>'; return; }
       alvo.innerHTML = '<div class="g-list">' + l.map(function (x, i) {
-        var susp = /susp|inativ|block/i.test(uStatus(x));
+        var susp = uSusp(x).algum;
         var nm = uNome(x), iniciais = String(nm).trim().split(/\s+/).map(function (w) { return w[0] || ''; }).slice(0, 2).join('').toUpperCase();
         return '<button type="button" class="g-list__item' + (susp ? ' is-muted' : '') + '" data-u="' + i + '"><span class="g-avatar" aria-hidden="true">' + esc(iniciais) + '</span>' +
           '<span class="g-list__body"><span class="g-list__title" style="display:block">' + esc(nm) + '</span><span class="g-list__meta">@' + esc(x.username || '') +
@@ -492,8 +565,59 @@
     alvo.addEventListener('click', function (ev) { var c = ev.target.closest('[data-u]'); if (c) abrirUsuario(usuarios[+c.getAttribute('data-u')]); });
     buscar();
   }
+  /* USUARIOS-32 (USU_GESTAO_1): corrigir usuário de acesso e e-mail (Edge identidadeUsuario + corrigirUsuario; master corrige master) */
+  function abrirCorrigirLogin(x) {
+    var id = uId(x);
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Corrigir usuário ou e-mail</h2><div class="g-sm g-muted" style="margin-bottom:12px">' + esc(uNome(x)) + '</div>' +
+      '<div id="g2c-corpo"><div class="g-empty">Carregando...</div></div>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2c-voltar" style="width:100%">Voltar</button>');
+    o.querySelector('#g2c-voltar').addEventListener('click', function () { abrirUsuario(x); });
+    edgeAuth('identidadeUsuario', { user_account_id: id }).then(function (j) {
+      var c = o.querySelector('#g2c-corpo'); if (!c) return;
+      c.innerHTML = '<label for="g2c-user">Usuário de acesso</label><input id="g2c-user" class="g-input" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(j.usuario) + '">' +
+        '<label for="g2c-mail">E-mail</label><input id="g2c-mail" class="g-input" type="email" autocapitalize="none" value="' + esc(j.email) + '">' +
+        '<div class="g-sm g-muted" style="margin:8px 0 12px;line-height:1.5">O e-mail é usado para recuperar a senha. Trocando aqui, ele já vale (a pessoa não precisa confirmar). ' +
+        'Trocando o usuário, a pessoa sai dos aparelhos e entra com o usuário novo e a mesma senha. O nome e o telefone se corrigem no cadastro da pessoa (Pessoas).</div>' +
+        '<button class="g-btn g-btn--primary" id="g2c-salvar" style="width:100%">Salvar</button>';
+      c.querySelector('#g2c-salvar').addEventListener('click', function () {
+        var u = c.querySelector('#g2c-user').value.trim().toLowerCase(), m = c.querySelector('#g2c-mail').value.trim().toLowerCase(), btn = this;
+        if (!/^[a-z0-9._-]{3,30}$/.test(u)) return toast('Usuário: 3 a 30 caracteres, sem espaços ou acentos.');
+        if (!validaEmail(m)) return toast('Informe um e-mail válido.');
+        if (u === j.usuario && m === String(j.email || '').toLowerCase()) return toast('Nada mudou.');
+        btn.disabled = true; btn.textContent = 'Salvando...';
+        edgeAuth('corrigirUsuario', { user_account_id: id, usuario: u, email: m }).then(function (r) {
+          toast(r.trocouLogin ? 'Corrigido ✓ Informe à pessoa o novo usuário: ' + u + ' (a senha continua a mesma).' : 'Corrigido ✓', 7000);
+          x.username = u; abrirUsuario(x);
+        }).catch(function (e) { toast((e && e.message) || 'Não foi possível corrigir.', 6000); btn.disabled = false; btn.textContent = 'Salvar'; });
+      });
+    }).catch(function (e) { var c = o.querySelector('#g2c-corpo'); if (c) c.innerHTML = '<div class="g-empty">' + esc((e && e.message) || 'Sem permissão.') + '</div>'; });
+  }
+  /* USUARIOS-32 (USU_GESTAO_1): excluir usuário (cadastro feito errado). Só master. Revoga a conta e libera usuário e e-mail para um novo cadastro;
+     a pessoa (cadastro, GC, presenças, histórico) continua. Pede motivo e a confirmação digitando o usuário. */
+  function abrirExcluirUsuario(x) {
+    var id = uId(x), us = String(x.username || '');
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Excluir usuário</h2><div class="g-sm g-muted" style="margin-bottom:12px">' + esc(uNome(x)) + ' · @' + esc(us) + '</div>' +
+      '<div class="g-alert g-alert--warning" style="margin-bottom:12px;line-height:1.5">A pessoa perde o acesso ao app na hora, em todas as igrejas, e sai dos aparelhos. ' +
+      'O usuário e o e-mail ficam livres para um novo cadastro. <b>Não dá para desfazer</b> (para só bloquear, use "Suspender acesso"). ' +
+      'O cadastro da pessoa, o GC, as presenças e o histórico continuam.</div>' +
+      '<label for="g2x-mot">Motivo *</label><textarea id="g2x-mot" class="g-input" rows="3" placeholder="Ex.: cadastro feito com dados errados (mínimo de 10 caracteres)"></textarea>' +
+      '<label for="g2x-conf">Para confirmar, digite o usuário: <b>' + esc(us) + '</b></label><input id="g2x-conf" class="g-input" autocapitalize="none" autocorrect="off" spellcheck="false">' +
+      '<div style="height:12px"></div><button class="g-btn g-btn--danger" id="g2x-ok" style="width:100%">Excluir usuário</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2x-voltar" style="width:100%">Voltar</button>');
+    o.querySelector('#g2x-voltar').addEventListener('click', function () { abrirUsuario(x); });
+    o.querySelector('#g2x-ok').addEventListener('click', function () {
+      var mot = o.querySelector('#g2x-mot').value.trim(), conf = o.querySelector('#g2x-conf').value.trim().toLowerCase(), btn = this;
+      if (mot.length < 10) return toast('Informe o motivo (mínimo de 10 caracteres).');
+      if (!us || conf !== us.toLowerCase()) return toast('Digite o usuário exatamente como aparece para confirmar.');
+      btn.disabled = true; btn.textContent = 'Excluindo...';
+      edgeAuth('excluirUsuario', { user_account_id: id, motivo: mot }).then(function (j) {
+        toast(j.aviso || 'Usuário excluído. O usuário e o e-mail estão livres para um novo cadastro.', 7000);
+        abrirUsuarios();
+      }).catch(function (e) { toast((e && e.message) || 'Não foi possível excluir.', 6000); btn.disabled = false; btn.textContent = 'Excluir usuário'; });
+    });
+  }
   function abrirUsuario(x) {
-    var id = uId(x), susp = /susp|inativ|block/i.test(uStatus(x)), perfilAtual = uPerfil(x);
+    var id = uId(x), sp = uSusp(x), susp = sp.algum, perfilAtual = uPerfil(x);
     var opts = perfis.slice().sort(ordemPerfil)
       .map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === perfilAtual ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     if (perfilAtual === 'master') opts = '<option value="master" selected>Master</option>' + opts;
@@ -503,22 +627,32 @@
       '<div style="font-weight:700;margin:16px 0 4px">Módulos da pessoa</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Toque no módulo para ver as funções. "Padrão" segue o nível e os perfis; "Liberado" ou "Bloqueado" valem só para esta pessoa.</div>' +
       '<div id="g2u-mods"><div class="g-empty">Carregando...</div></div>' +
       '<div id="g2u-gc"></div>' +   // USUARIOS-14: exceções no GC (por GC em que a pessoa participa)
+      (sp.conta ? '<div class="g-alert g-alert--warning" style="margin-top:12px">Conta suspensa em todas as igrejas' + (x.suspension_reason ? ': ' + esc(x.suspension_reason) : '') + '.</div>' : '') +
       '<div style="height:12px"></div><button class="g-btn ' + (susp ? 'g-btn--primary' : 'g-btn--danger') + '" id="g2u-susp" style="width:100%">' + (susp ? 'Reativar acesso' : 'Suspender acesso') + '</button>' +
+      // USUARIOS-32 (USU_GESTAO_1): login e e-mail; excluir só master
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-login" style="width:100%">Corrigir usuário ou e-mail</button>' +
+      (ehMaster() ? '<div class="gap"></div><button class="g-btn g-btn--danger" id="g2u-excluir" style="width:100%">Excluir usuário</button>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-voltar" style="width:100%">Voltar</button>');
     o.querySelector('#g2u-voltar').addEventListener('click', abrirUsuarios);
     o.querySelector('#g2u-salvarp').addEventListener('click', function () {
       var novo = o.querySelector('#g2u-perfil').value; if (novo === perfilAtual) return toast('O perfil já é este.');
-      var m = prompt('Motivo da troca de perfil:', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      rpc('change_user_profile', { p_user_account_id: id, p_church_id: igrejaId(), p_profile_code: novo, p_reason: m })
-        .then(function () { toast('Perfil alterado para ' + nomeCodigo(novo) + ' ✓. Vale no próximo acesso da pessoa.', 5000); x.profile_code = novo; perfilAtual = novo; carregarMods(); carregarFun(); })
-        .catch(function (e) { toast(traduz(e), 5000); });
+      gPedirTexto({ texto: 'Motivo da troca de perfil:', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) return; m = m.trim();   // PROMPT-1
+        rpc('change_user_profile', { p_user_account_id: id, p_church_id: igrejaId(), p_profile_code: novo, p_reason: m })
+          .then(function () { toast('Perfil alterado para ' + nomeCodigo(novo) + ' ✓. Vale no próximo acesso da pessoa.', 5000); x.profile_code = novo; perfilAtual = novo; carregarMods(); carregarFun(); })
+          .catch(function (e) { toast(traduz(e), 5000); });
+      });
     });
     o.querySelector('#g2u-susp').addEventListener('click', function () {
-      var m = prompt(susp ? 'Motivo da reativação:' : 'Motivo da suspensão (a pessoa perde o acesso):', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      rpc(susp ? 'reactivate_user_account' : 'suspend_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m })
-        .then(function () { toast(susp ? 'Acesso reativado ✓' : 'Acesso suspenso.'); abrirUsuarios(); })
-        .catch(function (e) { toast(traduz(e), 5000); });
+      gPedirTexto({ texto: susp ? 'Motivo da reativação:' : 'Motivo da suspensão (a pessoa perde o acesso):', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) return; m = m.trim();   // PROMPT-1
+        var feito = !susp ? rpc('suspend_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m })
+          : (sp.conta ? rpc('reactivate_user_account_global', { p_user_account_id: id, p_reason: m }) : Promise.resolve())   // USUARIOS-32
+              .then(function () { if (sp.igreja) return rpc('reactivate_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m }); });
+        feito.then(function () { toast(susp ? 'Acesso reativado ✓' : 'Acesso suspenso.'); abrirUsuarios(); })
+          .catch(function (e) { toast(traduz(e), 5000); if (susp && sp.conta) abrirUsuarios(); });
+      });
     });
+    o.querySelector('#g2u-login').addEventListener('click', function () { abrirCorrigirLogin(x); });
+    if (o.querySelector('#g2u-excluir')) o.querySelector('#g2u-excluir').addEventListener('click', function () { abrirExcluirUsuario(x); });
     var box = o.querySelector('#g2u-mods');
     /* USUARIOS-18 (ACESSO-TELA-1): ficha por módulo. Mostra os módulos do novo modelo (nível, vínculo e adicionais) com o que a pessoa tem
        e de onde vem; tocando no módulo aparecem as funções dele: no GC, cada função (Padrão do GC / Liberado / Bloqueado, por GC);
@@ -635,11 +769,12 @@
     box.addEventListener('change', function (ev) {
       var sel = ev.target; if (!sel.getAttribute('data-mod')) return;
       var mod = sel.getAttribute('data-mod'), atual = sel.getAttribute('data-atual');
-      var m = prompt('Motivo da alteração em "' + nomeModulo(mod) + '":', ''); if (m === null || m.trim().length < 3) { sel.value = atual; if (m !== null) toast('Informe o motivo com pelo menos 3 caracteres.'); return; }
-      sel.disabled = true;
-      rpc('v39_set_user_module_access', { p_church_id: igrejaId(), p_user_account_id: id, p_module_code: mod, p_mode: sel.value, p_reason: m.trim() })
-        .then(function () { toast('Acesso a ' + nomeModulo(mod) + ' atualizado ✓'); carregarMods(); })
-        .catch(function (e) { sel.value = atual; sel.disabled = false; toast(traduz(e), 5000); });
+      gPedirTexto({ texto: 'Motivo da alteração em "' + nomeModulo(mod) + '":', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) { sel.value = atual; return; }   // PROMPT-1
+        sel.disabled = true;
+        rpc('v39_set_user_module_access', { p_church_id: igrejaId(), p_user_account_id: id, p_module_code: mod, p_mode: sel.value, p_reason: m.trim() })
+          .then(function () { toast('Acesso a ' + nomeModulo(mod) + ' atualizado ✓'); carregarMods(); })
+          .catch(function (e) { sel.value = atual; sel.disabled = false; toast(traduz(e), 5000); });
+      });
     });
     /* USUARIOS-7 (JORNADA_1): a jornada (perfil principal) diz o nível e o alcance; as funções e ministérios dizem os módulos.
        Manuais: o master soma ou tira, com motivo (tirar encerra, não apaga). Automáticas: vêm da equipe do ministério ou da
@@ -673,13 +808,13 @@
     }
     function mudarFun(code, ligar, minId, rotulo) {
       var p2 = minId !== undefined;   // USUARIOS-9: chamada do bloco Perfis (PERFIS_2)
-      var m = prompt((ligar ? (p2 ? 'Motivo para somar o perfil' : 'Motivo para somar a função') : (p2 ? 'Motivo para tirar o perfil' : 'Motivo para tirar a função')) +
-        (rotulo ? ' "' + rotulo + '"' : '') + ':', ''); if (m === null) return; m = m.trim();
-      if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      (p2 ? rpc('v39_user_profile_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ministry_id: minId || null, p_ligar: ligar, p_reason: m })
-          : rpc('v39_user_function_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ligar: ligar, p_reason: m }))
-        .then(function () { toast((ligar ? (p2 ? 'Perfil somado' : 'Função somada') : (p2 ? 'Perfil retirado' : 'Função retirada')) + ' ✓. Vale no próximo acesso da pessoa.', 5000); carregarFun(); carregarMods(); })
-        .catch(function (e) { toast(traduz(e), 5000); });
+      gPedirTexto({ texto: (ligar ? (p2 ? 'Motivo para somar o perfil' : 'Motivo para somar a função') : (p2 ? 'Motivo para tirar o perfil' : 'Motivo para tirar a função')) +   // PROMPT-1
+        (rotulo ? ' "' + rotulo + '"' : '') + ':', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) return; m = m.trim();
+        (p2 ? rpc('v39_user_profile_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ministry_id: minId || null, p_ligar: ligar, p_reason: m })
+            : rpc('v39_user_function_set', { p_church_id: igrejaId(), p_user_account_id: id, p_profile_code: code, p_ligar: ligar, p_reason: m }))
+          .then(function () { toast((ligar ? (p2 ? 'Perfil somado' : 'Função somada') : (p2 ? 'Perfil retirado' : 'Função retirada')) + ' ✓. Vale no próximo acesso da pessoa.', 5000); carregarFun(); carregarMods(); })
+          .catch(function (e) { toast(traduz(e), 5000); });
+      });
     }
     /* USUARIOS-9 (PERFIS_2): nível em cima; perfis com ministério aqui. Automáticos: equipe do ministério e liderança de GC. */
     function pintarPerfisP2(r) {
@@ -838,10 +973,8 @@
   var GC_ORDEM = ['gcs.view', 'gcs.meetings.view', 'gcs.attendance.manage', 'gcs.meetings.update', 'gcs.assignments.manage', 'gcs.meetings.create',
     'gcs.manage_memberships', 'gcs.financial.report', 'gcs.update', 'gcs.create', 'gcs.status', 'gcs.delete'];
   function ordemGC(a, b) { return GC_ORDEM.indexOf(a.code) - GC_ORDEM.indexOf(b.code); }
-  function pedirMotivo(txt) {
-    var m = prompt(txt + '\n\nMotivo (obrigatório):', ''); if (m === null) return null;
-    m = m.trim(); if (m.length < 3) { toast('Informe o motivo com pelo menos 3 caracteres.'); return null; }
-    return m;
+  function pedirMotivo(txt) {   // PROMPT-1: devolve Promise<string|null> (null = cancelou)
+    return gPedirTexto({ texto: txt + '\n\nMotivo (obrigatório):', valor: '', erro: MOTIVO3 }).then(function (m) { return m === null ? null : m.trim(); });
   }
   function recarregarAcessoGC() {   // o app relê as permissões do GC (app.js: ACESSO_GC / carregarAcessoGC)
     try { if (typeof ACESSO_GC === 'object' && typeof carregarAcessoGC === 'function') Object.keys(ACESSO_GC).forEach(function (k) { carregarAcessoGC(k, true); }); } catch (e) {}
@@ -870,12 +1003,13 @@
       alvo.querySelector('details').addEventListener('change', function (ev) {
         var c = ev.target.closest && ev.target.closest('input[data-gcd]'); if (!c) return;
         var code = c.getAttribute('data-gcd'), p = l.filter(function (x) { return x.code === code; })[0] || {};
-        var m = pedirMotivo((c.checked ? 'Ligar' : 'Desligar') + ' "' + (p.nome || code) + '" para ' + (lid ? 'a liderança' : 'os participantes') + ' de todos os GCs.');
-        if (!m) { c.checked = !c.checked; return; }
-        c.disabled = true;
-        rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: papel, p_permission_code: code, p_allowed: c.checked, p_reason: m })
-          .then(function () { toast('Padrão do GC atualizado ✓'); recarregarAcessoGC(); blocoPadraoGC(alvo, papel, codePerfil); })
-          .catch(function (e) { c.checked = !c.checked; c.disabled = false; toast(traduz(e), 5000); });
+        return pedirMotivo((c.checked ? 'Ligar' : 'Desligar') + ' "' + (p.nome || code) + '" para ' + (lid ? 'a liderança' : 'os participantes') + ' de todos os GCs.').then(function (m) {   // PROMPT-1
+          if (!m) { c.checked = !c.checked; return; }
+          c.disabled = true;
+          rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: papel, p_permission_code: code, p_allowed: c.checked, p_reason: m })
+            .then(function () { toast('Padrão do GC atualizado ✓'); recarregarAcessoGC(); blocoPadraoGC(alvo, papel, codePerfil); })
+            .catch(function (e) { c.checked = !c.checked; c.disabled = false; toast(traduz(e), 5000); });
+        });
       });
     }).catch(function (e) { alvo.innerHTML = '<div class="g-card" style="margin-bottom:10px;font-size:12.5px;color:var(--g-muted)">No GC da pessoa: ' + esc(traduz(e)) + '</div>'; });
   }
@@ -919,12 +1053,13 @@
         var s = ev.target.closest && ev.target.closest('select[data-gcu]'); if (!s) return;
         var par = s.getAttribute('data-gcu').split('|'), z = meus.filter(function (y) { return y.g.id === par[0]; })[0] || {};
         var p = (z.perms || []).filter(function (y) { return y.code === par[1]; })[0] || {};
-        var m = pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_GC[s.value]) + ': "' + (p.nome || par[1]) + '" no GC ' + ((z.g && z.g.nome) || '') + '.');
-        if (!m) { s.value = s.getAttribute('data-atual'); return; }
-        s.disabled = true;
-        rpc('v39_gc_member_access_set', { p_growth_group_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: m })
-          .then(function () { toast('Acesso no GC atualizado ✓'); blocoUsuarioGC(alvo, pessoaId); })
-          .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+        return pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_GC[s.value]) + ': "' + (p.nome || par[1]) + '" no GC ' + ((z.g && z.g.nome) || '') + '.').then(function (m) {   // PROMPT-1
+          if (!m) { s.value = s.getAttribute('data-atual'); return; }
+          s.disabled = true;
+          rpc('v39_gc_member_access_set', { p_growth_group_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: m })
+            .then(function () { toast('Acesso no GC atualizado ✓'); blocoUsuarioGC(alvo, pessoaId); })
+            .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+        });
       };
     });
   }
@@ -965,12 +1100,13 @@
         var s = ev.target.closest && ev.target.closest('select[data-minu]'); if (!s) return;
         var par = s.getAttribute('data-minu').split('|'), z = meus.filter(function (y) { return y.m.id === par[0]; })[0] || {};
         var p = (z.fs || []).filter(function (y) { return y.code === par[1]; })[0] || {};
-        var mo = pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_MIN[s.value]) + ': "' + nomeMin(p) + '" no ministério ' + ((z.m && z.m.nome) || '') + '.');
-        if (!mo) { s.value = s.getAttribute('data-atual'); return; }
-        s.disabled = true;
-        rpc('v39_min_member_access_set', { p_church_id: igrejaId(), p_ministry_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: mo })
-          .then(function () { toast('Acesso no ministério atualizado ✓'); blocoUsuarioMin(alvo, pessoaId, mod); })
-          .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+        return pedirMotivo((s.value === 'padrao' ? 'Voltar ao padrão' : OP_MIN[s.value]) + ': "' + nomeMin(p) + '" no ministério ' + ((z.m && z.m.nome) || '') + '.').then(function (mo) {   // PROMPT-1
+          if (!mo) { s.value = s.getAttribute('data-atual'); return; }
+          s.disabled = true;
+          rpc('v39_min_member_access_set', { p_church_id: igrejaId(), p_ministry_id: par[0], p_person_id: pessoaId, p_permission_code: par[1], p_mode: s.value, p_reason: mo })
+            .then(function () { toast('Acesso no ministério atualizado ✓'); blocoUsuarioMin(alvo, pessoaId, mod); })
+            .catch(function (e) { s.value = s.getAttribute('data-atual'); s.disabled = false; toast(traduz(e), 5000); });
+        });
       };
     }).catch(function (e) { alvo.innerHTML = cab + '<div class="g-empty" style="padding:8px">' + esc(traduz(e)) + '</div>'; });
   }
@@ -1064,12 +1200,14 @@
     salvar.addEventListener('click', function () {
       var l = mudancas(); if (!l.length) return;
       var sens = l.filter(function (x) { return x.liberada; }).length;
-      var m = prompt('Motivo da alteração no perfil ' + nomePerfil(perf) + ' (' + l.length + ' item(ns)' + (sens ? ', ' + sens + ' liberado(s)' : '') + '):', ''); if (m === null) return;
-      m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.');
-      salvar.disabled = true;
-      rpc('v39_set_profile_permissions', { p_church_id: igrejaId(), p_profile_code: perf.code, p_grants: l, p_reason: m })
-        .then(function (r) { toast('Perfil ' + nomePerfil(perf) + ' atualizado ✓ (' + (r.liberadas || 0) + ' liberada(s), ' + (r.removidas || 0) + ' removida(s)). Vale no próximo acesso das pessoas.', 6000); carregarPerfil(); })
-        .catch(function (e) { toast(traduz(e), 5000); }).then(function () { salvar.disabled = false; });
+      gPedirTexto({ texto: 'Motivo da alteração no perfil ' + nomePerfil(perf) + ' (' + l.length + ' item(ns)' + (sens ? ', ' + sens + ' liberado(s)' : '') + '):', valor: '', erro: MOTIVO3 }).then(function (m) {   // PROMPT-1
+        if (m === null) return;
+        m = m.trim();
+        salvar.disabled = true;
+        rpc('v39_set_profile_permissions', { p_church_id: igrejaId(), p_profile_code: perf.code, p_grants: l, p_reason: m })
+          .then(function (r) { toast('Perfil ' + nomePerfil(perf) + ' atualizado ✓ (' + (r.liberadas || 0) + ' liberada(s), ' + (r.removidas || 0) + ' removida(s)). Vale no próximo acesso das pessoas.', 6000); carregarPerfil(); })
+          .catch(function (e) { toast(traduz(e), 5000); }).then(function () { salvar.disabled = false; });
+      });
     });
     carregarPerfil();
     if (GC_PAPEL[perf.code]) blocoPadraoGC(o.querySelector('#g2p-gc'), GC_PAPEL[perf.code], perf.code);
@@ -1094,12 +1232,16 @@
     });
     var ba = o.querySelector('#g2e-ativo');
     if (ba) ba.addEventListener('click', function () {
-      var ativar = perf.ativo === false, m = null;
-      if (!ativar) { m = prompt(proprio ? 'Motivo para inativar o perfil ' + nomePerfil(perf) + ' (quem tem o perfil perde o que ele libera):' : 'Motivo para inativar a visão ' + nomePerfil(perf) + ' (a equipe perde o que foi liberado aqui; a equipe do ministério não muda):', ''); if (m === null) return; m = m.trim(); if (m.length < 3) return toast('Informe o motivo com pelo menos 3 caracteres.'); }
-      ba.disabled = true;
-      rpc('v39_profile_set_active', { p_church_id: igrejaId(), p_profile_code: perf.code, p_ativo: ativar, p_motivo: m })
-        .then(function () { toast(proprio ? (ativar ? 'Perfil reativado ✓' : 'Perfil inativado.') : (ativar ? 'Visão reativada ✓' : 'Visão inativada.')); return reabrir(perf.code); })
-        .catch(function (e) { toast(traduz(e), 5000); }).then(function () { ba.disabled = false; });
+      var ativar = perf.ativo === false;
+      var enviar = function (m) {
+        ba.disabled = true;
+        rpc('v39_profile_set_active', { p_church_id: igrejaId(), p_profile_code: perf.code, p_ativo: ativar, p_motivo: m })
+          .then(function () { toast(proprio ? (ativar ? 'Perfil reativado ✓' : 'Perfil inativado.') : (ativar ? 'Visão reativada ✓' : 'Visão inativada.')); return reabrir(perf.code); })
+          .catch(function (e) { toast(traduz(e), 5000); }).then(function () { ba.disabled = false; });
+      };
+      if (ativar) return enviar(null);
+      gPedirTexto({ texto: proprio ? 'Motivo para inativar o perfil ' + nomePerfil(perf) + ' (quem tem o perfil perde o que ele libera):' : 'Motivo para inativar a visão ' + nomePerfil(perf) + ' (a equipe perde o que foi liberado aqui; a equipe do ministério não muda):', valor: '', erro: MOTIVO3 })   // PROMPT-1
+        .then(function (m) { if (m === null) return; enviar(m.trim()); });
     });
   }
 
@@ -1243,13 +1385,21 @@
     if (ehMaster()) {
       var antigo = card.querySelector('[data-a="abrirPedidosAcesso"]'); if (antigo) { var g = antigo.nextElementSibling; antigo.remove(); if (g && g.className === 'gap') g.remove(); }
       var velho = $('g2-btn-usuarios'); if (velho) { var gv = velho.previousElementSibling; velho.remove(); if (gv && gv.className === 'gap') gv.remove(); }
-      var assinatura = pendentes.length + '|' + (temP2 ? 'p2|' : '') + (cadIgr.dados ? (cadIgr.dados.aceita ? 's' : 'n') + (cadIgr.dados.erro || '') : '-');
+      var assinatura = assinaturaPA();
       var pa = $('g2-perfis-acessos');
       if (pa && pa.getAttribute('data-ass') === assinatura) return;
       if (!cadIgr.dados && !cadIgr.carregando) carregarCadIgr();
       var html = cartaoPerfisAcessos(); if (pa) { pa.outerHTML = html; } else card.insertAdjacentHTML('afterend', html);
       pa = $('g2-perfis-acessos'); if (pa) pa.setAttribute('data-ass', assinatura);
     }
+  }
+  function assinaturaPA() { return pendentes.length + '|' + (temP2 ? 'p2|' : '') + (cadIgr.dados ? (cadIgr.dados.aceita ? 's' : 'n') + (cadIgr.dados.erro || '') : '-'); }
+  /* CONFIG-3: o app.js desenha o cartão junto com a tela (antes a tela saía sem ele e era remendada 0,7 s depois, a cada redesenho: piscava).
+     O remendo continua como reserva e não refaz o cartão quando a assinatura é a mesma. */
+  function htmlContaPA() {
+    if (!logado() || !ehMaster()) return '';
+    if (!cadIgr.dados && !cadIgr.carregando) carregarCadIgr();
+    return cartaoPerfisAcessos().replace('id="g2-perfis-acessos"', 'id="g2-perfis-acessos" data-ass="' + esc(assinaturaPA()) + '"');
   }
   /* USUARIOS-8: cartão único "Perfis e acessos" em Configurações (somente master) */
   var cadIgr = { igreja: '', dados: null, carregando: false };
@@ -1549,53 +1699,58 @@
     if (t.hasAttribute('data-mn-liga')) {
       var p = t.getAttribute('data-mn-liga').split('|'), m = (MN.dados.modulos || []).filter(function (x) { return x.code === p[0]; })[0] || {};
       var ligar = !(m.niveis || {})[p[1]];
-      var mot = pedirMotivo((ligar ? 'Ligar' : 'Desligar') + ' o módulo "' + (m.nome || p[0]) + '" no nível ' + mnNomeNivel(p[1]) + '.' + (p[0] === 'gcs' && p[1] === 'volunteer_level' ? '\nVale para todos os voluntários que participam de GC.' : ''));
-      if (!mot) return;
-      t.disabled = true;
-      return rpc('v39_level_module_set', { p_church_id: igrejaId(), p_level_code: p[1], p_module_code: p[0], p_enabled: ligar, p_reason: mot })
-        .then(function () { toast('Módulo ' + (ligar ? 'ligado' : 'desligado') + ' ✓'); recarregarAcessoGC(); return mnCarregar(o); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((ligar ? 'Ligar' : 'Desligar') + ' o módulo "' + (m.nome || p[0]) + '" no nível ' + mnNomeNivel(p[1]) + '.' + (p[0] === 'gcs' && p[1] === 'volunteer_level' ? '\nVale para todos os voluntários que participam de GC.' : '')).then(function (mot) {   // PROMPT-1
+        if (!mot) return;
+        t.disabled = true;
+        return rpc('v39_level_module_set', { p_church_id: igrejaId(), p_level_code: p[1], p_module_code: p[0], p_enabled: ligar, p_reason: mot })
+          .then(function () { toast('Módulo ' + (ligar ? 'ligado' : 'desligado') + ' ✓'); recarregarAcessoGC(); return mnCarregar(o); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
     if (t.hasAttribute('data-mn-gc')) {
       var q = t.getAttribute('data-mn-gc').split('|'), f = (MN.gc || []).filter(function (x) { return x.code === q[0]; })[0] || {};
       var lig = !f[q[1]];
-      var mo = pedirMotivo((lig ? 'Ligar' : 'Desligar') + ' "' + (f.nome || q[0]) + '" para ' + (q[1] === 'lideranca' ? 'a liderança' : 'os participantes') + ' de todos os GCs.');
-      if (!mo) return;
-      t.disabled = true;
-      return rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: q[1], p_permission_code: q[0], p_allowed: lig, p_reason: mo })
-        .then(function () { toast('Função do GC atualizada ✓'); recarregarAcessoGC(); return mnCarregar(o); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((lig ? 'Ligar' : 'Desligar') + ' "' + (f.nome || q[0]) + '" para ' + (q[1] === 'lideranca' ? 'a liderança' : 'os participantes') + ' de todos os GCs.').then(function (mo) {   // PROMPT-1
+        if (!mo) return;
+        t.disabled = true;
+        return rpc('v39_gc_role_defaults_set', { p_church_id: igrejaId(), p_role: q[1], p_permission_code: q[0], p_allowed: lig, p_reason: mo })
+          .then(function () { toast('Função do GC atualizada ✓'); recarregarAcessoGC(); return mnCarregar(o); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
     if (t.hasAttribute('data-mn-ad')) {   // USUARIOS-23 (ADIC_1)
       var ad = t.getAttribute('data-mn-ad').split('|'), da = MN.adic[ad[0]] || {}, fa = (da.funcoes || []).filter(function (x) { return x.code === ad[1]; })[0] || {};
       var mod = ((MN.dados || {}).modulos || []).filter(function (x) { return x.code === ad[0]; })[0] || {};
       var la = !fa.liberada;
-      var ma = pedirMotivo((la ? 'Liberar' : 'Tirar') + ' "' + (FN_NOME[fa.code] || fa.nome || ad[1]) + '" do módulo adicional ' + (mod.nome || ad[0]) + ' nesta igreja.\nVale para todas as pessoas que têm este módulo.');
-      if (!ma) return;
-      t.disabled = true;
-      return rpc('v39_addon_function_set', { p_church_id: igrejaId(), p_code: ad[0], p_permission_code: ad[1], p_allowed: la, p_reason: ma })
-        .then(function () { toast('Função ' + (la ? 'liberada' : 'tirada') + ' ✓. Vale no próximo acesso das pessoas.', 5000); return mnAdicCarregar(ad[0]).then(function () { if (ad[0] === 'secretary') return mnCarregar(o); }); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((la ? 'Liberar' : 'Tirar') + ' "' + (FN_NOME[fa.code] || fa.nome || ad[1]) + '" do módulo adicional ' + (mod.nome || ad[0]) + ' nesta igreja.\nVale para todas as pessoas que têm este módulo.').then(function (ma) {   // PROMPT-1
+        if (!ma) return;
+        t.disabled = true;
+        return rpc('v39_addon_function_set', { p_church_id: igrejaId(), p_code: ad[0], p_permission_code: ad[1], p_allowed: la, p_reason: ma })
+          .then(function () { toast('Função ' + (la ? 'liberada' : 'tirada') + ' ✓. Vale no próximo acesso das pessoas.', 5000); return mnAdicCarregar(ad[0]).then(function () { if (ad[0] === 'secretary') return mnCarregar(o); }); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
     if (t.hasAttribute('data-mn-fn')) {   // USUARIOS-22 (ACESSO_MOD_2)
       var w = t.getAttribute('data-mn-fn').split('|'), ff = ((MN.fn || {}).funcoes || []).filter(function (x) { return x.code === w[0]; })[0] || {};
       var on2 = !(ff.niveis || {})[w[1]];
-      var mf = pedirMotivo((on2 ? 'Ligar' : 'Desligar') + ' "' + (FN_NOME[ff.code] || ff.nome || w[0]) + '" para o nível ' + mnNomeNivel(w[1]) + '.');
-      if (!mf) return;
-      t.disabled = true;
-      return rpc('v39_level_function_set', { p_church_id: igrejaId(), p_level_code: w[1], p_permission_code: w[0], p_allowed: on2, p_reason: mf })
-        .then(function () { toast('Função ' + (on2 ? 'ligada' : 'desligada') + ' ✓. Vale no próximo acesso das pessoas.', 5000); return mnCarregar(o); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((on2 ? 'Ligar' : 'Desligar') + ' "' + (FN_NOME[ff.code] || ff.nome || w[0]) + '" para o nível ' + mnNomeNivel(w[1]) + '.').then(function (mf) {   // PROMPT-1
+        if (!mf) return;
+        t.disabled = true;
+        return rpc('v39_level_function_set', { p_church_id: igrejaId(), p_level_code: w[1], p_permission_code: w[0], p_allowed: on2, p_reason: mf })
+          .then(function () { toast('Função ' + (on2 ? 'ligada' : 'desligada') + ' ✓. Vale no próximo acesso das pessoas.', 5000); return mnCarregar(o); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
     if (t.hasAttribute('data-mn-min')) {   // USUARIOS-21 (MIN_PERM_1)
       var r = t.getAttribute('data-mn-min').split('|'), fm = ((MN.min || {}).funcoes || []).filter(function (x) { return x.code === r[0]; })[0] || {};
       var lg = !fm[r[1]];
-      var mt = pedirMotivo((lg ? 'Ligar' : 'Desligar') + ' "' + nomeMin(fm) + '" para ' + (r[1] === 'lider' ? 'os líderes' : 'os voluntários') + ' de todas as equipes.');
-      if (!mt) return;
-      t.disabled = true;
-      return rpc('v39_min_role_defaults_set', { p_church_id: igrejaId(), p_role: r[1], p_permission_code: r[0], p_allowed: lg, p_reason: mt })
-        .then(function () { toast('Função do ministério atualizada ✓'); return mnCarregar(o); })
-        .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      return pedirMotivo((lg ? 'Ligar' : 'Desligar') + ' "' + nomeMin(fm) + '" para ' + (r[1] === 'lider' ? 'os líderes' : 'os voluntários') + ' de todas as equipes.').then(function (mt) {   // PROMPT-1
+        if (!mt) return;
+        t.disabled = true;
+        return rpc('v39_min_role_defaults_set', { p_church_id: igrejaId(), p_role: r[1], p_permission_code: r[0], p_allowed: lg, p_reason: mt })
+          .then(function () { toast('Função do ministério atualizada ✓'); return mnCarregar(o); })
+          .catch(function (e) { t.disabled = false; toast(traduz(e), 5000); });
+      });
     }
   }
   /* USUARIOS-24 (CADASTRO_2): o que aparece na tela Solicitar acesso (antes, na ficha de cada perfil em Níveis e perfis) */
@@ -1813,5 +1968,5 @@
   });
   setInterval(cmpPintar, 1000);
 
-  window.G2_USUARIOS = { versao: VERSAO, abrir: function () { carregar(true).then(abrirLista); }, usuarios: abrirUsuarios, hub: abrirHub, perfis: abrirPerfis, modulos: abrirModulosNiveis, cadastro: abrirCadIgreja, irPerfisAcessos: function () { var g = G(); if (g) g.irAba('conta'); }, meusDados: abrirMeusDados, recarregar: function () { return carregar(true); } };
+  window.G2_USUARIOS = { versao: VERSAO, contaPerfisAcessos: htmlContaPA, meusDados: function () { abrirMeusDados(); }, /* CONFIG-3 */ abrir: function () { carregar(true).then(abrirLista); }, usuarios: abrirUsuarios, hub: abrirHub, perfis: abrirPerfis, modulos: abrirModulosNiveis, cadastro: abrirCadIgreja, irPerfisAcessos: function () { var g = G(); if (g) g.irAba('conta'); }, meusDados: abrirMeusDados, recarregar: function () { return carregar(true); } };
 })();

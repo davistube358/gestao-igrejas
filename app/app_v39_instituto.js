@@ -29,7 +29,7 @@
    Diagnóstico no Console: G2_INST.versao · G2_INST.acoes() */
 (function () {
   'use strict';
-  var VERSAO = 'INST-11';
+  var VERSAO = 'INST-12';   // PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: INST-11
   if (window.G2_INST) return;
   var M = window.G2_INST = { versao: VERSAO, ultimo: {} };
   console.info('[2Gather] instituto ' + VERSAO);
@@ -455,8 +455,15 @@
     corpo(h + '<div class="err" id="g2i-err" aria-live="polite"></div><div class="ft"><button type="button" class="bt s" data-i="fechar">Fechar</button></div>');
   }
   function decidir(v) {
-    var p = String(v).split('|'), dec = p[0], id = p[1], motivo = null;
-    if (dec === 'reject') { motivo = prompt('Motivo da recusa (mín. 5 letras):', ''); if (motivo === null) return; if (motivo.trim().length < 5) return aviso('Informe o motivo da recusa (mín. 5 letras).'); }
+    var p = String(v).split('|'), dec = p[0], id = p[1];
+    if (dec === 'reject') return window.gPedirTexto({ texto: 'Motivo da recusa (mín. 5 letras):', valor: '',   // PROMPT-1
+      erro: function (t) { return t.trim().length < 5 ? 'Informe o motivo da recusa (mín. 5 letras).' : ''; } }).then(function (motivo) {
+      if (motivo === null) return;
+      decidirEnviar(dec, id, motivo);
+    });
+    decidirEnviar(dec, id, null);
+  }
+  function decidirEnviar(dec, id, motivo) {   // PROMPT-1: resto do decidir(), depois do motivo
     if (dec === 'approve' && !confirm('Aprovar este ajuste? O estoque será alterado agora.')) return;
     if (dec === 'cancel' && !confirm('Cancelar este pedido?')) return;
     chamarRpc('v39_est_inventory_decide', { p_id: id, p_decision: dec, p_reason: motivo }).then(function (r) {
@@ -566,8 +573,12 @@
   ACOES.instStatus = function (d) {
     var st = ST_L2V[d.status]; if (!st) return Promise.reject(new Error('Situação inválida.'));
     var motivo = d.motivo || '';
-    if (st === 'cancelled' && !motivo) { motivo = prompt('Motivo do cancelamento (mín. 3 letras):', 'Cancelado a pedido'); if (motivo === null) return Promise.reject(new Error('Cancelamento não confirmado.')); }
-    return chamarRpc('v39_inst_set_status', { p: { id: d.id, status: st, motivo: motivo } }).then(okObj);
+    var enviar = function (m) { return chamarRpc('v39_inst_set_status', { p: { id: d.id, status: st, motivo: m } }).then(okObj); };
+    if (st === 'cancelled' && !motivo) return window.gPedirTexto({ texto: 'Motivo do cancelamento (mín. 3 letras):', valor: 'Cancelado a pedido' }).then(function (m) {   // PROMPT-1
+      if (m === null) throw new Error('Cancelamento não confirmado.');
+      return enviar(m);
+    });
+    return enviar(motivo);
   };
   ACOES.instRemarcar = function (d) { return chamarRpc('v39_inst_reschedule', { p: { id: d.id, data: d.data, hora: d.hora } }).then(okObj); };
   ACOES.instSalvarAgenda = function (d) {

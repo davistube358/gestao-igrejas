@@ -260,11 +260,17 @@
   }
   function encerrar(btn) {
     var d = despDe(S.despesaId); if (!d) return;
-    var falta = Number(d.pendente || 0), motivo = '';
+    var falta = Number(d.pendente || 0);
     if (falta > 0) {
-      motivo = prompt('O que falta receber (' + resumoFalta(d) + ') não vai chegar?\nInforme o motivo para encerrar o recebimento (mín. 3 letras):', '');
-      if (motivo === null) return; if (motivo.trim().length < 3) return mostrarErro('Informe o motivo (mín. 3 letras).');
+      return window.gPedirTexto({ texto: 'O que falta receber (' + resumoFalta(d) + ') não vai chegar?\nInforme o motivo para encerrar o recebimento (mín. 3 letras):', valor: '',   // PROMPT-1
+        erro: function (v) { return v.trim().length < 3 ? 'Informe o motivo (mín. 3 letras).' : ''; } }).then(function (motivo) {
+        if (motivo === null) return;
+        encerrarEnviar(btn, d, motivo);
+      });
     } else if (!confirm('Encerrar o recebimento desta despesa? Ela deixa de aparecer para novas entradas.')) return;
+    encerrarEnviar(btn, d, '');
+  }
+  function encerrarEnviar(btn, d, motivo) {   // PROMPT-1: resto do encerrar(), depois do motivo
     btn.disabled = true;
     rpc('v39_est_expense_finish', { p_expense: d.id, p_tipo: S.tipo, p_done: true, p_reason: motivo.trim() || null }).catch(function (e) { throw erro(e); })
       .then(function () { S.despesaId = ''; S.itens = []; return carregarDespesas(); })

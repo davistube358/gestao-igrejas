@@ -23,6 +23,8 @@
 //   sem chave). O banco confere, com o JWT de quem chamou, se a pessoa pode registrar visitas da casa (v39_lv_endereco_geo) e
 //   devolve o endereco vigente; a coordenada e gravada so pela chave secreta (edge_lv_geo_salvar), uma vez por endereco.
 //   Vai ao OSM so o endereco (rua, numero, cidade, UF, CEP), nunca o nome. Politica do Nominatim: User-Agent proprio, 1 por vez.
+// USU_GESTAO_1: acoes protegidas "pedidoEmail", "pedidoReenviar" (cadastro aguardando: troca o e-mail e reenvia a confirmacao),
+//   "identidadeUsuario" (usuario e e-mail de login) e "excluirUsuario" (revoga a conta e libera o e-mail; nada e apagado).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -172,6 +174,16 @@ async function callerOf(admin: any, req: Request) {
   return { ...(data.user as { id: string; email?: string }), jwt: m[1] };
 }
 
+// LOG-1C: recusa de login sem senha errada vai para a lista Acessos e erros (app.edge_login_register_event).
+//   Usuario inexistente fica na igreja configurada (DEFAULT_CHURCH_ID), mascarado pelo banco. Nunca atrapalha o login:
+//   sem a funcao no banco (LOG_1C nao aplicado) ou com erro, segue igual.
+async function logRecusa(c: Clients, usuario: string, motivo: string) {
+  const padrao = first("DEFAULT_CHURCH_ID");
+  await rpc(c.admin, "edge_login_register_event", {
+    p_username: usuario, p_motivo: motivo, p_church_id: RE_UUID.test(padrao) ? padrao : null,
+  }).catch(() => {});
+}
+
 // ---------- acoes ----------
 async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) {
   const usuario = norm(b.usuario), senha = String(b.senha ?? "");
@@ -182,12 +194,18 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
   const st = pre.data?.state as string;
   const fp = await fingerprint(req);
 
-  if (st === "locked") return fail(429, M.bloqueio, origin);
-  if (st === "unknown" || !pre.data?.login_email) return fail(401, M.invalido, origin);
+  if (st === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, M.bloqueio, origin); }
+  if (st === "unknown" || !pre.data?.login_email) {
+    if (st === "unknown") await logRecusa(c, usuario, "usuario_inexistente");
+    return fail(401, M.invalido, origin);
+  }
 
   const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
   // EMAIL-1: senha certa, mas e-mail ainda nao confirmado (o Auth so diz isso com a senha correta)
-  if (error && emailNaoConfirmado(error)) return fail(403, M.emailNaoConfirmado, origin, { codigo: "EMAIL_NAO_CONFIRMADO" });
+  if (error && emailNaoConfirmado(error)) {
+    await logRecusa(c, usuario, "email_nao_confirmado");
+    return fail(403, M.emailNaoConfirmado, origin, { codigo: "EMAIL_NAO_CONFIRMADO" });
+  }
   if (error || !data?.session) {
     if (pre.data.user_account_id) {
       await rpc(c.admin, "edge_login_register_failure", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
@@ -198,6 +216,7 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
   // senha correta: so agora revela a situacao do cadastro (como no v38)
   if (st !== "active") {
     await c.admin.auth.admin.signOut(data.session.access_token).catch(() => {});
+    await logRecusa(c, usuario, st === "pending" ? "cadastro_pendente" : st === "refused" ? "cadastro_recusado" : "conta_bloqueada");
     if (st === "pending") return fail(403, M.pendente, origin);
     if (st === "refused") return fail(403, M.recusado, origin);
     return fail(403, M.bloqueado, origin);
@@ -655,6 +674,91 @@ async function aAdminCorrect(c: Clients, b: Json, user: { id: string }, origin: 
   return out(200, { ok: true, trocouLogin }, origin);
 }
 
+// USU_GESTAO_1: gestao de usuarios pelo master/aprovador (todas protegidas; o banco confere a permissao do ator).
+//   pedidoEmail / pedidoReenviar: cadastro aguardando liberacao (access.request.approve) — troca o e-mail e reenvia a confirmacao.
+//   identidadeUsuario: usuario e e-mail de login de um usuario (auth.user.correct_login), para a tela de correcao.
+//   excluirUsuario: revoga a conta (so master; nunca a propria nem o ultimo master). Nada e apagado: a conta Auth fica banida
+//   e o e-mail vai para excluido-<id>@excluido.invalid, para a pessoa poder se cadastrar de novo com o mesmo e-mail.
+const MU: Record<string, string> = {
+  PERMISSION_DENIED: M.semPermissao,
+  ACCESS_REQUEST_NOT_FOUND: "Cadastro não encontrado.",
+  ACCESS_REQUEST_NOT_PENDING: "Este cadastro não está mais aguardando liberação.",
+  ACCESS_REQUEST_NO_LOGIN: "Cadastro antigo, sem conta de login: peça para a pessoa se cadastrar de novo.",
+  EMAIL_INVALID: M.email,
+  EMAIL_IN_USE: M.emailEmUso,
+  REASON_REQUIRED: "Informe o motivo (mínimo de 10 caracteres).",
+  USER_ACCOUNT_NOT_FOUND: M.naoEncontrado,
+  SELF_ACTION_FORBIDDEN: "Você não pode excluir o próprio usuário.",
+  ACCOUNT_ALREADY_REVOKED: "Este usuário já foi excluído.",
+  MASTER_ONLY: "Somente o master exclui usuários.",
+  LAST_MASTER_PROTECTED: "Não é possível excluir o único master ativo da igreja.",
+  RPC_MISSING: "Função ainda não ativada no servidor (USU_GESTAO_1).",
+};
+function failU(code: string, origin: string | null) {
+  const st = code === "PERMISSION_DENIED" || code === "MASTER_ONLY" ? 403 : code === "RPC_MISSING" ? 503 : code.endsWith("NOT_FOUND") ? 404 : code === "DB_ERROR" ? 500 : 409;
+  return fail(st, MU[code] ?? M.erroGeral, origin, { codigo: code });
+}
+
+async function aPedidoReenviar(c: Clients, b: Json, user: { id: string }, origin: string | null) {
+  const pedido = String(b.pedidoId ?? "");
+  if (!RE_UUID.test(pedido)) return failU("ACCESS_REQUEST_NOT_FOUND", origin);
+  const r = await rpc(c.admin, "edge_usu_pedido", { p_actor_auth_user_id: user.id, p_request_id: pedido, p_registrar_reenvio: false });
+  if (r.code) return failU(r.code, origin);
+  if (r.data?.confirmado) return out(200, { ok: true, jaConfirmado: true }, origin);
+  const env = await c.anon().auth.resend({ type: "signup", email: String(r.data.email), options: { emailRedirectTo: appUrl() } }).catch((e: unknown) => ({ error: e }));
+  if ((env as any)?.error) return fail(429, "Aguarde um minuto e tente reenviar de novo.", origin);
+  await rpc(c.admin, "edge_usu_pedido", { p_actor_auth_user_id: user.id, p_request_id: pedido, p_registrar_reenvio: true });
+  return out(200, { ok: true, enviado: true }, origin);
+}
+
+async function aPedidoEmail(c: Clients, b: Json, user: { id: string }, origin: string | null) {
+  const pedido = String(b.pedidoId ?? ""), novo = norm(b.email);
+  if (!RE_UUID.test(pedido)) return failU("ACCESS_REQUEST_NOT_FOUND", origin);
+  if (!RE_MAIL.test(novo)) return failU("EMAIL_INVALID", origin);
+  const r = await rpc(c.admin, "edge_usu_pedido", { p_actor_auth_user_id: user.id, p_request_id: pedido, p_registrar_reenvio: false });
+  if (r.code) return failU(r.code, origin);
+  const uid = String(r.data.auth_user_id), antigo = norm(r.data.email);
+  if (novo === antigo) return out(200, { ok: true, mudou: false }, origin);
+  // 1) Auth; 2) banco (grava e volta a "nao confirmado"); se o banco recusar, o Auth volta ao e-mail anterior
+  const up = await c.admin.auth.admin.updateUserById(uid, { email: novo });
+  if (up.error) return failU(emailJaExiste(up.error) ? "EMAIL_IN_USE" : "DB_ERROR", origin);
+  const g = await rpc(c.admin, "edge_usu_pedido_email", { p_actor_auth_user_id: user.id, p_request_id: pedido, p_email: novo });
+  if (g.code) {
+    await c.admin.auth.admin.updateUserById(uid, { email: antigo }).catch(() => {});
+    return failU(g.code, origin);
+  }
+  const env = await c.anon().auth.resend({ type: "signup", email: novo, options: { emailRedirectTo: appUrl() } }).catch((e: unknown) => ({ error: e }));
+  return out(200, { ok: true, mudou: true, emailEnviado: !(env as any)?.error }, origin);
+}
+
+async function aIdentidade(c: Clients, b: Json, user: { id: string }, origin: string | null) {
+  const target = String(b.user_account_id ?? "");
+  if (!RE_UUID.test(target)) return fail(400, M.naoEncontrado, origin);
+  const a = await authorize(c, user.id, target, "auth.user.correct_login");
+  if (a.code) return authErr(a.code, M.masterCorrigir, origin);
+  const idn = await rpc(c.admin, "edge_get_login_identity", { p_user_account_id: target });
+  if (idn.code || !idn.data) return fail(500, M.erroGeral, origin);
+  return out(200, { ok: true, usuario: String(idn.data.username ?? ""), email: String(idn.data.email ?? "") }, origin);
+}
+
+async function aExcluirUsuario(c: Clients, b: Json, user: { id: string }, origin: string | null) {
+  const target = String(b.user_account_id ?? ""), motivo = String(b.motivo ?? "").trim().slice(0, 500);
+  if (!RE_UUID.test(target)) return failU("USER_ACCOUNT_NOT_FOUND", origin);
+  if (motivo.length < 10) return failU("REASON_REQUIRED", origin);
+  const r = await rpc(c.admin, "edge_usu_excluir", { p_actor_auth_user_id: user.id, p_user_account_id: target, p_reason: motivo });
+  if (r.code) return failU(r.code, origin);
+  const uid = String(r.data?.auth_user_id ?? "");
+  let authOk = true;
+  if (RE_UUID.test(uid)) {
+    const up = await c.admin.auth.admin.updateUserById(uid, { email: `excluido-${uid}@excluido.invalid`, email_confirm: true, ban_duration: BAN_DURACAO });
+    const rv = await rpc(c.admin, "edge_revoke_sessions", { p_auth_user_id: uid });
+    authOk = !up.error && !rv.code;
+  }
+  // a conta ja esta revogada no banco (o login recusa); so o e-mail pode nao ter sido liberado
+  return out(authOk ? 200 : 207, { ok: true, usuario: r.data?.usuario ?? "", emailLiberado: authOk,
+    ...(authOk ? {} : { aviso: "Usuário excluído, mas o e-mail ainda não foi liberado para um novo cadastro. Tente excluir de novo mais tarde ou avise o suporte." }) }, origin);
+}
+
 async function aChangePassword(c: Clients, b: Json, user: { id: string; email?: string }, origin: string | null) {
   const atual = String(b.atual ?? ""), nova = String(b.nova ?? "");
   if (nova.length < 6) return fail(400, M.senhaNova, origin);
@@ -812,7 +916,8 @@ export async function handle(req: Request): Promise<Response> {
       case "reenviarConfirmacao": return await aResendConfirm(c, b, req, origin);
       case "despacharEmails": return await aDispatch(c, origin);
     }
-    if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta", "geoLV", "geoBairros"].includes(acao)) {
+    if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta", "geoLV", "geoBairros",
+         "pedidoEmail", "pedidoReenviar", "identidadeUsuario", "excluirUsuario"].includes(acao)) {
       const user = await callerOf(c.admin, req);
       if (!user) return fail(401, "Sessão expirada. Entre novamente.", origin, { sessao: false });
       if (acao === "trocarSenha") return await aChangePassword(c, b, user, origin);
@@ -821,6 +926,10 @@ export async function handle(req: Request): Promise<Response> {
       if (acao === "anonimizarConta") return await aAnonymizeAccount(c, b, user, origin);
       if (acao === "geoLV") return await aGeoLV(c, b, user, origin);
       if (acao === "geoBairros") return await aGeoBairros(c, b, user, origin);
+      if (acao === "pedidoEmail") return await aPedidoEmail(c, b, user, origin);        // USU_GESTAO_1
+      if (acao === "pedidoReenviar") return await aPedidoReenviar(c, b, user, origin);
+      if (acao === "identidadeUsuario") return await aIdentidade(c, b, user, origin);
+      if (acao === "excluirUsuario") return await aExcluirUsuario(c, b, user, origin);
       return await aAdminCorrect(c, b, user, origin);
     }
     return fail(400, "Ação desconhecida.", origin);

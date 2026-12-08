@@ -1,0 +1,483 @@
+/* 2Gather v39 · Calendário (visões Mês / Semana / Dia / Agenda) · CAL-1A
+   CAL-1A: só front, sem SQL. Motor de calendário usado por Cultos e eventos (app.js, aba "Calendário") e pela
+          Agenda de cada ministério (app_v39_ministerios.js, botão "Calendário"). No computador: barra lateral com
+          mini calendário, "Meus calendários" e próximos eventos. No celular (até 768 px): padrão do Outlook
+          (cabeçalho com o mês, faixa da semana, Dia inteiro, linha do tempo de 24 h, mês com até 3 eventos e "+N").
+          Não grava nada: cada evento leva os atributos de clique da tela que o usou (data-a do app.js, data-m de
+          Ministérios), então o clique abre o mesmo card e os mesmos botões, com as mesmas permissões de hoje.
+          Exporta .ics e monta o link "Adicionar ao Google Agenda" só com título, data, horário, local e tipo (LGPD).
+   API: G2_CAL.html(ctx, fonte, opts) · G2_CAL.repintar(ctx) · G2_CAL.linkGoogle(item) · G2_CAL.ics(itens, nome)
+        fonte() → { itens: [{ id, titulo, data:'AAAA-MM-DD', ini:'HH:MM'|'', fim, cor, camada, attrs, listrado, cinza,
+                              icone, sub, local, tipo, cancelado }], camadas: [{ id, nome, cor, rotulo, ligada }] }
+   Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
+(function () {
+  'use strict';
+  var VERSAO = 'CAL-1A';
+  if (window.G2_CAL) return;
+  var C = window.G2_CAL = { versao: VERSAO };
+  console.info('[2Gather] calendario ' + VERSAO);
+
+  /* ───────── utilidades ───────── */
+  var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  var DC = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  var HH = 44;   // altura de 1 hora na linha do tempo do computador (px)
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function pd(s) { var p = String(s || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function mn(h) { var m = String(h || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
+  function hm(m) { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  function hoje() { return iso(new Date()); }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function mobile() { return window.matchMedia ? window.matchMedia('(max-width: 768px)').matches : window.innerWidth <= 768; }
+  function hora(e) { return e.ini ? e.ini + (e.fim ? '–' + e.fim : '') : 'dia todo'; }
+  function soft(c) { return 'background:var(--g-cloud);background:color-mix(in srgb,' + c + ' 15%,var(--g-surface));'; }
+  function faixa(e) { var i = mn(e.ini), f = mn(e.fim); if (i === null) return [0, 1440]; if (f === null || f <= i) f = Math.min(i + 120, 1440); return [i, f]; }
+  function inicioSemana(d) { var s = new Date(d); s.setDate(s.getDate() - s.getDay()); return s; }
+  function diasSemana(r) { var s = inicioSemana(r), l = []; for (var i = 0; i < 7; i++) { var d = new Date(s); d.setDate(s.getDate() + i); l.push(d); } return l; }
+
+  /* ───────── contexto (estado de cada tela que usa o calendário) ───────── */
+  var CTX = {};
+  C._ctx = CTX;
+  function novoEstado(opts) { return { vis: opts.visPadrao || 'mes', mvis: 'dia', ref: new Date(), ocultos: {}, vistas: {}, busca: '', mExp: false, mMenu: false, mBusca: false, rolouKey: '' }; }
+  function dados(c) {
+    var f = {}; try { f = c.fonte() || {}; } catch (e) { console.warn('[2Gather][calendario]', e); }
+    var camadas = f.camadas || [], st = c.st;
+    camadas.forEach(function (k) { if (!st.vistas[k.id]) { st.vistas[k.id] = 1; if (k.ligada === false) st.ocultos[k.id] = true; } });
+    var q = st.busca.trim().toLowerCase();
+    var itens = (f.itens || []).filter(function (e) {
+      return e && e.data && !st.ocultos[e.camada] && (!q || (String(e.titulo) + ' ' + (e.sub || '') + ' ' + (e.tipo || '') + ' ' + (e.local || '')).toLowerCase().indexOf(q) >= 0);
+    });
+    return { itens: itens, camadas: camadas };
+  }
+  function doDia(D, k) { return D.itens.filter(function (e) { return e.data === k; }).sort(function (a, b) { return (a.ini || '') < (b.ini || '') ? -1 : 1; }); }
+
+  /* ───────── API ───────── */
+  C.html = function (ctx, fonte, opts) {
+    opts = opts || {};
+    var c = CTX[ctx];
+    if (!c) c = CTX[ctx] = { st: novoEstado(opts) };
+    c.fonte = fonte; c.opts = opts; c.mob = mobile();
+    estilo();
+    setTimeout(function () { ajustar(ctx); }, 0);
+    return '<div class="gcal' + (c.mob ? ' gcal--m' : '') + '" id="gcal-' + esc(ctx) + '" data-ctx="' + esc(ctx) + '">' + interno(c, ctx) + '</div>';
+  };
+  C.repintar = function (ctx) {
+    var c = CTX[ctx], el = document.getElementById('gcal-' + ctx);
+    if (!c || !el) return;
+    c.mob = mobile(); el.classList.toggle('gcal--m', c.mob);
+    var tl = el.querySelector('.gcal-tl'), top = tl ? tl.scrollTop : null;
+    el.innerHTML = interno(c, ctx);
+    var tl2 = el.querySelector('.gcal-tl');
+    if (tl2 && top !== null && c.st.rolouKey === chaveRolagem(c)) tl2.scrollTop = top;
+    ajustar(ctx);
+  };
+  C.irPara = function (ctx, dataIso, vis) { var c = CTX[ctx]; if (!c) return; c.st.ref = pd(dataIso); if (vis) { c.st.vis = vis; c.st.mvis = vis === 'agenda' ? 'agenda' : vis; } C.repintar(ctx); };
+  C.linkGoogle = function (e) {
+    var d0 = e.data.replace(/-/g, ''), dt;
+    if (!e.ini) { var dd = pd(e.data); dd.setDate(dd.getDate() + 1); dt = d0 + '/' + iso(dd).replace(/-/g, ''); }
+    else {
+      var f = faixa(e), dFim = pd(e.data); if (mn(e.fim) !== null && mn(e.fim) <= mn(e.ini)) dFim.setDate(dFim.getDate() + 1);
+      dt = d0 + 'T' + e.ini.replace(':', '') + '00/' + iso(dFim).replace(/-/g, '') + 'T' + hm(mn(e.fim) !== null ? mn(e.fim) : f[1]).replace(':', '') + '00';
+    }
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.titulo || 'Evento') + '&dates=' + dt +
+      '&ctz=America/Sao_Paulo' + (e.tipo ? '&details=' + encodeURIComponent(e.tipo) : '') + (e.local ? '&location=' + encodeURIComponent(e.local) : '');
+  };
+  C.ics = function (itens, nome) {
+    var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    var lim = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/[,;]/g, function (x) { return '\\' + x; }).replace(/\r?\n/g, '\\n'); };
+    var l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//2Gather//Calendario CAL-1A//PT-BR', 'CALSCALE:GREGORIAN', 'X-WR-TIMEZONE:America/Sao_Paulo'];
+    itens.forEach(function (e) {
+      l.push('BEGIN:VEVENT', 'UID:' + lim(e.id) + '@2gather.app.br', 'DTSTAMP:' + stamp);
+      if (!e.ini) { var dd = pd(e.data); dd.setDate(dd.getDate() + 1); l.push('DTSTART;VALUE=DATE:' + e.data.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + iso(dd).replace(/-/g, '')); }
+      else {
+        var f = faixa(e), dFim = pd(e.data); if (mn(e.fim) !== null && mn(e.fim) <= mn(e.ini)) dFim.setDate(dFim.getDate() + 1);
+        l.push('DTSTART;TZID=America/Sao_Paulo:' + e.data.replace(/-/g, '') + 'T' + e.ini.replace(':', '') + '00',
+          'DTEND;TZID=America/Sao_Paulo:' + iso(dFim).replace(/-/g, '') + 'T' + hm(mn(e.fim) !== null ? mn(e.fim) : f[1]).replace(':', '') + '00');
+      }
+      l.push('SUMMARY:' + lim(e.titulo));
+      if (e.local) l.push('LOCATION:' + lim(e.local));
+      if (e.tipo) l.push('DESCRIPTION:' + lim(e.tipo));
+      l.push('END:VEVENT');
+    });
+    l.push('END:VCALENDAR');
+    var blob = new Blob([l.join('\r\n')], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = (nome || '2gather') + '.ics';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    return itens.length;
+  };
+
+  /* ───────── desenho ───────── */
+  function interno(c, ctx) { return c.mob ? telaCelular(c, ctx) : telaComputador(c, ctx); }
+  function titulo(st) {
+    var r = st.ref;
+    if (st.vis === 'mes' || st.vis === 'agenda') return cap(MESES[r.getMonth()]) + ' de ' + r.getFullYear();
+    if (st.vis === 'semana') { var s = inicioSemana(r), f = new Date(s); f.setDate(f.getDate() + 6); return pad(s.getDate()) + (s.getMonth() !== f.getMonth() ? ' de ' + MESES[s.getMonth()] : '') + ' – ' + pad(f.getDate()) + ' de ' + MESES[f.getMonth()]; }
+    return DIAS[r.getDay()] + ', ' + pad(r.getDate()) + ' de ' + MESES[r.getMonth()];
+  }
+  function cal(a, v, ctx, extra) { return ' data-cal="' + a + '" data-ctx="' + esc(ctx) + '"' + (v != null ? ' data-v="' + esc(v) + '"' : '') + (extra || ''); }
+  function icoSt(e) { return e.icone ? '<span class="gcal-ic">' + e.icone + '</span>' : ''; }
+
+  function telaComputador(c, ctx) {
+    var st = c.st, o = c.opts, D = dados(c), h = '<div class="gcal-d"><aside class="gcal-side">';
+    if (o.lateralTopo) h += o.lateralTopo;
+    h += '<div class="gcal-box">' + miniCal(st, D, ctx) + '</div>';
+    if (D.camadas.length) h += '<div class="gcal-box"><h4>Meus calendários</h4>' + listaCamadas(c, D, ctx) + '</div>';
+    h += '<div class="gcal-box"><h4>Próximos</h4>' + proximos(D) + '</div></aside><div class="gcal-main"><div class="gcal-tb">' +
+      '<button type="button" class="g-btn g-btn--outline g-btn--sm"' + cal('hoje', null, ctx) + '>Hoje</button>' +
+      '<button type="button" class="gcal-ico"' + cal('nav', '-1', ctx) + ' aria-label="Anterior">‹</button><button type="button" class="gcal-ico"' + cal('nav', '1', ctx) + ' aria-label="Próximo">›</button>' +
+      '<h3 class="gcal-tit">' + esc(titulo(st)) + '</h3><span class="gcal-sp"></span>' +
+      '<input class="gcal-busca" placeholder="Buscar..." value="' + esc(st.busca) + '"' + cal('busca', null, ctx) + '>' +
+      '<div class="gcal-seg" role="tablist">' + [['mes', 'Mês'], ['semana', 'Semana'], ['dia', 'Dia'], ['agenda', 'Agenda']].map(function (v) {
+        return '<button type="button" role="tab" aria-selected="' + (st.vis === v[0]) + '" class="' + (st.vis === v[0] ? 'on' : '') + '"' + cal('vis', v[0], ctx) + '>' + v[1] + '</button>'; }).join('') + '</div>' +
+      (o.exportar !== false ? '<button type="button" class="g-btn g-btn--outline g-btn--sm"' + cal('ics', null, ctx) + ' title="Baixar os eventos visíveis deste período (.ics) para o Google Agenda, Outlook ou iPhone">Exportar .ics</button>' : '') + '</div>';
+    h += st.vis === 'mes' ? mes(st, D, ctx) : st.vis === 'agenda' ? agenda(st, D) : timeline(st, D, ctx, st.vis === 'dia' ? [new Date(st.ref)] : diasSemana(st.ref), false);
+    h += '<div class="gcal-leg">' + (o.legenda || '') + '</div></div></div>';
+    return h;
+  }
+  function miniCal(st, D, ctx) {
+    var r = st.ref, s = inicioSemana(new Date(r.getFullYear(), r.getMonth(), 1)), hj = hoje(), sel = iso(r);
+    var h = '<div class="gcal-mh"><button type="button" class="gcal-ico"' + cal('mesmini', '-1', ctx) + ' aria-label="Mês anterior">‹</button><b>' + cap(MESES[r.getMonth()]) + ' ' + r.getFullYear() + '</b><button type="button" class="gcal-ico"' + cal('mesmini', '1', ctx) + ' aria-label="Próximo mês">›</button></div><div class="gcal-mini">';
+    DC.forEach(function (d) { h += '<span class="h">' + d.charAt(0) + '</span>'; });
+    for (var i = 0; i < 42; i++) { var d = new Date(s); d.setDate(s.getDate() + i); var k = iso(d);
+      h += '<button type="button" class="d' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + (k === sel ? ' sel' : '') + (doDia(D, k).length ? ' tem' : '') + '"' + cal('dia', k, ctx) + '>' + d.getDate() + '</button>'; }
+    return h + '</div>';
+  }
+  function listaCamadas(c, D, ctx) {
+    var grupos = {}, ordem = [];
+    D.camadas.forEach(function (k) { var g = k.grupo || ''; if (!grupos[g]) { grupos[g] = []; ordem.push(g); } grupos[g].push(k); });
+    return ordem.map(function (g) {
+      return (g ? '<div class="gcal-sub">' + esc(g) + '</div>' : '') + grupos[g].map(function (k) {
+        return '<label class="gcal-cam"><input type="checkbox"' + (c.st.ocultos[k.id] ? '' : ' checked') + cal('camada', k.id, ctx) + '><span class="sw" style="background:' + k.cor + '"></span><span class="nm">' + esc(k.nome) + '</span>' + (k.rotulo ? '<small>' + esc(k.rotulo) + '</small>' : '') + '</label>';
+      }).join('');
+    }).join('') + (c.opts.notaCamadas ? '<div class="gcal-nota">' + c.opts.notaCamadas + '</div>' : '');
+  }
+  function proximos(D) {
+    var agora = new Date(), hj = hoje(), mAg = agora.getHours() * 60 + agora.getMinutes();
+    var l = D.itens.filter(function (e) { return !e.cancelado && !e.cinza && (e.data > hj || (e.data === hj && faixa(e)[1] > mAg)); })
+      .sort(function (a, b) { return (a.data + (a.ini || '')) < (b.data + (b.ini || '')) ? -1 : 1; }).slice(0, 4);
+    return l.map(function (e) { var d = pd(e.data);
+      return '<div class="gcal-prox" role="button" tabindex="0" ' + (e.attrs || '') + '><span class="dot" style="background:' + e.cor + '"></span><div><div class="t">' + esc(e.titulo) + '</div><div class="s">' + DIAS[d.getDay()].slice(0, 3) + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()].slice(0, 3) + ' · ' + hora(e) + '</div></div></div>';
+    }).join('') || '<div class="gcal-nota">Nada agendado.</div>';
+  }
+  function chip(e) {
+    return '<div class="gcal-chip' + (e.cancelado ? ' cancel' : '') + (e.listrado ? ' lis' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '" title="' + esc(e.titulo + ' · ' + hora(e) + (e.sub ? ' · ' + e.sub : '')) + '">' +
+      (e.ini ? '<span class="h">' + esc(e.ini) + '</span>' : '') + '<span class="tt">' + esc(e.titulo) + '</span>' + icoSt(e) + '</div>';
+  }
+  function mes(st, D, ctx) {
+    var r = st.ref, s = inicioSemana(new Date(r.getFullYear(), r.getMonth(), 1)), hj = hoje(), h = '<div class="gcal-mes">';
+    DC.forEach(function (d) { h += '<div class="wd">' + d + '</div>'; });
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(s); d.setDate(s.getDate() + i); var k = iso(d), l = doDia(D, k);
+      if (i === 35 && d.getMonth() !== r.getMonth()) break;
+      h += '<div class="cel' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + '"><button type="button" class="n"' + cal('dia', k, ctx) + ' aria-label="Abrir o dia ' + d.getDate() + '">' + d.getDate() + '</button>' +
+        l.slice(0, 3).map(chip).join('') + (l.length > 3 ? '<button type="button" class="mais"' + cal('dia', k, ctx) + '>+' + (l.length - 3) + ' mais</button>' : '') + '</div>';
+    }
+    return h + '</div>';
+  }
+  function agenda(st, D) {
+    var r = st.ref, hj = hoje(), l = D.itens.filter(function (e) { var d = pd(e.data); return d.getMonth() === r.getMonth() && d.getFullYear() === r.getFullYear(); })
+      .sort(function (a, b) { return (a.data + (a.ini || '')) < (b.data + (b.ini || '')) ? -1 : 1; });
+    var h = '<div class="gcal-ag">', ult = '';
+    l.forEach(function (e) {
+      if (e.data !== ult) { ult = e.data; var d = pd(e.data); h += '<div class="g">' + DIAS[d.getDay()] + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()] + (e.data === hj ? ' · hoje' : '') + '</div>'; }
+      h += '<div class="it' + (e.cancelado ? ' cancel' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + '><span class="bar" style="background:' + e.cor + '"></span><span class="hr">' + hora(e) + '</span><span class="tt">' + esc(e.titulo) +
+        (e.sub ? ' <span class="g-muted" style="font-weight:400">· ' + esc(e.sub) + '</span>' : '') + '</span>' + icoSt(e) + '</div>';
+    });
+    return h + (l.length ? '' : '<div class="gcal-nota" style="padding:18px">Nada neste mês.</div>') + '</div>';
+  }
+  /* eventos que se sobrepõem lado a lado (como o Outlook) */
+  function faixas(l) {
+    var ord = l.slice().sort(function (a, b) { return faixa(a)[0] - faixa(b)[0]; }), out = {}, grupo = [], fimG = -1, cols = [];
+    function fecha() { grupo.forEach(function (e) { out[e.id].n = cols.length; }); grupo = []; cols = []; }
+    ord.forEach(function (e) {
+      var f = faixa(e);
+      if (f[0] >= fimG) { fecha(); fimG = -1; }
+      var c = 0; while (cols[c] !== undefined && cols[c] > f[0]) c++;
+      cols[c] = f[1]; out[e.id] = { i: c, ini: f[0], fim: f[1] }; grupo.push(e); fimG = Math.max(fimG, f[1]);
+    });
+    fecha(); return out;
+  }
+  function timeline(st, D, ctx, dias, cel) {
+    var n = dias.length, um = n === 1, hj = hoje(), agora = new Date(), alt = cel ? 'var(--gcal-mh)' : HH + 'px';
+    var gc = (cel ? '38px' : '52px') + ' repeat(' + n + ',minmax(0,1fr))', h = '';
+    if (cel && um) { var d0 = dias[0], q = doDia(D, iso(d0)).length; h += '<div class="gcal-dayhd"><span><b>' + d0.getDate() + '</b>' + DC[d0.getDay()].toLowerCase() + '.</span><span>' + (q ? q + ' evento(s)' : 'Nada neste dia') + '</span></div>'; }
+    if (!cel) h += '<div class="gcal-th" style="grid-template-columns:' + gc + '"><div></div>' + dias.map(function (d) { var k = iso(d); return '<button type="button" class="' + (k === hj ? 'hoje' : '') + '"' + cal('dia', k, ctx) + '>' + DC[d.getDay()] + '<b>' + d.getDate() + '</b></button>'; }).join('') + '</div>';
+    var todos = dias.map(function (d) { return doDia(D, iso(d)).filter(function (e) { return !e.ini; }); });
+    if (cel || todos.some(function (l) { return l.length; }))
+      h += '<div class="gcal-allday" style="grid-template-columns:' + gc + '"><div class="lb">Dia<br>inteiro</div>' + todos.map(function (l) { return '<div class="c">' + l.map(function (e) {
+        return '<div class="gcal-chip' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '"><span class="tt">' + esc(e.titulo) + '</span></div>'; }).join('') + '</div>'; }).join('') + '</div>';
+    h += '<div class="gcal-tl" style="grid-template-columns:' + gc + ';' + (cel ? '' : '--gcal-hh:' + HH + 'px') + '"><div class="hrs">';
+    for (var x = 0; x < 24; x++) h += '<div>' + (cel ? (x ? x : '') : pad(x) + ':00') + '</div>';
+    h += '</div>';
+    dias.forEach(function (d) {
+      var k = iso(d), l = doDia(D, k).filter(function (e) { return !!e.ini; }), fx = faixas(l);
+      h += '<div class="col' + (k === hj ? ' hoje' : '') + '">';
+      if (k === hj) h += '<div class="agora" style="top:calc(' + alt + ' * ' + ((agora.getHours() * 60 + agora.getMinutes()) / 60) + ')"></div>';
+      l.forEach(function (e) {
+        var f = fx[e.id], w = 100 / f.n, estreito = !um || f.n > 2;
+        var pos = um ? 'left:calc(' + (f.i * w) + '% + 2px);width:calc(' + w + '% - 4px);' : 'left:' + (2 + f.i * 7) + 'px;right:2px;z-index:' + (1 + f.i) + ';';
+        h += '<div class="gcal-bl' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (estreito ? ' estreito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + ' title="' + esc(e.titulo + ' · ' + hora(e) + (e.sub ? ' · ' + e.sub : '')) + '" ' +
+          'style="top:calc(' + alt + ' * ' + (f.ini / 60) + ' + 1px);height:calc(' + alt + ' * ' + ((f.fim - f.ini) / 60) + ' - 2px);' + pos + soft(e.cor) + 'border-left-color:' + e.cor + '">' +
+          '<b>' + esc(e.titulo) + ' ' + (e.icone || '') + '</b>' + (estreito ? '' : '<small>' + hora(e) + (e.sub ? ' · ' + esc(e.sub) : '') + '</small>') + '</div>';
+      });
+      h += '</div>';
+    });
+    return h + '</div>';
+  }
+
+  /* ───────── celular: padrão Outlook ───────── */
+  var IC = {
+    dia: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16"/></svg>',
+    semana: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg>',
+    mes: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="10" r=".9" fill="currentColor"/><circle cx="12" cy="10" r=".9" fill="currentColor"/><circle cx="16" cy="10" r=".9" fill="currentColor"/><circle cx="8" cy="15" r=".9" fill="currentColor"/><circle cx="12" cy="15" r=".9" fill="currentColor"/><circle cx="16" cy="15" r=".9" fill="currentColor"/></svg>',
+    agenda: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+    busca: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>'
+  };
+  function telaCelular(c, ctx) {
+    var st = c.st, o = c.opts, D = dados(c), r = st.ref, v = st.mvis, h = '<div class="gcal-mtop"><div class="row">';
+    h += '<button type="button" class="mtit"' + cal('mexp', null, ctx) + '>' + MESES[r.getMonth()] + (r.getFullYear() !== new Date().getFullYear() ? '<small>' + r.getFullYear() + '</small>' : '') + '</button><span class="gcal-sp"></span>' +
+      (iso(r) !== hoje() ? '<button type="button" class="mhoje"' + cal('hoje', null, ctx) + '>Hoje</button>' : '') +
+      '<div class="pill"><button type="button" class="' + (st.mMenu ? 'on' : '') + '"' + cal('mmenu', null, ctx) + ' aria-label="Trocar a visão">' + IC[v] + '</button>' +
+      '<button type="button" class="' + (st.mBusca ? 'on' : '') + '"' + cal('mbusca', null, ctx) + ' aria-label="Buscar">' + IC.busca + '</button></div></div>';
+    if (st.mMenu) {
+      h += '<div class="mmenu">' + [['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['agenda', 'Agenda']].map(function (x) {
+        return '<button type="button" class="' + (v === x[0] ? 'on' : '') + '"' + cal('mvis', x[0], ctx) + '>' + IC[x[0]] + x[1] + '</button>'; }).join('') +
+        (D.camadas.length ? '<hr><div class="mcam">' + listaCamadas(c, D, ctx) + '</div>' : '') + (o.menuExtra || '') +
+        (o.exportar !== false ? '<button type="button"' + cal('ics', null, ctx) + '>Exportar .ics</button>' : '') + '</div>';
+    }
+    if (st.mBusca) h += '<input class="mbusca" placeholder="Buscar evento, pregador, tipo..." value="' + esc(st.busca) + '"' + cal('busca', null, ctx) + '>';
+    if (v === 'dia' || v === 'semana') {
+      h += st.mExp ? stripMes(st, D, ctx) : stripSemana(st, D, ctx);
+      h += '<button type="button" class="handle"' + cal('mexp', null, ctx) + ' aria-label="' + (st.mExp ? 'Recolher o mês' : 'Abrir o mês') + '"></button>';
+    }
+    h += '</div>';
+    if (v === 'dia') h += timeline(st, D, ctx, [new Date(r)], true);
+    else if (v === 'semana') h += timeline(st, D, ctx, diasSemana(r), true);
+    else if (v === 'mes') h += mesCel(st, D, ctx);
+    else h += agenda(st, D);
+    if (o.legenda) h += '<div class="gcal-leg">' + o.legenda + '</div>';
+    if (o.novoAttrs) h += '<button type="button" class="gcal-fab" ' + o.novoAttrs + ' aria-label="' + esc(o.novoRotulo || 'Novo evento') + '">+</button>';
+    return h;
+  }
+  function stripSemana(st, D, ctx) {
+    var hj = hoje(), sel = iso(st.ref), h = '<div class="strip">';
+    DC.forEach(function (d) { h += '<div class="l">' + d.charAt(0) + '</div>'; });
+    diasSemana(st.ref).forEach(function (d) { var k = iso(d);
+      h += '<button type="button" class="n' + (k === hj ? ' hoje' : '') + (k === sel ? ' sel' : '') + '"' + cal('mdia', k, ctx) + '><span>' + d.getDate() + '</span>' + (doDia(D, k).length ? '<i></i>' : '') + '</button>'; });
+    return h + '</div>';
+  }
+  function stripMes(st, D, ctx) {
+    var r = st.ref, s = inicioSemana(new Date(r.getFullYear(), r.getMonth(), 1)), hj = hoje(), h = '<div class="strip">';
+    DC.forEach(function (d) { h += '<div class="l">' + d.charAt(0) + '</div>'; });
+    for (var i = 0; i < 42; i++) { var d = new Date(s); d.setDate(s.getDate() + i); var k = iso(d);
+      if (i === 35 && d.getMonth() !== r.getMonth()) break;
+      h += '<button type="button" class="n' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + (k === iso(r) ? ' sel' : '') + '"' + cal('mdia', k, ctx, ' data-fechar="1"') + '><span>' + d.getDate() + '</span>' + (doDia(D, k).length ? '<i></i>' : '') + '</button>'; }
+    return h + '</div>';
+  }
+  function mesCel(st, D, ctx) {
+    var r = st.ref, p = new Date(r.getFullYear(), r.getMonth(), 1), off = p.getDay(), nd = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate(), tot = Math.ceil((off + nd) / 7) * 7, hj = hoje();
+    var h = '<div class="mwd">' + DC.map(function (d) { return '<span>' + d.charAt(0) + '</span>'; }).join('') + '</div><div class="mmes">';
+    for (var i = 0; i < tot; i++) {
+      var dn = i - off + 1;
+      if (dn < 1 || dn > nd) { h += '<div class="mcel vazio"></div>'; continue; }
+      var d = new Date(r.getFullYear(), r.getMonth(), dn), k = iso(d), l = doDia(D, k);
+      h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + '"' + cal('mabrir', k, ctx) + '><div class="n">' + (dn === 1 ? '1 de ' + MESES[r.getMonth()].slice(0, 3) : dn) + '</div>' +
+        l.slice(0, 3).map(function (e) { return '<div class="mchip' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + '" style="' + soft(e.cor) + 'border-left:3px solid ' + e.cor + '">' + esc(e.titulo) + '</div>'; }).join('') +
+        (l.length > 3 ? '<div class="mmais">+' + (l.length - 3) + ' ⌄</div>' : '') + '</button>';
+    }
+    return h + '</div>';
+  }
+
+  /* ───────── ações (data-cal) ───────── */
+  function nav(c, n) {
+    var st = c.st, r = new Date(st.ref), vis = c.mob ? st.mvis : st.vis;
+    if (vis === 'mes' || vis === 'agenda' || (c.mob && st.mExp)) r.setMonth(r.getMonth() + n, 1);
+    else r.setDate(r.getDate() + (vis === 'semana' ? 7 : 1) * n);
+    st.ref = r;
+  }
+  function acao(a, v, ctx, t) {
+    var c = CTX[ctx]; if (!c) return;
+    var st = c.st;
+    if (a === 'nav') nav(c, +v);
+    else if (a === 'hoje') st.ref = new Date();
+    else if (a === 'vis') { st.vis = v; st.mvis = v; }
+    else if (a === 'mesmini') { var r = new Date(st.ref); r.setMonth(r.getMonth() + (+v), 1); st.ref = r; }
+    else if (a === 'dia') { st.ref = pd(v); if (st.vis === 'mes' || st.vis === 'agenda') st.vis = 'dia'; }
+    else if (a === 'ics') { var D = dados(c), lst = periodo(c, D.itens).filter(function (e) { return !e.cancelado && !e.cinza; });
+      if (!lst.length) return aviso('Nenhum evento visível neste período.');
+      C.ics(lst, (c.opts.nomeArquivo || '2gather') + '-' + iso(st.ref).slice(0, 7)); aviso(lst.length + ' evento(s) exportado(s). Abra o arquivo no Google Agenda, Outlook ou iPhone.'); st.mMenu = false; }
+    else if (a === 'mexp') st.mExp = !st.mExp;
+    else if (a === 'mmenu') st.mMenu = !st.mMenu;
+    else if (a === 'mbusca') { st.mBusca = !st.mBusca; if (!st.mBusca) st.busca = ''; }
+    else if (a === 'mvis') { st.mvis = v; st.vis = v; st.mMenu = false; st.mExp = false; }
+    else if (a === 'mdia') { st.ref = pd(v); if (t.getAttribute('data-fechar')) st.mExp = false; }
+    else if (a === 'mabrir') { st.ref = pd(v); st.mvis = 'dia'; }
+    else return;
+    C.repintar(ctx);
+    if (a === 'mbusca' && st.mBusca) foco(ctx);
+  }
+  function periodo(c, itens) {
+    var st = c.st, vis = c.mob ? st.mvis : st.vis, r = st.ref;
+    if (vis === 'dia') return itens.filter(function (e) { return e.data === iso(r); });
+    if (vis === 'semana') { var ks = diasSemana(r).map(iso); return itens.filter(function (e) { return ks.indexOf(e.data) >= 0; }); }
+    return itens.filter(function (e) { var d = pd(e.data); return d.getMonth() === r.getMonth() && d.getFullYear() === r.getFullYear(); });
+  }
+  function aviso(t) { var g = window.__gc; if (g && g.toast) g.toast(t); else if (typeof window.toast === 'function') window.toast(t); }
+  function foco(ctx) { var el = document.querySelector('#gcal-' + ctx + ' [data-cal="busca"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-cal],[data-a],[data-m]');
+    if (!t || !t.hasAttribute('data-cal')) return;
+    var qual = t.getAttribute('data-cal'); if (qual === 'busca' || qual === 'camada') return;   // camada: tratada no "change" da caixa
+    ev.preventDefault(); ev.stopPropagation();
+    acao(t.getAttribute('data-cal'), t.getAttribute('data-v'), t.getAttribute('data-ctx'), t);
+  }, true);
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t || t.getAttribute('data-cal') !== 'camada') return;
+    var c = CTX[t.getAttribute('data-ctx')]; if (!c) return;
+    c.st.ocultos[t.getAttribute('data-v')] = !t.checked;
+    if (c.opts.onCamada) try { c.opts.onCamada(t.getAttribute('data-v'), t.checked); } catch (e) { console.warn(e); }
+    C.repintar(t.getAttribute('data-ctx'));
+  });
+  document.addEventListener('input', function (ev) {
+    var t = ev.target; if (!t || t.getAttribute('data-cal') !== 'busca') return;
+    var ctx = t.getAttribute('data-ctx'), c = CTX[ctx]; if (!c) return;
+    c.st.busca = t.value; C.repintar(ctx); foco(ctx);
+  });
+  document.addEventListener('keydown', function (ev) {   // Enter/Espaço nos eventos e dias (role=button em div)
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    var t = ev.target; if (!t || !t.closest || !t.closest('.gcal') || t.tagName === 'BUTTON' || t.tagName === 'INPUT') return;
+    if (t.getAttribute('role') === 'button') { ev.preventDefault(); t.click(); }
+  });
+  function chaveRolagem(c) { return (c.mob ? 'm' : 'd') + (c.mob ? c.st.mvis : c.st.vis) + iso(c.st.ref); }
+  function ajustar(ctx) {
+    var c = CTX[ctx], el = document.getElementById('gcal-' + ctx); if (!c || !el) return;
+    var tl = el.querySelector('.gcal-tl');
+    if (tl && c.st.rolouKey !== chaveRolagem(c)) {
+      c.st.rolouKey = chaveRolagem(c);
+      var px = c.mob ? 52 : HH, temHoje = Array.prototype.some.call(el.querySelectorAll('.gcal-tl .col'), function (x) { return x.classList.contains('hoje'); });
+      tl.scrollTop = (temHoje ? Math.max(0, new Date().getHours() - 2) : 7) * px;
+    }
+    if (!c.mob || el._toque) return;
+    el._toque = 1; var x0 = null, y0 = null;   // deslizar troca de dia / semana / mês
+    el.addEventListener('touchstart', function (t) { if (!t.target.closest('.strip,.gcal-tl,.mmes')) { x0 = null; return; } x0 = t.touches[0].clientX; y0 = t.touches[0].clientY; }, { passive: true });
+    el.addEventListener('touchend', function (t) {
+      if (x0 === null) return; var dx = t.changedTouches[0].clientX - x0, dy = t.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { nav(c, dx < 0 ? 1 : -1); C.repintar(ctx); }
+    });
+  }
+  var mobAnt = mobile();
+  window.addEventListener('resize', function () {
+    var m = mobile(); if (m === mobAnt) return; mobAnt = m;
+    Object.keys(CTX).forEach(function (k) { if (document.getElementById('gcal-' + k)) C.repintar(k); });
+  });
+
+  /* ───────── estilo (tokens do Design Kit; sem cor fixa) ───────── */
+  function estilo() {
+    if (document.getElementById('gcal-css')) return;
+    var s = document.createElement('style'); s.id = 'gcal-css';
+    s.textContent = [
+      '.gcal{--gcal-mh:52px;margin-top:4px}',
+      '.gcal-d{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}',
+      '.gcal-side{display:flex;flex-direction:column;gap:12px}',
+      '.gcal-side>.g-btn{width:100%;white-space:normal}',
+      '.gcal-box{background:var(--g-surface);border:1px solid var(--g-line);border-radius:var(--g-r-lg,16px);padding:12px}',
+      '.gcal-box h4{font:700 13px var(--g-font-display,inherit);margin:0 0 8px;color:var(--g-ink)}',
+      '.gcal-mh{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin-bottom:6px}',
+      '.gcal-mini{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px}',
+      '.gcal-mini .h{color:var(--g-muted);font-weight:600;padding:2px 0}',
+      '.gcal-mini .d{border:0;background:none;border-radius:8px;padding:5px 0;cursor:pointer;color:var(--g-ink);position:relative;font:inherit}',
+      '.gcal-mini .d:hover{background:var(--g-hover,var(--g-cloud))}.gcal-mini .d.fora{color:var(--g-placeholder,var(--g-muted));opacity:.6}',
+      '.gcal-mini .d.hoje{color:var(--pri);font-weight:800}.gcal-mini .d.sel{background:var(--g-ink);color:var(--g-on-ink,#fff)}',
+      '.gcal-mini .d.tem:after{content:"";position:absolute;left:50%;bottom:1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--pri)}',
+      '.gcal-sub{font-size:11px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.3px;margin:8px 0 2px}',
+      '.gcal .gcal-cam{display:flex!important;align-items:center;gap:8px;font-size:13px!important;line-height:18px!important;padding:4px 0;margin:0!important;cursor:pointer;font-weight:500!important;color:var(--g-ink)!important}',   /* #main label (legacy.css) tem id na regra */
+      '.gcal-cam input{width:16px;height:16px;margin:0;accent-color:var(--g-ink)}.gcal-cam .sw{width:10px;height:10px;border-radius:3px;flex:0 0 10px}',
+      '.gcal-cam .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gcal-cam small{color:var(--g-muted);font-size:11px}',
+      '.gcal-nota{font-size:11.5px;color:var(--g-muted);margin-top:6px;line-height:1.4}',
+      '.gcal-prox{display:flex;gap:8px;padding:6px 4px;border-radius:8px;cursor:pointer}.gcal-prox:hover{background:var(--g-hover,var(--g-cloud))}',
+      '.gcal-prox .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:0 0 8px}.gcal-prox .t{font-size:13px;font-weight:600}.gcal-prox .s{font-size:11.5px;color:var(--g-muted)}',
+      '.gcal-main{background:var(--g-surface);border:1px solid var(--g-line);border-radius:var(--g-r-lg,16px);overflow:hidden;min-width:0}',
+      '.gcal-tb{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--g-line);flex-wrap:wrap}',
+      '.gcal-tit{font:800 18px var(--g-font-display,inherit);margin:0 4px;color:var(--g-ink)}.gcal-sp{flex:1}',
+      '.gcal-ico{border:0;background:none;width:32px;height:32px;border-radius:50%;font-size:20px;cursor:pointer;color:var(--g-ink)}.gcal-ico:hover{background:var(--g-hover,var(--g-cloud))}',
+      '.gcal input.gcal-busca{width:170px!important;flex:0 0 170px;padding:7px 10px!important;font-size:13px!important;margin:0!important;min-height:0}',
+      '.gcal input.mbusca{margin:10px 0 4px!important}',
+      '.gcal-seg{display:inline-flex;background:var(--g-cloud);border-radius:10px;padding:3px}',
+      '.gcal-seg button{border:0;background:none;padding:6px 11px;border-radius:8px;font:600 13px var(--g-font-ui,inherit);cursor:pointer;color:var(--g-muted)}',
+      '.gcal-seg button.on{background:var(--g-surface);color:var(--g-ink);box-shadow:var(--g-shadow)}',
+      '.gcal-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--g-muted);padding:8px 12px;border-top:1px solid var(--g-line)}',
+      '.gcal-leg:empty{display:none}',
+      '.gcal-ic{margin-left:auto;font-size:10px;flex:0 0 auto}',
+      '.gcal-chip{display:flex;align-items:center;gap:4px;border-radius:6px;padding:2px 6px;margin-top:3px;font-size:11.5px;cursor:pointer;border-left:3px solid;overflow:hidden;white-space:nowrap;color:var(--g-ink)}',
+      '.gcal-chip .h{font-weight:700;font-variant-numeric:tabular-nums}.gcal-chip .tt{overflow:hidden;text-overflow:ellipsis}',
+      '.gcal-chip:hover,.gcal-bl:hover{filter:brightness(.96)}',
+      '.lis{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 5px,transparent 5px 10px)!important}',
+      '.cancel{opacity:.55;text-decoration:line-through}',
+      '.gcal-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}',
+      '.gcal-mes .wd{font-size:11px;font-weight:700;color:var(--g-muted);text-align:center;padding:6px 0;border-bottom:1px solid var(--g-line)}',
+      '.gcal-mes .cel{min-height:104px;border-right:1px solid var(--g-line);border-bottom:1px solid var(--g-line);padding:4px;min-width:0}',
+      '.gcal-mes .cel:nth-child(7n+7){border-right:0}.gcal-mes .cel.fora{background:var(--g-canvas,var(--g-cloud))}.gcal-mes .cel.fora .n{opacity:.5}',
+      '.gcal-mes .n{border:0;background:none;font:600 12px var(--g-font-ui,inherit);width:24px;height:24px;border-radius:50%;cursor:pointer;color:var(--g-ink)}',
+      '.gcal-mes .cel.hoje .n{background:var(--pri);color:var(--g-on-coral,#fff)}',
+      '.gcal-mes .mais{border:0;background:none;font-size:11.5px;color:var(--g-muted);font-weight:700;cursor:pointer;padding:2px 4px}',
+      '.gcal-ag .g{font-size:12px;font-weight:700;color:var(--g-muted);padding:12px 14px 4px;text-transform:uppercase;letter-spacing:.3px}',
+      '.gcal-ag .it{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;border-bottom:1px solid var(--g-line)}.gcal-ag .it:hover{background:var(--g-hover,var(--g-cloud))}',
+      '.gcal-ag .bar{width:4px;align-self:stretch;border-radius:4px}.gcal-ag .hr{font-size:12.5px;color:var(--g-muted);width:92px;flex:0 0 92px;font-variant-numeric:tabular-nums}.gcal-ag .tt{font-weight:600;font-size:14px;flex:1;min-width:0}',
+      '.gcal-th{display:grid;border-bottom:1px solid var(--g-line)}',
+      '.gcal-th button{border:0;background:none;font:600 11px var(--g-font-ui,inherit);color:var(--g-muted);padding:6px 0;cursor:pointer}',
+      '.gcal-th b{display:block;font-size:18px;color:var(--g-ink)}.gcal-th .hoje b{color:var(--pri)}',
+      '.gcal-allday{display:grid;border-bottom:1px solid var(--g-line);background:var(--g-surface)}',
+      '.gcal-allday .lb{font-size:10px;color:var(--g-muted);text-align:center;padding:4px 0;line-height:1.1}.gcal-allday .c{padding:2px;min-width:0;border-left:1px solid var(--g-line)}',
+      '.gcal-tl{display:grid;max-height:640px;overflow-y:auto;position:relative}',
+      '.gcal-tl .hrs div{height:var(--gcal-hh,var(--gcal-mh));font-size:10.5px;color:var(--g-muted);text-align:right;padding-right:6px;transform:translateY(-6px)}',
+      '.gcal-tl .col{position:relative;border-left:1px solid var(--g-line);height:calc(var(--gcal-hh,var(--gcal-mh)) * 24);background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--gcal-hh,var(--gcal-mh)) - 1px),var(--g-line) calc(var(--gcal-hh,var(--gcal-mh)) - 1px),var(--g-line) var(--gcal-hh,var(--gcal-mh)))}',
+      '.gcal-tl .col.hoje{background-color:var(--g-cloud);background-color:color-mix(in srgb,var(--g-coral-soft) 40%,transparent)}',
+      '.gcal-tl .agora{position:absolute;left:0;right:0;height:2px;background:var(--pri);z-index:5}.gcal-tl .agora:before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--pri)}',
+      '.gcal-bl{position:absolute;border-radius:7px;padding:4px 6px;overflow:hidden;cursor:pointer;border-left:4px solid;font-size:12px;line-height:1.25;box-shadow:0 0 0 1.5px var(--g-surface)}',
+      '.gcal-bl b{display:block;color:var(--g-ink);font-weight:700;overflow:hidden;text-overflow:ellipsis}',
+      '.gcal-bl small{display:block;color:var(--g-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}',
+      '.gcal-bl.estreito{padding:3px}.gcal-bl.estreito b{font-size:10.5px;line-height:1.15;white-space:normal;word-break:normal}',
+      /* celular */
+      '.gcal--m{margin:0 -4px}',
+      '.gcal-mtop{background:var(--g-ink);color:var(--g-on-ink,#fff);border-radius:18px 18px 0 0;padding:12px 12px 4px;position:relative}',
+      '.gcal-mtop .row{display:flex;align-items:center;gap:8px}',
+      '.gcal-mtop .mtit{border:0;background:none;color:inherit;font:800 28px var(--g-font-display,inherit);letter-spacing:-.5px;padding:0;cursor:pointer}',
+      '.gcal-mtop .mtit small{font-size:14px;font-weight:600;opacity:.7;margin-left:6px}',
+      '.gcal-mtop .mhoje{border:1px solid rgba(255,255,255,.35);background:none;color:inherit;border-radius:99px;padding:6px 12px;font:600 13px var(--g-font-ui,inherit);cursor:pointer}',
+      '.gcal-mtop .pill{display:flex;background:rgba(255,255,255,.12);border-radius:99px;padding:3px}',
+      '.gcal-mtop .pill button{border:0;background:none;color:inherit;width:40px;height:36px;border-radius:99px;display:grid;place-items:center;cursor:pointer}.gcal-mtop .pill button.on{background:rgba(255,255,255,.22)}',
+      '.gcal-mtop .mmenu{position:absolute;right:12px;top:58px;z-index:20;background:var(--g-surface);color:var(--g-ink);border-radius:16px;box-shadow:var(--g-shadow-lg);padding:6px;min-width:230px;max-height:70vh;overflow:auto}',
+      '.gcal-mtop .mmenu>button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:10px 12px;border-radius:10px;font:500 15px var(--g-font-ui,inherit);cursor:pointer;color:var(--g-ink);text-align:left}',
+      '.gcal-mtop .mmenu>button.on{background:var(--g-coral-soft);color:var(--g-coral-deep)}.gcal-mtop .mmenu hr{border:0;border-top:1px solid var(--g-line);margin:6px 0}',
+      '.gcal-mtop .mcam{padding:0 10px 4px}',
+      '.gcal-mtop .mbusca{width:100%;margin:10px 0 4px;border-radius:12px}',
+      '.gcal-mtop .strip{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin-top:8px;row-gap:2px}',
+      '.gcal-mtop .strip .l{font-size:12px;font-weight:600;opacity:.7;padding:4px 0}',
+      '.gcal-mtop .strip .n{border:0;background:none;color:inherit;font:600 16px var(--g-font-ui,inherit);padding:3px 0 6px;cursor:pointer;position:relative}',
+      '.gcal-mtop .strip .n span{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%}',
+      '.gcal-mtop .strip .n.fora{opacity:.45}.gcal-mtop .strip .n.hoje span{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}',
+      '.gcal-mtop .strip .n.sel span{background:var(--g-coral);color:var(--g-on-coral,#fff);box-shadow:none}',
+      '.gcal-mtop .strip .n i{position:absolute;left:50%;bottom:1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor;opacity:.7}',
+      '.gcal-mtop .handle{display:block;margin:4px auto 2px;width:42px;height:14px;border:0;background:none;cursor:pointer;position:relative}',
+      '.gcal-mtop .handle:after{content:"";position:absolute;left:0;right:0;top:5px;height:4px;border-radius:4px;background:rgba(255,255,255,.4)}',
+      '.gcal--m .gcal-dayhd{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px 4px;background:var(--g-surface);font-size:13px;color:var(--g-muted)}',
+      '.gcal--m .gcal-dayhd b{font-size:20px;color:var(--g-ink);margin-right:4px}',
+      '.gcal--m .gcal-allday,.gcal--m .gcal-tl,.gcal--m .mmes,.gcal--m .mwd,.gcal--m .gcal-ag,.gcal--m .gcal-dayhd{background:var(--g-surface)}',
+      '.gcal--m .gcal-tl{max-height:calc(100vh - 330px);min-height:320px}',
+      '.gcal--m .gcal-bl{font-size:12.5px}.gcal--m .gcal-allday .gcal-chip{font-size:11px}',
+      '.gcal--m .mwd{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;font-weight:700;color:var(--g-muted);padding:6px 0;border-bottom:1px solid var(--g-line)}',
+      '.gcal--m .mmes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}',
+      '.gcal--m .mcel{border:0;border-right:1px solid var(--g-line);border-bottom:1px solid var(--g-line);background:none;min-height:96px;padding:3px 2px;text-align:left;cursor:pointer;min-width:0;font:inherit;color:inherit;vertical-align:top;display:block}',
+      '.gcal--m .mcel:nth-child(7n){border-right:0}.gcal--m .mcel .n{font-size:12px;font-weight:600;margin:0 0 3px 3px}',
+      '.gcal--m .mcel.hoje .n{color:var(--pri);font-weight:800}.gcal--m .mcel.vazio{background:var(--g-canvas,var(--g-cloud))}',
+      '.gcal--m .mchip{font-size:10.5px;line-height:1.2;border-radius:5px;padding:3px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--g-ink);font-weight:600}',
+      '.gcal--m .mmais{font-size:11px;color:var(--g-muted);font-weight:700;padding-left:3px}',
+      '.gcal--m .gcal-leg{background:var(--g-surface);border-radius:0 0 18px 18px}',
+      '.gcal-fab{position:fixed;right:18px;bottom:calc(var(--g-bottomnav-h,64px) + 18px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:18px;border:0;background:var(--g-coral);color:var(--g-on-coral,#fff);font-size:30px;line-height:1;box-shadow:var(--g-shadow-lg);z-index:30;cursor:pointer}',
+      '@media (max-width:1100px) and (min-width:769px){.gcal-d{grid-template-columns:1fr}.gcal-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}'
+    ].join('\n');
+    document.head.appendChild(s);
+  }
+})();
