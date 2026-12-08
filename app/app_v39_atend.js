@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'ATEND-2';
+  var VERSAO = 'ATEND-ETQ-1';   // ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -594,7 +594,7 @@
       if (hv !== '' && !(+hv >= 0 && +hv <= 23 && Math.floor(+hv) === +hv)) return toast(MSG.HOUR_INVALID, true);
     }
     var b = document.querySelector('[data-at="salvarAuto"][data-v="' + i + '"]'); if (b) b.disabled = true;
-    rpc('atend_automation_save', { p_church_id: S.igreja, p: p }).then(function () { toast(modo === 'manual' ? 'Ponto salvo como manual ✓' : 'Ponto salvo ✓ Vale para os próximos fatos do módulo.'); return carregarAutos(); }, function (e) { toast(traduz(e), true); })
+    rpc('atend_automation_save', { p_church_id: S.igreja, p: p }).then(function () { toast(modo === 'manual' ? 'Ponto salvo como manual ✓' : 'Ponto salvo ✓ Vale para os próximos fatos do módulo.'); autoCarregar(true); return carregarAutos(); }, function (e) { toast(traduz(e), true); })
       .then(function () { if (b) b.disabled = false; pintarAutos(); });
   }
 
@@ -737,7 +737,7 @@
     Object.keys(p).forEach(function (x) { if (p[x] === null) delete p[x]; });
     var b = document.querySelector('[data-at="salvarAjustes"]'); if (b) b.disabled = true;
     rpc('atend_settings_save', { p_church_id: S.igreja, p: p }).then(function (s) {
-      S.ajustes = s || S.ajustes; toast('Ajustes salvos ✓'); return Promise.all([carregarCanal(), carregarStatus()]);
+      S.ajustes = s || S.ajustes; toast('Ajustes salvos ✓'); autoCarregar(true); return Promise.all([carregarCanal(), carregarStatus()]);
     }, function (e) { toast(traduz(e), true); }).then(function () { if (b) b.disabled = false; pintarAjustes(); });
   }
 
@@ -769,7 +769,7 @@
     Object.keys(p).forEach(function (x) { if (p[x] === null) delete p[x]; });
     var b = document.querySelector('[data-at="salvarRegras"]'); if (b) b.disabled = true;
     rpc('atend_settings_save', { p_church_id: S.igreja, p: p }).then(function (s) {
-      S.ajustes = s || S.ajustes; toast('Regras salvas ✓'); return Promise.all([carregarCanal(), carregarStatus()]);
+      S.ajustes = s || S.ajustes; toast('Regras salvas ✓'); autoCarregar(true); return Promise.all([carregarCanal(), carregarStatus()]);
     }, function (e) { toast(traduz(e), true); }).then(function () { if (b) b.disabled = false; pintarRegras(); });
   }
   function depoisDaChave(r) { S.resumo = r || S.resumo; fecharModal(); if (S.aba === 'auto') pintarAutos(); else if (S.aba === 'regras') pintarRegras(); else if (S.aba === 'com') pintarComs(); }
@@ -872,7 +872,7 @@
     confPausar: function (v, t) {
       var m = motivo(); if (!m) return;
       t.disabled = true;
-      rpc('atend_auto_pause', { p_church_id: S.igreja, p_paused: true, p_reason: m }).then(function (r) { toast('Envios automáticos pausados ✓'); depoisDaChave(r); },
+      rpc('atend_auto_pause', { p_church_id: S.igreja, p_paused: true, p_reason: m }).then(function (r) { toast('Envios automáticos pausados ✓'); autoCarregar(true); depoisDaChave(r); },
         function (e) { t.disabled = false; toast(traduz(e), true); });
     },
     religarEnvios: function () {
@@ -881,7 +881,7 @@
     },
     confReligar: function (v, t) {
       t.disabled = true;
-      rpc('atend_auto_pause', { p_church_id: S.igreja, p_paused: false, p_reason: null }).then(function (r) { toast('Envios automáticos religados ✓'); depoisDaChave(r); },
+      rpc('atend_auto_pause', { p_church_id: S.igreja, p_paused: false, p_reason: null }).then(function (r) { toast('Envios automáticos religados ✓'); autoCarregar(true); depoisDaChave(r); },
         function (e) { t.disabled = false; toast(traduz(e), true); });
     }
   };
@@ -924,6 +924,66 @@
     var ig = igrejaId(); if (!ig || ig === ultimaIgreja) return;
     ultimaIgreja = ig; conferirAcesso();
   }, 1500);
+
+  /* ───────── ATEND-ETQ-1: etiqueta nos módulos (G2_AUTO) ─────────
+     Cada módulo põe um marcador <div data-g2-auto="código do ponto"></div> perto do botão manual de WhatsApp.
+     Aqui o marcador é preenchido com o modo escolhido no módulo Mensagens (app.atend_points_mode, conferido no banco).
+     Os botões manuais continuam todos como estavam: a etiqueta só avisa, não bloqueia. */
+  var AUTO = { ig: null, d: null, em: 0, pedindo: false, t: 0 };
+  function autoCarregar(forcar) {
+    if (!v39()) return;
+    var ig = igrejaId(); if (!ig) return;
+    if (AUTO.ig !== ig) { AUTO.ig = ig; AUTO.d = null; AUTO.em = 0; }
+    if (AUTO.pedindo || (!forcar && AUTO.em && Date.now() - AUTO.em < 120000)) return;
+    AUTO.pedindo = true;
+    rpc('atend_points_mode', { p_church_id: ig })
+      .then(function (d) { if (AUTO.ig === ig) AUTO.d = d || null; })
+      .catch(function () { if (AUTO.ig === ig) AUTO.d = null; })   // sem a ATEND_WA_3 ou sem acesso: nenhuma etiqueta
+      .then(function () { AUTO.em = Date.now(); AUTO.pedindo = false; autoPintar(); });
+  }
+  function autoHtml(code) {
+    var d = AUTO.d; if (!d || !d.pontos) return '';
+    var m = d.pontos[code]; if (m !== 'automatic' && m !== 'scheduled') return '';
+    var k = d.canal || null, pausada = !!(d.pausada || (k && k.pausada));
+    var tipo = m === 'scheduled' ? 'agendado' : 'automático', cls, txt;
+    if (pausada) { cls = 'warning'; txt = 'Envio ' + tipo + ' pausado na igreja: se precisar, envie por aqui.'; }
+    else if (!k) { cls = 'info'; txt = 'Envio ' + tipo + ' escolhido no módulo Mensagens.'; }
+    else if (k.filaLigada && k.numeroConectado) { cls = 'success'; txt = 'Envio ' + tipo + ' ligado: a mensagem sai sozinha pelo número da igreja. Use o botão só para reforçar.'; }
+    else { cls = 'warning'; txt = 'Envio ' + tipo + ' escolhido, mas o número da igreja ainda não está enviando: envie por aqui.'; }
+    var nome = (d.nomes && d.nomes[code]) || '';
+    var ir = window.G2_MSGS && window.G2_MSGS.pode() ? ' <a href="#" data-g2-auto-ir="1" style="color:inherit;font-weight:600;text-decoration:underline">Ajustar em Mensagens</a>' : '';
+    return '<div class="g-alert g-alert--' + cls + '" style="font-size:12.5px;line-height:1.45;padding:8px 12px;margin:6px 0 8px">' +
+      (nome ? '<b>' + esc(nome) + '</b> · ' : '') + esc(txt) + ir + '</div>';
+  }
+  function autoPintar() {
+    var l = document.querySelectorAll('[data-g2-auto]');
+    for (var i = 0; i < l.length; i++) {
+      var h = autoHtml(l[i].getAttribute('data-g2-auto'));
+      if (l[i].getAttribute('data-g2-h') !== h) { l[i].setAttribute('data-g2-h', h); l[i].innerHTML = h; }
+    }
+    if (l.length) autoCarregar(false);
+  }
+  if (typeof MutationObserver === 'function' && document.body) {
+    new MutationObserver(function () {
+      if (AUTO.t) return;
+      AUTO.t = setTimeout(function () { AUTO.t = 0; autoPintar(); }, 60);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest('[data-g2-auto-ir]') : null; if (!a) return;
+    ev.preventDefault();
+    var g = G(); if (!g) return;
+    if (typeof g.fechar === 'function') g.fechar();
+    if (typeof g.irAba === 'function') g.irAba('mensagens');
+  });
+  window.G2_AUTO = {
+    versao: VERSAO,
+    /** marcador para o módulo pôr perto do botão manual (preenchido sozinho) */
+    marca: function (code) { return '<div data-g2-auto="' + esc(code) + '">' + autoHtml(code) + '</div>'; },
+    modo: function (code) { return AUTO.d && AUTO.d.pontos ? (AUTO.d.pontos[code] || 'manual') : null; },
+    recarregar: function () { autoCarregar(true); },
+    _s: AUTO
+  };
 
   A.html = html;
   A.montar = montar;

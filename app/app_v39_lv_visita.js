@@ -386,7 +386,8 @@
     var bloco = document.createElement('div');
     bloco.innerHTML = '<div class="lv2-pes">' + av + '<div><h2 class="g-h2">' + esc(p.nome) + '</h2>' + (p.apelido ? '<div class="sb">“' + esc(p.apelido) + '”</div>' : '') +
       '<div class="sb">Lar de Vida · ' + lvVis(p).length + ' de ' + LV_SEMANAS + ' visitas</div></div></div>' +
-      (cad ? '<div class="lv2-cad">' + cad + '</div>' : '') + (verFicha ? '<div style="display:flex;flex-wrap:wrap;gap:7px;margin:-2px 0 10px">' + verFicha + '</div>' : '');
+      (cad ? '<div class="lv2-cad">' + cad + '</div>' : '') + (verFicha ? '<div style="display:flex;flex-wrap:wrap;gap:7px;margin:-2px 0 10px">' + verFicha + '</div>' : '') +
+      (p.lvStatus === 'acompanhando' && waNum(p) ? (window.G2_AUTO ? G2_AUTO.marca('lv_visita_combinada') : '') : '');
     h2.style.display = 'none';   // o nome passa para o cabeçalho com a foto; o resto do histórico continua igual
     h2.parentNode.insertBefore(bloco, h2);
   }

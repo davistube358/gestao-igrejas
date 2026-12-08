@@ -313,7 +313,7 @@
     var itens = Q.lista.filter(function (it) { var m = moduloDe(it.reuniaoId); return m === null || m === mod; });
     if (!itens.length) return;
     var h = '<div class="g-card" id="g2t-fila" style="border-left:5px solid var(--g-success)"><h3>⏰ Lembretes pelo WhatsApp</h3>' +
-      '<div style="font-size:12px;color:var(--g-muted);line-height:1.5;margin-bottom:8px">Datas de hoje até daqui a 2 dias. Toque em <b>Enviar</b>: o WhatsApp abre com a mensagem pronta e o lembrete fica marcado como enviado.</div>' +
+      '<div style="font-size:12px;color:var(--g-muted);line-height:1.5;margin-bottom:8px">Datas de hoje até daqui a 2 dias. Toque em <b>Enviar</b>: o WhatsApp abre com a mensagem pronta e o lembrete fica marcado como enviado.</div>' + (window.G2_AUTO ? G2_AUTO.marca('treinamento_lembrete') : '') +
       itens.map(function (it) {
         var parts = ajustar(it.participantes);
         var env = parts.filter(function (p) { return p.enviado; }).length;
