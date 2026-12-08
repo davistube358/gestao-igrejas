@@ -82,7 +82,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-34';   // LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-35';   // LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -1385,13 +1385,21 @@
     if (ehMaster()) {
       var antigo = card.querySelector('[data-a="abrirPedidosAcesso"]'); if (antigo) { var g = antigo.nextElementSibling; antigo.remove(); if (g && g.className === 'gap') g.remove(); }
       var velho = $('g2-btn-usuarios'); if (velho) { var gv = velho.previousElementSibling; velho.remove(); if (gv && gv.className === 'gap') gv.remove(); }
-      var assinatura = pendentes.length + '|' + (temP2 ? 'p2|' : '') + (cadIgr.dados ? (cadIgr.dados.aceita ? 's' : 'n') + (cadIgr.dados.erro || '') : '-');
+      var assinatura = assinaturaPA();
       var pa = $('g2-perfis-acessos');
       if (pa && pa.getAttribute('data-ass') === assinatura) return;
       if (!cadIgr.dados && !cadIgr.carregando) carregarCadIgr();
       var html = cartaoPerfisAcessos(); if (pa) { pa.outerHTML = html; } else card.insertAdjacentHTML('afterend', html);
       pa = $('g2-perfis-acessos'); if (pa) pa.setAttribute('data-ass', assinatura);
     }
+  }
+  function assinaturaPA() { return pendentes.length + '|' + (temP2 ? 'p2|' : '') + (cadIgr.dados ? (cadIgr.dados.aceita ? 's' : 'n') + (cadIgr.dados.erro || '') : '-'); }
+  /* CONFIG-3: o app.js desenha o cartão junto com a tela (antes a tela saía sem ele e era remendada 0,7 s depois, a cada redesenho: piscava).
+     O remendo continua como reserva e não refaz o cartão quando a assinatura é a mesma. */
+  function htmlContaPA() {
+    if (!logado() || !ehMaster()) return '';
+    if (!cadIgr.dados && !cadIgr.carregando) carregarCadIgr();
+    return cartaoPerfisAcessos().replace('id="g2-perfis-acessos"', 'id="g2-perfis-acessos" data-ass="' + esc(assinaturaPA()) + '"');
   }
   /* USUARIOS-8: cartão único "Perfis e acessos" em Configurações (somente master) */
   var cadIgr = { igreja: '', dados: null, carregando: false };
@@ -1960,5 +1968,5 @@
   });
   setInterval(cmpPintar, 1000);
 
-  window.G2_USUARIOS = { versao: VERSAO, abrir: function () { carregar(true).then(abrirLista); }, usuarios: abrirUsuarios, hub: abrirHub, perfis: abrirPerfis, modulos: abrirModulosNiveis, cadastro: abrirCadIgreja, irPerfisAcessos: function () { var g = G(); if (g) g.irAba('conta'); }, meusDados: abrirMeusDados, recarregar: function () { return carregar(true); } };
+  window.G2_USUARIOS = { versao: VERSAO, contaPerfisAcessos: htmlContaPA, meusDados: function () { abrirMeusDados(); }, /* CONFIG-3 */ abrir: function () { carregar(true).then(abrirLista); }, usuarios: abrirUsuarios, hub: abrirHub, perfis: abrirPerfis, modulos: abrirModulosNiveis, cadastro: abrirCadIgreja, irPerfisAcessos: function () { var g = G(); if (g) g.irAba('conta'); }, meusDados: abrirMeusDados, recarregar: function () { return carregar(true); } };
 })();
