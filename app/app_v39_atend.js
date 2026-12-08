@@ -1,0 +1,934 @@
+/* 2Gather v39 · Atendimento WhatsApp + IA e Mensagens · ATEND-2
+   Carregar DEPOIS do app.js. Requer no Supabase: ATEND_WA_1, 1B e 1C aplicados e a Edge "atend" publicada.
+   Dois módulos no mesmo arquivo (estado e número da igreja compartilhados):
+   - Atendimento (aba "atendimento", G2_ATEND): Conversas, Conexão, Informações para a IA e Ajustes da IA (como no atendente-ia).
+   - Mensagens (aba "mensagens", G2_MSGS, só atend.manage): Envios por módulo (manual/automático/agendado + chave geral da igreja),
+     Comunicados e Regras de envio (proteção do número). Disparo pelos módulos e chave geral: ATEND_WA_2 e ATEND_WA_3.
+   - Aba "atendimento" (Início › Atendimento) para quem tem atend.conversations.view (o banco decide: app.atend_channel_status).
+   - Conversas: caixa de entrada (aguardando equipe, com a equipe, com a IA, encerradas), conversa com responder, nota interna,
+     devolver à IA, marcar como sensível (motivo) e encerrar (motivo). Vincular a uma pessoa / cadastrar como visitante aparece
+     quando o banco devolve o contatoId na caixa (ATEND_WA_1D).
+   - Conexão, Informações para a IA, Mensagens automáticas e Ajustes: só para quem tem atend.manage (app.atend_channel_manage).
+   - Conectar o número (QR ou código de pareamento), desconectar e encerrar o canal vão pela Edge "atend" com a sessão do usuário;
+     o token da Zapster e a chave da Anthropic ficam só na Edge.
+   - Nada é apagado: encerrar canal/conversa pede motivo; informações da IA são desativadas, não excluídas.
+   - Travas contra bloqueio do número vêm do banco: intervalo mínimo de 3 s, piso de intervalo por ação, limite diário, janela de horário.
+   Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
+(function () {
+  'use strict';
+  var VERSAO = 'ATEND-2';
+  if (window.G2_ATEND) return;
+  var A = window.G2_ATEND = { versao: VERSAO };
+  console.info('[2Gather] atendimento ' + VERSAO);
+
+  var TERMO = 'zapster-qr-2026-12';
+  var QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+
+  /* ───────── utilidades ───────── */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function G() { return window.__gc || null; }
+  function cfg() { var g = G(); try { return (g && g.cfg && g.cfg()) || {}; } catch (e) { return {}; } }
+  function v39() { return cfg().token === 'supabase-v39'; }
+  function uuid(x) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x || '')); }
+  function igrejaId() { var u = cfg().usuario || {}; return uuid(u.igrejaId) ? u.igrejaId : null; }
+  function naAba() { var a = cfg().aba; return a === 'atendimento' || a === 'mensagens'; }
+  function modulo() { return cfg().aba === 'mensagens' ? 'mensagens' : 'atendimento'; }
+  function rpc(nome, args) {
+    var V = window.G2_V39 || {};
+    var pr = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
+    return pr.then(function () {
+      if (!V.client) throw new Error('SEM_SERVIDOR');
+      var b = V.client.schema('app'); return (b.__rpcOriginal || b.rpc).call(b, nome, args || {});
+    }).then(function (r) { if (r.error) throw r.error; return r.data; });
+  }
+  /** Ações que falam com a Zapster: Edge "atend" com a sessão do usuário (a permissão é conferida pelas RPCs no banco). */
+  function edge(acao, extra) {
+    var C = window.V39_CONFIG || window.APP_CONFIG || {}, base = String(C.supabaseUrl || '').replace(/\/$/, ''), anon = C.supabaseAnonKey || '';
+    var V = window.G2_V39 || {};
+    if (!base || !anon || !V.client || !V.client.auth) return Promise.reject(new Error('SESSAO'));
+    return V.client.auth.getSession().then(function (r) {
+      var tk = r && r.data && r.data.session && r.data.session.access_token;
+      if (!tk) throw new Error('SESSAO');
+      var corpo = { acao: acao, igrejaId: igrejaId() }; for (var k in (extra || {})) corpo[k] = extra[k];
+      return fetch(base + '/functions/v1/atend', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
+        headers: { 'Content-Type': 'application/json', 'apikey': anon, 'Authorization': 'Bearer ' + tk }, body: JSON.stringify(corpo) });
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        var j = {}; try { j = t ? JSON.parse(t) : {}; } catch (_) {}
+        if (!res.ok || j.ok === false) throw new Error(j.erro || ('HTTP_' + res.status));
+        return j;
+      });
+    });
+  }
+  var MSG = {
+    PERMISSION_DENIED: 'Você não tem permissão para esta ação no Atendimento.',
+    REASON_REQUIRED: 'Informe o motivo (pelo menos 3 letras).',
+    NOT_FOUND: 'Não encontrado. Atualize a tela.',
+    ALREADY_CLOSED: 'Esta conversa já foi encerrada.',
+    CONVERSATION_CLOSED: 'Esta conversa está encerrada.',
+    TEXT_INVALID: 'Escreva a mensagem (até 4.000 caracteres).',
+    SENSITIVE_STAYS_HUMAN: 'Conversa sensível fica com a equipe (a IA não atende assuntos sensíveis nos Ajustes).',
+    TOPIC_INVALID: 'Escolha o assunto.',
+    TERMS_REQUIRED: 'Marque que leu e aceita o aviso da conexão não oficial.',
+    RHYTHM_TOO_FAST: 'O intervalo mínimo entre mensagens é de 3 segundos (protege o número contra bloqueio).',
+    INTERVAL_TOO_SHORT: 'O intervalo está abaixo do mínimo desta mensagem (protege o número contra bloqueio).',
+    FREQUENCY_INVALID: 'Frequência inválida.',
+    LEAD_INVALID: 'Antecedência entre 0 e 336 horas.',
+    REQUIRED_FIELD: 'Preencha a pergunta e a resposta.',
+    PERSON_NOT_IN_CHURCH: 'Esta pessoa não está ativa nesta igreja.',
+    CONTACT_ALREADY_LINKED: 'Este contato já está ligado a uma pessoa.',
+    ACTION_NOT_FOUND: 'Ponto de envio não encontrado.',
+    MODE_NOT_ALLOWED: 'Este ponto não aceita esse modo de envio.',
+    HOUR_INVALID: 'Hora do envio entre 0 e 23.',
+    AUDIENCE_INVALID: 'Escolha para quem enviar (o GC ou ministério precisa estar ativo).',
+    WHEN_INVALID: 'Escolha um dia e hora no futuro.',
+    BROADCAST_LOCKED: 'Este comunicado já começou a sair ou foi cancelado.',
+    WINDOW_INVALID: 'Horário de envio: início entre 6h e 12h e fim entre 14h e 22h.',
+    SESSAO: 'Sessão expirada. Entre novamente.',
+    SEM_SERVIDOR: 'Sem conexão com o servidor.',
+    SEM_CANAL: 'Ainda não há número conectado.',
+    CANAL_SEM_INSTANCIA: 'O número ainda não foi preparado. Toque em Conectar WhatsApp.',
+    NUMERO_INVALIDO: 'Digite o número com DDD (ex.: 11 91234-5678).',
+    ZAPSTER_token_ausente: 'O serviço do WhatsApp não está configurado no servidor (falta o token da Zapster).',
+    ZAPSTER_instance_disconnected: 'O número está desconectado. Gere um QR novo.'
+  };
+  function traduz(e) {
+    var t = String((e && (e.message || e.code || e.details)) || e || '');
+    if (MSG[t]) return MSG[t];
+    for (var k in MSG) if (t.indexOf(k) === 0) return MSG[k];
+    if (/^ZAPSTER_/.test(t)) return 'O serviço do WhatsApp recusou o pedido (' + t.replace('ZAPSTER_', '') + '). Tente de novo em instantes.';
+    if (/PGRST202|find the function/i.test(t)) return 'O servidor ainda não tem o módulo de Atendimento.';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(t)) return 'Sem conexão. Tente novamente.';
+    return 'Não foi possível concluir. Tente novamente.';
+  }
+  function negado(e) { return /PERMISSION_DENIED/.test(String((e && (e.message || e.code)) || '')); }
+  function semFuncao(e) { return /PGRST202|find the function/i.test(String((e && (e.message || e.code)) || '')); }
+  function toast(msg, erro) {
+    var d = document.createElement('div');
+    d.textContent = msg; d.setAttribute('role', 'status');
+    d.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;max-width:90vw;padding:10px 16px;border-radius:12px;font-size:13.5px;font-weight:600;color:var(--g-on-ink);box-shadow:var(--g-shadow-lg);background:' + (erro ? 'var(--g-danger)' : 'var(--g-ink)');
+    document.body.appendChild(d); setTimeout(function () { d.remove(); }, erro ? 4200 : 2600);
+  }
+  function modal(html) { var g = G(); if (g && g.abrirModal) g.abrirModal('<div id="g2atd-m">' + html + '</div>'); }
+  function fecharModal() { var g = G(); if (g && g.fechar) g.fechar(); }
+  function badge(txt, tipo) { return '<span class="g-badge g-badge--' + tipo + '">' + esc(txt) + '</span>'; }
+  function quando(iso) {
+    if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return '';
+    var h = new Date(), mesmoDia = d.toDateString() === h.toDateString();
+    return mesmoDia ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+  function fone(d) {
+    d = String(d || '').replace(/\D/g, '');
+    var m = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(d);
+    return m ? '(' + m[1] + ') ' + m[2] + '-' + m[3] : (d ? '+' + d : '');
+  }
+  function iniciais(n) { var p = String(n || '?').trim().split(/\s+/); return esc(((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase()); }
+  function num(id, padrao) { var e = $(id); if (!e) return padrao; var v = String(e.value || '').trim(); return v === '' || isNaN(+v) ? padrao : +v; }
+
+  /* ───────── estado ───────── */
+  var S = { igreja: null, ver: null, gerir: null, aba: 'caixa', filtro: 'waiting', status: null,
+            lista: null, carregandoLista: false, conv: null, msgs: null, rascunho: '', interna: false,
+            canal: undefined, codigo: '', ajustes: null, base: null, autos: null, resumo: undefined, erro: '',
+            abaMod: { atendimento: 'caixa', mensagens: 'auto' } };
+  A._s = S;
+  function reiniciarSeTrocouIgreja() {
+    var ig = igrejaId();
+    if (ig !== S.igreja) {
+      S.igreja = ig; S.ver = null; S.gerir = null; S.status = null; S.lista = null; S.conv = null; S.msgs = null;
+      S.canal = undefined; S.ajustes = null; S.base = null; S.autos = null; S.coms = null; S.publicos = null; S.comEd = null; S.aba = 'caixa'; S.erro = '';
+      S.resumo = undefined; S.abaMod = { atendimento: 'caixa', mensagens: 'auto' };
+    }
+  }
+
+  /* ───────── permissão (o banco decide) ───────── */
+  var conferindo = null;
+  function conferirAcesso() {
+    reiniciarSeTrocouIgreja();
+    if (!v39() || !S.igreja) return Promise.resolve(false);
+    if (conferindo) return conferindo;
+    var antes = S.ver;
+    conferindo = rpc('atend_channel_status', { p_church_id: S.igreja }).then(function (st) {
+      S.ver = true; S.status = st || null;
+      return rpc('atend_channel_manage', { p_church_id: S.igreja }).then(function (c) { S.gerir = true; S.canal = c || null; },
+        function (e) { S.gerir = false; if (!negado(e)) console.warn('[2Gather][atendimento] canal', e); });
+    }, function (e) {
+      S.ver = false; S.gerir = false;
+      if (!negado(e) && !semFuncao(e)) console.warn('[2Gather][atendimento] acesso', e);
+    }).then(function () {
+      conferindo = null;
+      var g = G(); if (antes !== S.ver && g && g.render && !document.querySelector('#modal.on')) g.render();   // tile no Início aparece/some
+      return S.ver;
+    });
+    return conferindo;
+  }
+  A.pode = function () { reiniciarSeTrocouIgreja(); return S.ver === true; };
+  A.aguardando = function () { return (S.status && S.status.aguardando) || 0; };
+
+  /* ───────── leituras ───────── */
+  function carregarLista() {
+    if (!S.igreja || S.carregandoLista) return Promise.resolve();
+    S.carregandoLista = true;
+    return rpc('atend_inbox', { p_church_id: S.igreja, p_status: null }).then(function (l) {
+      S.lista = Array.isArray(l) ? l : []; S.erro = '';
+      if (S.conv) { var x = S.lista.filter(function (c) { return c.id === S.conv.id; })[0]; if (x) S.conv = x; }
+    }, function (e) { S.erro = traduz(e); if (S.lista == null) S.lista = []; })
+      .then(function () { S.carregandoLista = false; if (naAba() && S.aba === 'caixa') pintarCaixa(); });
+  }
+  function carregarStatus() {
+    return rpc('atend_channel_status', { p_church_id: S.igreja }).then(function (st) { S.status = st || null; }, function () {});
+  }
+  function carregarMsgs() {
+    if (!S.conv) return Promise.resolve();
+    var id = S.conv.id;
+    return rpc('atend_conversation_messages', { p_church_id: S.igreja, p_conversation_id: id, p_limit: 200 }).then(function (l) {
+      if (!S.conv || S.conv.id !== id) return;
+      var novo = Array.isArray(l) ? l : [], mudou = !S.msgs || JSON.stringify(novo) !== JSON.stringify(S.msgs);
+      S.msgs = novo; if (mudou) pintarMsgs(true);
+    }, function (e) { if (S.conv && S.conv.id === id) { S.msgs = S.msgs || []; toast(traduz(e), true); } });
+  }
+  function carregarCanal() {
+    return rpc('atend_channel_manage', { p_church_id: S.igreja }).then(function (c) {
+      var antes = JSON.stringify(S.canal); S.canal = c || null;
+      if (antes !== JSON.stringify(S.canal) && naAba() && S.aba === 'conexao') pintarConexao();
+    }, function (e) { if (S.canal === undefined) S.canal = null; if (naAba() && S.aba === 'conexao') toast(traduz(e), true); });
+  }
+  function carregarAjustes() {
+    return rpc('atend_settings_get', { p_church_id: S.igreja }).then(function (s) { S.ajustes = s || {}; }, function (e) { S.ajustes = { _erro: traduz(e) }; });
+  }
+  function carregarBase() {
+    return rpc('atend_knowledge_list', { p_church_id: S.igreja }).then(function (l) { S.base = Array.isArray(l) ? l : []; }, function (e) { S.base = { _erro: traduz(e) }; });
+  }
+  function carregarAutos() {
+    return Promise.all([
+      rpc('atend_automations_list', { p_church_id: S.igreja }).then(function (l) { S.autos = Array.isArray(l) ? l : []; }, function (e) { S.autos = { _erro: traduz(e) }; }),
+      S.ajustes ? Promise.resolve() : carregarAjustes(),
+      carregarResumo()
+    ]);
+  }
+  /** Chave geral e o que saiu / não saiu por ponto (ATEND_WA_3). Sem a função no servidor: null (a tela avisa). */
+  function carregarResumo() {
+    return rpc('atend_dispatch_summary', { p_church_id: S.igreja }).then(function (r) { S.resumo = r || null; },
+      function (e) { S.resumo = semFuncao(e) ? null : { _erro: traduz(e) }; });
+  }
+
+  /* ───────── tela ───────── */
+  var ABAS = {
+    atendimento: [{ id: 'caixa', nome: 'Conversas' }, { id: 'conexao', nome: 'Conexão', gerir: true },
+                  { id: 'base', nome: 'Informações para a IA', gerir: true }, { id: 'ajustes', nome: 'Ajustes da IA', gerir: true }],
+    mensagens: [{ id: 'auto', nome: 'Envios por módulo', gerir: true }, { id: 'com', nome: 'Comunicados', gerir: true },
+                { id: 'regras', nome: 'Regras de envio', gerir: true }]
+  };
+  function abasDoModulo() { return ABAS[modulo()].filter(function (a) { return !a.gerir || S.gerir; }); }
+  function html() { return '<div id="g2atd"><div class="g-empty">Carregando atendimento…</div></div>'; }
+  function htmlMsgs() { return '<div id="g2atd"><div class="g-empty">Carregando mensagens…</div></div>'; }
+  function montar() {
+    reiniciarSeTrocouIgreja();
+    if (S.ver === null) { conferirAcesso().then(function () { if (naAba()) montar(); }); return; }
+    var r = $('g2atd');
+    if (modulo() === 'mensagens' && !S.gerir) { if (r) r.innerHTML = '<div class="g-empty">As Mensagens ficam com quem configura o WhatsApp da igreja (permissão Atendimento › Configurar).</div>'; return; }
+    if (!S.ver) { if (r) r.innerHTML = '<div class="g-empty">Você não tem acesso ao Atendimento desta igreja.</div>'; return; }
+    S.aba = S.abaMod[modulo()];
+    pintar(); abrirAba(S.aba, true);
+  }
+  function pintar() {
+    var r = $('g2atd'); if (!r) return;
+    var abas = abasDoModulo();
+    r.innerHTML = (abas.length > 1 ? '<div class="g-tabs g-tabs--page" role="tablist">' + abas.map(function (a) {
+      return '<button type="button" role="tab" class="g-tab' + (S.aba === a.id ? ' is-active' : '') + '" aria-selected="' + (S.aba === a.id) + '" data-at="aba" data-v="' + a.id + '">' + esc(a.nome) + '</button>';
+    }).join('') + '</div>' : '') + '<div id="atd-corpo"></div>';
+  }
+  function corpo(h) { var c = $('atd-corpo'); if (c) c.innerHTML = h; }
+  function abrirAba(id, inicio) {
+    var abas = abasDoModulo();
+    if (!abas.some(function (a) { return a.id === id; })) id = abas.length ? abas[0].id : 'caixa';
+    S.aba = id; S.abaMod[modulo()] = id; if (!inicio) pintar();
+    if (id === 'caixa') { pintarCaixa(); carregarStatus(); carregarLista(); if (S.conv) carregarMsgs(); }
+    else if (id === 'conexao') { pintarConexao(); carregarCanal(); }
+    else if (id === 'base') { corpo('<div class="g-empty">Carregando…</div>'); carregarBase().then(pintarBase); }
+    else if (id === 'auto') { corpo('<div class="g-empty">Carregando…</div>'); carregarAutos().then(pintarAutos); }
+    else if (id === 'com') { corpo('<div class="g-empty">Carregando…</div>'); carregarComs().then(pintarComs); }
+    else if (id === 'ajustes') { corpo('<div class="g-empty">Carregando…</div>'); Promise.all([carregarAjustes(), S.canal === undefined ? carregarCanal() : null]).then(pintarAjustes); }
+    else if (id === 'regras') { corpo('<div class="g-empty">Carregando…</div>'); Promise.all([carregarAjustes(), carregarCanal(), carregarResumo()]).then(pintarRegras); }
+  }
+
+  /* ── Conversas ── */
+  var FILTROS = [
+    { id: 'waiting', nome: 'Aguardando equipe' }, { id: 'human', nome: 'Com a equipe' },
+    { id: 'ai', nome: 'Com a IA' }, { id: 'closed', nome: 'Encerradas' }
+  ];
+  var ST_CONV = { ai: ['Com a IA', 'lavender'], waiting: ['Aguardando equipe', 'warning'], human: ['Com a equipe', 'success'], closed: ['Encerrada', 'neutral'] };
+  var TEMA = { general: 'Geral', visitor: 'Visitante', event: 'Evento', gc: 'GC', prayer: 'Oração', counseling: 'Aconselhamento', other_sensitive: 'Sensível', other: 'Outro' };
+  function avisoCanal() {
+    var st = S.status;
+    if (!st) return '';
+    if (!st.existe) return '<div class="g-alert g-alert--info" style="margin-bottom:12px"><b>Nenhum número conectado.</b> ' +
+      (S.gerir ? 'Conecte o WhatsApp da igreja na aba <a href="#" data-at="aba" data-v="conexao">Conexão</a>.' : 'Peça ao pastor para conectar o WhatsApp da igreja.') + '</div>';
+    if (st.status !== 'connected') return '<div class="g-alert g-alert--warning" style="margin-bottom:12px"><b>O WhatsApp está ' + esc(nomeConexao(st.status).toLowerCase()) + '.</b> As mensagens ficam na fila até reconectar.' +
+      (S.gerir ? ' <a href="#" data-at="aba" data-v="conexao">Ver conexão</a>' : '') + '</div>';
+    return st.iaLigada ? '' : '<div class="g-alert g-alert--info" style="margin-bottom:12px">A IA está desligada: todas as mensagens esperam a equipe.</div>';
+  }
+  function pintarCaixa() {
+    if (!$('atd-corpo') || S.aba !== 'caixa') return;
+    if (S.conv) return pintarConversa();
+    var l = S.lista;
+    if (l == null) return corpo(avisoCanal() + '<div class="g-empty">Carregando conversas…</div>');
+    var cont = {}; l.forEach(function (c) { cont[c.status] = (cont[c.status] || 0) + 1; });
+    var vis = l.filter(function (c) { return c.status === S.filtro; });
+    var h = avisoCanal() + '<div class="g-chips" style="margin-bottom:12px">' + FILTROS.map(function (f) {
+      return '<button type="button" class="g-chip' + (S.filtro === f.id ? ' is-active' : '') + '" data-at="filtro" data-v="' + f.id + '">' + esc(f.nome) +
+        (f.id !== 'closed' && cont[f.id] ? ' <span class="g-chip__n">' + cont[f.id] + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+    if (S.erro) h += '<div class="g-alert g-alert--danger" style="margin-bottom:12px">' + esc(S.erro) + '</div>';
+    if (!vis.length) h += '<div class="g-empty">' + (S.filtro === 'waiting' ? 'Ninguém esperando a equipe agora.' : 'Nenhuma conversa aqui.') + '</div>';
+    else h += '<div class="g-card"><div class="g-list">' + vis.map(itemConversa).join('') + '</div></div>';
+    corpo(h);
+  }
+  function itemConversa(c) {
+    var nome = c.nome || fone(c.telefone) || 'Contato';
+    var pre = c.sensivel ? '🔒 Conversa sensível' : (c.previa || '');
+    var marcas = (c.sensivel ? badge(TEMA[c.tema] || 'Sensível', 'danger') + ' ' : '') + (c.precisaHumano && c.status !== 'closed' ? badge('Pediu a equipe', 'warning') + ' ' : '') +
+      (c.vinculo !== 'linked' ? badge(c.vinculo === 'ambiguous' ? 'Telefone em mais de uma pessoa' : 'Sem cadastro', 'neutral') : '');
+    return '<button type="button" class="g-list__item" style="width:100%;text-align:left;background:none;border:0;cursor:pointer" data-at="abrirConv" data-v="' + c.id + '">' +
+      '<span class="g-avatar g-avatar--sm" aria-hidden="true">' + iniciais(nome) + '</span>' +
+      '<span class="g-list__body"><span class="g-list__title">' + esc(nome) + '</span>' +
+      '<span class="g-list__meta">' + esc(pre).slice(0, 140) + '</span>' + (marcas ? '<span style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">' + marcas + '</span>' : '') + '</span>' +
+      '<span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="g-xs g-muted">' + esc(quando(c.ultimaEm)) + '</span>' +
+      (c.naoLidas ? '<span class="g-count" aria-label="' + c.naoLidas + ' não lidas">' + c.naoLidas + '</span>' : '') + '</span></button>';
+  }
+  function pintarConversa() {
+    var c = S.conv, nome = c.nome || fone(c.telefone) || 'Contato', st = ST_CONV[c.status] || [c.status, 'neutral'], aberta = c.status !== 'closed';
+    var acoes = [];
+    if (aberta && c.status !== 'ai') acoes.push('<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="iaRetomar">Devolver à IA</button>');
+    if (aberta && !c.sensivel) acoes.push('<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="sensivel">Marcar como sensível</button>');
+    if (c.contatoId && c.vinculo !== 'linked') {
+      acoes.push('<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="vincular">Ligar a uma pessoa</button>');
+      acoes.push('<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="visitante">Cadastrar como visitante</button>');
+    }
+    if (aberta) acoes.push('<button type="button" class="g-btn g-btn--danger-text g-btn--sm" data-at="encerrar">Encerrar</button>');
+    var h = '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-at="voltarLista" style="margin-bottom:8px">← Conversas</button>' +
+      '<div class="g-card"><div class="g-card__head" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
+      '<span class="g-avatar" aria-hidden="true">' + iniciais(nome) + '</span><div style="flex:1;min-width:160px"><div class="g-card__title">' + esc(nome) + '</div>' +
+      '<div class="g-xs g-muted">' + esc(fone(c.telefone)) + (c.vinculo === 'linked' ? ' · cadastro ligado' : '') + '</div></div>' +
+      badge(st[0], st[1]) + (c.sensivel ? ' ' + badge(TEMA[c.tema] || 'Sensível', 'danger') : '') + '</div>' +
+      (acoes.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 12px">' + acoes.join('') + '</div>' : '') +
+      '<div id="atd-msgs" style="max-height:55vh;overflow-y:auto;padding:12px 16px;background:var(--g-canvas);display:flex;flex-direction:column;gap:8px"></div>' +
+      (aberta ? '<div style="padding:12px 16px;border-top:var(--g-border)">' +
+        '<label class="g-label" for="atd-txt">' + (S.interna ? 'Nota interna (só a equipe vê)' : 'Responder pelo WhatsApp') + '</label>' +
+        '<textarea id="atd-txt" class="g-textarea" rows="3" maxlength="4000" placeholder="' + (S.interna ? 'Anotação para a equipe…' : 'Escreva a resposta…') + '">' + esc(S.rascunho) + '</textarea>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<label class="g-check"><input type="checkbox" id="atd-int"' + (S.interna ? ' checked' : '') + '> Nota interna</label>' +
+        '<button type="button" class="g-btn g-btn--primary" data-at="enviar">' + (S.interna ? 'Salvar nota' : 'Enviar') + '</button></div>' +
+        (S.interna ? '' : '<p class="g-hint" style="margin-top:6px">Ao responder, a IA pausa nesta conversa e ela fica com você.</p>') + '</div>'
+        : '<div class="g-note" style="padding:12px 16px">Conversa encerrada. Se a pessoa escrever de novo, abre uma conversa nova.</div>') +
+      '</div>';
+    corpo(h); pintarMsgs(true);
+  }
+  var AUTOR = { contact: '', ai: 'IA', human: 'Equipe', system: 'Automática' };
+  var ENTREGA = { pending: 'na fila', sending: 'enviando', sent: '✓', delivered: '✓✓', read: '✓✓ lida', failed: 'não enviada', cancelled: 'cancelada' };
+  function pintarMsgs(rolar) {
+    var box = $('atd-msgs'); if (!box) return;
+    var l = S.msgs;
+    if (l == null) { box.innerHTML = '<div class="g-empty">Carregando mensagens…</div>'; return; }
+    if (!l.length) { box.innerHTML = '<div class="g-empty">Sem mensagens.</div>'; return; }
+    var perto = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.innerHTML = l.map(function (m) {
+      var sai = m.direcao === 'out', interna = m.interna;
+      var fundo = interna ? 'var(--g-lavender-soft)' : sai ? 'var(--g-surface)' : 'var(--g-cloud)';
+      var txt = m.removida ? '<i class="g-muted">mensagem removida</i>' : m.texto ? esc(m.texto).replace(/\n/g, '<br>') : '<i class="g-muted">[' + esc(m.tipo || 'mídia') + ']</i>';
+      var rod = [interna ? 'nota interna' : AUTOR[m.autor] || '', quando(m.em), sai && !interna ? (ENTREGA[m.status] || '') : ''].filter(Boolean).join(' · ');
+      return '<div style="align-self:' + (sai ? 'flex-end' : 'flex-start') + ';max-width:82%;background:' + fundo + ';border:var(--g-border);border-radius:var(--g-r-md);padding:8px 12px">' +
+        '<div style="white-space:normal;word-wrap:break-word;font-size:14px">' + txt + '</div>' +
+        '<div class="g-xs" style="margin-top:4px;color:' + (m.status === 'failed' ? 'var(--g-danger)' : 'var(--g-muted)') + ';text-align:right">' + esc(rod) + '</div></div>';
+    }).join('');
+    if (rolar || perto) box.scrollTop = box.scrollHeight;
+  }
+  function enviar() {
+    var t = $('atd-txt'), txt = t ? t.value.trim() : '', interna = !!($('atd-int') && $('atd-int').checked);
+    if (!txt) return toast('Escreva a mensagem.', true);
+    var b = document.querySelector('[data-at="enviar"]'); if (b) b.disabled = true;
+    rpc('atend_reply', { p_church_id: S.igreja, p_conversation_id: S.conv.id, p_text: txt, p_internal: interna }).then(function () {
+      S.rascunho = ''; if (t) t.value = '';
+      if (!interna) edge('empurrarFila').catch(function () {});   // envia já; sem isso, o agendador manda no próximo minuto
+      toast(interna ? 'Nota salva ✓' : 'Mensagem na fila de envio ✓');
+      return Promise.all([carregarMsgs(), carregarLista()]);
+    }, function (e) { toast(traduz(e), true); }).then(function () { if (b) b.disabled = false; if (S.conv) pintarConversa(); });
+  }
+  function formMotivo(titulo, texto, acao, extra) {
+    modal('<h2 class="g-h2">' + esc(titulo) + '</h2><p class="g-muted" style="margin:6px 0 12px">' + texto + '</p>' + (extra || '') +
+      '<label class="g-label" for="atd-mot">Motivo</label><textarea id="atd-mot" class="g-textarea" rows="2" maxlength="300"></textarea>' +
+      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button>' +
+      '<button type="button" class="g-btn g-btn--primary" data-at="' + acao + '">Confirmar</button></div>');
+  }
+  function motivo() { var m = $('atd-mot'); var v = m ? m.value.trim() : ''; if (v.length < 3) { toast(MSG.REASON_REQUIRED, true); return null; } return v; }
+  function depoisDeMudar(msg) { fecharModal(); toast(msg); return Promise.all([carregarLista(), carregarMsgs(), carregarStatus()]).then(function () { if (S.conv) pintarConversa(); }); }
+
+  /* vincular a uma pessoa da base (lista já carregada pelo app) */
+  function formVincular() {
+    modal('<h2 class="g-h2">Ligar a uma pessoa</h2><p class="g-muted" style="margin:6px 0 12px">Escolha a pessoa do cadastro da igreja que está falando neste WhatsApp.</p>' +
+      '<label class="g-label" for="atd-pq">Buscar pelo nome</label><input id="atd-pq" class="g-input" autocomplete="off" data-atd-busca="1">' +
+      '<div id="atd-pres" class="g-list" style="margin-top:8px"></div><input type="hidden" id="atd-pid">' +
+      '<div id="atd-psel" class="g-hint" style="margin-top:8px">Nenhuma pessoa escolhida</div>' +
+      '<label class="g-label" for="atd-mot" style="margin-top:12px">Motivo</label><input id="atd-mot" class="g-input" maxlength="300" value="Conferido pela equipe no atendimento">' +
+      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button>' +
+      '<button type="button" class="g-btn g-btn--primary" data-at="confVincular">Ligar</button></div>');
+    setTimeout(function () { if ($('atd-pq')) $('atd-pq').focus(); }, 50);
+  }
+  function buscarPessoa(q) {
+    var res = $('atd-pres'); if (!res) return;
+    q = String(q || '').trim().toLowerCase(); if (q.length < 2) { res.innerHTML = ''; return; }
+    var g = G(), l = []; try { l = (g && g.pessoas && g.pessoas()) || []; } catch (e) { l = []; }
+    var achou = l.filter(function (p) { return p && p.id && String(p.nome || '').toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+    res.innerHTML = achou.length ? achou.map(function (p) {
+      return '<button type="button" class="g-list__item" style="width:100%;text-align:left;background:none;border:0;cursor:pointer" data-at="escolherPessoa" data-v="' + esc(p.id) + '" data-nome="' + esc(p.nome) + '">' +
+        '<span class="g-list__body"><span class="g-list__title">' + esc(p.nome) + '</span></span></button>';
+    }).join('') : '<div class="g-hint">Ninguém com esse nome na lista carregada.</div>';
+  }
+
+  /* ── Conexão ── */
+  function nomeConexao(s) { return { waiting: 'Aguardando conexão', connecting: 'Conectando', connected: 'Conectado', disconnected: 'Desconectado', blocked: 'Bloqueado', restricted: 'Restrito' }[s] || 'Desconhecido'; }
+  function pintarConexao() {
+    if (S.aba !== 'conexao' || !$('atd-corpo')) return;
+    var k = S.canal;
+    if (k === undefined) return corpo('<div class="g-empty">Carregando…</div>');
+    if (!k) return corpo(
+      '<div class="g-card"><div class="g-card__body"><h3 class="g-card__title">Conectar o WhatsApp da igreja</h3>' +
+      '<p class="g-muted" style="margin:6px 0 12px">As mensagens que chegam nesse número aparecem em Conversas. A IA responde o que estiver em "Informações para a IA" e chama a equipe quando precisa.</p>' +
+      '<div class="g-alert g-alert--warning" style="margin-bottom:12px"><b>Conexão não oficial.</b> O número é ligado pela leitura do QR, como no WhatsApp Web, sem a API oficial do WhatsApp. ' +
+      'Se o WhatsApp entender que o número manda mensagens em excesso, ele pode ser restringido ou bloqueado. Para reduzir esse risco o 2Gather espera pelo menos 3 segundos entre mensagens, ' +
+      'respeita limites diários e de horário e atende o pedido de "SAIR". Use um número da igreja, não um número pessoal.</div>' +
+      '<label class="g-label" for="atd-cnome">Nome do canal</label><input id="atd-cnome" class="g-input" maxlength="80" value="WhatsApp da igreja">' +
+      '<label class="g-check" style="margin-top:12px"><input type="checkbox" id="atd-termo"> Li e aceito o aviso acima sobre a conexão não oficial.</label>' +
+      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--primary" data-at="conectar">Conectar WhatsApp</button></div></div></div>');
+    var h = '<div class="g-card"><div class="g-card__body"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+      '<h3 class="g-card__title">' + esc(k.nome || 'WhatsApp da igreja') + '</h3>' + badge(nomeConexao(k.status), k.status === 'connected' ? 'success' : k.status === 'blocked' ? 'danger' : 'warning') + '</div>';
+    if (k.status === 'connected') {
+      h += '<p style="margin:8px 0">Número conectado: <b>' + esc(fone(k.numero) || '—') + '</b></p>' +
+        '<p class="g-hint">IA ' + (k.iaLigada ? 'ligada' : 'desligada') + ' · intervalo entre mensagens ' + Math.round((k.ritmoMs || 3000) / 1000) + ' s · até ' + esc(k.limiteDiario) + ' mensagens automáticas por dia</p>' +
+        '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--outline" data-at="desconectar">Desconectar o número</button>' +
+        '<button type="button" class="g-btn g-btn--danger-text" data-at="encerrarCanal">Encerrar o canal</button></div>';
+    } else {
+      if (k.status === 'blocked') h += '<div class="g-alert g-alert--danger" style="margin:8px 0">O WhatsApp bloqueou este número. Fale com o suporte antes de conectar outro.</div>';
+      if (k.status === 'restricted') h += '<div class="g-alert g-alert--warning" style="margin:8px 0">O WhatsApp restringiu o envio' + (k.restritoAte ? ' até ' + esc(quando(k.restritoAte)) : '') + '. As mensagens ficam na fila.</div>';
+      if (k.status !== 'blocked') {
+        h += '<p class="g-muted" style="margin:8px 0">No celular da igreja: WhatsApp › <b>Aparelhos conectados</b> › <b>Conectar um aparelho</b> e leia o QR abaixo.</p>' +
+          '<div id="atd-qr" style="display:flex;justify-content:center;align-items:center;min-height:240px;background:#fff;border:var(--g-border);border-radius:var(--g-r-md);padding:12px">' +
+          (k.qrcode ? '<span class="g-muted">Montando o QR…</span>' : '<span class="g-muted">Toque em "Gerar QR".</span>') + '</div>' +
+          '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--primary" data-at="gerarQr">' + (k.qrcode ? 'Gerar QR de novo' : 'Gerar QR') + '</button></div>' +
+          '<details style="margin-top:12px"><summary class="g-link-ink" style="cursor:pointer">Prefiro um código (sem ler QR)</summary>' +
+          '<p class="g-hint" style="margin:8px 0">No celular da igreja: Aparelhos conectados › Conectar um aparelho › <b>Conectar com número de telefone</b> e digite o código.</p>' +
+          '<label class="g-label" for="atd-cnum">Número do WhatsApp da igreja (com DDD)</label><input id="atd-cnum" class="g-input" inputmode="tel" placeholder="11 91234-5678">' +
+          '<div class="g-actions" style="margin-top:8px"><button type="button" class="g-btn g-btn--outline" data-at="gerarCodigo">Gerar código</button></div>' +
+          (S.codigo ? '<p style="margin-top:8px;font:700 24px/1.2 var(--g-font-display);letter-spacing:3px;text-align:center">' + esc(S.codigo) + '</p>' : '') + '</details>';
+      }
+      h += '<div class="g-actions" style="margin-top:16px"><button type="button" class="g-btn g-btn--danger-text" data-at="encerrarCanal">Encerrar o canal</button></div>';
+    }
+    corpo(h + '</div></div>');
+    if (k.qrcode && k.status !== 'connected') desenharQr(k.qrcode);
+  }
+  var qrLib = null;
+  function carregarQrLib() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    if (qrLib) return qrLib;
+    qrLib = new Promise(function (ok, falha) {
+      var s = document.createElement('script'); s.src = QR_LIB; s.async = true; s.crossOrigin = 'anonymous';
+      s.onload = function () { window.qrcode ? ok(window.qrcode) : falha(new Error('qr')); };
+      s.onerror = function () { qrLib = null; falha(new Error('qr')); };
+      document.head.appendChild(s);
+    });
+    return qrLib;
+  }
+  function desenharQr(conteudo) {
+    var box = $('atd-qr'); if (!box) return;
+    if (/^data:image\//.test(conteudo)) { box.innerHTML = '<img alt="QR code para conectar o WhatsApp" style="width:240px;height:240px" src="' + esc(conteudo) + '">'; return; }
+    carregarQrLib().then(function (qrcode) {
+      var q = qrcode(0, 'L'); q.addData(conteudo); q.make();
+      var b = $('atd-qr'); if (b) b.innerHTML = '<img alt="QR code para conectar o WhatsApp" style="width:240px;height:240px;image-rendering:pixelated" src="' + q.createDataURL(6, 2) + '">';
+    }, function () { var b = $('atd-qr'); if (b) b.innerHTML = '<span class="g-muted">Não foi possível montar o QR. Use a opção do código.</span>'; });
+  }
+  function acaoCanal(acao, extra, botao, depois) {
+    if (botao) botao.disabled = true;
+    return edge(acao, extra).then(function (r) { if (depois) depois(r); return carregarCanal(); }, function (e) { toast(traduz(e), true); })
+      .then(function () { if (botao) botao.disabled = false; pintarConexao(); carregarStatus(); });
+  }
+
+  /* ── Informações para a IA ── */
+  function pintarBase() {
+    if (S.aba !== 'base') return;
+    var l = S.base;
+    if (l && l._erro) return corpo('<div class="g-alert g-alert--danger">' + esc(l._erro) + '</div>');
+    var ativos = (l || []).filter(function (k) { return k.ativo; }), inativos = (l || []).filter(function (k) { return !k.ativo; });
+    var item = function (k) {
+      return '<button type="button" class="g-list__item" style="width:100%;text-align:left;background:none;border:0;cursor:pointer" data-at="editarBase" data-v="' + k.id + '">' +
+        '<span class="g-list__body"><span class="g-list__title">' + esc(k.pergunta) + '</span><span class="g-list__meta">' + esc(k.resposta).slice(0, 160) + '</span></span>' +
+        (k.tema ? badge(k.tema, 'neutral') : '') + (k.ativo ? '' : ' ' + badge('Desativada', 'neutral')) + '</button>';
+    };
+    corpo('<div class="g-alert g-alert--info" style="margin-bottom:12px">A IA só responde com o que está aqui (horários, endereço, eventos, como entrar num GC…). O que não estiver aqui, ela passa para a equipe.</div>' +
+      '<div class="g-actions" style="margin-bottom:12px"><button type="button" class="g-btn g-btn--primary" data-at="novaBase">+ Nova informação</button></div>' +
+      (ativos.length ? '<div class="g-card"><div class="g-list">' + ativos.map(item).join('') + '</div></div>' : '<div class="g-empty">Nenhuma informação ainda. Comece pelos horários dos cultos e o endereço.</div>') +
+      (inativos.length ? '<h3 class="g-section-title" style="margin-top:16px">Desativadas</h3><div class="g-card"><div class="g-list">' + inativos.map(item).join('') + '</div></div>' : ''));
+  }
+  function formBase(k) {
+    k = k || {};
+    modal('<h2 class="g-h2">' + (k.id ? 'Editar informação' : 'Nova informação') + '</h2>' +
+      '<input type="hidden" id="atd-bid" value="' + esc(k.id || '') + '">' +
+      '<label class="g-label" for="atd-btema" style="margin-top:8px">Assunto (opcional)</label><input id="atd-btema" class="g-input" maxlength="60" placeholder="Cultos, GC, Kids…" value="' + esc(k.tema || '') + '">' +
+      '<label class="g-label" for="atd-bperg" style="margin-top:8px">Pergunta</label><input id="atd-bperg" class="g-input" maxlength="300" placeholder="Qual o horário do culto de domingo?" value="' + esc(k.pergunta || '') + '">' +
+      '<label class="g-label" for="atd-bresp" style="margin-top:8px">Resposta</label><textarea id="atd-bresp" class="g-textarea" rows="5" maxlength="3000">' + esc(k.resposta || '') + '</textarea>' +
+      (k.id ? '<label class="g-check" style="margin-top:8px"><input type="checkbox" id="atd-bativo"' + (k.ativo ? ' checked' : '') + '> Ativa (a IA usa esta informação)</label>' : '') +
+      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button>' +
+      '<button type="button" class="g-btn g-btn--primary" data-at="salvarBase">Salvar</button></div>');
+  }
+  function salvarBase() {
+    var p = { id: $('atd-bid').value || null, tema: $('atd-btema').value, pergunta: $('atd-bperg').value, resposta: $('atd-bresp').value };
+    if (!p.pergunta.trim() || !p.resposta.trim()) return toast(MSG.REQUIRED_FIELD, true);
+    if ($('atd-bativo')) p.ativo = $('atd-bativo').checked;
+    rpc('atend_knowledge_save', { p_church_id: S.igreja, p: p }).then(function () { fecharModal(); toast('Informação salva ✓'); return carregarBase(); }, function (e) { toast(traduz(e), true); })
+      .then(pintarBase);
+  }
+
+  /* ── Envios por módulo ── */
+  var FREQ = { once: 'Uma vez', daily: 'Diária', weekly: 'Semanal', monthly: 'Mensal' };
+  var MODOS = { manual: ['Manual', 'neutral', 'A equipe envia pelo botão de WhatsApp na tela do módulo.'],
+    automatic: ['Automático', 'success', 'Sai sozinho quando o fato acontece no módulo (conferido a cada 5 minutos). Fatos de antes de ligar não disparam.'],
+    scheduled: ['Agendado', 'lavender', 'Sai sozinho antes da data, conforme a antecedência (ou na hora escolhida, para aniversário e financeiro).'] };
+  var MOTIVO_NAO = { duplicada: 'repetidas', frequencia: 'dentro do intervalo mínimo', sem_telefone: 'sem WhatsApp no cadastro',
+    sem_permissao: 'sem permissão de contato', recusou: 'responderam SAIR', pessoa_fora: 'fora da igreja' };
+  /** Cartão da chave geral da igreja (ATEND_WA_3): ligar/pausar todos os envios automáticos, agendados e comunicados. */
+  function cardChave() {
+    var r = S.resumo;
+    if (r === null) return '<div class="g-alert g-alert--warning" style="margin-bottom:12px">O disparo pelos módulos e a chave geral ainda não estão no servidor (ATEND_WA_3). O modo escolhido em cada ponto fica gravado; até lá, os botões manuais continuam funcionando normalmente.</div>';
+    if (!r) return '';
+    if (r._erro) return '<div class="g-alert g-alert--danger" style="margin-bottom:12px">' + esc(r._erro) + '</div>';
+    var h = '<div class="g-card" style="margin-bottom:12px"><div class="g-card__body">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 class="g-card__title" style="margin:0">Envios automáticos da igreja</h3>' +
+      (r.pausada ? badge('Pausados', 'warning') : badge('Ligados', 'success')) + '</div>';
+    if (r.pausada) h += '<p class="g-muted" style="margin:6px 0">Pausados' + (r.pausadaEm ? ' em ' + esc(dataHora(r.pausadaEm)) : '') + (r.pausadaPor ? ' por ' + esc(r.pausadaPor) : '') +
+      '. Motivo: ' + esc(r.motivoPausa || '') + '. Nada sai pelos pontos automáticos, agendados e comunicados; o que já está na fila espera. Os botões manuais continuam.</p>' +
+      '<div class="g-actions" style="justify-content:flex-start"><button type="button" class="g-btn g-btn--primary g-btn--sm" data-at="religarEnvios">Religar envios</button></div>';
+    else h += '<p class="g-muted" style="margin:6px 0">Os pontos em Automático ou Agendado saem sozinhos, com as regras de envio. Use a pausa se o número tiver problema ou numa emergência.</p>' +
+      '<div class="g-actions" style="justify-content:flex-start"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="pausarEnvios">Pausar todos</button></div>';
+    if (!r.numeroConectado) h += '<div class="g-alert g-alert--warning" style="margin-top:8px">Sem número conectado, nada sai. <a href="#" data-at="irConexao">Ver conexão</a></div>';
+    else if (!r.filaLigada) h += '<div class="g-alert g-alert--warning" style="margin-top:8px">A fila de envio do servidor ainda está desligada: nada sai até ela ser ligada.</div>';
+    if (r.naFila) h += '<p class="g-hint" style="margin:8px 0 0">' + esc(r.naFila) + ' mensagem(ns) automática(s) na fila agora.</p>';
+    return h + '</div></div>';
+  }
+  function linhaResumo(acao) {
+    var p = S.resumo && S.resumo.pontos && S.resumo.pontos[acao];
+    if (!p || !p.naoEnviadas) return '';
+    var m = p.motivos || {};
+    return '<span class="g-hint" style="display:block">' + esc(p.naoEnviadas) + ' não enviada(s) em 30 dias: ' +
+      esc(Object.keys(m).map(function (k) { return m[k] + ' ' + (MOTIVO_NAO[k] || k); }).join(', ')) + '</span>';
+  }
+  var MODULOS = { pessoas: 'Pessoas', gcs: 'GCs', lar_de_vida: 'Lar de Vida', escala: 'Escala', eventos: 'Cultos e eventos', kids: 'Kids',
+    treinamentos: 'Treinamentos', financeiro: 'Financeiro', instituto: 'Instituto, Mercado e Farmácia', atendimento: 'Atendimento' };
+  var GATILHO = { event: 'Quando acontece', date: 'Antes de uma data', manual_only: 'Só manual' };
+  function pintarAutos() {
+    if (S.aba !== 'auto') return;
+    var l = S.autos;
+    if (l && l._erro) return corpo('<div class="g-alert g-alert--danger">' + esc(l._erro) + '</div>');
+    l = l || [];
+    var a = S.ajustes || {}, cont = { manual: 0, automatic: 0, scheduled: 0 };
+    l.forEach(function (x) { cont[x.modo || 'manual'] = (cont[x.modo || 'manual'] || 0) + 1; });
+    var h = cardChave() + '<div class="g-alert g-alert--info" style="margin-bottom:12px">Todos os pontos do 2Gather que mandam mensagem pelo WhatsApp, por módulo. ' +
+      'Escolha em cada um se fica <b>manual</b> (a equipe toca no botão), <b>automático</b> ou <b>agendado</b>. Em automático ou agendado, o módulo informa o fato e a mensagem entra na fila com as regras de envio: ' +
+      'só entre ' + esc(a.janelaInicio != null ? a.janelaInicio : 8) + 'h e ' + esc(a.janelaFim != null ? a.janelaFim : 21) + 'h, no máximo ' +
+      esc(a.maxAutoPessoaDia || 2) + ' por pessoa por dia, intervalo mínimo por ponto e limite diário do número (em <a href="#" data-at="aba" data-v="regras">Regras de envio</a>). ' +
+      'Só recebe quem tem WhatsApp no cadastro e permitiu contato; quem responder SAIR não recebe mais. O botão manual de cada tela continua funcionando. Para avisos à igreja, use <a href="#" data-at="aba" data-v="com">Comunicados</a>.</div>' +
+      '<div class="g-chips" style="margin-bottom:12px">' + ['manual', 'automatic', 'scheduled'].map(function (m) {
+        return '<span class="g-chip">' + esc(MODOS[m][0]) + ': ' + cont[m] + '</span>'; }).join('') + '</div>';
+    var grupo = null;
+    l.forEach(function (x, i) {
+      if (x.modulo !== grupo) { grupo = x.modulo; h += '<h3 class="g-h3" style="margin:18px 0 8px">' + esc(MODULOS[grupo] || grupo) + '</h3>'; }
+      h += cardAuto(x, i);
+    });
+    corpo(h);
+  }
+  function cardAuto(x, i) {
+    var modo = x.modo || 'manual', pm = x.modosPermitidos || ['manual'], so = pm.length === 1;
+    var id = 'atd-a' + i;
+    return '<div class="g-card" style="margin-bottom:10px"><div class="g-card__body">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h4 class="g-card__title" style="margin:0">' + esc(x.nome) + '</h4>' +
+      '<span>' + badge(GATILHO[x.gatilho] || '', 'neutral') + ' ' + badge(MODOS[modo][0], MODOS[modo][1]) + '</span></div>' +
+      (x.descricao ? '<p class="g-muted" style="margin:4px 0 6px">' + esc(x.descricao) + '</p>' : '') +
+      (x.ondeManual ? '<p class="g-hint" style="margin:0 0 8px">Botão manual: ' + esc(x.ondeManual) + '</p>' : '') +
+      (so ? '<p class="g-hint" style="margin:0">Este ponto fica só manual' + (x.acao === 'inst_acesso_profissional' ? ' porque leva dados de acesso.' : '.') + '</p></div></div>' :
+      '<div role="radiogroup" aria-label="Modo de envio" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:6px">' + pm.map(function (m) {
+        return '<label class="g-check"><input type="radio" name="' + id + '-modo" value="' + m + '" data-atd-modo="' + i + '"' + (modo === m ? ' checked' : '') + '> ' + esc(MODOS[m][0]) + '</label>';
+      }).join('') + '</div><p class="g-hint" id="' + id + '-dica" style="margin:0 0 8px">' + esc(MODOS[modo][2]) + '</p>' +
+      '<div id="' + id + '-cfg"' + (modo === 'manual' ? ' hidden' : '') + '>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">' +
+      '<div><label class="g-label" for="' + id + '-f">Frequência</label><select id="' + id + '-f" class="g-select">' +
+      Object.keys(FREQ).map(function (f) { return '<option value="' + f + '"' + (x.frequencia === f ? ' selected' : '') + '>' + FREQ[f] + '</option>'; }).join('') + '</select></div>' +
+      '<div><label class="g-label" for="' + id + '-i">Intervalo mínimo (h)</label><input id="' + id + '-i" class="g-input" type="number" min="' + esc(x.pisoIntervaloHoras) + '" value="' + esc(x.intervaloMinimoHoras) + '"><div class="g-hint">mínimo ' + esc(x.pisoIntervaloHoras) + ' h</div></div>' +
+      '<div data-atd-ag="' + i + '"' + (modo === 'scheduled' ? '' : ' hidden') + '><label class="g-label" for="' + id + '-l">Antecedência (h)</label><input id="' + id + '-l" class="g-input" type="number" min="0" max="336" value="' + esc(x.antecedenciaHoras) + '"></div>' +
+      '<div data-atd-ag="' + i + '"' + (modo === 'scheduled' ? '' : ' hidden') + '><label class="g-label" for="' + id + '-h">Hora do envio</label><input id="' + id + '-h" class="g-input" type="number" min="0" max="23" placeholder="livre" value="' + esc(x.horaEnvio == null ? '' : x.horaEnvio) + '"><div class="g-hint">aniversário e financeiro; vazio = 9 h</div></div></div>' +
+      '<label class="g-label" for="' + id + '-m" style="margin-top:8px">Mensagem</label><textarea id="' + id + '-m" class="g-textarea" rows="3" maxlength="1000">' + esc(x.mensagem || '') + '</textarea>' +
+      '<div class="g-hint">Pode usar: ' + esc((x.variaveis || ['nome']).map(function (v) { return '{' + v + '}'; }).join(' ')) + ' ({nome} = primeiro nome da pessoa).</div></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap"><span><span class="g-hint" style="display:block">' + esc(x.enviadas30d || 0) + ' enviadas automaticamente nos últimos 30 dias</span>' + linhaResumo(x.acao) + '</span>' +
+      '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="salvarAuto" data-v="' + i + '">Salvar</button></div></div></div>');
+  }
+  function modoMarcado(i) { var r = document.querySelector('input[name="atd-a' + i + '-modo"]:checked'); return r ? r.value : 'manual'; }
+  function trocarModo(i) {
+    var m = modoMarcado(i), c = $('atd-a' + i + '-cfg'), d = $('atd-a' + i + '-dica');
+    if (c) c.hidden = m === 'manual';
+    if (d) d.textContent = MODOS[m][2];
+    document.querySelectorAll('[data-atd-ag="' + i + '"]').forEach(function (e) { e.hidden = m !== 'scheduled'; });
+  }
+  function salvarAuto(i) {
+    var x = (S.autos || [])[+i]; if (!x) return;
+    var modo = modoMarcado(i), p = { acao: x.acao, modo: modo };
+    if (modo !== 'manual') {
+      p.frequencia = $('atd-a' + i + '-f').value;
+      p.intervaloMinimoHoras = num('atd-a' + i + '-i', x.intervaloMinimoHoras);
+      p.mensagem = $('atd-a' + i + '-m').value;
+      if (p.intervaloMinimoHoras < x.pisoIntervaloHoras) return toast('Intervalo mínimo deste ponto: ' + x.pisoIntervaloHoras + ' h (protege o número contra bloqueio).', true);
+      if (!p.mensagem.trim()) return toast('Escreva a mensagem.', true);
+    }
+    if (modo === 'scheduled') {
+      p.antecedenciaHoras = num('atd-a' + i + '-l', x.antecedenciaHoras);
+      var hv = String(($('atd-a' + i + '-h') || {}).value || '').trim();
+      p.horaEnvio = hv === '' ? '' : +hv;
+      if (p.antecedenciaHoras < 0 || p.antecedenciaHoras > 336) return toast(MSG.LEAD_INVALID, true);
+      if (hv !== '' && !(+hv >= 0 && +hv <= 23 && Math.floor(+hv) === +hv)) return toast(MSG.HOUR_INVALID, true);
+    }
+    var b = document.querySelector('[data-at="salvarAuto"][data-v="' + i + '"]'); if (b) b.disabled = true;
+    rpc('atend_automation_save', { p_church_id: S.igreja, p: p }).then(function () { toast(modo === 'manual' ? 'Ponto salvo como manual ✓' : 'Ponto salvo ✓ Vale para os próximos fatos do módulo.'); return carregarAutos(); }, function (e) { toast(traduz(e), true); })
+      .then(function () { if (b) b.disabled = false; pintarAutos(); });
+  }
+
+  /* ── Comunicados ── */
+  var PUBLICO = { all: 'Toda a igreja (membros e visitantes)', members: 'Membros', visitors: 'Visitantes', gc: 'Um GC', ministry: 'Um ministério' };
+  var ST_COM = { scheduled: ['Agendado', 'lavender'], sending: ['Enviando', 'warning'], sent: ['Enviado', 'success'], cancelled: ['Cancelado', 'neutral'] };
+  function carregarComs() {
+    return Promise.all([
+      rpc('atend_broadcast_list', { p_church_id: S.igreja }).then(function (l) { S.coms = Array.isArray(l) ? l : []; }, function (e) { S.coms = { _erro: traduz(e) }; }),
+      S.publicos ? null : rpc('atend_broadcast_audiences', { p_church_id: S.igreja }).then(function (p) { S.publicos = p || { gcs: [], ministerios: [] }; }, function () { S.publicos = { gcs: [], ministerios: [] }; }),
+      S.ajustes ? null : carregarAjustes(),
+      S.canal === undefined ? carregarCanal() : null,
+      S.resumo === undefined ? carregarResumo() : null
+    ]);
+  }
+  function pintarComs() {
+    if (S.aba !== 'com') return;
+    var l = S.coms;
+    if (l && l._erro) return corpo('<div class="g-alert g-alert--danger">' + esc(l._erro) + '</div>');
+    var a = S.ajustes || {}, k = S.canal || {};
+    var h = '<div class="g-alert g-alert--info" style="margin-bottom:12px">Programe avisos para a igreja pelo WhatsApp. O envio começa na data e hora marcadas, só entre ' +
+      esc(a.janelaInicio != null ? a.janelaInicio : 8) + 'h e ' + esc(a.janelaFim != null ? a.janelaFim : 21) + 'h, respeitando o limite diário do número' +
+      (k.limiteDiario ? ' (' + esc(k.limiteDiario) + ' por dia)' : '') + ': listas grandes saem ao longo de alguns dias. Só recebe quem tem WhatsApp no cadastro e permitiu contato; quem respondeu SAIR fica de fora.</div>' +
+      (!S.canal || S.canal.status !== 'connected' ? '<div class="g-alert g-alert--warning" style="margin-bottom:12px">Sem número conectado, os comunicados ficam esperando. <a href="#" data-at="irConexao">Ver conexão</a></div>' : '') +
+      (S.resumo && S.resumo.pausada ? '<div class="g-alert g-alert--warning" style="margin-bottom:12px">Os envios automáticos estão pausados: os comunicados esperam até religar (aba <a href="#" data-at="aba" data-v="auto">Envios por módulo</a>).</div>' : '') +
+      '<div class="g-actions" style="justify-content:flex-start;margin-bottom:12px"><button type="button" class="g-btn g-btn--primary" data-at="novoCom">Novo comunicado</button></div>';
+    if (!l || !l.length) h += '<div class="g-empty">Nenhum comunicado ainda.</div>';
+    else h += l.map(function (c) {
+      var st = ST_COM[c.status] || ['', 'neutral'];
+      return '<div class="g-card" style="margin-bottom:10px"><div class="g-card__body">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h4 class="g-card__title" style="margin:0">' + esc(c.titulo) + '</h4>' + badge(st[0], st[1]) + '</div>' +
+        '<p class="g-hint" style="margin:4px 0">' + esc(dataHora(c.quando)) + ' · ' + esc(c.publicoNome ? (c.publico === 'gc' ? (/^gc/i.test(c.publicoNome) ? '' : 'GC ') : 'Ministério ') + c.publicoNome : PUBLICO[c.publico] || c.publico) + '</p>' +
+        (c.origem ? '<p class="g-hint" style="margin:4px 0">' + (c.origem.tipo === 'worship_service' ? 'Do culto' : 'Do evento') + ' (Cultos e eventos)' +
+          (c.imagem ? ' · com imagem' : '') + ' · edite pela tela do evento</p>' : '') +
+        '<p class="g-muted" style="margin:4px 0 8px;white-space:pre-wrap">' + esc(String(c.mensagem || '').slice(0, 240)) + (String(c.mensagem || '').length > 240 ? '…' : '') + '</p>' +
+        (c.status !== 'scheduled' && c.status !== 'cancelled' || c.enfileiradas ? '<p class="g-hint" style="margin:0 0 6px">Na fila: ' + esc(c.enfileiradas) + ' · enviadas: ' + esc(c.enviadas) + ' · entregues: ' + esc(c.entregues) +
+          ' · falhas: ' + esc(c.falhas) + ' · fora (sem WhatsApp, sem permissão, SAIR ou limite): ' + esc(c.puladas) + '</p>' : '') +
+        (c.status === 'cancelled' ? '<p class="g-hint" style="margin:0 0 6px">Motivo do cancelamento: ' + esc(c.motivoCancelamento || '') + '</p>' : '') +
+        '<div class="g-actions" style="justify-content:flex-end">' +
+        (c.status === 'scheduled' && !c.origem ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="editarCom" data-v="' + esc(c.id) + '">Editar</button>' : '') +
+        (c.status === 'scheduled' || c.status === 'sending' ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-at="cancelarCom" data-v="' + esc(c.id) + '">Cancelar</button>' : '') +
+        '</div></div></div>';
+    }).join('');
+    corpo(h);
+  }
+  function dataHora(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function dois(n) { return (n < 10 ? '0' : '') + n; }
+  function formCom(c) {
+    var d = c ? new Date(c.quando) : new Date(Date.now() + 2 * 3600 * 1000);
+    if (!c) d.setMinutes(0, 0, 0);
+    var dia = d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()), hora = dois(d.getHours()) + ':' + dois(d.getMinutes());
+    var p = S.publicos || { gcs: [], ministerios: [] }, pub = c ? c.publico : 'members';
+    S.comEd = c ? c.id : null;
+    modal('<h2 class="g-h2">' + (c ? 'Editar comunicado' : 'Novo comunicado') + '</h2>' +
+      '<label class="g-label" for="atd-ctit" style="margin-top:8px">Título (só para a equipe)</label><input id="atd-ctit" class="g-input" maxlength="120" value="' + esc(c ? c.titulo : '') + '">' +
+      '<label class="g-label" for="atd-cmsg" style="margin-top:8px">Mensagem</label><textarea id="atd-cmsg" class="g-textarea" rows="5" maxlength="1000">' + esc(c ? c.mensagem : 'Olá, {nome}! ') + '</textarea>' +
+      '<div class="g-hint">{nome} vira o primeiro nome da pessoa. Até 1.000 caracteres.</div>' +
+      '<label class="g-label" for="atd-cpub" style="margin-top:8px">Para quem</label><select id="atd-cpub" class="g-select">' +
+      Object.keys(PUBLICO).map(function (x) { return '<option value="' + x + '"' + (pub === x ? ' selected' : '') + '>' + PUBLICO[x] + '</option>'; }).join('') + '</select>' +
+      '<div id="atd-cgcw"' + (pub === 'gc' ? '' : ' hidden') + '><label class="g-label" for="atd-cgc" style="margin-top:8px">GC</label><select id="atd-cgc" class="g-select"><option value="">Escolha…</option>' +
+      (p.gcs || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (c && c.publicoRef === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
+      '<div id="atd-cminw"' + (pub === 'ministry' ? '' : ' hidden') + '><label class="g-label" for="atd-cmin" style="margin-top:8px">Ministério</label><select id="atd-cmin" class="g-select"><option value="">Escolha…</option>' +
+      (p.ministerios || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (c && c.publicoRef === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="g-label" for="atd-cdia">Dia</label><input id="atd-cdia" class="g-input" type="date" value="' + dia + '"></div>' +
+      '<div><label class="g-label" for="atd-chora">Hora</label><input id="atd-chora" class="g-input" type="time" value="' + hora + '"></div></div>' +
+      '<div id="atd-cprev" class="g-hint" style="margin-top:8px"></div>' +
+      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="previaCom">Ver alcance</button>' +
+      '<button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="salvarCom">' + (c ? 'Salvar' : 'Agendar') + '</button></div>');
+  }
+  function publicoForm() {
+    var pub = $('atd-cpub').value, ref = pub === 'gc' ? $('atd-cgc').value : pub === 'ministry' ? $('atd-cmin').value : null;
+    return { publico: pub, publicoRef: ref };
+  }
+  function trocarPublico() {
+    var pub = $('atd-cpub').value;
+    $('atd-cgcw').hidden = pub !== 'gc'; $('atd-cminw').hidden = pub !== 'ministry';
+    var pv = $('atd-cprev'); if (pv) pv.innerHTML = '';
+  }
+  function previaCom() {
+    var f = publicoForm(), pv = $('atd-cprev');
+    if ((f.publico === 'gc' || f.publico === 'ministry') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : 'Escolha o ministério.', true);
+    pv.textContent = 'Calculando…';
+    rpc('atend_broadcast_preview', { p_church_id: S.igreja, p_audience: f.publico, p_ref: f.publicoRef }).then(function (r) {
+      r = r || {};
+      pv.innerHTML = '<b>' + esc(r.alcancaveis || 0) + '</b> de ' + esc(r.pessoas || 0) + ' pessoas vão receber. Ficam de fora: ' + esc(r.semTelefone || 0) + ' sem WhatsApp no cadastro, ' +
+        esc(r.semPermissao || 0) + ' sem permissão de contato, ' + esc(r.recusaram || 0) + ' que responderam SAIR.' +
+        (r.limiteDiario ? ' Com o limite de ' + esc(r.limiteDiario) + ' mensagens automáticas por dia, leva cerca de ' + esc(r.dias || 0) + ' dia(s) (se não houver outros envios automáticos).' : ' Ainda não há número conectado.');
+    }, function (e) { pv.textContent = ''; toast(traduz(e), true); });
+  }
+  function salvarCom() {
+    var f = publicoForm(), tit = $('atd-ctit').value.trim(), msg = $('atd-cmsg').value.trim(), dia = $('atd-cdia').value, hora = $('atd-chora').value;
+    if (!tit || !msg) return toast('Preencha o título e a mensagem.', true);
+    if ((f.publico === 'gc' || f.publico === 'ministry') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : 'Escolha o ministério.', true);
+    var d = new Date(dia + 'T' + (hora || '00:00'));
+    if (!dia || isNaN(d)) return toast('Informe o dia e a hora.', true);
+    if (d.getTime() < Date.now() - 60000) return toast(MSG.WHEN_INVALID, true);
+    var p = { titulo: tit, mensagem: msg, publico: f.publico, publicoRef: f.publicoRef, quando: d.toISOString() };
+    if (S.comEd) p.id = S.comEd;
+    var b = document.querySelector('[data-at="salvarCom"]'); if (b) b.disabled = true;
+    rpc('atend_broadcast_save', { p_church_id: S.igreja, p: p }).then(function () {
+      fecharModal(); toast(S.comEd ? 'Comunicado salvo ✓' : 'Comunicado agendado ✓'); return carregarComs().then(pintarComs);
+    }, function (e) {
+      if (b) b.disabled = false;
+      var t = String((e && (e.message || e.code)) || '');
+      toast(/REQUIRED_FIELD/.test(t) ? 'Preencha o título e a mensagem.' : /TEXT_INVALID/.test(t) ? 'Mensagem até 1.000 caracteres e título até 120.' : traduz(e), true);
+    });
+  }
+
+  /* ── Ajustes ── */
+  function campo(id, rot, val, tipo, extra, dica) {
+    return '<div><label class="g-label" for="' + id + '">' + rot + '</label><input id="' + id + '" class="g-input" type="' + (tipo || 'number') + '" value="' + esc(val) + '"' + (extra || '') + '>' + (dica ? '<div class="g-hint">' + dica + '</div>' : '') + '</div>';
+  }
+  function pintarAjustes() {
+    if (S.aba !== 'ajustes') return;
+    var a = S.ajustes || {}, k = S.canal || {}, u = a.uso || {};
+    if (a._erro) return corpo('<div class="g-alert g-alert--danger">' + esc(a._erro) + '</div>');
+    var semFranquia = !(+a.franquiaUsd > 0);
+    corpo('<div class="g-card" style="margin-bottom:12px"><div class="g-card__body"><h3 class="g-card__title">Inteligência artificial</h3>' +
+      '<label class="g-check" style="margin-top:8px"><input type="checkbox" id="atd-sia"' + (a.iaLigada ? ' checked' : '') + '> IA responde as mensagens</label>' +
+      '<label class="g-check" style="margin-top:4px"><input type="checkbox" id="atd-ssens"' + (a.iaEmSensivel ? ' checked' : '') + '> IA também atende conversas sensíveis (oração, aconselhamento)</label>' +
+      '<label class="g-label" for="atd-stom" style="margin-top:8px">Tom das respostas</label><input id="atd-stom" class="g-input" maxlength="300" value="' + esc(a.tom || '') + '">' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">' +
+      campo('atd-spausa', 'Pausa da IA depois da equipe (min)', a.pausaMin, 'number', ' min="1"') +
+      campo('atd-ssla', 'Aviso se a equipe não responder em (min)', a.slaMin, 'number', ' min="1"') +
+      campo('atd-sfranq', 'Limite de gasto da IA por mês (US$)', a.franquiaUsd, 'number', ' min="0" step="0.5"', 'Gasto neste mês: US$ ' + Number(u.custoMes || 0).toFixed(2) + (semFranquia ? '' : ' (' + esc(u.pct) + '%)')) + '</div>' +
+      (semFranquia ? '<div class="g-alert g-alert--warning" style="margin-top:8px">Sem limite de gasto definido a IA não responde. A IA é paga pela igreja: defina um valor mensal.</div>' : '') +
+      '</div></div>' +
+      '<p class="g-hint" style="margin:0 0 12px">Intervalo entre mensagens, limites e horário dos envios automáticos ficam no módulo Mensagens › Regras de envio.</p>' +
+      '<div class="g-card" style="margin-bottom:12px"><div class="g-card__body"><h3 class="g-card__title">Guarda das conversas</h3>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">' +
+      campo('atd-sret', 'Guardar conversas por (dias)', a.retencaoDias, 'number', ' min="1"') +
+      campo('atd-sretsens', 'Conversas sensíveis por (dias)', a.retencaoSensivelDias, 'number', ' min="1"') + '</div>' +
+      '<p class="g-hint" style="margin-top:8px">Depois desse prazo o texto das mensagens é removido; o registro da conversa continua.</p></div></div>' +
+      '<div class="g-actions"><button type="button" class="g-btn g-btn--primary" data-at="salvarAjustes">Salvar ajustes</button></div>');
+  }
+  function salvarAjustes() {
+    var p = { iaLigada: $('atd-sia').checked, iaEmSensivel: $('atd-ssens').checked, tom: $('atd-stom').value,
+      pausaMin: num('atd-spausa', null), slaMin: num('atd-ssla', null), franquiaUsd: num('atd-sfranq', null),
+      retencaoDias: num('atd-sret', null), retencaoSensivelDias: num('atd-sretsens', null) };
+    Object.keys(p).forEach(function (x) { if (p[x] === null) delete p[x]; });
+    var b = document.querySelector('[data-at="salvarAjustes"]'); if (b) b.disabled = true;
+    rpc('atend_settings_save', { p_church_id: S.igreja, p: p }).then(function (s) {
+      S.ajustes = s || S.ajustes; toast('Ajustes salvos ✓'); return Promise.all([carregarCanal(), carregarStatus()]);
+    }, function (e) { toast(traduz(e), true); }).then(function () { if (b) b.disabled = false; pintarAjustes(); });
+  }
+
+  /* ── Regras de envio (módulo Mensagens): proteção do número, valem para todos os pontos e comunicados ── */
+  function pintarRegras() {
+    if (S.aba !== 'regras') return;
+    var a = S.ajustes || {}, k = S.canal || {};
+    if (a._erro) return corpo('<div class="g-alert g-alert--danger">' + esc(a._erro) + '</div>');
+    corpo(cardChave() +
+      '<div class="g-card" style="margin-bottom:12px"><div class="g-card__body"><h3 class="g-card__title">Proteção do número</h3>' +
+      '<p class="g-muted" style="margin:4px 0 0">Valem para tudo que sai sozinho: pontos automáticos e agendados dos módulos e comunicados. O WhatsApp bloqueia números que mandam muito, rápido demais ou fora de hora.</p>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">' +
+      campo('atd-sritmo', 'Intervalo entre mensagens (s)', Math.round((k.ritmoMs || 3000) / 1000), 'number', ' min="3" max="60"', 'mínimo 3 s') +
+      campo('atd-slim', 'Mensagens automáticas por dia (número)', k.limiteDiario || '', 'number', ' min="1" max="1000"') +
+      campo('atd-smax', 'Automáticas por pessoa por dia', a.maxAutoPessoaDia, 'number', ' min="1"') +
+      campo('atd-sjini', 'Enviar automáticas a partir de (h)', a.janelaInicio, 'number', ' min="6" max="12"', 'entre 6 e 12 h') +
+      campo('atd-sjfim', 'Até (h)', a.janelaFim, 'number', ' min="14" max="22"', 'entre 14 e 22 h') + '</div>' +
+      (S.canal ? '' : '<p class="g-hint" style="margin-top:8px">Intervalo e limite do número ficam disponíveis depois de conectar o WhatsApp (Atendimento › Conexão).</p>') +
+      '<p class="g-hint" style="margin-top:8px">Sempre: intervalo mínimo por ponto, uma vez só por fato, quem responder SAIR não recebe mais e só recebe quem permitiu contato no cadastro.</p></div></div>' +
+      '<div class="g-actions"><button type="button" class="g-btn g-btn--primary" data-at="salvarRegras">Salvar regras</button></div>');
+  }
+  function salvarRegras() {
+    var ritmo = num('atd-sritmo', 3);
+    if (ritmo < 3) return toast(MSG.RHYTHM_TOO_FAST, true);
+    var ji = num('atd-sjini', 8), jf = num('atd-sjfim', 21);
+    if (!(ji >= 6 && ji <= 12 && jf >= 14 && jf <= 22)) return toast(MSG.WINDOW_INVALID, true);
+    var p = { maxAutoPessoaDia: num('atd-smax', null), janelaInicio: ji, janelaFim: jf };
+    if (S.canal) { p.ritmoMs = Math.round(ritmo * 1000); var lim = num('atd-slim', null); if (lim != null) p.limiteDiario = lim; }
+    Object.keys(p).forEach(function (x) { if (p[x] === null) delete p[x]; });
+    var b = document.querySelector('[data-at="salvarRegras"]'); if (b) b.disabled = true;
+    rpc('atend_settings_save', { p_church_id: S.igreja, p: p }).then(function (s) {
+      S.ajustes = s || S.ajustes; toast('Regras salvas ✓'); return Promise.all([carregarCanal(), carregarStatus()]);
+    }, function (e) { toast(traduz(e), true); }).then(function () { if (b) b.disabled = false; pintarRegras(); });
+  }
+  function depoisDaChave(r) { S.resumo = r || S.resumo; fecharModal(); if (S.aba === 'auto') pintarAutos(); else if (S.aba === 'regras') pintarRegras(); else if (S.aba === 'com') pintarComs(); }
+
+  /* ───────── ações (cliques) ───────── */
+  var ACOES = {
+    aba: function (v) { abrirAba(v); },
+    filtro: function (v) { S.filtro = v; pintarCaixa(); },
+    abrirConv: function (v) {
+      var c = (S.lista || []).filter(function (x) { return x.id === v; })[0]; if (!c) return;
+      S.conv = c; S.msgs = null; S.rascunho = ''; S.interna = false; pintarConversa(); carregarMsgs(); window.scrollTo(0, 0);
+    },
+    voltarLista: function () { S.conv = null; S.msgs = null; pintarCaixa(); carregarLista(); },
+    enviar: enviar,
+    iaRetomar: function (v, t) {
+      t.disabled = true;
+      edge('iaRetomar', { conversaId: S.conv.id }).then(function () { return depoisDeMudar('Conversa devolvida à IA ✓'); }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
+    sensivel: function () {
+      formMotivo('Marcar como sensível', 'Conversa sensível sai da prévia da caixa, só quem pode ver assuntos sensíveis abre e a IA deixa de responder (salvo se liberado nos Ajustes).', 'confSensivel',
+        '<label class="g-label" for="atd-tema">Assunto</label><select id="atd-tema" class="g-select" style="margin-bottom:8px"><option value="prayer">Oração</option><option value="counseling">Aconselhamento</option><option value="other_sensitive">Outro assunto sensível</option></select>');
+    },
+    confSensivel: function () {
+      var m = motivo(); if (!m) return;
+      rpc('atend_mark_sensitive', { p_church_id: S.igreja, p_conversation_id: S.conv.id, p_topic: $('atd-tema').value, p_reason: m })
+        .then(function () { return depoisDeMudar('Conversa marcada como sensível ✓'); }, function (e) { toast(traduz(e), true); });
+    },
+    encerrar: function () { formMotivo('Encerrar conversa', 'A conversa sai da caixa. Se a pessoa escrever de novo, abre uma nova.', 'confEncerrar'); },
+    confEncerrar: function () {
+      var m = motivo(); if (!m) return;
+      rpc('atend_close', { p_church_id: S.igreja, p_conversation_id: S.conv.id, p_reason: m })
+        .then(function () { return depoisDeMudar('Conversa encerrada ✓'); }, function (e) { toast(traduz(e), true); });
+    },
+    vincular: formVincular,
+    escolherPessoa: function (v, t) { $('atd-pid').value = v; $('atd-psel').innerHTML = 'Escolhida: <b>' + esc(t.getAttribute('data-nome')) + '</b>'; $('atd-pres').innerHTML = ''; },
+    confVincular: function () {
+      var pid = $('atd-pid').value; if (!uuid(pid)) return toast('Escolha a pessoa.', true);
+      var m = motivo(); if (!m) return;
+      rpc('atend_contact_link', { p_church_id: S.igreja, p_contact_id: S.conv.contatoId, p_person_id: pid, p_reason: m })
+        .then(function () { return depoisDeMudar('Contato ligado à pessoa ✓'); }, function (e) { toast(traduz(e), true); });
+    },
+    visitante: function () {
+      modal('<h2 class="g-h2">Cadastrar como visitante</h2><p class="g-muted" style="margin:6px 0 12px">Cria a pessoa no cadastro da igreja como visitante, com este WhatsApp. O cadastro confere se ela já existe.</p>' +
+        '<label class="g-label" for="atd-vnome">Nome completo</label><input id="atd-vnome" class="g-input" maxlength="120" value="' + esc(S.conv.nome || '') + '">' +
+        '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button>' +
+        '<button type="button" class="g-btn g-btn--primary" data-at="confVisitante">Cadastrar</button></div>');
+    },
+    confVisitante: function () {
+      var n = $('atd-vnome').value.trim(); if (n.split(/\s+/).length < 2) return toast('Informe nome e sobrenome.', true);
+      rpc('atend_contact_promote_visitor', { p_church_id: S.igreja, p_contact_id: S.conv.contatoId, p_full_name: n })
+        .then(function () { var g = G(); if (g && g.sincronizar) try { g.sincronizar(); } catch (e) {} return depoisDeMudar('Visitante cadastrado ✓'); },
+          function (e) { toast(/DUPLIC/i.test(String(e && (e.message || e.details))) ? 'Já existe uma pessoa com esses dados. Use "Ligar a uma pessoa".' : traduz(e), true); });
+    },
+    fechar: fecharModal,
+    conectar: function (v, t) {
+      if (!$('atd-termo').checked) return toast(MSG.TERMS_REQUIRED, true);
+      acaoCanal('canalConectar', { nome: $('atd-cnome').value, termoVersao: TERMO }, t);
+    },
+    gerarQr: function (v, t) { acaoCanal('canalQr', null, t); },
+    gerarCodigo: function (v, t) {
+      var n = String(($('atd-cnum') || {}).value || '').replace(/\D/g, '');
+      if (n.length === 10 || n.length === 11) n = '55' + n;
+      if (n.length < 12 || n.length > 13) return toast(MSG.NUMERO_INVALIDO, true);
+      acaoCanal('canalCodigo', { numero: n }, t, function (r) { S.codigo = (r && r.codigo) || ''; });
+    },
+    desconectar: function () {
+      modal('<h2 class="g-h2">Desconectar o número?</h2><p class="g-muted" style="margin:6px 0 12px">O WhatsApp sai do 2Gather e as respostas param até conectar de novo. As conversas ficam guardadas.</p>' +
+        '<div class="g-actions"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="confDesconectar">Desconectar</button></div>');
+    },
+    confDesconectar: function (v, t) { fecharModal(); acaoCanal('canalDesconectar', null, t); },
+    encerrarCanal: function () { formMotivo('Encerrar o canal', 'O número é desconectado, as mensagens na fila são canceladas e o canal fica inativo (as conversas continuam guardadas). Para voltar, conecte de novo.', 'confEncerrarCanal'); },
+    confEncerrarCanal: function (v, t) {
+      var m = motivo(); if (!m) return;
+      t.disabled = true;
+      edge('canalEncerrar', { motivo: m }).then(function () { fecharModal(); toast('Canal encerrado ✓'); S.codigo = ''; return Promise.all([carregarCanal(), carregarStatus()]); },
+        function (e) { t.disabled = false; toast(traduz(e), true); }).then(pintarConexao);
+    },
+    novaBase: function () { formBase(null); },
+    editarBase: function (v) { var k = (S.base || []).filter(function (x) { return x.id === v; })[0]; if (k) formBase(k); },
+    salvarBase: salvarBase,
+    salvarAuto: salvarAuto,
+    novoCom: function () { formCom(null); },
+    editarCom: function (v) { var c = (S.coms || []).filter(function (x) { return x.id === v; })[0]; if (c) formCom(c); },
+    previaCom: previaCom,
+    salvarCom: salvarCom,
+    cancelarCom: function (v) { S.comCancelar = v; formMotivo('Cancelar comunicado', 'As mensagens que ainda estão na fila são canceladas. As que já saíram continuam registradas.', 'confCancelarCom'); },
+    confCancelarCom: function (v, t) {
+      var m = motivo(); if (!m) return;
+      t.disabled = true;
+      rpc('atend_broadcast_cancel', { p_church_id: S.igreja, p_id: S.comCancelar, p_reason: m }).then(function (r) {
+        fecharModal(); toast('Comunicado cancelado ✓' + (r && r.canceladas ? ' (' + r.canceladas + ' na fila)' : '')); return carregarComs().then(pintarComs);
+      }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
+    salvarAjustes: salvarAjustes,
+    salvarRegras: salvarRegras,
+    irConexao: function () { S.abaMod.atendimento = 'conexao'; var g = G(); if (g && g.irAba) g.irAba('atendimento'); },
+    pausarEnvios: function () {
+      formMotivo('Pausar todos os envios automáticos', 'Nada sai pelos pontos automáticos, agendados e comunicados até religar. O que já está na fila espera; os botões manuais continuam funcionando.', 'confPausar');
+    },
+    confPausar: function (v, t) {
+      var m = motivo(); if (!m) return;
+      t.disabled = true;
+      rpc('atend_auto_pause', { p_church_id: S.igreja, p_paused: true, p_reason: m }).then(function (r) { toast('Envios automáticos pausados ✓'); depoisDaChave(r); },
+        function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
+    religarEnvios: function () {
+      modal('<h2 class="g-h2">Religar os envios automáticos?</h2><p class="g-muted" style="margin:6px 0 12px">Os pontos em Automático ou Agendado voltam a sair e a fila que estava esperando é liberada, sempre com as regras de envio.</p>' +
+        '<div class="g-actions"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="confReligar">Religar</button></div>');
+    },
+    confReligar: function (v, t) {
+      t.disabled = true;
+      rpc('atend_auto_pause', { p_church_id: S.igreja, p_paused: false, p_reason: null }).then(function (r) { toast('Envios automáticos religados ✓'); depoisDaChave(r); },
+        function (e) { t.disabled = false; toast(traduz(e), true); });
+    }
+  };
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-at]'); if (!t) return;
+    var a = t.getAttribute('data-at'); if (!ACOES[a]) return;
+    if (!t.closest('#g2atd') && !t.closest('#g2atd-m')) return;
+    ev.preventDefault(); ev.stopPropagation();
+    try { ACOES[a](t.getAttribute('data-v'), t); } catch (e) { console.warn('[2Gather] atendimento', e); toast('Não foi possível concluir.', true); }
+  });
+  document.addEventListener('input', function (ev) {
+    var t = ev.target; if (!t || !t.id) return;
+    if (t.id === 'atd-txt') S.rascunho = t.value;
+    else if (t.getAttribute('data-atd-busca')) buscarPessoa(t.value);
+  });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t) return;
+    if (t.id === 'atd-int') { S.interna = t.checked; S.rascunho = ($('atd-txt') || {}).value || S.rascunho; pintarConversa(); }
+    else if (t.getAttribute && t.getAttribute('data-atd-modo') != null) trocarModo(t.getAttribute('data-atd-modo'));
+    else if (t.id === 'atd-cpub') trocarPublico();
+  });
+
+  /* ───────── atualização com a tela aberta ───────── */
+  var tique = 0;
+  setInterval(function () {
+    if (!v39() || document.hidden || !S.ver) return;
+    tique++;
+    if (!naAba()) { if (tique % 30 === 0) carregarStatus().then(function () {}); return; }   // contador do Início a cada ~2 min
+    if (!$('g2atd') || document.querySelector('#modal.on')) return;
+    if (S.aba === 'caixa') {
+      if (S.conv && tique % 2 === 0) carregarMsgs();
+      if (tique % 4 === 0) { carregarLista(); carregarStatus(); }
+    } else if (S.aba === 'conexao' && S.canal && S.canal.status !== 'connected' && S.canal.status !== 'blocked') carregarCanal();
+  }, 2500);
+
+  /* conferir o acesso depois do login e quando a igreja muda */
+  var ultimaIgreja = null;
+  setInterval(function () {
+    if (!v39()) return;
+    var ig = igrejaId(); if (!ig || ig === ultimaIgreja) return;
+    ultimaIgreja = ig; conferirAcesso();
+  }, 1500);
+
+  A.html = html;
+  A.montar = montar;
+  /* módulo Mensagens: mesmo estado e mesmo acesso de gestão (atend.manage, conferido no banco) */
+  window.G2_MSGS = { versao: VERSAO, html: htmlMsgs, montar: montar,
+    pode: function () { reiniciarSeTrocouIgreja(); return S.gerir === true; },
+    pausada: function () { return !!(S.resumo && S.resumo.pausada); } };
+})();
