@@ -1,4 +1,7 @@
 /* 2Gather v39 · Pedidos de acesso (aprovar novos usuários) · USUARIOS-10
+   USUARIOS-36 (CAD_LIDER_1, Diogo 08/12/2026): Liberar acesso ganha "Líder deste GC" (vem do que a pessoa marcou no cadastro; pedido antigo
+     segue a regra de antes: nível Líder). Libera por v39_access_approve_v4 (sem ela no banco, _v3/_v2 como antes). Líder do GC exige nível
+     que lidera (o banco recusa: GC_LEADER_LEVEL). Na lista de cadastros, o GC mostra "(líder)" quando a pessoa pediu a liderança.
    USUARIOS-32 (USU_GESTAO_1): cadastro aguardando liberação ganha "Trocar e-mail" e "Reenviar confirmação" (Edge auth, quem aprova);
      ficha do usuário ganha "Corrigir usuário ou e-mail" (Edge corrigirUsuario) e "Excluir usuário" (só master; revoga, nada é apagado).
      Reativar: conta suspensa na conta toda (user_accounts) usa reactivate_user_account_global; antes o botão chamava a reativação
@@ -146,6 +149,7 @@
     PERMISSION_NOT_DELEGABLE: 'Esta função do GC não pode ser liberada por pessoa.',   // USUARIOS-14 (GC_PERM_1C)
     PERSON_NOT_IN_GC: 'Esta pessoa não participa deste GC.',
     PERSON_IS_LEADER: 'A liderança do GC segue o padrão da liderança (Perfis › Líder de GC).',
+    GC_LEADER_LEVEL: 'Para ser líder do GC, o nível precisa ser Líder, Supervisor ou Pastor. Troque o nível ou desmarque "Líder deste GC".',   // USUARIOS-36
     CRITICAL_PERMISSION: 'Criar, encerrar e excluir GC não se liberam por aqui.',
     ADDON_MOVED: 'Secretaria, Tesouraria e Profissional de saúde agora se ajustam em Módulos e níveis › Módulos adicionais.',   // USUARIOS-23 (ADIC_1)
     ADDON_INVALID: 'Módulo adicional inválido.',
@@ -301,7 +305,7 @@
           : 'Função pedida: ' + esc(nomePerfil(p) || '—')) +
         (r.requested_extra_profile_name ? '<br>Serve em: <b>' + esc(r.requested_extra_profile_name) + '</b>' : '') +
         ((minPedidos[r.id] || []).length ? '<br>Ministérios: <b>' + (minPedidos[r.id] || []).map(function (m) { return esc(m.nome) + (m.lider ? ' (líder)' : ''); }).join(', ') + '</b>' : '') +
-        (r.requested_gc_id ? '<br>GC: ' + esc(gcNome(r.requested_gc_id) || '—') : '') +
+        (r.requested_gc_id ? '<br>GC: ' + esc(gcNome(r.requested_gc_id) || '—') + (r.requested_gc_as_leader === true ? ' <b>(líder)</b>' : '') : '') +   // USUARIOS-36
         (r.request_notes ? '<br>Observação: ' + esc(r.request_notes) : '') +
         '<br>Enviado em ' + esc(dataBr(r.requested_at || r.created_at)) +
         (emailOk && emailOk[r.id] === false ? '<br><b style="color:var(--g-warning-ink)">Aguardando a pessoa confirmar o e-mail.</b> Só dá para liberar depois disso.' :
@@ -369,13 +373,20 @@
     var semGcIni = itens.some(function (x) { return x.comoPrincipal && semGcPorCargo(x.code); });
     var optsNivel = perfis.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === ini ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     var optsGc = '<option value="">Sem GC</option>' + gcs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (!semGcIni && g.id === r.requested_gc_id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('');
+    // USUARIOS-36 (CAD_LIDER_1): pedido novo traz true/false; pedido antigo (nulo) segue a regra de antes (nível Líder)
+    var gcLiderIni = r.requested_gc_as_leader === true || (r.requested_gc_as_leader == null && !!pedido && pedido.code === 'leader');
     var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Liberar acesso</h2>' +
       '<div style="font-size:13px;color:var(--g-muted);margin-bottom:10px">' + esc(nomes[r.person_id] || r.requested_username) + ' · usuário <b>' + esc(r.requested_username) + '</b></div>' +
       '<label>CPF (opcional)</label><input id="g2a-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">' +
       '<label>Nível na igreja *</label><select id="g2a-perfil">' + optsNivel + '</select>' +
       '<div style="font-size:11.5px;color:var(--g-muted);margin:4px 0 2px">' + (pedido ? 'Pedido no cadastro: <b>' + esc(nomePerfil(pedido)) + '</b>. Mantenha ou troque.' : 'O cadastro não trouxe um nível: confira.') + '</div>' +
       '<label>GC</label><select id="g2a-gc">' + optsGc + '</select>' +
-      '<div style="font-size:11.5px;color:var(--g-muted);margin:4px 0 2px">' + (semGcIni ? '<b style="color:var(--g-warning-ink)">Pediu um perfil que não entra em GC:</b> o GC pedido foi deixado de fora (' + esc(gcNome(r.requested_gc_id) || 'nenhum') + ').' : 'Se o nível for Líder e o GC estiver sem líder, a pessoa já entra como líder do GC.') + '</div>' +
+      // USUARIOS-36 (CAD_LIDER_1): líder ou participante do GC, como a pessoa marcou no cadastro
+      '<label id="g2a-gclider-box" style="display:none;gap:8px;align-items:center;margin:8px 0 0;font-weight:500;font-size:13px;cursor:pointer;color:var(--g-muted)">' +
+        '<input type="checkbox" id="g2a-gclider"' + (gcLiderIni ? ' checked' : '') + ' style="width:18px;height:18px;margin:0">Líder deste GC</label>' +
+      '<div style="font-size:11.5px;color:var(--g-muted);margin:4px 0 2px">' + (semGcIni ? '<b style="color:var(--g-warning-ink)">Pediu um perfil que não entra em GC:</b> o GC pedido foi deixado de fora (' + esc(gcNome(r.requested_gc_id) || 'nenhum') + ').' :
+        (r.requested_gc_as_leader === true ? 'No cadastro a pessoa disse que é <b>líder deste GC</b>. ' : r.requested_gc_as_leader === false ? 'No cadastro a pessoa disse que <b>participa</b> deste GC. ' : '') +
+        'Líder do GC precisa do nível Líder, Supervisor ou Pastor; se o GC já tiver líder, a pessoa entra como participante.') + '</div>' +
       (mins.length ? '<div style="font-weight:700;margin:14px 0 4px">Ministérios</div>' +
         '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Informados no cadastro. A pessoa entra na equipe de cada ministério marcado (líder entra como coordenador).</div>' +
         mins.map(function (m, i) {
@@ -399,6 +410,9 @@
       cpf.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
     });
     o.querySelector('#g2a-voltar').addEventListener('click', abrirLista);
+    var gcSelP2 = o.querySelector('#g2a-gc'), gcLidBox = o.querySelector('#g2a-gclider-box');   // USUARIOS-36
+    function ajustarGcLiderP2() { gcLidBox.style.display = gcSelP2.value ? 'flex' : 'none'; }
+    gcSelP2.addEventListener('change', ajustarGcLiderP2); ajustarGcLiderP2();
     o.querySelector('#g2a-ok').addEventListener('click', function () {
       var erro = o.querySelector('#g2a-erro');
       function falha(m) { erro.textContent = m; erro.style.display = 'block'; }
@@ -411,11 +425,17 @@
       var btn = this; btn.disabled = true; btn.textContent = 'Liberando...';
       var argsV2 = { p_request_id: r.id, p_confirmed_person_id: r.person_id, p_cpf: soDig(cpf.value) || null, p_profile_id: nivel,
           p_gc_id: o.querySelector('#g2a-gc').value || null, p_church_person_status: 'member', p_reason: 'Liberado pelo app', p_perfis: escolhidos };
-      (mins.length ? rpc('v39_access_approve_v3', Object.assign({ p_ministerios: minsEsc }, argsV2)).catch(function (e) {
-        if (semFuncao(e)) return rpc('v39_access_approve_v2', argsV2); throw e; }) : rpc('v39_access_approve_v2', argsV2))
-        .then(function () {
+      var gcLid = argsV2.p_gc_id ? !!o.querySelector('#g2a-gclider').checked : null;   // USUARIOS-36 (CAD_LIDER_1)
+      function antigo() {   // banco sem CAD_LIDER_1: como antes
+        return mins.length ? rpc('v39_access_approve_v3', Object.assign({ p_ministerios: minsEsc }, argsV2)).catch(function (e) {
+          if (semFuncao(e)) return rpc('v39_access_approve_v2', argsV2); throw e; }) : rpc('v39_access_approve_v2', argsV2);
+      }
+      rpc('v39_access_approve_v4', Object.assign({ p_ministerios: minsEsc, p_gc_lider: gcLid }, argsV2)).catch(function (e) { if (semFuncao(e)) return antigo(); throw e; })
+        .then(function (res) {
+          var vaga = !!(res && (res.leader_slot_taken === true || res.leader_slot_taken === 'true'));
           fecharJanela(); toast('Acesso liberado ✓ ' + (nomes[r.person_id] || r.requested_username) + ' já pode entrar com o usuário ' + r.requested_username + '.' +
-            (escolhidos.length ? ' Perfis: ' + escolhidos.length + '.' : ''), 6000);
+            (escolhidos.length ? ' Perfis: ' + escolhidos.length + '.' : '') +
+            (gcLid && vaga ? ' O GC já tinha líder: a pessoa entrou como participante.' : ''), 7000);
           carregar(true); var g = G(); if (g && g.sincronizar) g.sincronizar(false);
           despacharEmails();   // EMAIL-1: e-mail de acesso liberado
         })

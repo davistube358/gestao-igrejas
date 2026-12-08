@@ -1,4 +1,8 @@
-/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-11
+/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-12
+   ACESSO-12 (CAD_LIDER_1, Diogo 08/12/2026): com nível que lidera (Líder, Supervisor, Pastor), a pessoa marca EM CADA ministério se é
+     líder (antes o nível Líder virava líder de todos os ministérios marcados) e, com GC escolhido, "Sou líder deste GC". Precisa marcar
+     ao menos um (ministério ou GC) quando houver o que marcar. Vai como ministerios[].lider e gcLider (Edge _v5). Voluntário e
+     Discípulo seguem participantes (o banco também recusa líder de GC para eles).
    ACESSO-11 (CAD_GC_1, Diogo 05/12/2026): "De qual GC você participa?" liberado para TODOS os níveis (o Voluntário estava
      com o campo desligado porque o banco marcava o nível sem "pede GC"). Funções sem GC da lista antiga seguem como no ACESSO-2.
    ACESSO-10 (PERFIS_FIM_B): sai o bloco "Como você serve?" (perfis soltos). Sem ministério ativo na igreja, o cadastro pede só o nível
@@ -172,8 +176,14 @@
   var NIVEL_LIDER = { leader: 1, supervisor: 1, pastor: 1 };
   function nivelEhLider() { var p = $('c-papel'); return !!(p && NIVEL_LIDER[p.value]); }
   function dicaMinisterios() {
-    var d = $('c-min-nivel'); if (!d) return;
-    d.textContent = nivelEhLider() ? 'Com este nível, você entra como líder dos ministérios marcados.' : 'Com este nível, você entra como participante dos ministérios marcados.';
+    var d = $('c-min-nivel'), lid = nivelEhLider();
+    if (d) d.textContent = lid ? 'Marque em cada ministério se você é líder dele. Nos outros você entra como participante.' : 'Com este nível, você entra como participante dos ministérios marcados.';
+    // ACESSO-12 (CAD_LIDER_1): "Sou líder" aparece em cada ministério marcado, só com nível que lidera
+    document.querySelectorAll('#c-perfis-box .c-min-item').forEach(function (it) {
+      var c = it.querySelector('input[data-min-id]'), l = it.querySelector('.c-min-lider');
+      if (l) l.style.display = lid && c && c.checked ? 'flex' : 'none';
+    });
+    ajustarGcLider();
   }
   function montarMinisterios() {
     var box = $('c-perfis-box'), pap = $('c-papel');
@@ -189,18 +199,39 @@
         return '<div class="c-min-item" style="border:1px solid var(--g-line);border-radius:10px;padding:9px 11px;margin-bottom:6px">' +
           '<label style="display:flex;gap:10px;align-items:center;margin:0;font-weight:600;cursor:pointer;min-height:24px">' +
           '<input type="checkbox" data-min-id="' + esc(m.id) + '" data-nome="' + esc(m.nome) + '" style="width:20px;height:20px;flex:0 0 20px;margin:0">' +
-          '<span style="flex:1;font-size:14px">' + esc(m.nome) + '</span></label></div>';
+          '<span style="flex:1;font-size:14px">' + esc(m.nome) + '</span></label>' +
+          '<label class="c-min-lider" style="display:none;gap:8px;align-items:center;margin:6px 0 0 30px;font-weight:500;font-size:13px;cursor:pointer;color:var(--g-muted)">' +   // ACESSO-12
+          '<input type="checkbox" data-min-lider="' + esc(m.id) + '" style="width:18px;height:18px;flex:0 0 18px;margin:0">Sou líder deste ministério</label></div>';
       }).join('');
     dicaMinisterios();
   }
-  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'c-papel' && porMin) dicaMinisterios(); });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t) return;
+    if ((t.id === 'c-papel' || (t.hasAttribute && t.hasAttribute('data-min-id'))) && porMin) dicaMinisterios();
+    if (t.id === 'c-papel' || t.id === 'c-gc') ajustarGcLider();
+  });
   function ministeriosEscolhidos() {
     var l = [], lider = nivelEhLider();
-    document.querySelectorAll('#c-perfis-box input[data-min-id]').forEach(function (c) {
-      if (c.checked) l.push({ ministerioId: c.getAttribute('data-min-id'), lider: lider });
+    document.querySelectorAll('#c-perfis-box .c-min-item').forEach(function (it) {
+      var c = it.querySelector('input[data-min-id]'), ld = it.querySelector('input[data-min-lider]');
+      if (c && c.checked) l.push({ ministerioId: c.getAttribute('data-min-id'), lider: !!(lider && ld && ld.checked) });   // ACESSO-12: por ministério
     });
     return l;
   }
+  /* ACESSO-12 (CAD_LIDER_1): "Sou líder deste GC" logo abaixo do GC, só com nível que lidera e GC escolhido */
+  function ajustarGcLider() {
+    var sel = $('c-gc'); if (!sel) return;
+    var box = $('c-gc-lider-box');
+    if (!box) {
+      box = document.createElement('label'); box.id = 'c-gc-lider-box';
+      box.style.cssText = 'display:none;gap:8px;align-items:center;margin:8px 2px 0;font-weight:500;font-size:13px;cursor:pointer;color:var(--g-muted)';
+      box.innerHTML = '<input type="checkbox" id="c-gc-lider" style="width:18px;height:18px;flex:0 0 18px;margin:0">Sou líder deste GC';
+      var ref = $('c-gc-dica') || sel; ref.parentNode.insertBefore(box, ref.nextSibling);
+    }
+    var mostra = modoP2 && nivelEhLider() && !!sel.value && !sel.disabled;
+    box.style.display = mostra ? 'flex' : 'none';
+  }
+  function gcLiderMarcado() { var c = $('c-gc-lider'), b = $('c-gc-lider-box'); return !!(c && c.checked && b && b.style.display !== 'none'); }
   function perfisEscolhidos() {
     var l = [], falta = '';
     document.querySelectorAll('#c-perfis-box input[data-perf]').forEach(function (c) {
@@ -227,7 +258,7 @@
       if ($('c-min-box')) $('c-min-box').remove();
       perfisDb = Array.isArray(r.perfis) ? r.perfis : []; minsDb = Array.isArray(r.listaMinisterios) ? r.listaMinisterios : [];
       if (porMin) montarMinisterios(); else if ($('c-perfis-box')) $('c-perfis-box').remove();   // ACESSO-10 (PERFIS_FIM_B): sem "Como você serve?"
-      dicaFuncao(); ajustarGcPorFuncao();
+      dicaFuncao(); ajustarGcPorFuncao(); ajustarGcLider();
       return;
     }
     sairP2();
@@ -339,10 +370,16 @@
     if (listaDb && !modoP2 && v('c-min')) d.perfilExtra = v('c-min');
     if (modoP2 && porMin) {   // CAD-MIN-1: ministérios em que serve (os perfis vêm do ministério)
       var ms = ministeriosEscolhidos(); if (ms.length) d.ministerios = ms;
+      // ACESSO-12 (CAD_LIDER_1): nível que lidera precisa dizer de qual ministério ou GC é líder
+      if (nivelEhLider() && (ms.length || d.gcId) && !gcLiderMarcado() && !ms.some(function (m) { return m.lider; }))
+        return erroEm('c-erro', 'Você escolheu um nível de liderança: marque de qual ministério ou GC você é líder (ou escolha outro nível).');
     } else if (modoP2) {   // ACESSO-6
       var pe = perfisEscolhidos(); if (pe.falta) return erroEm('c-erro', 'Escolha o ministério em "' + pe.falta + '".');
       if (pe.lista.length) d.perfis = pe.lista;
     }
+    if (modoP2 && !porMin && nivelEhLider() && d.gcId && !gcLiderMarcado())   // ACESSO-12: igreja sem ministérios, só o GC
+      return erroEm('c-erro', 'Você escolheu um nível de liderança: marque "Sou líder deste GC" (ou escolha outro nível).');
+    if (modoP2 && d.gcId) d.gcLider = nivelEhLider() && gcLiderMarcado();   // ACESSO-12 (CAD_LIDER_1)
     erroEm('c-erro', ''); var b = $('b-cadastrar'); if (b) b.disabled = true;
     carregando(true, 'Enviando cadastro...');
     var L = window.G2_LGPD;
@@ -361,6 +398,7 @@
       dicaUsuario(''); ultUser = '';
       if ($('c-aceite')) $('c-aceite').checked = false;
       ['c-nome', 'c-usuario', 'c-fone', 'c-email', 'c-senha', 'c-senha2', 'c-obs', 'c-min'].forEach(function (id) { if ($(id)) $(id).value = ''; });
+      if ($('c-gc-lider')) $('c-gc-lider').checked = false;   // ACESSO-12
       if (modoP2 && porMin) montarMinisterios();   // ACESSO-10   // ACESSO-6 / CAD-MIN-1: desmarca
       if ($('l-usuario')) $('l-usuario').value = u;
     }).catch(function (e) {
