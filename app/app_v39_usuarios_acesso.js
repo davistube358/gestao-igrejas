@@ -82,7 +82,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-36';   // CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-37';   // CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
