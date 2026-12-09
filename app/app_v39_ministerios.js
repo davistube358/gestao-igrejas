@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-19';   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
+  var VERSAO = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
   var VERSAO_ANT = 'MIN-15';   // MIN-15 (PERFIS_FIM_B): sai o quadro Perfis padrão do ministério (a equipe dá o acesso; adicional vai na ficha)
   var VERSAO_ANT2 = 'MIN-14';   // MIN-14 (MIN_PERM_2): líder edita os detalhes do ministério
@@ -471,7 +471,7 @@
   function calCulto(id) {
     var c = cultosIgreja().filter(function (x) { return x.id === id; })[0]; if (!c) return;
     var g = G(), pd = function (k) { try { return !!(g.pode && g.pode(k)); } catch (e) { return false; } };
-    var temCultos = pd('eventos') || pd('financeiro') || pd('recados') || pd('relFin');
+    var temCultos = pd('eventos') || pd('financeiro') || pd('recados') || pd('relFin') || pd('cultoValores') || pd('cultoValoresVer');   // CULTO-FIN-1
     var d = new Date(c.data + 'T12:00:00');
     modal('<div class="g-card"><div class="g-card__head" style="margin-bottom:0"><div style="min-width:0"><div class="g-eyebrow">' + esc(String(c.tipo || 'Culto').toUpperCase()) + ' DA IGREJA · ' + SEMANA[d.getDay()].toUpperCase() + ', ' + esc(c.data.split('-').reverse().join('/')) +
       (c.inicio ? ' · ' + esc(c.inicio) + (c.fim ? '–' + esc(c.fim) : '') : '') + '</div><h3 class="g-h3" style="margin:4px 0 0">' + esc(c.titulo) + '</h3></div>' + pill('consulta', 'var(--g-muted)') + '</div>' +
