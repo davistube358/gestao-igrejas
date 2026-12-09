@@ -1813,19 +1813,80 @@ function rNovoGC() {
   return formGC(gcForm) + '<div class="g-actions g-actions--form"><button class="g-btn g-btn--primary g-btn--lg" data-a="salvarGC">Salvar GC</button></div>';
 }
 function opts(lista, sel) { return lista.map(function (o) { var v = o[0], t = o[1]; return '<option value="' + esc(v) + '"' + (String(sel) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); }
+/* GC-DISC-2: a pessoa combina com o GC? (mesma regra de gcCompativel; dado em branco não bloqueia) */
+function discCombinaGC(gcfg, sexo, idade, jovem) {
+  var pub = publicoGC(gcfg), tipo = v39TipoGC(gcfg.tipoGC);
+  if (pub && sexo && pub !== sexo) return false;
+  if (idade === null) return true;
+  if (!naFaixaGC(faixaGC({ tipoGC: tipo, idadeMin: gcfg.idadeMin, idadeMax: gcfg.idadeMax }), idade)) return false;
+  if (tipo === 'Jovens e adolescentes') return jovem;
+  if (tipo === 'Homens' || tipo === 'Mulheres') return !jovem;
+  return true;
+}
+/* GC-DISC-2: mostra/esconde a lista de discípulos conforme o formulário (tipo, público, idades e líder), sem salvar */
+function filtrarDiscGC(g) {
+  var itens = document.querySelectorAll('.g-disc-item'); if (!itens.length) return;
+  var val = function (id, pad) { var e = $(id); return e ? e.value : pad; };
+  var tipo = val('g-tipo', g && g.tipoGC || '');
+  var gcfg = { tipoGC: tipo, sexoGC: tipo === 'Jovens e adolescentes' ? val('g-sexogc', g && g.sexoGC || '') : '', idadeMin: val('g-idmin', g && g.idadeMin), idadeMax: val('g-idmax', g && g.idadeMax) };
+  var lider = val('g-lider', g && g.liderId || ''), vis = 0;
+  for (var k = 0; k < itens.length; k++) {
+    var it = itens[k], cb = it.querySelector('.g-disc'), id = it.getAttribute('data-idade');
+    var ok = discCombinaGC(gcfg, it.getAttribute('data-sexo') || '', id === '' ? null : +id, it.getAttribute('data-jovem') === '1');
+    var ehLider = lider && it.getAttribute('data-uid') === lider;
+    var mostra = !ehLider && (ok || cb.checked);
+    it.style.display = mostra ? 'flex' : 'none';
+    var aviso = it.querySelector('.g-disc-fora'); if (aviso) aviso.style.display = mostra && !ok ? '' : 'none';
+    if (mostra) vis++;
+  }
+  var vz = document.querySelector('.g-disc-vazio'); if (vz) vz.style.display = vis ? 'none' : '';
+}
+/* GC-DISC-1: nome de quem está no GC mas não aparece na equipe ativa (lista de nomes que veio com o GC) */
+function discipuloNomeGC(g, id) {
+  var ids = String((g && g.discipulos) || '').split(',').filter(Boolean), nomes = String((g && g.discipulosNomes) || '').split(', ');
+  var i = ids.indexOf(id);
+  return (i >= 0 && nomes[i]) || 'Participante do GC';
+}
 function formGC(g, restrito) {
   var eq = (db.equipe || []).slice().sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
   var lideres = [['', '— escolher —']].concat(eq.filter(function (u) { return ['lider', 'supervisor', 'pastor', 'master'].indexOf(u.papel) >= 0; })
     .map(function (u) { return [u.id, u.nome + ' (' + (PAPEL_NOME[u.papel] || u.papel) + ')']; }));
   var sups = [['', '— nenhum —']].concat(eq.filter(function (u) { return u.papel === 'supervisor'; }).map(function (u) { return [u.id, u.nome]; }));
   var discSel = String(g.discipulos || '').split(',').filter(Boolean);
-  var candidatos = eq.filter(function (u) { return u.papel === 'discipulo' || u.papel === 'lider'; });
-  var blocoDisc = candidatos.length ? candidatos.map(function (u) {
-    var outro = u.gcId && u.gcId !== g.id && discSel.indexOf(u.id) < 0 ? ' · ' + esc(gcNome(u.gcId)) : '';
-    return '<label style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid var(--g-line);font-size:13.5px;color:var(--g-ink);font-weight:600">' +
-      '<input type="checkbox" class="g-disc" value="' + esc(u.id) + '" style="width:20px;height:20px;flex:0 0 20px"' + (discSel.indexOf(u.id) >= 0 ? ' checked' : '') + '>' +
-      '<span style="flex:1">' + esc(u.nome) + '<span style="color:var(--g-muted);font-weight:500;font-size:11.5px"> · ' + esc(PAPEL_NOME[u.papel]) + outro + '</span></span></label>';
-  }).join('') : '<div class="g-hint" style="padding:8px 0">Nenhum discípulo aprovado ainda. Eles aparecem aqui depois que o cadastro deles for validado.</div>';
+  /* GC-DISC-1: participante do GC pode ter qualquer nível (Master, Pastor, Supervisor, Voluntário...). Antes só Discípulo e Líder
+     apareciam, e quem tinha outro nível era RETIRADO do GC ao salvar (sem caixa marcada).
+     GC-DISC-2: a lista só oferece quem (1) tem acesso ativo, (2) está com o cadastro ativo, (3) não está em OUTRO GC (participante
+     ou líder) e (4) combina com o GC (sexo, faixa etária e jovem x adulto, a mesma regra de gcCompativel). Cada pessoa aparece uma
+     vez (contas da mesma pessoa viram uma) e o líder escolhido não aparece na lista. Sexo ou nascimento em branco não tira a pessoa
+     (aparece com o aviso). Quem JÁ está no GC continua marcado, mesmo fora do perfil (com aviso): só sai se alguém desmarcar.
+     O filtro acompanha o formulário (tipo, público, idades e líder) sem salvar. */
+  var vistos = {}, candidatos = [];
+  eq.forEach(function (u) {
+    var chave = u.pessoaId || u.id, marcado = discSel.indexOf(u.id) >= 0;
+    if (vistos[chave]) { if (marcado && !vistos[chave].marcado) { vistos[chave].u = u; vistos[chave].marcado = true; } return; }
+    vistos[chave] = { u: u, marcado: marcado }; candidatos.push(vistos[chave]);
+  });
+  candidatos = candidatos.map(function (x) {
+    var u = x.u, p = u.pessoaId ? (db.pessoas || []).filter(function (q) { return q.id === u.pessoaId; })[0] : null;
+    var outroGC = u.gcId && u.gcId !== g.id ? u.gcId : (p && !p.gcId && p.gcLiderId && p.gcLiderId !== g.id ? p.gcLiderId : '');
+    var inativa = !!(p && (p.deleted || travaLgpd(p) || p.status === 'Inativo'));
+    return { u: u, p: p, marcado: x.marcado, fora: !x.marcado && (outroGC || inativa), outroGC: outroGC };
+  }).filter(function (x) { return !x.fora; });
+  discSel.forEach(function (id) {
+    if (!candidatos.some(function (x) { return x.u.id === id; })) candidatos.push({ u: { id: id, nome: discipuloNomeGC(g, id), papel: '', semAcesso: true }, p: null, marcado: true });
+  });
+  var blocoDisc = candidatos.length ? candidatos.map(function (x) {
+    var u = x.u, p = x.p, i = p ? idadeDe(p) : null;
+    var dados = [p && v39Sexo(p.sexo) ? '' : 'sem sexo', i === null ? 'sem nascimento' : ''].filter(Boolean);
+    return '<label class="g-disc-item" data-uid="' + esc(u.id) + '" data-sexo="' + esc(p ? v39Sexo(p.sexo) : '') + '" data-idade="' + (i === null ? '' : i) +
+      '" data-jovem="' + (i === null ? '' : (ehJovem(p) ? '1' : '0')) + '" style="display:flex;align-items:center;gap:10px;margin:0;padding:9px 2px;border-bottom:1px solid var(--g-line);font-size:13.5px;color:var(--g-ink);font-weight:600">' +
+      '<input type="checkbox" class="g-disc" value="' + esc(u.id) + '" style="width:20px;height:20px;flex:0 0 20px"' + (x.marcado ? ' checked' : '') + '>' +
+      '<span style="flex:1">' + esc(u.nome) + '<span style="color:var(--g-muted);font-weight:500;font-size:11.5px"> · ' + esc(u.semAcesso ? 'sem acesso ativo ao app' : (PAPEL_NOME[u.papel] || u.papel || 'sem nível')) +
+      (x.outroGC ? ' · também em ' + esc(gcNome(x.outroGC)) : '') + (p && dados.length ? ' · cadastro ' + dados.join(' e ') : '') +
+      '</span><span class="g-disc-fora" style="display:none;color:var(--g-warning-ink);font-weight:500;font-size:11.5px"> · fora do perfil do GC</span></span></label>';
+  }).join('') + '<div class="g-hint g-disc-vazio" style="padding:8px 0;display:none">Ninguém com acesso ativo e sem GC combina com o perfil deste GC (sexo e idade).</div>'
+    : '<div class="g-hint" style="padding:8px 0">Nenhum discípulo aprovado ainda. Eles aparecem aqui depois que o cadastro deles for validado.</div>';
+  setTimeout(function () { filtrarDiscGC(g); }, 0);
   var souSup = papel() === 'supervisor';
   var foto = fotoNova ? fotoNova : (g.id && fotos[g.id] ? fotos[g.id].data : '');
   return '<div class="g-steps"><section class="g-card g-step"><h3 class="g-h3 g-step__t">Identificação</h3><div class="g-field-label">Foto do GC</div><div class="fotoprev" data-a="escolherFoto" id="g-fotoprev" style="' + (foto ? 'background-image:url(\'' + foto + '\');border:none;color:transparent' : '') + '">Toque para escolher uma foto</div>' +
@@ -1863,7 +1924,7 @@ function formGC(g, restrito) {
     : '<label>Líder (acessa o app com este GC)</label><select id="g-lider">' + opts(lideres, g.liderId) + '</select>' +
     '<input type="hidden" id="g-lidernome" value="' + esc(g.liderNome) + '">' +
     '<div class="g-field-label" id="g-disc-rot">Discípulos com acesso ao app</div><div class="g-checklist" role="group" aria-labelledby="g-disc-rot">' + blocoDisc + '</div>' +
-    '<div class="g-hint">Ao entrar, líder e discípulos marcados já caem direto neste GC.</div>') +
+    '<div class="g-hint">Ao entrar, líder e discípulos marcados já caem direto neste GC. Qualquer nível pode participar do GC (inclusive Master, Pastor e Supervisor).</div>') +
     '<div class="g2"><div><label>Co-líder / auxiliar</label><input id="g-colider" value="' + esc(g.coLider) + '"></div>' +
     '<div><label>Anfitrião (casa)</label><input id="g-anfitriao" value="' + esc(g.anfitriao) + '"></div></div>' +
     (restrito ? '' : souSup ? '<label>Supervisor</label><input value="' + esc(eu().nome) + ' (você)" disabled><input type="hidden" id="g-sup" value="' + esc(eu().id) + '">'
@@ -5635,7 +5696,7 @@ function encSalvar(data) {
 function blocoVisaoIgreja(gcs, enxuto) {
   var ids = gcs.map(function (g) { return g.id; }), at = function (p) { return p.status === 'Ativo' || p.status === 'Em visita'; };
   var todas = PES().filter(at);
-  var nosGC = todas.filter(function (p) { return p.gcId && ids.indexOf(p.gcId) >= 0; }), semGC = todas.filter(function (p) { return !p.gcId; });
+  var nosGC = todas.filter(function (p) { return p.gcId && ids.indexOf(p.gcId) >= 0; }), semGC = todas.filter(pessoaSemGC);
   // visitante = ainda em visita; quem passou a Ativo (3 presenças ou Lar de Vida concluído) conta como membro
   var ehMembro = function (p) { return p.status === 'Ativo'; };
   var mem = todas.filter(ehMembro).length, vis = todas.length - mem;
@@ -5914,15 +5975,23 @@ function ultimaPresenca(p) {
   return u;
 }
 function contaFiltrosM() { var n = 0; for (var k in fM) if (k !== 'ordem' && fM[k]) n++; return n; }
+/* GC-LISTA-1: a ficha traz gcLiderId (GC ativo que a pessoa lidera; banco GC_LISTA_1). gcId continua só de participante.
+   Sem o GC_LISTA_1 no banco, gcLiderId não vem e tudo fica como antes. */
+function pessoaSemGC(p) { return !p.gcId && !p.gcLiderId; }
+function gcDaPessoaTexto(p) {
+  if (p.gcId) return gcNome(p.gcId);
+  if (p.gcLiderId) return 'líder · ' + gcNome(p.gcLiderId);
+  return 'sem GC';
+}
 function pessoasConsulta() {
   var q = normalizar(buscaM), qd = soDigitos(buscaM), mesAt = new Date().getMonth() + 1;
   var l = PES().filter(function (p) {
     if (filtroM === 'membros' && p.status !== 'Ativo') return false;
     if (filtroM === 'visitantes' && p.status !== 'Em visita') return false;
-    if (filtroM === 'semgc' && p.gcId) return false;
+    if (filtroM === 'semgc' && !pessoaSemGC(p)) return false;   // GC-LISTA-1: líder de GC não é "sem GC"
     if (filtroM === 'inativos' && (p.status === 'Ativo' || p.status === 'Em visita' || p.status === 'Instituto')) return false;   // PESSOAS-INST-1: Instituto não é inativo
     if (filtroM === 'instituto' && p.status !== 'Instituto') return false;
-    if (fM.gc && (fM.gc === '__sem__' ? !!p.gcId : p.gcId !== fM.gc)) return false;
+    if (fM.gc && (fM.gc === '__sem__' ? !pessoaSemGC(p) : p.gcId !== fM.gc && p.gcLiderId !== fM.gc)) return false;
     if (fM.bairro && normalizar(separarBairroCidade(p.bairro, p.cidade).bairro) !== normalizar(fM.bairro)) return false;
     if (fM.sexo && (fM.sexo === '__sem__' ? !!p.sexo : p.sexo !== fM.sexo)) return false;
     if (fM.idMin !== '' || fM.idMax !== '') {
@@ -6071,7 +6140,7 @@ function rConsulta() {
   var l = pessoasConsulta(), todas = PES();
   var at = function (p) { return p.status === 'Ativo' || p.status === 'Em visita'; };
   var cnt = { todos: todas.length, membros: todas.filter(function (p) { return p.status === 'Ativo'; }).length, visitantes: todas.filter(function (p) { return p.status === 'Em visita'; }).length,
-              semgc: todas.filter(function (p) { return !p.gcId && at(p); }).length, inativos: todas.filter(function (p) { return !at(p) && p.status !== 'Instituto'; }).length,
+              semgc: todas.filter(function (p) { return pessoaSemGC(p) && at(p); }).length, inativos: todas.filter(function (p) { return !at(p) && p.status !== 'Instituto'; }).length,
               instituto: todas.filter(function (p) { return p.status === 'Instituto'; }).length };   // PESSOAS-INST-1: atendidos do Instituto num filtro próprio
   var h = '<div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>' +
     '<input id="busca-m" aria-label="Buscar pessoas" placeholder="Buscar nome, telefone, bairro, rua ou GC" value="' + esc(buscaM) + '" autocomplete="off"></div>';
@@ -6084,7 +6153,7 @@ function rConsulta() {
     var aniv = fM.ordem === 'aniversario' && p.nasc ? ' · aniv. ' + p.nasc.slice(8, 10) + '/' + p.nasc.slice(5, 7) : '';
     return '<div class="row cl" data-a="fichaPessoa" data-v="' + esc(p.id) + '">' + avatarP(p, fotoP(p.id) ? ' data-a="verFotoPessoa" data-v="' + esc(p.id) + '" title="Ver foto" style="cursor:zoom-in"' : '') + '<div class="info">' +
       '<div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
-      '<div class="sb">' + esc(p.fone || 'sem telefone') + ' · ' + esc(end.bairro || 'sem bairro') + ' · ' + esc(p.gcId ? gcNome(p.gcId) : 'sem GC') + '</div>' +
+      '<div class="sb">' + esc(p.fone || 'sem telefone') + ' · ' + esc(end.bairro || 'sem bairro') + ' · ' + esc(gcDaPessoaTexto(p)) + '</div>' +
       '<div class="sb">' + (idade !== null ? idade + ' anos' : 'idade —') + aniv +
       (st && st.mar ? ' · ' + pct(st.pct) + ' presença no GC' : p.gcId ? ' · sem chamada' : '') + (ult ? ' · última ' + br(ult) : '') + '</div>' +
       (contaDaPessoa(p) ? '<div class="sb" style="color:var(--pri)">🔑 ' + textoConta(contaDaPessoa(p)) + '</div>' : '') + '</div>' +   // PESSOAS-USU-1
@@ -6118,7 +6187,7 @@ function fichaPessoa(id) {
   var fotoOk = podeFotoPessoa(p);
     abrirModal('<div class="perfil"><div class="fp-click"' + (fotoP(p.id) ? ' data-a="verFotoPessoa" data-v="' + esc(p.id) + '" title="Ver foto"' : fotoOk ? ' data-a="fotoDireta" data-v="' + esc(p.id) + '" title="Trocar foto"' : ' style="cursor:default"') + '>' + avatarP(p) + (fotoOk ? '<span>📷</span>' : '') + '</div><h2>' + esc(p.nome) + '</h2>' +
     (p.apelido ? '<div class="apel">“' + esc(p.apelido) + '”</div>' : '') +
-    '<p>' + esc([p.status === 'Em visita' ? 'Visitante' : p.status === 'Ativo' ? (p.tipo || 'Membro') : p.status, g ? g.nome : (p.gcId ? '' : 'sem GC'), p.prim ? 'desde ' + br(p.prim) : ''].filter(Boolean).join(' · ')) + '</p>' +
+    '<p>' + esc([p.status === 'Em visita' ? 'Visitante' : p.status === 'Ativo' ? (p.tipo || 'Membro') : p.status, g ? g.nome : (p.gcId ? '' : gcDaPessoaTexto(p)), p.prim ? 'desde ' + br(p.prim) : ''].filter(Boolean).join(' · ')) + '</p>' +
     '<div class="pills">' + (p.origem ? '<span class="g-badge g-badge--neutral">' + esc(p.origem) + '</span>' : '') + lvResumoPill(p) + pillIgreja(p) + '</div></div>' +
     '<div class="qas">' +
       at('<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>', 'WhatsApp', f ? 'https://wa.me/' + (f.length <= 11 ? '55' : '') + f : '') +
@@ -9689,6 +9758,7 @@ document.addEventListener('change', function (ev) {
   if (id === 'v-gc') lvGCManual = true;
   if (id === 'f-canal' || id === 'v-canal') { var cwr = $(id.charAt(0) + '-canalwrap'); if (cwr) cwr.classList.toggle('hide', ev.target.value !== 'Outros'); }
   if (id === 'g-tipo') { var pw = $('g-pubwrap'); if (pw) pw.classList.toggle('hide', ev.target.value !== 'Jovens e adolescentes'); }
+  if (['g-tipo', 'g-sexogc', 'g-idmin', 'g-idmax', 'g-lider'].indexOf(id) >= 0) filtrarDiscGC(gcForm);   // GC-DISC-2
   if (id === 'f-nasc' || id === 'v-nasc' || id === 'f-consent' || id === 'v-consent' || id === 'i-nasc' || id === 'i-consent') pintarConsent(id.charAt(0));
   if (id === 'ag-tipo' && instAgForm) { instAgForm.tipo = ev.target.value; $('ag-prof').innerHTML = opcoesProfissionais(ev.target.value, ''); if ($('ag-profdica')) $('ag-profdica').innerHTML = dicaProfissionalV39(ev.target.value); }
   if (id === 'cu-usuario') { var cw = $('cu-senhawrap'), bo = document.querySelector('[data-a=salvarCorrecao]'); if (cw && bo) cw.classList.toggle('hide', ev.target.value.trim().toLowerCase() === bo.getAttribute('data-orig')); }
