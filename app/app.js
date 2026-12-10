@@ -4786,7 +4786,8 @@ function calMinLista() {
   calMinReset();
   if (CALMIN.lista || CALMIN.carregando || cfg.token !== 'supabase-v39' || !CALMIN.igreja) return;
   CALMIN.carregando = true;
-  v39RpcApp('v39_min_list', {}).then(function (r) { CALMIN.lista = (Array.isArray(r) ? r : []).filter(function (m) { return m.status === 'active'; }); })
+  // LOG-1D: v39_min_list só existe com p_church_id; sem ele o banco respondia "função não encontrada" e a lista ficava vazia
+  v39RpcApp('v39_min_list', { p_church_id: CALMIN.igreja }).then(function (r) { CALMIN.lista = (Array.isArray(r) ? r : []).filter(function (m) { return m.status === 'active'; }); })
     .catch(function () { CALMIN.lista = []; })
     .then(function () { CALMIN.carregando = false; if (window.G2_CAL) G2_CAL.repintar('cultos'); });
 }
