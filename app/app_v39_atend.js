@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'ATEND-IA-1';   // ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-ETQ-1 · ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'ATEND-IA-1';   // ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -149,7 +149,13 @@
     if (!v39() || !S.igreja) return Promise.resolve(false);
     if (conferindo) return conferindo;
     var antes = S.ver;
-    conferindo = rpc('atend_channel_status', { p_church_id: S.igreja }).then(function (st) {
+    /* LOG-1D: antes pergunta ao banco se pode ver (app.atend_pode_ver, mesma regra, sem erro). Sem a permissão não chama
+       atend_channel_status, que respondia PERMISSION_DENIED a cada abertura do app. Banco sem ATEND_PODE_1 ou falha: como antes. */
+    conferindo = rpc('atend_pode_ver', { p_church_id: S.igreja }).then(function (p) { return p !== false; }, function () { return true; })
+      .then(function (pode) {
+        if (!pode) throw new Error('PERMISSION_DENIED');   // cai no mesmo tratamento de "sem acesso", sem chamar o banco
+        return rpc('atend_channel_status', { p_church_id: S.igreja });
+      }).then(function (st) {
       S.ver = true; S.status = st || null;
       return rpc('atend_channel_manage', { p_church_id: S.igreja }).then(function (c) { S.gerir = true; S.canal = c || null; },
         function (e) { S.gerir = false; if (!negado(e)) console.warn('[2Gather][atendimento] canal', e); });
