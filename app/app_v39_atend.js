@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'ATEND-PODE-1';   // LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'ATEND-IA-1';   // ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -272,8 +272,32 @@
     if (!st.existe) return '<div class="g-alert g-alert--info" style="margin-bottom:12px"><b>Nenhum número conectado.</b> ' +
       (S.gerir ? 'Conecte o WhatsApp da igreja na aba <a href="#" data-at="aba" data-v="conexao">Conexão</a>.' : 'Peça ao pastor para conectar o WhatsApp da igreja.') + '</div>';
     if (st.status !== 'connected') return '<div class="g-alert g-alert--warning" style="margin-bottom:12px"><b>O WhatsApp está ' + esc(nomeConexao(st.status).toLowerCase()) + '.</b> As mensagens ficam na fila até reconectar.' +
-      (S.gerir ? ' <a href="#" data-at="aba" data-v="conexao">Ver conexão</a>' : '') + '</div>';
+      (S.gerir ? ' <a href="#" data-at="aba" data-v="conexao">Ver conexão</a>' : '') + '</div>' + barraIa();
+    if (S.gerir) return barraIa();   // ATEND-IA-1: quem gerencia vê a chave; os demais continuam com o aviso
     return st.iaLigada ? '' : '<div class="g-alert g-alert--info" style="margin-bottom:12px">A IA está desligada: todas as mensagens esperam a equipe.</div>';
+  }
+  /* ATEND-IA-1: chave da IA dos atendimentos (só atend.manage; o banco confere). Desligar pede motivo e passa para a equipe
+     as conversas que estavam com a IA. Avisa quando a franquia mensal está zerada ou acabou (a IA não responde nesses casos). */
+  function barraIa() {
+    var st = S.status; if (!S.gerir || !st || !st.existe) return '';
+    var a = S.ajustes;
+    if (!a && !S.ajCarregando) { S.ajCarregando = true; carregarAjustes().then(function () { S.ajCarregando = false; pintarCaixa(); }); }
+    var on = !!st.iaLigada, ok = a && !a._erro, fr = ok ? Number(a.franquiaUsd || 0) : null, pct = ok && a.uso && a.uso.pct != null ? Number(a.uso.pct) : null, aviso = '';
+    if (on && ok) {
+      if (!(fr > 0)) aviso = 'A franquia mensal da IA está em zero: até definir um valor, as mensagens vão para a equipe.';
+      else if (pct != null && pct >= 100) aviso = 'A franquia do mês acabou: as mensagens vão para a equipe até o próximo mês ou até aumentar a franquia.';
+    }
+    return '<div class="g-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;margin-bottom:12px">' +
+      '<div style="min-width:0"><b>Atendente IA: ' + (on ? 'ligada' : 'desligada') + '</b><div class="g-xs g-muted">' +
+      (on ? 'A IA responde primeiro; pedidos delicados vão para a equipe.' : 'Todas as mensagens esperam a equipe.') + '</div></div>' +
+      '<button type="button" class="g-btn g-btn--' + (on ? 'outline' : 'primary') + ' g-btn--sm" style="flex:0 0 auto" data-at="' + (on ? 'iaDesligar' : 'iaLigar') + '">' + (on ? 'Desligar IA' : 'Ligar IA') + '</button></div>' +
+      (aviso ? '<div class="g-alert g-alert--warning" style="margin:-4px 0 12px">' + esc(aviso) + ' <a href="#" data-at="aba" data-v="ajustes">Ajustes da IA</a></div>' : '');
+  }
+  function depoisIa(r, t) {
+    fecharModal();
+    if (r) S.ajustes = r;
+    toast(r && r.iaLigada ? 'IA ligada ✓' : 'IA desligada ✓' + (r && r.conversasParaEquipe ? ' ' + r.conversasParaEquipe + ' conversa(s) passaram para a equipe.' : ''));
+    return Promise.all([carregarStatus(), carregarLista()]).then(pintarCaixa);
   }
   function pintarCaixa() {
     if (!$('atd-corpo') || S.aba !== 'caixa') return;
@@ -872,6 +896,23 @@
     salvarAjustes: salvarAjustes,
     salvarRegras: salvarRegras,
     irConexao: function () { S.abaMod.atendimento = 'conexao'; var g = G(); if (g && g.irAba) g.irAba('atendimento'); },
+    iaLigar: function () {
+      modal('<h2 class="g-h2">Ligar a IA dos atendimentos?</h2><p class="g-muted" style="margin:6px 0 12px">A IA passa a responder primeiro as novas mensagens, com as Informações para a IA. ' +
+        'Pedidos de oração, aconselhamento e assuntos delicados continuam indo para a equipe.</p>' +
+        '<div class="g-actions"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="confIaLigar">Ligar IA</button></div>');
+    },
+    confIaLigar: function (v, t) {
+      t.disabled = true;
+      rpc('atend_ai_toggle', { p_church_id: S.igreja, p_on: true, p_reason: null }).then(function (r) { return depoisIa(r, t); }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
+    iaDesligar: function () {
+      formMotivo('Desligar a IA dos atendimentos', 'As conversas que estão com a IA passam para a equipe (aba Aguardando equipe). Novas mensagens esperam a equipe até religar.', 'confIaDesligar');
+    },
+    confIaDesligar: function (v, t) {
+      var m = motivo(); if (!m) return;
+      t.disabled = true;
+      rpc('atend_ai_toggle', { p_church_id: S.igreja, p_on: false, p_reason: m }).then(function (r) { return depoisIa(r, t); }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
     pausarEnvios: function () {
       formMotivo('Pausar todos os envios automáticos', 'Nada sai pelos pontos automáticos, agendados e comunicados até religar. O que já está na fila espera; os botões manuais continuam funcionando.', 'confPausar');
     },
