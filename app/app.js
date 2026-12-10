@@ -3419,9 +3419,9 @@ function v39BaixarFotos(ids) {
 }
 /* Envia ao Supabase tudo que ficou marcado como pendente no aparelho. */
 async function v39EnviarPendentes() {
-  var res = { enviados: 0, falhas: [], pessoasSemContrato: 0, duplicados: [], recusados: [], travadosLgpd: [], foraJanela: [] };
+  var res = { enviados: 0, falhas: [], pessoasSemContrato: 0, duplicados: [], dupVisitas: 0, recusados: [], travadosLgpd: [], foraJanela: [] };
   var H = window.G2_V39 && G2_V39.p1;
-  var pessoas = (db.pessoas || []).filter(function (p) { return p._pend; });
+  var pessoas = (db.pessoas || []).filter(function (p) { return p._pend && !p._foraJanela; });   // CAD-VIS-1: recusado pela janela fica guardado, sem reenviar sozinho
   for (var i = 0; i < pessoas.length; i++) {
     var pe = pessoas[i];
     try {
@@ -3440,6 +3440,23 @@ async function v39EnviarPendentes() {
         });
         db.pessoas = db.pessoas.filter(function (x) { return x.id !== pe.id; });
         res.duplicados.push(pe.nome || 'Pessoa');
+        // CAD-VIS-1: visitante do culto que já existia: a visita deste culto vai para o cadastro existente (antes se perdia)
+        if (String(pe.origem || '') === 'visita igreja') {
+          try {
+            await v39RpcApp('v39_registrar_visita_igreja', { p_church_id: igrejaId, p_person_id: dupId, p_event_id: v39Uuid(pe.eventoId) ? pe.eventoId : null });
+            res.dupVisitas++;
+          } catch (eVis) {
+            console.warn('[2Gather][cadastro] visita no cadastro existente', eVis);
+            res.falhas.push('Visita ao culto de ' + (pe.nome || 'pessoa') + ' no cadastro que já existia: ' + ((eVis && eVis.message) || eVis));
+          }
+        }
+        // CAD-VIS-1: autorização LGPD dada agora vale para o cadastro existente (o banco confere a permissão; recusa não trava o envio)
+        if (pe._consentPend && pe.consentimento === 'Sim') {
+          try { await v39RpcApp('v39_person_consent_set', { p_church_id: igrejaId, p_person_id: dupId, p_consent: 'Sim', p_responsavel: pe.responsavel || null }); }
+          catch (eCd) { console.warn('[2Gather][lgpd] autorização no cadastro existente', eCd); }
+        }
+        // CAD-VIS-1: foto tirada no cadastro duplicado não substitui a do cadastro existente: sai da fila do aparelho
+        if (fotoPend[pe.id] || fotosP[pe.id]) { delete fotoPend[pe.id]; delete fotosP[pe.id]; salvarFotosP(); }
         continue;
       }
       if (nova && nova.id && nova.id !== pe.id) {               // troca o id local pelo UUID em encontros, listas e fotos
@@ -3486,10 +3503,10 @@ async function v39EnviarPendentes() {
         continue;
       }
       if (/VISITOR_REGISTRATION_CLOSED/.test(tx) && !v39Uuid(pe.id)) {
-        // VISITA-JANELA-1: o banco recusou o visitante do culto (sem culto liberado ou fora da janela). Não adianta repetir: sai do aparelho e avisa.
-        db.pessoas = db.pessoas.filter(function (x) { return x.id !== pe.id; });
-        db.encontros.forEach(function (en) { if (en.presencas && en.presencas[pe.id] !== undefined) { delete en.presencas[pe.id]; en._pend = true; } });
-        if (fotoPend[pe.id]) { delete fotoPend[pe.id]; salvarFotosP(); }
+        // VISITA-JANELA-1 / CAD-VIS-1: o banco recusou o visitante do culto (sem culto liberado ou fora da janela, inclusive envio sem sinal
+        // depois de 72 h). Antes o cadastro era apagado do aparelho; agora fica guardado em Meus cadastros, sem reenviar sozinho,
+        // para quem cadastrou tentar de novo ou descartar.
+        pe._foraJanela = true;
         res.foraJanela.push(pe.nome || 'Visitante');
         continue;
       }
@@ -3519,9 +3536,10 @@ async function v39EnviarPendentes() {
   }
   salvarDB();
   if (res.recusados.length) toast('Sem permissão para alterar o cadastro de ' + res.recusados.join(', ') + '. A alteração foi descartada. Somente secretaria, pastor ou master alteram cadastros.', 8000);
-  if (res.foraJanela.length) toast('Cadastro não gravado: ' + res.foraJanela.join(', ') + '. Visitante do culto só é cadastrado no dia e dentro do horário do culto ou evento liberado.', 8000);   // VISITA-JANELA-1
+  if (res.foraJanela.length) toast('Cadastro não gravado: ' + res.foraJanela.join(', ') + '. Visitante do culto só é gravado no horário do culto ou evento liberado (sem sinal, até 3 dias depois). O cadastro ficou guardado em Meus cadastros.', 9000);   // VISITA-JANELA-1 / CAD-VIS-1
   if (res.travadosLgpd.length) toast(res.travadosLgpd.map(function (x) { return x.nome + ': ' + msgTravaLgpd(x.codigo); }).join(' ') + ' A alteração foi descartada.', 8000);
-  if (res.duplicados.length) toast(res.duplicados.join(', ') + ' já estava(m) cadastrado(s) na igreja. O cadastro existente foi usado e nenhuma pessoa foi duplicada.', 7000);
+  if (res.duplicados.length) toast(res.duplicados.join(', ') + ' já estava(m) cadastrado(s) na igreja. O cadastro existente foi usado e nenhuma pessoa foi duplicada.' +
+    (res.dupVisitas ? ' A visita ao culto foi registrada nele.' : '') + ' Telefone, endereço e foto digitados agora não mudam o cadastro existente: se mudaram, avise a secretaria.', 9000);   // CAD-VIS-1
   return res;
 }
 async function salvarChamada() {
@@ -4255,6 +4273,7 @@ if (!ant) {
   var evA = eventoAbertoAgora();
   if (modo === 'visitante' && !cadastroForaDaJanela() && !evA) { lvPendente = null; render(); return toast(msgBloqueioCadastro(), 6000); }
   if (evA) { o.eventoId = evA.id; if (modo === 'visitante') o.prim = evA.data; }
+  o.cadastradoEm = agora();   // CAD-VIS-1: hora em que foi feito no aparelho; o banco aceita o envio sem sinal até 72 h depois se ela cair na janela do culto
 }
 o.updatedAt = agora(); o._pend = true;
 aplicarFotoNova(o.id);
@@ -4371,11 +4390,35 @@ var l = PES().filter(function (p) { return p.criadoPor === eu().id; }).sort(func
 var h = '<h2 class="g-section-title">Meus cadastros (' + l.length + ')</h2><div class="g-card">';
 h += l.length ? l.map(function (p) {
   var s = p.origem === 'membro igreja' ? ['p-verde', 'membro · ' + gcNome(p.gcId)] : lvSituacaoTexto(p), edita = !p.gcId;
-  return '<div class="row' + (edita ? ' cl" data-a="lvEditar" data-v="' + esc(p.id) : '') + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
+  if (p._foraJanela) s = ['p-vermelho', 'não gravado · fora do horário'];   // CAD-VIS-1
+  return '<div class="row' + (p._foraJanela ? ' cl" data-a="lvForaJanela" data-v="' + esc(p.id) : edita ? ' cl" data-a="lvEditar" data-v="' + esc(p.id) : '') + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
     '<div class="sb">' + br(p.prim) + (p.eventoId && eventoPor(p.eventoId) ? ' · ' + esc(eventoPor(p.eventoId).titulo) : '') + ' · ' + esc(separarBairroCidade(p.bairro, p.cidade).bairro) + ' · ' + (p.aceitaVisita === 'Sim' ? 'aceita visita' : 'sem visita') + '</div></div>' +
     '<span class="pill ' + s[0] + '">' + esc(s[1]) + '</span></div>';
 }).join('') : '<div class="g-empty">Você ainda não cadastrou visitantes.</div>';
 return h + '</div><div class="meta">Dá para editar enquanto o cadastro aguarda direcionamento. Depois, o GC assume o acompanhamento.</div>';
+}
+/* CAD-VIS-1: cadastro recusado pela janela do culto (ex.: enviado sem sinal depois de 3 dias) fica no aparelho até quem cadastrou decidir. */
+function lvForaJanela(pid) {
+  var p = pessoaPor(pid); if (!p || !p._foraJanela) return;
+  abrirModal('<h2 class="g-h2">Cadastro não gravado</h2>' +
+    '<div class="g-alert g-alert--warning"><b>' + esc(p.nome) + '</b> foi cadastrado(a) neste aparelho' + (p.cadastradoEm ? ' em ' + dataHoraLocal(p.cadastradoEm) : '') +
+    ', mas o servidor recusou: visitante do culto só é gravado no horário do culto ou evento liberado (sem sinal, até 3 dias depois).</div>' +
+    '<div class="g-sm g-muted" style="margin:var(--g-s2) 0 var(--g-s4)">Supervisor, pastor ou master podem gravar fora do horário: se você tem um desses perfis, tente de novo. Se a pessoa voltar ao culto, cadastre de novo na hora.</div>' +
+    '<button class="g-btn g-btn--primary" data-a="lvForaJanelaReenviar" data-v="' + esc(pid) + '">Tentar de novo</button><div class="gap"></div>' +
+    '<button class="g-btn g-btn--danger" data-a="lvForaJanelaDescartar" data-v="' + esc(pid) + '">Descartar este cadastro</button><div class="gap"></div>' +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Voltar</button>');
+}
+function lvForaJanelaReenviar(pid) {
+  var p = pessoaPor(pid); if (!p) return;
+  delete p._foraJanela; p._pend = true; salvarDB(); fechar(); render(); sincronizar(true);
+}
+function lvForaJanelaDescartar(pid) {
+  var p = pessoaPor(pid); if (!p) return;
+  if (!confirm('Descartar o cadastro de ' + (p.nome || 'esta pessoa') + '? Ele não foi gravado no servidor e sairá deste aparelho.')) return;
+  db.pessoas = db.pessoas.filter(function (x) { return x.id !== pid; });
+  db.encontros.forEach(function (en) { if (en.presencas && en.presencas[pid] !== undefined) { delete en.presencas[pid]; en._pend = true; } });
+  if (fotoPend[pid] || fotosP[pid]) { delete fotoPend[pid]; delete fotosP[pid]; salvarFotosP(); }
+  salvarDB(); fechar(); render(); toast('Cadastro descartado.');
 }
 
 /* ═══════════════════ IGREJA: CONFIGURAÇÕES, CULTOS/EVENTOS, ACESSOS ═══════════════════ */
@@ -9638,7 +9681,7 @@ var ACOES = {
   incluirChamada: function (v) { incluirNaChamada(v, false); fechar(); render(); var p = db.pessoas.filter(function (x) { return x.id === v; })[0]; toast((p ? nomeChamado(p) : 'Pessoa') + ' incluído(a) na chamada'); },
   novoVisitanteChamada: function () { fechar(); abrirPessoa(null, { addChamada: true, tipo: 'Visitante', prim: ($('ch-data') && $('ch-data').value) || dataChamada() }); }, trocarGC: function (v) { cfg.gcAtual = v; cfg.aba = 'painel'; salvarCfg(); window.scrollTo(0, 0); render(); }, csv: exportarCSV, fechar: fechar,
     faltaJust: function (v) { faltaResponder(v, 'justificativa'); }, faltaVoltou: function (v) { faltaResponder(v, 'retorno'); },   // GC-FALTAS-1
-    lvSalvarNovo: function () { lvSalvarForm(null); }, lvEditar: function (v) { lvAbrirForm(v); }, lvSalvarEd: function (v) { lvSalvarForm(v); },
+    lvSalvarNovo: function () { lvSalvarForm(null); }, lvEditar: function (v) { lvAbrirForm(v); }, lvForaJanela: lvForaJanela, lvForaJanelaReenviar: lvForaJanelaReenviar, lvForaJanelaDescartar: lvForaJanelaDescartar, lvSalvarEd: function (v) { lvSalvarForm(v); },
     lvNovoModal: function () { lvAbrirForm(null); }, lvDirecionar: lvDirecionar,
     lerAlerta: lerAlerta, lvVincular: function (v) { lvVincular(v, ''); }, lvForcarNovo: function () { fechar(); lvSalvarForm(null, true); },
     lvVincularFila: function (v) { var p = pessoaPor(v); if (p && p.matchId) lvVincular(p.matchId, p.id); }, lvNaoEMesma: lvNaoEMesma, gcAssociar: gcAssociar, gcForcarNovo: function () { fechar(); var pd = gcPendente; gcPendente = null; if (pd) pd.seguir(); },
