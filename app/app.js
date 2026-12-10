@@ -2024,7 +2024,8 @@ function salvarGC(fecharModal) {
             r.gc.discipulos = g.discipulos || ''; r.gc.discipulosNomes = g.discipulosNomes || '';
           }, function (eq) {
             var t = String((eq && (eq.message || eq.details)) || '');
-            toast('Os dados do GC foram salvos, mas a liderança não: ' + (/PERMISSION|permiss/i.test(t) ? 'somente master ou pastor definem o líder.' : /PERSON_NOT_LINKED/.test(t) ? 'o líder escolhido não tem cadastro de pessoa.' : (eq && eq.message) || 'erro desconhecido'), 7000);
+            toast('Os dados do GC foram salvos, mas a liderança não: ' + (/GC_PERSON_IN_OTHER_GC/.test(t) ? gcOutroGCTexto(eq)
+        : /PERMISSION|permiss/i.test(t) ? 'somente master ou pastor definem o líder.' : /PERSON_NOT_LINKED/.test(t) ? 'o líder escolhido não tem cadastro de pessoa.' : (eq && eq.message) || 'erro desconhecido'), 8000);
           });
       var mudouStatus = !!(g.id && g.status && anterior && g.status !== anterior.status && !g._restrito);
       var fimStatus = !mudouStatus || cfg.token !== 'supabase-v39' ? Promise.resolve(null)
@@ -3278,6 +3279,13 @@ function geoCasaLocalizar(itens) {
     });
   }
   return proximo();
+}
+/* GC-TEAM-1: o banco (GC_TEAM_1) recusa participante novo que já está em outro GC ativo; o detail traz nome e GC */
+function gcOutroGCTexto(e) {
+  var d = {};
+  try { d = (JSON.parse(String((e && e.details) || '{}')) || {}).detail || {}; } catch (x) { d = {}; }
+  return (d.nome ? d.nome : 'uma das pessoas marcadas') + ' já está ' + (d.gc ? 'no ' + d.gc : 'em outro GC') +
+    '. Retire a pessoa do outro GC antes de incluí-la aqui. Nenhuma mudança de discípulos ou líder foi gravada.';
 }
 /** Grava líder, supervisor e discípulos do GC (função oficial de vínculo com o GC). */
 function v39GravarEquipeGC(g, gcId, ant) {
