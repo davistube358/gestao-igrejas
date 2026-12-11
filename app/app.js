@@ -7295,7 +7295,16 @@ function equipeDoGC(gcId) {
   if (l.length) return l;
   var g = gcPor(gcId), out = [];
   if (g && g.liderId) out.push({ id: g.liderId, nome: g.liderNome || 'Líder', fone: '', funcao: 'Líder' });
-  discipulosDoGC(g).forEach(function (d) { if (d.id !== (g && g.liderId)) out.push({ id: d.id, nome: d.nome, fone: '', funcao: 'Discípulo' }); });
+  /* GC-ESCALA-2: na v39 a escala usa todos os participantes do GC com acesso ao app (g.discipulos, de v39_gc_discipulos.membros),
+     não só os liberados para visitar o Lar de Vida (lvResp). O banco (v39_gc_escala_salvar) já aceita qualquer conta ativa da igreja. */
+  var ds = discipulosDoGC(g);
+  if (g && cfg.token === 'supabase-v39') {
+    var ids = String(g.discipulos || '').split(',').filter(Boolean), nomes = String(g.discipulosNomes || '').split(', ');
+    var mem = ids.map(function (id, i) { return { id: id, nome: nomes[i] || 'Discípulo' }; });
+    ds.forEach(function (d) { if (!mem.some(function (m) { return m.id === d.id; })) mem.push(d); });
+    ds = mem;
+  }
+  ds.forEach(function (d) { if (d.id !== (g && g.liderId)) out.push({ id: d.id, nome: d.nome, fone: '', funcao: 'Discípulo' }); });
   return out;
 }
 function nomeEquipe(gcId, uid) { var x = equipeDoGC(gcId).filter(function (p) { return p.id === uid; })[0]; return x ? x.nome : ''; }
