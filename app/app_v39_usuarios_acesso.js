@@ -85,7 +85,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-38';   // USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-39';   // USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -1567,13 +1567,16 @@
         '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Liberado a todos os usuários ativos da igreja, em qualquer nível e também a quem só tem módulos adicionais.</div>' +
         muralRegras() + (MN.fn ? mnFuncoesNivel(m, niv, podeAlt) : '');
     }
-    var edita = podeAlt && m.pronto;   // ligar/desligar por nível: só módulo pronto no banco (v39_level_module_set)
+    var soAdic = m.code === 'atendimento';   // USUARIOS-39 (ATEND_PERM_2): Atendimento não é dado por nível, só pelos adicionais
+    var edita = podeAlt && m.pronto && !soAdic;   // ligar/desligar por nível: só módulo pronto no banco (v39_level_module_set)
     h += '<div style="font-size:12px;font-weight:700;color:var(--g-ink);margin-bottom:2px">Quem tem</div><div>' +
       niv.map(function (n) {
         var on = !!(m.niveis || {})[n.code], trava = !edita || n.code === 'pastor';
         return mnChip(n.nome, on, 'data-mn-liga="' + esc(m.code) + '|' + esc(n.code) + '"' + (trava ? ' data-trava="1"' : ''), trava);
       }).join('') + '</div>';
-    if (!mnPronto(m)) h += '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Entra numa próxima etapa. Até lá, segue os perfis como hoje.</div>';
+    if (soAdic) h += '<div style="font-size:12px;color:var(--g-ink);background:var(--g-warning-soft);border-radius:10px;padding:8px 10px;margin-top:8px;line-height:1.45">Não é dado por nível. Quem usa o Atendimento recebe, na ficha da pessoa, o adicional <b>Atendente WhatsApp</b> (ver e responder) ou <b>Gestor do Atendimento</b> (tudo). Veja em Módulos adicionais, logo abaixo.</div>' +
+      '<button type="button" class="g-btn g-btn--outline" data-mn-usu="1" style="width:100%;margin-top:8px">Dar ou tirar na ficha do usuário ›</button>';
+    else if (!mnPronto(m)) h += '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Entra numa próxima etapa. Até lá, segue os perfis como hoje.</div>';
     else if (!m.pronto) h += '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Ligar ou desligar por nível entra numa próxima etapa. As funções abaixo já valem.</div>';
     if (m.code === 'gcs') h += mnFuncoesGC(podeAlt);
     if ((m.code === 'ministries' || m.code === 'kids') && MN.min) h += mnFuncoesMin(m.code, podeAlt);
