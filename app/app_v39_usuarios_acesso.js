@@ -85,7 +85,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-37';   // CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-38';   // USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -758,6 +758,10 @@
           }
           if (m.code === 'ministries' || m.code === 'kids') { if (eqNomes.length && !tem) { tem = true; origem = 'tem · pela equipe'; } }
           if (m.code === 'avisos') { tem = true; origem = 'tem · para todos os usuários'; }   // USUARIOS-30 (MURAL-TODOS-1)
+          if (m.code === 'atendimento' && !tem) {   // USUARIOS-38 (ATEND_PERM_1): Atendimento vem dos adicionais, não do nível
+            var adAt = ['atend_manager', 'atend_attendant'].filter(function (c) { return man.indexOf(c) >= 0; })[0];
+            if (adAt) { tem = true; origem = 'tem · pelo adicional ' + (adAt === 'atend_manager' ? 'Gestor do Atendimento' : 'Atendente WhatsApp'); }
+          }
           var corpo = '<div style="font-size:12.5px;color:var(--g-muted);margin:10px 0 6px;line-height:1.45">' + esc(m.descricao || '') + '</div>';
           if (m.code === 'gcs') corpo += '<div id="g2u-gcfm"></div>';
           if (m.code === 'ministries' || m.code === 'kids') corpo += '<div id="g2u-minfm"></div>';   // USUARIOS-21
