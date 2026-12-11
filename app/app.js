@@ -324,8 +324,22 @@ function checarPessoaV39(d) {
   }).filter(Boolean).sort(function (a, b) { return (b.forte - a.forte) || (b.mesmoFone - a.mesmoFone) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
   return { ok: true, itens: itens.slice(0, 20) };
 }
+/* MEUS-CAD-1: quem não recebe a lista geral de pessoas (ex.: Voluntário, que só vê os próprios cadastros) perdia o aviso
+   "Esta pessoa já está cadastrada?". Sem casamento forte na busca local, pergunta ao banco (app.v39_checar_pessoa_cadastro:
+   só nome + telefone/nascimento, no máximo 5, dados mínimos). Sem sinal, função ausente ou recusa: fica a busca local. */
+function checarPessoaV39Servidor(d) {
+  var loc = checarPessoaV39(d), ig = cfg.usuario && cfg.usuario.igrejaId;
+  if (!ig || loc.itens.some(function (x) { return x.forte; }) || !String(d.nome || '').trim() || (!String(d.fone || '').replace(/\D/g, '') && !d.nasc)) return Promise.resolve(loc);
+  var srv = v39RpcApp('v39_checar_pessoa_cadastro', { p_church_id: ig, p_nome: String(d.nome || ''), p_fone: d.fone || null, p_nasc: d.nasc || null }).then(function (r) {
+    var vistos = {}, itens = [];
+    ((r && Array.isArray(r.itens)) ? r.itens : []).concat(loc.itens).forEach(function (x) { if (x && x.id && !vistos[x.id]) { vistos[x.id] = 1; itens.push(x); } });
+    itens.sort(function (a, b) { return (b.forte - a.forte) || (b.mesmoFone - a.mesmoFone) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
+    return { ok: true, itens: itens.slice(0, 20) };
+  }).catch(function () { return loc; });
+  return Promise.race([srv, new Promise(function (ok) { setTimeout(function () { ok(loc); }, 6000); })]);
+}
 function chamar(acao, dados, progresso) {
-  if (cfg.token === 'supabase-v39' && acao === 'checarPessoa' && !(window.G2_V39 && G2_V39.p1 && G2_V39.p1.isRead && G2_V39.p1.isRead(acao))) return Promise.resolve(checarPessoaV39(dados || {}));
+  if (cfg.token === 'supabase-v39' && acao === 'checarPessoa' && !(window.G2_V39 && G2_V39.p1 && G2_V39.p1.isRead && G2_V39.p1.isRead(acao))) return checarPessoaV39Servidor(dados || {});   // MEUS-CAD-1
   if (cfg.token === 'supabase-v39' && window.G2_V39 && G2_V39.p1) {
     if (G2_V39.p1.isMutation(acao)) return G2_V39.p1.execute(acao,dados||{},progresso);
     if (G2_V39.p1.isRead(acao)) return G2_V39.p1.read(acao,dados||{});
@@ -7295,7 +7309,16 @@ function equipeDoGC(gcId) {
   if (l.length) return l;
   var g = gcPor(gcId), out = [];
   if (g && g.liderId) out.push({ id: g.liderId, nome: g.liderNome || 'Líder', fone: '', funcao: 'Líder' });
-  discipulosDoGC(g).forEach(function (d) { if (d.id !== (g && g.liderId)) out.push({ id: d.id, nome: d.nome, fone: '', funcao: 'Discípulo' }); });
+  /* GC-ESCALA-2: na v39 a escala usa todos os participantes do GC com acesso ao app (g.discipulos, de v39_gc_discipulos.membros),
+     não só os liberados para visitar o Lar de Vida (lvResp). O banco (v39_gc_escala_salvar) já aceita qualquer conta ativa da igreja. */
+  var ds = discipulosDoGC(g);
+  if (g && cfg.token === 'supabase-v39') {
+    var ids = String(g.discipulos || '').split(',').filter(Boolean), nomes = String(g.discipulosNomes || '').split(', ');
+    var mem = ids.map(function (id, i) { return { id: id, nome: nomes[i] || 'Discípulo' }; });
+    ds.forEach(function (d) { if (!mem.some(function (m) { return m.id === d.id; })) mem.push(d); });
+    ds = mem;
+  }
+  ds.forEach(function (d) { if (d.id !== (g && g.liderId)) out.push({ id: d.id, nome: d.nome, fone: '', funcao: 'Discípulo' }); });
   return out;
 }
 function nomeEquipe(gcId, uid) { var x = equipeDoGC(gcId).filter(function (p) { return p.id === uid; })[0]; return x ? x.nome : ''; }
