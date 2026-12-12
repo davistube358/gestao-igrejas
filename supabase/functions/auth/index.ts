@@ -30,6 +30,7 @@
 //   Conta que ja existe e vinculou o Google no app (linkIdentity) entra pelo googleEntrar, mesmo com outro e-mail.
 //   Conta ativa entra; sem conta, o front abre o Solicitar acesso e o pedido vai para a aprovacao, sem senha e sem e-mail de
 //   confirmacao. O cadastro com senha (acao "cadastro") continua igual; a gravacao do pedido virou gravarPedido (comum aos dois).
+// LOGIN_GOOGLE_1 (banco): a situacao do pedido da conta Google vem de app.edge_google_pedido (a Edge nao tem SELECT na tabela).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -360,10 +361,10 @@ async function estadoGoogle(c: Clients, u: Chamador): Promise<{ estado: string; 
     if (pre.code) return { estado: "erro" };
     return { estado: String(pre.data?.state || "blocked"), conta: ua.data, pre: pre.data };
   }
-  const rq = await c.admin.from("access_requests").select("status").eq("requested_auth_user_id", u.id)
-    .order("requested_at", { ascending: false }).limit(1).maybeSingle();
-  if (rq.error) return { estado: "erro" };
-  const st = String(rq.data?.status || "");
+  // LOGIN_GOOGLE_1: a chave secreta nao le app.access_requests; a situacao do pedido vem pela funcao do banco
+  const rq = await rpc(c.admin, "edge_google_pedido", { p_auth_user_id: u.id });
+  if (rq.code) return { estado: "erro" };
+  const st = String(rq.data ?? "");
   if (["pending", "under_review", "correction_requested"].includes(st)) return { estado: "pending" };
   if (st === "approved") return { estado: "blocked" };   // aprovado sem conta: nao deveria existir; nao abre outro pedido
   return { estado: "novo" };                              // sem pedido, ou recusado/cancelado (recadastro)
