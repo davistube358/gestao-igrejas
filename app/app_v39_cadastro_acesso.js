@@ -1,4 +1,7 @@
-/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-12
+/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-13
+   ACESSO-13 (LOGIN-GOOGLE-1, Diogo 12/12/2026): "Entrar com Google" sem conta abre este formulário em modo Google
+     (G2_ACESSO.abrirGoogle): nome do Google, e-mail da conta Google travado, sem senha e sem e-mail de confirmação.
+     Envia pela ação cadastroGoogle, com o JWT da sessão do Google; depois vai para a aprovação. Voltar ao login sai da sessão.
    ACESSO-12 (CAD_LIDER_1, Diogo 08/12/2026): com nível que lidera (Líder, Supervisor, Pastor), a pessoa marca EM CADA ministério se é
      líder (antes o nível Líder virava líder de todos os ministérios marcados) e, com GC escolhido, "Sou líder deste GC". Precisa marcar
      ao menos um (ministério ou GC) quando houver o que marcar. Vai como ministerios[].lider e gcLider (Edge _v5). Voluntário e
@@ -59,14 +62,14 @@
     return t || 'Não foi possível enviar o cadastro. Tente novamente.';
   }
 
-  function edge(acao, dados) {
+  function edge(acao, dados, jwt) {
     var s = cfgSb();
     if (!s.url || !s.key) return Promise.reject(new Error('Configuração do servidor indisponível. Atualize a página.'));
     var corpo = {}; for (var k in (dados || {})) corpo[k] = dados[k]; corpo.acao = acao;
     if (igrejaSel && acao !== 'igrejasCadastro' && !corpo.igrejaId) corpo.igrejaId = igrejaSel;   // ACESSO-5
     return fetch(s.url + '/functions/v1/auth', {
       method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
-      headers: { 'Content-Type': 'application/json', apikey: s.key, Authorization: 'Bearer ' + s.key },
+      headers: { 'Content-Type': 'application/json', apikey: s.key, Authorization: 'Bearer ' + (jwt || s.key) },   // ACESSO-13: jwt do Google
       body: JSON.stringify(corpo)
     }).then(function (r) {
       return r.text().then(function (t) {
@@ -294,7 +297,50 @@
     else { sel.disabled = false; if (sel.dataset.antes && !sel.value) sel.value = sel.dataset.antes; dica.textContent = ''; }
   }
   document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'c-papel') { ajustarGcPorFuncao(); dicaFuncao(); } });
-  function abrirCadastro() {
+  /* ACESSO-13 (LOGIN-GOOGLE-1): modo Google do formulário */
+  var google = null;   // { email, nome } enquanto o formulário é o do Google
+  function modoGoogle(g) {
+    google = g || null;
+    ['c-senha', 'c-senha2'].forEach(function (id) { var el = $(id), box = el && el.parentNode; if (box) box.style.display = google ? 'none' : ''; });
+    var em = $('c-email');
+    if (em) { em.readOnly = !!google; if (google) em.value = google.email; else if (em.dataset.google) em.value = ''; em.dataset.google = google ? '1' : ''; }
+    var aviso = $('c-google-aviso'), form = $('cad-form');
+    if (google && form) {
+      if (!aviso) { aviso = document.createElement('div'); aviso.id = 'c-google-aviso'; aviso.className = 'g-alert g-alert--success'; aviso.style.margin = '0 0 12px'; var h = form.querySelector('h1'); form.insertBefore(aviso, h ? h.nextSibling : form.firstChild); }
+      aviso.innerHTML = 'Conectado com o Google como <b>' + esc(google.email) + '</b>. Complete os dados abaixo: não precisa criar senha nem confirmar o e-mail.';
+    } else if (aviso) aviso.remove();
+  }
+  function sairGoogle() {
+    if (!google) return;
+    modoGoogle(null);
+    var V = window.G2_V39 || {};
+    if (V.client && V.client.auth) V.client.auth.signOut({ scope: 'local' }).catch(function () {});
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('#b-ir-login,#b-cad-voltar') : null;
+    if (t && google) sairGoogle();
+  }, true);
+  function jwtGoogle() {
+    var V = window.G2_V39 || {};
+    if (!V.client || !V.client.auth) return Promise.reject(new Error('Sessão do Google expirada. Toque em “Entrar com Google” de novo.'));
+    return V.client.auth.getSession().then(function (r) {
+      var tk = r && r.data && r.data.session && r.data.session.access_token;
+      if (!tk) throw new Error('Sessão do Google expirada. Toque em “Entrar com Google” de novo.');
+      return tk;
+    });
+  }
+  function abrirGoogle(g) {
+    abrirCadastro(true);
+    modoGoogle({ email: String(g && g.email || ''), nome: String(g && g.nome || '') });
+    if ($('c-nome') && !$('c-nome').value && google.nome) $('c-nome').value = google.nome;
+    var cu = $('c-usuario');
+    if (cu && !cu.value) {   // sugestão a partir do e-mail; a pessoa pode trocar
+      cu.value = google.email.split('@')[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
+      ultUser = ''; conferirUsuario();
+    }
+  }
+  function abrirCadastro(viaGoogle) {
+    if (viaGoogle !== true) sairGoogle();
     ['s-login', 's-cadastro', 's-app'].forEach(function (x) { var el = $(x); if (el) el.classList.toggle('hide', x !== 's-cadastro'); });
     window.scrollTo(0, 0);
     if ($('cad-form')) $('cad-form').classList.remove('hide');
@@ -359,12 +405,12 @@
     var u = v('c-usuario').toLowerCase(), senha = $('c-senha') ? $('c-senha').value : '';
     if (!v('c-nome')) return erroEm('c-erro', 'Informe o nome completo.');
     if (!/^[a-z0-9._-]{3,30}$/.test(u)) return erroEm('c-erro', 'Usuário: de 3 a 30 caracteres, sem espaços ou acentos (letras, números, ponto, hífen).');
-    if (senha.length < 6) return erroEm('c-erro', 'A senha precisa ter pelo menos 6 caracteres.');
-    if ($('c-senha2') && senha !== $('c-senha2').value) return erroEm('c-erro', 'As senhas não conferem.');
+    if (!google && senha.length < 6) return erroEm('c-erro', 'A senha precisa ter pelo menos 6 caracteres.');   // ACESSO-13: Google sem senha
+    if (!google && $('c-senha2') && senha !== $('c-senha2').value) return erroEm('c-erro', 'As senhas não conferem.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v('c-email'))) return erroEm('c-erro', 'Informe um e-mail válido. Ele é usado para recuperar a senha.');
     if ($('c-aceite') && !$('c-aceite').checked) return erroEm('c-erro', 'Para se cadastrar, leia e aceite a Política de Privacidade.');
     if ($('c-igreja') && !v('c-igreja')) return erroEm('c-erro', 'Escolha a igreja.');
-    var d = { nome: v('c-nome'), usuario: u, email: v('c-email'), fone: v('c-fone'), senha: senha,
+    var d = { nome: v('c-nome'), usuario: u, email: google ? google.email : v('c-email'), fone: v('c-fone'), senha: google ? '' : senha,
               perfil: listaDb ? v('c-papel') : perfil(v('c-papel')), aceite: true, obs: v('c-obs') };
     if (v('c-gc') && !semGc(listaDb ? d.perfil : v('c-papel'))) d.gcId = v('c-gc');
     if (listaDb && !modoP2 && v('c-min')) d.perfilExtra = v('c-min');
@@ -385,15 +431,20 @@
     var L = window.G2_LGPD;
     (L && typeof L.versaoPublica === 'function' ? L.versaoPublica().catch(function () { return null; }) : Promise.resolve(null)).then(function (ver) {
       if (ver) d.politicaV = ver;
+      if (google) return jwtGoogle().then(function (tk) { delete d.senha; return edge('cadastroGoogle', d, tk); });   // ACESSO-13
       return edge('cadastro', d);
     }).then(function (res) {
       if ($('cad-form')) $('cad-form').classList.add('hide');
       if ($('cad-ok')) $('cad-ok').classList.remove('hide');
       // EMAIL-1: com a confirmação de e-mail, o aviso explica o passo do e-mail antes da aprovação
-      var okBox = document.querySelector('#cad-ok .ok-box');
+      var okBox = document.querySelector('#cad-ok .ok-box') || document.querySelector('#cad-ok .g-alert');   // ACESSO-13: no Design Kit a caixa é .g-alert
       if (okBox && res && res.confirmarEmail) {
         okBox.innerHTML = 'Enviamos um e-mail para <b>' + esc(d.email) + '</b>. Abra a mensagem e toque no link para <b>confirmar o seu e-mail</b> (confira também o spam).<br><br>' +
           'Depois disso a liderança analisa o seu cadastro. Quando o acesso for liberado, você recebe outro e-mail e já pode entrar com o usuário <b>' + esc(u) + '</b> e a senha que criou.';
+      }
+      if (okBox && res && res.google) {   // ACESSO-13: sem senha e sem confirmação de e-mail
+        okBox.innerHTML = 'Pronto! Seu cadastro foi para a <b>aprovação da liderança</b>. Quando o acesso for liberado, toque em <b>Entrar com Google</b> na tela de login, com a conta <b>' + esc(d.email) + '</b>.';
+        sairGoogle();
       }
       dicaUsuario(''); ultUser = '';
       if ($('c-aceite')) $('c-aceite').checked = false;
@@ -421,5 +472,5 @@
   }
   function instalar() { var a = religar('b-ir-cadastro', abrirCadastro), b = religar('b-cadastrar', cadastrar); return a && b; }
   if (!instalar()) { var n = 0, t = setInterval(function () { if (instalar() || ++n > 40) clearInterval(t); }, 250); }
-  window.G2_ACESSO = { versao: 'ACESSO-10', modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
+  window.G2_ACESSO = { versao: 'ACESSO-13', abrirGoogle: abrirGoogle, modoGoogle: function () { return !!google; }, modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
 })();

@@ -1285,32 +1285,37 @@ function entrar() {
   if (!u || !s) { erroEm('l-erro', 'Informe usuário e senha.'); return; }
   erroEm('l-erro', ''); $('b-entrar').disabled = true; carregando(true, 'Entrando...');
   v39AuthLogin(u, s)
-    .then(function (auth) {
-      var usuario = v39LegacyUsuario(u, auth, lsGet(K_IGREJA_ATIVA) || '');   // FIL-1: última igreja usada (matriz ou filial)
-      var trocou = cfg.usuario && cfg.usuario.id !== usuario.id;
-      var trocouIgreja = !trocou && cfg.usuario && cfg.usuario.igrejaId && usuario.igrejaId && cfg.usuario.igrejaId !== usuario.igrejaId;
-      if (trocou || trocouIgreja) { db = { pessoas: [], encontros: [], gcs: [], equipe: [], pendentes: 0 }; fotos = {}; salvarDB(); salvarFotos(); }
-      if (trocouIgreja) { igr = { config: {}, logo: '', logoV: '' }; salvarIgr(); }
-      cfg.token = 'supabase-v39'; cfg.usuario = usuario; cfg.ultima = ''; cfg.hashSync = '';
-      if (window.G2_V39 && G2_V39.runtime && G2_V39.runtime.state) {
-        G2_V39.runtime.state.authenticated = true;
-        G2_V39.runtime.state.context = auth.context || null;
-        v39AplicarContextoIgreja(usuario, auth.context || null);
-      }
-      setTimeout(verificarSenhaTemp, 250);
-      setTimeout(function () { lgpdAtualizarConsent().then(verificarConsentimento); }, 300);
-      cfg.modo = ['master','pastor','supervisor'].indexOf(usuario.papel) >= 0 || ehGestor() ? 'ger' : 'gc'; cfg.gcAtual = ''; cfg.aba = '';
-      salvarCfg(); $('l-senha').value = '';
-      iniciarApp();
-      g2LogEvento('login');   // LOG_1
-      return sincronizar(false);
-    })
+    .then(function (auth) { $('l-senha').value = ''; return v39EntrarComAuth(u, auth); })
     .catch(function (e) {
       var msg = e && e.message ? e.message : 'Não foi possível entrar.';
       erroEm('l-erro', msg);
       if (e && e.code === 'EMAIL_NAO_CONFIRMADO') v39BotaoReenviar(u, s);   // EMAIL-1
     })
     .then(function () { $('b-entrar').disabled = false; carregando(false); });
+}
+/* LOGIN-GOOGLE-1: o que acontece depois da senha conferida, separado do entrar() para o "Entrar com Google" usar igual
+   (app_v39_google.js). auth = { data, session, context }; u = usuário de acesso. */
+window.g2EntrarComAuth = function (u, auth) { return v39EntrarComAuth(u, auth); };
+window.g2Carregando = function (on, txt) { carregando(on, txt); };
+function v39EntrarComAuth(u, auth) {
+  var usuario = v39LegacyUsuario(u, auth, lsGet(K_IGREJA_ATIVA) || '');   // FIL-1: última igreja usada (matriz ou filial)
+  var trocou = cfg.usuario && cfg.usuario.id !== usuario.id;
+  var trocouIgreja = !trocou && cfg.usuario && cfg.usuario.igrejaId && usuario.igrejaId && cfg.usuario.igrejaId !== usuario.igrejaId;
+  if (trocou || trocouIgreja) { db = { pessoas: [], encontros: [], gcs: [], equipe: [], pendentes: 0 }; fotos = {}; salvarDB(); salvarFotos(); }
+  if (trocouIgreja) { igr = { config: {}, logo: '', logoV: '' }; salvarIgr(); }
+  cfg.token = 'supabase-v39'; cfg.usuario = usuario; cfg.ultima = ''; cfg.hashSync = '';
+  if (window.G2_V39 && G2_V39.runtime && G2_V39.runtime.state) {
+    G2_V39.runtime.state.authenticated = true;
+    G2_V39.runtime.state.context = auth.context || null;
+    v39AplicarContextoIgreja(usuario, auth.context || null);
+  }
+  setTimeout(verificarSenhaTemp, 250);
+  setTimeout(function () { lgpdAtualizarConsent().then(verificarConsentimento); }, 300);
+  cfg.modo = ['master','pastor','supervisor'].indexOf(usuario.papel) >= 0 || ehGestor() ? 'ger' : 'gc'; cfg.gcAtual = ''; cfg.aba = '';
+  salvarCfg();
+  iniciarApp();
+  g2LogEvento('login');   // LOG_1
+  return sincronizar(false);
 }
 /* EMAIL-1: login de quem ainda não confirmou o e-mail do cadastro: botão para reenviar a confirmação
    (a Edge confere usuário e senha de novo antes de reenviar). */
@@ -9615,6 +9620,7 @@ function abrirMenuUsuario() {
     itemMenu('sincronizar', '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>', 'Sincronizar agora') +
     (cfg.token === 'supabase-v39' && u.papel === 'master' ? itemMenu('trocarIgreja', '<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/>', 'Trocar de igreja / filial') : '') +   // FIL-2: só master
     itemMenu('trocarSenha', '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 'Trocar minha senha') +
+    (cfg.token === 'supabase-v39' && window.G2_GOOGLE ? itemMenu('contaGoogle', '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', 'Conta Google') : '') +   // LOGIN-GOOGLE-1: vincular / desvincular
     itemMenu('nav', IC_CONFIG, 'Configurações').replace('data-a="nav"', 'data-a="nav" data-v="' + (cfg.modo === 'gc' ? 'mais' : 'conta') + '"') +
     itemMenu('verPolitica', '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', 'Política de privacidade') +
     '<hr>' +
@@ -9703,6 +9709,7 @@ var ACOES = {
   aprovar: aprovar, recusar: recusar, corrigirUsuario: corrigirUsuario, excluirUsuario: excluirUsuario, salvarCorrecao: salvarCorrecao, editarUsuario: editarUsuario, salvarUsuario: salvarUsuario, redefinirSenha: redefinirSenha,
   recarregarUsuarios: function () { usuariosCache = null; render(); carregarUsuarios(true); },
   trocarSenha: trocarSenha, confirmarSenha: confirmarSenha, sair: function () { sair(true); },
+  contaGoogle: function () { if (window.G2_GOOGLE && G2_GOOGLE.abrirConta) G2_GOOGLE.abrirConta(); else toast('Atualize a página para vincular a conta Google.'); },   // LOGIN-GOOGLE-1
   sincronizar: function () { sincronizar(true); }, logCarregar: logCarregar, servidor: servidor, salvarServidor: function () { salvarServidor(); },
   padraoServidor: function () { salvarServidor(URL_PADRAO); },
   novaPessoa: function () { abrirPessoa(null); }, abrirPessoa: function (v) { abrirPessoa(v); }, salvarPessoa: function () { salvarPessoa(); }, modulo: abrirModulo,

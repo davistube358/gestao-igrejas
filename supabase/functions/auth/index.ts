@@ -26,6 +26,10 @@
 //   Vai ao OSM so o endereco (rua, numero, cidade, UF, CEP), nunca o nome. Politica do Nominatim: User-Agent proprio, 1 por vez.
 // USU_GESTAO_1: acoes protegidas "pedidoEmail", "pedidoReenviar" (cadastro aguardando: troca o e-mail e reenvia a confirmacao),
 //   "identidadeUsuario" (usuario e e-mail de login) e "excluirUsuario" (revoga a conta e libera o e-mail; nada e apagado).
+// LOGIN-GOOGLE-1: acoes "googleEntrar" e "cadastroGoogle", com o JWT da sessao do Google (Supabase Auth, provider google).
+//   Conta que ja existe e vinculou o Google no app (linkIdentity) entra pelo googleEntrar, mesmo com outro e-mail.
+//   Conta ativa entra; sem conta, o front abre o Solicitar acesso e o pedido vai para a aprovacao, sem senha e sem e-mail de
+//   confirmacao. O cadastro com senha (acao "cadastro") continua igual; a gravacao do pedido virou gravarPedido (comum aos dois).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -274,6 +278,18 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
     uid = created.data.user.id;
   }
 
+  const erro = await gravarPedido(c, b, req, origin, { uid, usuario, email, church, nome, politicaV, gc }, !reaproveitada);
+  if (erro) return erro;
+  const env = await c.anon().auth.resend({ type: "signup", email, options: { emailRedirectTo: appUrl() } }).catch((e: unknown) => ({ error: e }));
+  return out(200, { ok: true, confirmarEmail: true, emailEnviado: !(env as any)?.error }, origin);
+}
+
+// LOGIN-GOOGLE-1: pedido de acesso + aceite (o mesmo do cadastro com senha). null = gravado; senao, a resposta de erro.
+//   apagarSeFalhar: so a conta Auth criada agora pelo cadastro com senha e apagada (a do Google e a reaproveitada ficam).
+async function gravarPedido(c: Clients, b: Json, req: Request, origin: string | null,
+  d: { uid: string; usuario: string; email: string; church: string; nome: string; politicaV: string; gc: string | null },
+  apagarSeFalhar: boolean): Promise<Response | null> {
+  const { uid, usuario, email, church, nome, politicaV, gc } = d;
   // pedido de acesso + aceite da politica numa transacao so (se o aceite falhar, o pedido e desfeito no banco)
   // PERFIS_1: ministerio/funcao informado no cadastro (opcional). So com ele a Edge usa a funcao _v2 (o banco confere a lista do master).
   const extra = String(b.perfilExtra ?? "").trim().toLowerCase();
@@ -311,7 +327,7 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
     r = await rpc(c.admin, args.p_requested_extra_profile_code ? "edge_create_access_request_with_consent_v2" : "edge_create_access_request_with_consent", args);
   }
   if (r.code) {
-    if (!reaproveitada) await c.admin.auth.admin.deleteUser(uid).catch(() => {}); // nao deixa conta Auth orfa (a reaproveitada ja existia: fica)
+    if (apagarSeFalhar) await c.admin.auth.admin.deleteUser(uid).catch(() => {}); // nao deixa conta Auth orfa (a reaproveitada ja existia: fica)
     if (r.code === "USERNAME_UNAVAILABLE") return fail(409, M.usuarioExiste, origin);
     if (r.code === "TOO_MANY_PENDING_REQUESTS") return fail(429, M.muitosPendentes, origin);
     if (r.code === "USERNAME_INVALID") return fail(400, M.usuarioFormato, origin);
@@ -322,8 +338,87 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
     if (r.code === "RPC_MISSING") return fail(503, M.config, origin); // banco sem B63_1: nao cria conta sem aceite
     return fail(500, M.cadastroGenerico, origin);
   }
-  const env = await c.anon().auth.resend({ type: "signup", email, options: { emailRedirectTo: appUrl() } }).catch((e: unknown) => ({ error: e }));
-  return out(200, { ok: true, confirmarEmail: true, emailEnviado: !(env as any)?.error }, origin);
+  return null;
+}
+
+// ---------- LOGIN-GOOGLE-1: entrar e cadastrar com a conta Google ----------
+// O front faz o login no Google pelo Supabase Auth (signInWithOAuth) e chama estas acoes com o JWT da sessao.
+//   googleEntrar: conta ativa -> entra (mesmas travas do login: travada, pendente, recusada, bloqueada);
+//                 sem conta (ou pedido recusado/cancelado, como no CAD_RECUSA_1) -> "novo": o front abre o Solicitar acesso.
+//   cadastroGoogle: grava o pedido de acesso com o usuario Auth do Google. Sem senha e sem e-mail de confirmacao
+//                   (o Google ja confirmou o e-mail). Depois vai para a aprovacao da lideranca, como qualquer cadastro.
+type Chamador = { id: string; jwt: string; email?: string; email_confirmed_at?: string | null; app_metadata?: any; user_metadata?: any };
+function ehGoogle(u: Chamador): boolean {
+  const am = u.app_metadata || {};
+  return am.provider === "google" || (Array.isArray(am.providers) && am.providers.includes("google"));
+}
+async function estadoGoogle(c: Clients, u: Chamador): Promise<{ estado: string; conta?: { id: string; username: string }; pre?: any }> {
+  const ua = await c.admin.from("user_accounts").select("id,username,status").eq("auth_user_id", u.id).maybeSingle();
+  if (ua.error) return { estado: "erro" };
+  if (ua.data) {
+    const pre = await rpc(c.admin, "edge_login_precheck", { p_username: ua.data.username });
+    if (pre.code) return { estado: "erro" };
+    return { estado: String(pre.data?.state || "blocked"), conta: ua.data, pre: pre.data };
+  }
+  const rq = await c.admin.from("access_requests").select("status").eq("requested_auth_user_id", u.id)
+    .order("requested_at", { ascending: false }).limit(1).maybeSingle();
+  if (rq.error) return { estado: "erro" };
+  const st = String(rq.data?.status || "");
+  if (["pending", "under_review", "correction_requested"].includes(st)) return { estado: "pending" };
+  if (st === "approved") return { estado: "blocked" };   // aprovado sem conta: nao deveria existir; nao abre outro pedido
+  return { estado: "novo" };                              // sem pedido, ou recusado/cancelado (recadastro)
+}
+async function aGoogleEntrar(c: Clients, user: Chamador, req: Request, origin: string | null) {
+  if (!ehGoogle(user)) return fail(403, "Este acesso é só para quem entrou com o Google.", origin);
+  const st = await estadoGoogle(c, user);
+  const usuario = st.conta?.username || norm(user.email);
+  if (st.estado === "erro") return fail(500, M.erroGeral, origin);
+  // conta que ja existe e vinculou o Google (menu "Conta Google"): a identidade Google basta, mesmo com o e-mail da conta
+  //   ainda sem confirmar. So o cadastro novo exige o e-mail confirmado pelo Google.
+  if (st.estado === "novo" && (!user.email || !user.email_confirmed_at)) {
+    await c.admin.auth.admin.signOut(user.jwt).catch(() => {});
+    return fail(403, "O Google não confirmou o seu e-mail. Use o cadastro com usuário e senha.", origin);
+  }
+  if (st.estado === "novo") {
+    const md = user.user_metadata || {};
+    return out(200, { ok: true, estado: "novo", email: norm(user.email), nome: String(md.full_name || md.name || "").trim().slice(0, 80) }, origin);
+  }
+  if (st.estado === "active") {
+    await rpc(c.admin, "edge_login_register_success", { p_user_account_id: st.conta!.id, p_request_fingerprint: await fingerprint(req) });
+    return out(200, { ok: true, estado: "ativo", usuario: st.conta!.username, must_change_password: false }, origin);
+  }
+  // pendente, recusado, travado ou bloqueado: a sessao do Google nao fica valendo
+  await c.admin.auth.admin.signOut(user.jwt).catch(() => {});
+  if (st.estado === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, M.bloqueio, origin); }
+  await logRecusa(c, usuario, st.estado === "pending" ? "cadastro_pendente" : st.estado === "refused" ? "cadastro_recusado" : "conta_bloqueada");
+  if (st.estado === "pending") return fail(403, M.pendente, origin, { codigo: "PENDENTE" });
+  if (st.estado === "refused") return fail(403, M.recusado, origin, { codigo: "RECUSADO" });
+  return fail(403, M.bloqueado, origin, { codigo: "BLOQUEADO" });
+}
+async function aGoogleCadastro(c: Clients, b: Json, user: Chamador, req: Request, origin: string | null) {
+  if (!ehGoogle(user)) return fail(403, "Este cadastro é só para quem entrou com o Google.", origin);
+  const email = norm(user.email);   // o e-mail e o da conta Google (o do corpo e ignorado)
+  if (!RE_MAIL.test(email) || !user.email_confirmed_at) return fail(403, "O Google não confirmou o seu e-mail. Use o cadastro com usuário e senha.", origin);
+  const usuario = norm(b.usuario), nome = String(b.nome ?? "").trim().slice(0, 80);
+  if (!RE_USER.test(usuario)) return fail(400, M.usuarioFormato, origin);
+  if (!nome) return fail(400, M.nome, origin);
+  if (b.aceite !== true) return fail(400, M.aceite, origin);
+  const st = await estadoGoogle(c, user);
+  if (st.estado === "erro") return fail(500, M.erroGeral, origin);
+  if (st.estado === "pending") return fail(409, M.pendente, origin, { codigo: "PENDENTE" });
+  if (st.estado !== "novo") return fail(409, "Esta conta Google já tem cadastro no 2Gather. Volte ao login e toque em “Entrar com Google”.", origin, { codigo: "JA_CADASTRADO" });
+  const church = await igrejaDe(c, b);
+  if (!church) return b.igrejaId ? fail(400, M.igrejaIndisponivel, origin, { codigo: "CHURCH_SIGNUP_UNAVAILABLE" }) : fail(503, M.config, origin);
+  const gc = b.gcId && RE_UUID.test(String(b.gcId)) ? String(b.gcId) : null;
+  const politicaV = String(b.politicaV ?? "").trim();
+  if (!RE_VERSAO.test(politicaV)) return fail(409, M.politicaAtualizada, origin, { codigo: "PRIVACY_VERSION_NOT_CURRENT" });
+  const av = await rpc(c.admin, "edge_username_available", { p_username: usuario });
+  if (av.code) return fail(500, M.erroGeral, origin);
+  if (av.data !== true) return fail(409, M.usuarioExiste, origin, { codigo: "USERNAME_TAKEN", sugestoes: await sugerirUsuarios(c, usuario, nome) });
+  const erro = await gravarPedido(c, b, req, origin, { uid: user.id, usuario, email, church, nome, politicaV, gc }, false);
+  if (erro) return erro;
+  await c.admin.auth.admin.signOut(user.jwt).catch(() => {});   // so entra depois da aprovacao
+  return out(200, { ok: true, confirmarEmail: false, google: true }, origin);
 }
 
 function emailJaExiste(error: any): boolean {
@@ -941,6 +1036,11 @@ export async function handle(req: Request): Promise<Response> {
       case "usuarioDisponivel": return await aUsernameCheck(c, b, origin);
       case "reenviarConfirmacao": return await aResendConfirm(c, b, req, origin);
       case "despacharEmails": return await aDispatch(c, origin);
+    }
+    if (acao === "googleEntrar" || acao === "cadastroGoogle") {   // LOGIN-GOOGLE-1: com a sessao do Google
+      const user = await callerOf(c.admin, req);
+      if (!user) return fail(401, "Sessão do Google expirada. Toque em “Entrar com Google” de novo.", origin, { sessao: false });
+      return acao === "googleEntrar" ? await aGoogleEntrar(c, user as Chamador, req, origin) : await aGoogleCadastro(c, b, user as Chamador, req, origin);
     }
     if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta", "geoLV", "geoBairros",
          "pedidoEmail", "pedidoReenviar", "pedidoConfirmarEmail", "identidadeUsuario", "excluirUsuario"].includes(acao)) {

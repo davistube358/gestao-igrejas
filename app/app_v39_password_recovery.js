@@ -23,6 +23,18 @@
   };
   var TEM = !!(P.error || P.access_token || P.token_hash || P.code);
   var aberto = false, K_LINK = 'g2_link_email';
+  // LOGIN-GOOGLE-1: volta do "Entrar com Google" (marca gravada pelo app_v39_google.js antes de ir ao Google, vale 10 min).
+  //   Não é link de e-mail: o código/tokens vão para window.G2_GOOGLE_RETORNO e o app_v39_google.js conclui o login.
+  try {
+    var gm = JSON.parse(localStorage.getItem('g2_google_ida') || 'null');
+    if (gm && Date.now() - (+gm.em || 0) < 10 * 60 * 1000 && !P.token_hash && P.type !== 'recovery' && (P.code || P.access_token || P.error)) {
+      window.G2_GOOGLE_RETORNO = P; TEM = false;
+      var q0 = new URLSearchParams(location.search || '');
+      ['code', 'error', 'error_code', 'error_description', 'state'].forEach(function (k) { q0.delete(k); });
+      var qs0 = q0.toString();
+      try { history.replaceState(null, document.title, location.pathname + (qs0 ? '?' + qs0 : '')); } catch (e) { /* sem history */ }
+    }
+  } catch (e) { /* sem localStorage: segue como link de e-mail */ }
   // O link fica guardado na sessão até ser usado: no 1º acesso (ou numa atualização) o service worker assume a página e o
   // app recarrega; sem isso o token, já tirado da barra de endereço, se perderia.
   try {
