@@ -85,7 +85,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-39';   // USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-40';   // USUARIOS-40 (SENHA-TEMP-1): ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -657,6 +657,58 @@
       }).catch(function (e) { toast((e && e.message) || 'Não foi possível excluir.', 6000); btn.disabled = false; btn.textContent = 'Excluir usuário'; });
     });
   }
+  /* SENHA-TEMP-1: senha temporária em um toque. A Edge "auth" (redefinirSenha) gera a senha, marca a troca obrigatória,
+     derruba as sessões da pessoa e, se pedido, manda por e-mail. A senha aparece aqui uma vez, para enviar por WhatsApp ou copiar;
+     no primeiro acesso o app obriga a criar a senha nova (verificarSenhaTemp). Permissão: auth.user.reset_password (o banco confere;
+     master só pelo master). */
+  function foneDaPessoa(x) {
+    try {
+      var g = G(), ps = g && g.db && g.db() && g.db().pessoas || [], p = null;
+      for (var i = 0; i < ps.length && x.person_id; i++) if (ps[i] && ps[i].id === x.person_id) { p = ps[i]; break; }
+      return String((p && p.fone) || '').replace(/\D/g, '');
+    }
+    catch (_) { return ''; }
+  }
+  function abrirSenhaTemp(x) {
+    var id = uId(x), us = String(x.username || '');
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Enviar senha temporária</h2><div class="g-sm g-muted" style="margin-bottom:12px">' + esc(uNome(x)) + ' · @' + esc(us) + '</div>' +
+      '<div class="g-alert g-alert--warning" style="margin-bottom:12px;line-height:1.5">O app cria uma senha nova e a senha atual da pessoa deixa de valer. ' +
+      'Ela sai dos aparelhos e, no primeiro acesso, o app pede para criar uma senha dela.</div>' +
+      '<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="g2s-mail" checked style="width:auto"> Enviar também para o e-mail de login</label>' +
+      '<div style="height:12px"></div><button class="g-btn g-btn--primary" id="g2s-ok" style="width:100%">Gerar senha temporária</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2s-voltar" style="width:100%">Voltar</button>');
+    o.querySelector('#g2s-voltar').addEventListener('click', function () { abrirUsuario(x); });
+    o.querySelector('#g2s-ok').addEventListener('click', function () {
+      var btn = this, mail = o.querySelector('#g2s-mail').checked;
+      btn.disabled = true; btn.textContent = 'Gerando...';
+      edgeAuth('redefinirSenha', { user_account_id: id, enviarEmail: mail }).then(function (j) {
+        x.must_change_password = true;
+        mostrarSenhaTemp(x, j, mail);
+      }).catch(function (e) { toast((e && e.message) || 'Não foi possível gerar a senha.', 6000); btn.disabled = false; btn.textContent = 'Gerar senha temporária'; });
+    });
+  }
+  function mostrarSenhaTemp(x, j, pediuMail) {
+    var senha = String(j.senha_temporaria || ''), us = String(j.usuario || x.username || ''), f = foneDaPessoa(x);
+    var link = String((window.V39_CONFIG && window.V39_CONFIG.appUrl) || location.origin + location.pathname.replace(/[^/]*$/, ''));
+    var txt = 'Olá, ' + String(uNome(x)).split(/\s+/)[0] + '! Seu acesso ao 2Gather:\nUsuário para entrar: ' + us + '\nSenha temporária: ' + senha +
+      '\n\nNo primeiro acesso o app pede para você criar uma senha nova.\n' + link;
+    var wa = 'https://wa.me/' + (f.length >= 10 ? (f.length <= 11 ? '55' : '') + f : '') + '?text=' + encodeURIComponent(txt);
+    var aviso = !pediuMail ? '' : j.emailEnviado ? '<div class="g-alert g-alert--success" style="margin-bottom:12px">Enviada para o e-mail ' + esc(j.email) + '.</div>'
+      : '<div class="g-alert g-alert--warning" style="margin-bottom:12px">' + (j.email === '' ? 'Esta pessoa não tem e-mail válido.' : 'Não foi possível enviar o e-mail agora.') + ' Envie pelo WhatsApp.</div>';
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Senha temporária criada ✓</h2><div class="g-sm g-muted" style="margin-bottom:12px">' + esc(uNome(x)) + '</div>' + aviso +
+      '<div class="g-card" style="padding:14px;margin-bottom:12px;text-align:center"><div class="g-sm g-muted">Usuário</div><div style="font-weight:700;margin-bottom:8px">' + esc(us) + '</div>' +
+      '<div class="g-sm g-muted">Senha temporária</div><div id="g2s-senha" style="font-family:monospace;font-size:22px;font-weight:700;letter-spacing:.08em;user-select:all">' + esc(senha) + '</div></div>' +
+      '<div class="g-sm g-muted" style="margin-bottom:12px;line-height:1.5">A senha aparece só agora. Se perder, gere outra.</div>' +
+      '<a class="g-btn g-btn--primary" id="g2s-wa" style="width:100%;text-decoration:none;display:flex;align-items:center;justify-content:center" target="_blank" rel="noopener" href="' + esc(wa) + '">Enviar pelo WhatsApp' + (f.length >= 10 ? '' : ' (escolher contato)') + '</a>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2s-copiar" style="width:100%">Copiar mensagem</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2s-fim" style="width:100%">Concluir</button>');
+    o.querySelector('#g2s-copiar').addEventListener('click', function () {
+      var ok = function () { toast('Mensagem copiada ✓'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, function () { toast('Não foi possível copiar. Selecione a senha e copie.'); });
+      else toast('Selecione a senha e copie.');
+    });
+    o.querySelector('#g2s-fim').addEventListener('click', function () { abrirUsuario(x); });
+  }
   function abrirUsuario(x) {
     var id = uId(x), sp = uSusp(x), susp = sp.algum, perfilAtual = uPerfil(x);
     var opts = perfis.slice().sort(ordemPerfil)
@@ -671,6 +723,8 @@
       (sp.conta ? '<div class="g-alert g-alert--warning" style="margin-top:12px">Conta suspensa em todas as igrejas' + (x.suspension_reason ? ': ' + esc(x.suspension_reason) : '') + '.</div>' : '') +
       '<div style="height:12px"></div><button class="g-btn ' + (susp ? 'g-btn--primary' : 'g-btn--danger') + '" id="g2u-susp" style="width:100%">' + (susp ? 'Reativar acesso' : 'Suspender acesso') + '</button>' +
       // USUARIOS-32 (USU_GESTAO_1): login e e-mail; excluir só master
+      '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-senha" style="width:100%">Enviar senha temporária</button>' +   // SENHA-TEMP-1
+      (x.must_change_password ? '<div class="g-sm g-muted" style="margin-top:4px">Já tem uma senha temporária: a pessoa ainda não criou a senha nova.</div>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-login" style="width:100%">Corrigir usuário ou e-mail</button>' +
       (ehMaster() ? '<div class="gap"></div><button class="g-btn g-btn--danger" id="g2u-excluir" style="width:100%">Excluir usuário</button>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-voltar" style="width:100%">Voltar</button>');
@@ -692,6 +746,7 @@
           .catch(function (e) { toast(traduz(e), 5000); if (susp && sp.conta) abrirUsuarios(); });
       });
     });
+    o.querySelector('#g2u-senha').addEventListener('click', function () { abrirSenhaTemp(x); });   // SENHA-TEMP-1
     o.querySelector('#g2u-login').addEventListener('click', function () { abrirCorrigirLogin(x); });
     if (o.querySelector('#g2u-excluir')) o.querySelector('#g2u-excluir').addEventListener('click', function () { abrirExcluirUsuario(x); });
     var box = o.querySelector('#g2u-mods');
