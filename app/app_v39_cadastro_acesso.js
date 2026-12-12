@@ -1,4 +1,7 @@
-/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-13
+/* 2Gather v39 · Cadastro de acesso (autocadastro antes do login) · ACESSO-14
+   ACESSO-14 (LOGIN-GOOGLE-3, Diogo 13/12/2026): no modo Google o botão "Cadastrar com Google" some na hora; depois do envio,
+     window.G2_CADASTRO_ENVIADO = { usuario, email, google, confirmarEmail } (os Próximos passos e o aviso do login usam) e o botão
+     vira "Entendi, vou aguardar a liberação".
    ACESSO-13 (LOGIN-GOOGLE-1, Diogo 12/12/2026): "Entrar com Google" sem conta abre este formulário em modo Google
      (G2_ACESSO.abrirGoogle): nome do Google, e-mail da conta Google travado, sem senha e sem e-mail de confirmação.
      Envia pela ação cadastroGoogle, com o JWT da sessão do Google; depois vai para a aprovação. Voltar ao login sai da sessão.
@@ -309,6 +312,7 @@
       if (!aviso) { aviso = document.createElement('div'); aviso.id = 'c-google-aviso'; aviso.className = 'g-alert g-alert--success'; aviso.style.margin = '0 0 12px'; var h = form.querySelector('h1'); form.insertBefore(aviso, h ? h.nextSibling : form.firstChild); }
       aviso.innerHTML = 'Conectado com o Google como <b>' + esc(google.email) + '</b>. Complete os dados abaixo: não precisa criar senha nem confirmar o e-mail.';
     } else if (aviso) aviso.remove();
+    var gb = $('c-google-box'); if (gb) gb.style.display = google ? 'none' : '';   // ACESSO-14: some na hora (antes só no próximo clique)
   }
   function sairGoogle() {
     if (!google) return;
@@ -434,6 +438,8 @@
       if (google) return jwtGoogle().then(function (tk) { delete d.senha; return edge('cadastroGoogle', d, tk); });   // ACESSO-13
       return edge('cadastro', d);
     }).then(function (res) {
+      window.G2_CADASTRO_ENVIADO = { usuario: u, email: d.email, google: !!(res && res.google), confirmarEmail: !!(res && res.confirmarEmail) };   // ACESSO-14
+      if ($('b-cad-voltar')) $('b-cad-voltar').textContent = 'Entendi, vou aguardar a liberação';
       if ($('cad-form')) $('cad-form').classList.add('hide');
       if ($('cad-ok')) $('cad-ok').classList.remove('hide');
       // EMAIL-1: com a confirmação de e-mail, o aviso explica o passo do e-mail antes da aprovação
@@ -472,5 +478,5 @@
   }
   function instalar() { var a = religar('b-ir-cadastro', abrirCadastro), b = religar('b-cadastrar', cadastrar); return a && b; }
   if (!instalar()) { var n = 0, t = setInterval(function () { if (instalar() || ++n > 40) clearInterval(t); }, 250); }
-  window.G2_ACESSO = { versao: 'ACESSO-13', abrirGoogle: abrirGoogle, modoGoogle: function () { return !!google; }, modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
+  window.G2_ACESSO = { versao: 'ACESSO-14', abrirGoogle: abrirGoogle, modoGoogle: function () { return !!google; }, modoPerfis: function () { return modoP2; }, perfil: perfil, listaDoBanco: function () { return !!listaDb; }, igrejaCadastro: function () { return igrejaSel; } };
 })();
