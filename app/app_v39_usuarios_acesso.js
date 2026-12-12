@@ -85,7 +85,8 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-39';   // USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-40';   // USUARIOS-40 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login.
+  //   // USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -1907,7 +1908,30 @@
   var CHAVE = 'g2_cadastro_pendente';
   function guardarPendente(u) { try { if (u) localStorage.setItem(CHAVE, String(u).toLowerCase()); } catch (e) {} }
   function usuarioPendente() { try { return localStorage.getItem(CHAVE) || ''; } catch (e) { return ''; } }
-  function limparPendente() { try { localStorage.removeItem(CHAVE); } catch (e) {} }
+  function limparPendente() { try { localStorage.removeItem(CHAVE); localStorage.removeItem(CHAVE_INFO); } catch (e) {} pintarAvisoLogin(); }
+  /* USUARIOS-40: aviso fixo na tela de login enquanto o cadastro feito neste aparelho espera a liberação (30 dias).
+     Só lembra: não libera nada. Some quando a pessoa entra (o cadastro foi liberado) ou toca em "Ocultar". */
+  var CHAVE_INFO = 'g2_cadastro_pendente_info';
+  function infoPendente() {
+    try { var i = JSON.parse(localStorage.getItem(CHAVE_INFO) || 'null'); if (i && i.em && Date.now() - i.em < 30 * 864e5) return i; } catch (e) {}
+    return null;
+  }
+  function guardarInfo(c) {
+    if (!c || !c.usuario) return;
+    try { localStorage.setItem(CHAVE_INFO, JSON.stringify({ u: String(c.usuario).toLowerCase(), email: String(c.email || ''), google: !!c.google, em: Date.now() })); } catch (e) {}
+  }
+  function pintarAvisoLogin() {
+    var card = $('b-entrar') && $('b-entrar').closest('.g-auth__card'); if (!card) return;
+    var i = infoPendente(), av = $('g2-aviso-pend');
+    if (!i || logado()) { if (av) av.remove(); return; }
+    if (!av) { av = document.createElement('div'); av.id = 'g2-aviso-pend'; av.className = 'g-alert g-alert--warning'; av.style.cssText = 'margin:0 0 14px;text-align:left'; card.insertBefore(av, card.firstChild); }
+    var dt = new Date(i.em), dia = ('0' + dt.getDate()).slice(-2) + '/' + ('0' + (dt.getMonth() + 1)).slice(-2);
+    av.innerHTML = '<b>Seu cadastro está aguardando a liderança.</b><br>Enviado em ' + dia + ' (usuário <b>' + esc(i.u) + '</b>). ' +
+      'O login só funciona depois que o acesso for liberado' + (i.email ? ': você recebe um e-mail em <b>' + esc(i.email) + '</b> avisando' : '') + '. ' +
+      'Até lá, não precisa tentar entrar.' +
+      '<div style="margin-top:6px;font-size:12.5px"><a href="#" id="g2-aviso-pend-x">Já fui liberado / não sou eu: ocultar aviso</a></div>';
+    av.querySelector('#g2-aviso-pend-x').addEventListener('click', function (ev) { ev.preventDefault(); try { localStorage.removeItem(CHAVE_INFO); } catch (e) {} pintarAvisoLogin(); });
+  }
 
   function msgLogin(texto) {
     var t = String(texto || ''); if (!t) return t;
@@ -1915,7 +1939,8 @@
     if (/email not confirmed|e-mail n[aã]o confirmado|confirm/i.test(t))
       return 'Confirme seu e-mail antes de entrar: abra a mensagem que enviamos e toque no link. Depois disso, seu cadastro ainda precisa ser liberado pela liderança.';
     if (/aguard|pendente|pending|aprova|n[aã]o liberad|not approved|sem acesso|inativ/i.test(t))
-      return 'Seu cadastro foi recebido e está aguardando aprovação da liderança. Assim que for liberado, você consegue entrar com este usuário e senha.';
+      return 'Seu cadastro foi recebido e está aguardando aprovação da liderança. Assim que for liberado, você consegue entrar' +
+        ((infoPendente() || {}).google ? ': toque em Entrar com Google.' : ' com este usuário e senha.') + ' Você recebe um e-mail quando for liberado.';
     if (u && u === usuarioPendente() && /inv[aá]lid|incorret|n[aã]o encontrad|credenciais|invalid/i.test(t))
       return 'Seu cadastro foi recebido e está aguardando aprovação da liderança. Assim que for liberado, você consegue entrar com este usuário e senha. Se já foi liberado, confira a senha.';
     return t;
@@ -1934,11 +1959,16 @@
     ok.__g2 = true;
     new MutationObserver(function () {
       if (ok.classList.contains('hide')) return;
-      guardarPendente(($('l-usuario') || {}).value);
-      if (!$('g2-aviso-aprov')) {
+      var cE = window.G2_CADASTRO_ENVIADO || {};   // USUARIOS-40 (ACESSO-14 grava)
+      guardarPendente(cE.usuario || ($('l-usuario') || {}).value);
+      guardarInfo(cE.usuario ? cE : { usuario: ($('l-usuario') || {}).value });
+      var velho = $('g2-aviso-aprov'); if (velho) velho.remove();   // cada envio monta os passos do seu tipo
+      {
         var p = document.createElement('div'); p.id = 'g2-aviso-aprov';
         p.style.cssText = 'background:var(--g-warning-soft);border-left:4px solid var(--g-warning);border-radius:8px;padding:10px;margin:10px 0;font-size:13.5px;text-align:left';
-        p.innerHTML = '<b>Próximos passos</b><br>1. Abra seu e-mail e toque no link de confirmação.<br>2. Aguarde a liderança liberar o seu acesso.<br>3. Depois de liberado, entre com o usuário e a senha que você criou.';
+        p.innerHTML = cE.google
+          ? '<b>Próximos passos</b><br>1. Aguarde a liderança liberar o seu acesso. <b>Até lá o login ainda não funciona.</b><br>2. Você recebe um e-mail quando for liberado.<br>3. Depois, toque em <b>Entrar com Google</b> com a mesma conta.'
+          : '<b>Próximos passos</b><br>1. Abra seu e-mail e toque no link de confirmação.<br>2. Aguarde a liderança liberar o seu acesso. <b>Até lá o login ainda não funciona.</b> Você recebe um e-mail quando for liberado.<br>3. Depois de liberado, entre com o usuário e a senha que você criou.';
         ok.insertBefore(p, ok.children[1] || null);
       }
     }).observe(ok, { attributes: true, attributeFilter: ['class'] });
@@ -1947,6 +1977,7 @@
 
   /* ── ligação ── */
   var n = 0, t = setInterval(function () { var a = vigiarLogin(), b = vigiarCadastroOk(); if ((a && b) || ++n > 60) clearInterval(t); }, 300);
+  pintarAvisoLogin(); document.addEventListener('click', function () { setTimeout(pintarAvisoLogin, 0); }, true);   // USUARIOS-40
   var mainObs = null;
   setInterval(function () {
     if (!logado()) { pendentes = []; podeAprovar = null; return; }
