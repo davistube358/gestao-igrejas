@@ -31,6 +31,9 @@
 //   Conta ativa entra; sem conta, o front abre o Solicitar acesso e o pedido vai para a aprovacao, sem senha e sem e-mail de
 //   confirmacao. O cadastro com senha (acao "cadastro") continua igual; a gravacao do pedido virou gravarPedido (comum aos dois).
 // LOGIN_GOOGLE_1 (banco): a situacao do pedido da conta Google vem de app.edge_google_pedido (a Edge nao tem SELECT na tabela).
+// SENHA-TEMP-1: "redefinirSenha" aceita enviarEmail (true): manda a senha temporaria direto pelo Resend para o e-mail de login
+//   (a senha nao passa pela fila app.outbound_messages, para nao ficar gravada no banco). Devolve usuario, email e emailEnviado.
+//   Falha no e-mail nao desfaz a troca: a senha continua na resposta para o gestor enviar por WhatsApp.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -732,7 +735,30 @@ async function aAdminReset(c: Clients, b: Json, user: { id: string }, origin: st
   // 3) derruba as sessoes abertas e fecha os pedidos de "esqueci"
   if (target_auth_user_id !== user.id) await rpc(c.admin, "edge_revoke_sessions", { p_auth_user_id: target_auth_user_id });
   await rpc(c.admin, "edge_close_password_reset_requests", { p_user_account_id: target, p_actor_user_account_id: actor_user_account_id });
-  return out(200, { ok: true, senha_temporaria: temp }, origin);
+  // SENHA-TEMP-1: usuario e e-mail de login para a mensagem; envio opcional por e-mail
+  const idn = await rpc(c.admin, "edge_get_login_identity", { p_user_account_id: target });
+  const usuario = idn.code || !idn.data ? "" : String(idn.data.username ?? "");
+  const email = idn.code || !idn.data ? "" : norm(idn.data.email);
+  const emailValido = RE_MAIL.test(email) && !/\.invalid$/.test(email);
+  let emailEnviado = false;
+  if (b.enviarEmail === true && emailValido) emailEnviado = await enviarSenhaTemp(email, usuario, temp);
+  return out(200, { ok: true, senha_temporaria: temp, usuario, email: emailValido ? email : "", emailEnviado }, origin);
+}
+// SENHA-TEMP-1: e-mail com a senha temporaria (Resend). Sem RESEND_API_KEY/MAIL_FROM devolve false.
+async function enviarSenhaTemp(para: string, usuario: string, senha: string): Promise<boolean> {
+  const key = first("RESEND_API_KEY"), from = first("MAIL_FROM");
+  if (!key || !from) return false;
+  const texto = "Olá! A liderança da sua igreja gerou uma senha temporária para você entrar no 2Gather.\n\n" +
+    (usuario ? `Usuário: ${usuario}\n` : "") + `Senha temporária: ${senha}\n\n` +
+    "No primeiro acesso o app pede para você criar uma senha nova. Se você não pediu, avise a liderança da sua igreja.\n\n" + appUrl();
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [para], subject: "Sua senha temporária do 2Gather", text: texto, html: emailHtml(texto) }),
+    });
+    return r.ok;
+  } catch { return false; }
 }
 
 async function aAdminRevoke(c: Clients, b: Json, user: { id: string }, origin: string | null) {
