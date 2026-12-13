@@ -19,8 +19,12 @@ const PROMETE_EQUIPE =
 type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: any; code: string | null }>;
 type Msg = { autor: string; tipo: string; texto: string | null };
 type Ctx = {
-  igreja: { id: string; nome: string; fuso: string; endereco: string | null };
+  igreja: { id: string; nome: string; fuso: string; endereco: string | Record<string, string> | null };
   tom: string; agoraLocal: string;
+  // ATEND_IA_2: perfil da atendente (Ajustes da IA) e se esta e a primeira resposta da conversa
+  perfil?: { nome: string | null; saudacao: string | null; seApresentaComoIa: boolean; emojis: boolean; tamanho: string;
+             horarioEquipe: string | null; regrasExtras: string | null };
+  primeiraResposta?: boolean;
   conversa: { id: string; status: string; tema: string; sensivel: boolean; contexto: Record<string, unknown> | null };
   contato: { id: string; nome: string | null; conhecido: boolean; recusouAutomaticas: boolean };
   base: { tema: string | null; pergunta: string; resposta: string }[];
@@ -69,7 +73,25 @@ const FERRAMENTAS: Anthropic.Tool[] = [
   },
 ];
 
+/** ATEND_IA_2: o endereco vem do cadastro da igreja como objeto (rua, numero, bairro...): vira uma linha. */
+export function enderecoTexto(e: Ctx["igreja"]["endereco"]): string {
+  if (!e) return "";
+  if (typeof e === "string") return e.trim();
+  const v = (k: string) => String(e[k] ?? "").trim();
+  const rua = [v("rua"), v("numero")].filter(Boolean).join(", ");
+  const partes = [rua, v("complemento"), v("bairro"), [v("cidade"), v("uf")].filter(Boolean).join("/")].filter(Boolean);
+  const cep = v("cep");
+  return partes.join(", ") + (cep ? ` (CEP ${cep})` : "");
+}
+
 function montarSistema(c: Ctx): Anthropic.TextBlockParam[] {
+  const p = c.perfil ?? { nome: null, saudacao: null, seApresentaComoIa: false, emojis: true, tamanho: "curta", horarioEquipe: null, regrasExtras: null };
+  const nome = (p.nome ?? "").trim();
+  const paragrafos = p.tamanho === "media" ? "no máximo 5 parágrafos curtos" : "no máximo 3 parágrafos curtos";
+  const emoji = p.emojis === false ? "não use emojis" : "no máximo um emoji quando fizer sentido";
+  const identidade = p.seApresentaComoIa
+    ? "Na sua primeira resposta de cada conversa, diga com naturalidade que você é a atendente automática da igreja e que a equipe acompanha as conversas."
+    : "Não diga que é uma inteligência artificial a não ser que perguntem; se perguntarem, diga a verdade: é a atendente automática da igreja e a equipe acompanha as conversas.";
   const base = c.base.length
     ? c.base.map((b) => `- ${b.tema ? `[${b.tema}] ` : ""}${b.pergunta}\n  ${b.resposta}`).join("\n")
     : "(nenhuma informação cadastrada ainda)";
@@ -83,10 +105,11 @@ function montarSistema(c: Ctx): Anthropic.TextBlockParam[] {
     ? c.eventos.map((e) => `- ${e.nome} (${fmt(e.inicio)})${e.local ? ` - ${e.local}` : ""}${e.descricao ? `: ${e.descricao}` : ""}`).join("\n")
     : "(nenhum evento marcado nos próximos 21 dias)";
   const fixo = [
-    `Você é a atendente do WhatsApp da igreja ${c.igreja.nome}. Responda em português do Brasil, com tom ${c.tom}.`,
-    "Escreva como uma pessoa da secretaria escreveria no WhatsApp: mensagens curtas (no máximo 3 parágrafos curtos), sem markdown, " +
-      "sem listas longas, no máximo um emoji quando fizer sentido. Não diga que é uma inteligência artificial a não ser que perguntem; " +
-      "se perguntarem, diga a verdade: é a atendente automática da igreja e a equipe acompanha as conversas.",
+    `Você é ${nome ? `${nome}, ` : ""}a atendente do WhatsApp da igreja ${c.igreja.nome}. Responda em português do Brasil, com tom ${c.tom}.`,
+    nome ? `Seu nome é ${nome}. Se perguntarem quem está falando, diga seu nome.` : null,
+    `Escreva como uma pessoa da secretaria escreveria no WhatsApp: mensagens curtas (${paragrafos}), sem markdown, ` +
+      `sem listas longas, ${emoji}. ${identidade}`,
+    p.horarioEquipe ? `Horário de atendimento da equipe: ${p.horarioEquipe}. Quando passar a conversa para a equipe fora desse horário, avise que a resposta vem no próximo horário de atendimento.` : null,
     "",
     "Regras:",
     "1. Use só as informações abaixo e a programação. Se não souber, não invente: diga que vai verificar e use chamar_equipe.",
@@ -101,11 +124,12 @@ function montarSistema(c: Ctx): Anthropic.TextBlockParam[] {
     "9. Mensagens marcadas [resposta da equipe] foram escritas por uma pessoa da equipe: siga o que ela combinou.",
     "10. Áudio, imagem ou documento: você não consegue abrir; peça com gentileza que a pessoa escreva o que precisa.",
     "",
-    `Endereço da igreja: ${c.igreja.endereco || "(não cadastrado)"}`,
+    `Endereço da igreja: ${enderecoTexto(c.igreja.endereco) || "(não cadastrado)"}`,
     "",
     "Informações da igreja (perguntas e respostas cadastradas pela equipe):",
     base,
-  ].join("\n");
+    ...(p.regrasExtras ? ["", "Orientações da igreja (valem junto com as regras acima; se alguma entrar em conflito com as regras 1 a 10, valem as regras):", p.regrasExtras] : []),
+  ].filter((l) => l !== null).join("\n");
   const variavel = [
     `Agora: ${c.agoraLocal} (fuso ${c.igreja.fuso}).`,
     "Programação dos próximos 21 dias:",
@@ -114,6 +138,7 @@ function montarSistema(c: Ctx): Anthropic.TextBlockParam[] {
     c.contato.nome ? `A pessoa se chama ${c.contato.nome}.` : "Ainda não sabemos o nome da pessoa; se fizer sentido, pergunte.",
     c.contato.conhecido ? "A pessoa já está no cadastro da igreja." : "A pessoa não está no cadastro da igreja (pode ser visitante).",
     c.contato.recusouAutomaticas ? "A pessoa pediu para não receber mensagens automáticas." : "",
+    c.primeiraResposta && p.saudacao ? `Esta é a sua primeira resposta nesta conversa: comece com a saudação da igreja, "${p.saudacao}", e depois responda o que a pessoa perguntou.` : "",
   ].filter((l) => l !== "").join("\n");
   // o bloco fixo (regras + base) fica em cache entre as mensagens da mesma igreja
   return [{ type: "text", text: fixo, cache_control: { type: "ephemeral" } }, { type: "text", text: variavel }];
