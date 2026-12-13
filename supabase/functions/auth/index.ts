@@ -31,6 +31,8 @@
 //   Conta ativa entra; sem conta, o front abre o Solicitar acesso e o pedido vai para a aprovacao, sem senha e sem e-mail de
 //   confirmacao. O cadastro com senha (acao "cadastro") continua igual; a gravacao do pedido virou gravarPedido (comum aos dois).
 // LOGIN_GOOGLE_1 (banco): a situacao do pedido da conta Google vem de app.edge_google_pedido (a Edge nao tem SELECT na tabela).
+// ESQUECI-USUARIO-1: "recuperar" manda pelo Resend um e-mail com o usuario de login e o link de nova senha (generateLink);
+//   sem Resend, conta nao ativa ou falha, volta ao e-mail padrao do Supabase. Limite: 1 e-mail a cada 2 min por conta.
 // SENHA-TEMP-1: "redefinirSenha" aceita enviarEmail (true): manda a senha temporaria direto pelo Resend para o e-mail de login
 //   (a senha nao passa pela fila app.outbound_messages, para nao ficar gravada no banco). Devolve usuario, email e emailEnviado.
 //   Falha no e-mail nao desfaz a troca: a senha continua na resposta para o gestor enviar por WhatsApp.
@@ -502,8 +504,40 @@ async function aForgot(c: Clients, b: Json, req: Request, origin: string | null)
     const pre = await rpc(c.admin, "edge_login_precheck", { p_username: chave });
     if (!pre.code && pre.data?.state === "active" && RE_MAIL.test(String(pre.data?.login_email ?? ""))) email = String(pre.data.login_email);
   }
-  if (email) await c.anon().auth.resetPasswordForEmail(email, { redirectTo: appUrl() }).catch(() => {});
+  // ESQUECI-USUARIO-1: o e-mail traz o link E o usuario de login. Link gerado aqui (generateLink) e enviado pelo Resend.
+  //   Sem Resend, conta nao ativa ou falha: volta ao e-mail padrao do Supabase (so o link), como antes.
+  if (email && !(await enviarLinkComUsuario(c, email))) await c.anon().auth.resetPasswordForEmail(email, { redirectTo: appUrl() }).catch(() => {});
   return out(200, { ok: true, msg: M.esqueci, link: true }, origin); // resposta sempre igual
+}
+
+// ESQUECI-USUARIO-1 (13/12/2026): link de nova senha + usuario de login no mesmo e-mail.
+//   true = enviado ou segurado pelo limite (1 a cada 2 min por conta); false = o chamador manda o e-mail padrao do Supabase.
+//   A senha nunca vai no e-mail; o link e o mesmo do Supabase (tela "Definir nova senha").
+async function enviarLinkComUsuario(c: Clients, email: string): Promise<boolean> {
+  const key = first("RESEND_API_KEY"), from = first("MAIL_FROM");
+  if (!key || !from) return false;
+  try {
+    const g = await c.admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: appUrl() } });
+    const link = String(g?.data?.properties?.action_link ?? ""), uid = String(g?.data?.user?.id ?? "");
+    if (g.error || !/^https:\/\//.test(link) || !RE_UUID.test(uid)) return false; // sem cadastro ou erro: o e-mail padrao do Supabase decide (resposta igual)
+    const ua = await c.admin.from("user_accounts").select("username,status,suspended_at,revoked_at").eq("auth_user_id", uid).maybeSingle();
+    const conta = ua.data;
+    if (ua.error || !conta || conta.status !== "active" || conta.suspended_at || conta.revoked_at || !RE_USER.test(String(conta.username ?? ""))) return false;
+    const meta = (g.data.user.app_metadata ?? {}) as Json;
+    const ultimo = Date.parse(String(meta.esqueci_em ?? ""));
+    if (ultimo && Date.now() - ultimo < 120000) return true; // pedido repetido em menos de 2 min: nao reenvia
+    await c.admin.auth.admin.updateUserById(uid, { app_metadata: { ...meta, esqueci_em: new Date().toISOString() } }).catch(() => {});
+    const texto = "Olá! Recebemos um pedido para recuperar o seu acesso ao 2Gather.\n\n" +
+      `Seu usuário para entrar: ${conta.username}\n\n` +
+      "Para criar uma senha nova, abra o link abaixo (ele vale por pouco tempo):\n" + link + "\n\n" +
+      "Se você só esqueceu o usuário, pode ignorar o link e entrar com a sua senha de sempre. Se não foi você que pediu, ignore este e-mail.";
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [email], subject: "Seu acesso ao 2Gather: usuário e nova senha", text: texto, html: emailHtml(texto, [link]) }),
+    });
+    return r.ok;
+  } catch { return false; }
 }
 
 // EMAIL-1: envia os e-mails da fila (app.outbound_messages) pela API do Resend. Sem RESEND_API_KEY/MAIL_FROM nao pega nada.
@@ -536,10 +570,15 @@ async function aDispatch(c: Clients, origin: string | null) {
   }
   return out(200, { ok: true, enviados, falhas }, origin);
 }
-function emailHtml(texto: string): string {
+function emailHtml(texto: string, links: string[] = []): string {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const url = appUrl();
-  const corpo = esc(texto).replace(new RegExp(esc(url).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), `<a href="${url}">${esc(url)}</a>`).replace(/\n/g, "<br>");
+  let corpo = esc(texto);
+  // ESQUECI-USUARIO-1: links clicaveis; marcadores evitam trocar o endereco do app dentro do link de nova senha (redirect_to)
+  const todos = [...links, url].filter((l) => l);
+  todos.forEach((l, i) => { corpo = corpo.split(esc(l)).join(`\u0000${i}\u0000`); });
+  todos.forEach((l, i) => { corpo = corpo.split(`\u0000${i}\u0000`).join(`<a href="${esc(l)}">${esc(l)}</a>`); });
+  corpo = corpo.replace(/\n/g, "<br>");
   // DS-8 (Design Kit Ink + Coral): e-mail não lê variáveis CSS, então as cores vão escritas; cada linha leva ds-exception.
   // Cores = valores de --g-ink, --g-coral (texto Ink sobre Coral), --g-graphite e --g-muted. Fonte: Inter, com reservas do sistema.
   return `<div style="font-family:Inter,Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#2B2A33;max-width:560px">` + // ds-exception: HTML de e-mail não lê var(--g-*)
