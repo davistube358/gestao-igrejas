@@ -10,7 +10,8 @@
    - Vincular (pedido do Diogo 12/12/2026): quem já entra com usuário e senha liga a conta Google em menu do usuário → "Conta Google"
      (Supabase linkIdentity: a identidade Google entra no MESMO usuário Auth, mesmo com e-mail diferente; precisa do
      "Manual linking" ligado no Supabase). Depois entra pelo botão ou pela senha, como quiser. Desvincular (unlinkIdentity) só
-     quando sobra outra forma de entrar. A conta Google já ligada a outro usuário é recusada pelo próprio Supabase. */
+     quando sobra outra forma de entrar. A conta Google já ligada a outro usuário é recusada pelo próprio Supabase.
+   - GOOGLE-VINCULAR-1: conta Google sem cadastro pergunta "Já tenho usuário e senha" x "Primeira vez" (ver escolher()). */
 (function () {
   'use strict';
   var K = 'g2_google_ida';
@@ -25,12 +26,12 @@
     if (!V.ready || !V.client) { if (typeof V.init !== 'function') throw new Error('Supabase indisponível.'); var r = await V.init(); if (r && r.error) throw r.error; }
     return V.client;
   }
-  function edge(acao, jwt) {
+  function edge(acao, jwt, extra) {
     var s = cfgSb();
     return fetch(s.url + '/functions/v1/auth', {
       method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit',
       headers: { 'Content-Type': 'application/json', apikey: s.key, Authorization: 'Bearer ' + jwt },
-      body: JSON.stringify({ acao: acao })
+      body: JSON.stringify(Object.assign({}, extra || {}, { acao: acao }))
     }).then(function (r) {
       return r.text().then(function (t) {
         var j = {}; try { j = t ? JSON.parse(t) : {}; } catch (e) { /* ok */ }
@@ -97,7 +98,12 @@
       if (ida && ida.modo === 'vincular') return voltarVinculo(P, ida);
       return;
     }
-    if (P.error) { telaLogin(); erroLogin('O Google não concluiu o login. Tente de novo.'); return; }
+    if (P.error) {
+      if (ida && ida.modo === 'vincularEntrar') {   // GOOGLE-VINCULAR-1: a conta real já está certa; só o Google não ligou
+        await sairLocal(); telaLogin(); erroLogin(msgVinculo(P.error) + ' Entre com usuário e senha; depois use o menu “Conta Google”.'); return;
+      }
+      telaLogin(); erroLogin('O Google não concluiu o login. Tente de novo.'); return;
+    }
     window.G2_LINK_EMAIL_ATIVO = true;   // o código é de uso único: a troca do service worker não recarrega no meio
     load(true, 'Entrando com o Google...');
     try {
@@ -110,8 +116,10 @@
       var r = await edge('googleEntrar', ses.access_token);
       if (r.estado === 'novo') {
         load(false);
-        if (window.G2_ACESSO && typeof G2_ACESSO.abrirGoogle === 'function') G2_ACESSO.abrirGoogle({ email: r.email, nome: r.nome });
-        else { await sairLocal(); telaLogin(); erroLogin('Não foi possível abrir o cadastro. Atualize a página e tente de novo.'); }
+        if (ida && ida.modo === 'vincularEntrar') {   // GOOGLE-VINCULAR-1: voltou do vínculo sem a conta Google ligada
+          await sairLocal(); telaLogin(); erroLogin('A conta Google não foi vinculada. Entre com usuário e senha e use o menu “Conta Google”.'); return;
+        }
+        escolher(r, ses.access_token);
         return;
       }
       if (r.estado !== 'ativo' || typeof window.g2EntrarComAuth !== 'function') throw new Error('Não foi possível entrar com o Google.');
@@ -121,12 +129,90 @@
       // a partir daqui a pessoa já entrou: erro da sincronização é tratado pelo próprio app (não derruba a sessão)
       Promise.resolve(window.g2EntrarComAuth(r.usuario, { data: { must_change_password: false, usuario: { username: r.usuario } }, session: ses, context: ctx }))
         .catch(function (x) { console.warn('[2Gather][google] sincronização', x && x.message); });
+      if (ida && ida.modo === 'vincularEntrar') setTimeout(function () { toast('Conta Google vinculada ✓. Seus dados, GC e ministérios continuam os mesmos. Da próxima vez, é só tocar em “Entrar com Google”.', 8000); }, 1500);
     } catch (e) {
       console.error('[2Gather][google]', e && e.message);
       await sairLocal();
       telaLogin(); erroLogin((e && e.message) || 'Não foi possível entrar com o Google.');
     } finally {
       load(false); window.G2_LINK_EMAIL_ATIVO = false;
+    }
+  }
+
+  /* GOOGLE-VINCULAR-1 (Diogo 13/12/2026): conta Google sem cadastro → "Primeira vez?" ou "Já tenho usuário e senha".
+     A segunda opção pede usuário e senha da conta que já existe; a Edge (googleVincular) confere, solta a conta Google
+     do usuário vazio que o Google criou e devolve a sessão da conta real. Aqui o Google é ligado nela (linkIdentity) e,
+     na volta, a pessoa entra normalmente: pessoa, perfis, GC e ministérios são os da conta real, sem nada manual. */
+  function fecharEscolha() { var o = $('g2-google-esc'); if (o) o.remove(); }
+  function escolher(r, jwt) {
+    fecharEscolha();
+    var o = document.createElement('div');
+    o.id = 'g2-google-esc';
+    o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+    o.innerHTML = '<div class="g-card" role="dialog" aria-modal="true" aria-labelledby="g2-esc-t" style="background:var(--g-surface,#fff);max-width:420px;width:100%;padding:20px;border-radius:16px;max-height:92vh;overflow:auto">' +
+      '<h2 class="g-h2" id="g2-esc-t" style="margin:0 0 6px">Esta conta Google ainda não está no 2Gather</h2>' +
+      '<p class="g-muted" style="margin:0 0 14px;line-height:1.5">' + (r.email ? '<b>' + escH(r.email) + '</b><br>' : '') + 'Você já usa o 2Gather?</p>' +
+      '<div id="g2-esc-op">' +
+        '<button type="button" class="g-btn g-btn--primary g-btn--lg" style="width:100%" id="g2-esc-tenho">Já tenho usuário e senha</button>' +
+        '<p class="g-muted" style="font-size:12.5px;margin:6px 2px 14px;line-height:1.45">Liga esta conta Google ao seu usuário. Seus dados, GC, ministérios e acessos continuam os mesmos.</p>' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--lg" style="width:100%" id="g2-esc-novo">É minha primeira vez: solicitar acesso</button>' +
+      '</div>' +
+      '<form id="g2-esc-form" class="hide" autocomplete="on" novalidate>' +
+        '<label class="g-label" for="g2-esc-u">Seu usuário do 2Gather</label>' +
+        '<input class="g-input" id="g2-esc-u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="seu.usuario">' +
+        '<div style="height:10px"></div><label class="g-label" for="g2-esc-s">Senha</label>' +
+        '<input class="g-input" id="g2-esc-s" type="password" autocomplete="current-password" placeholder="••••••">' +
+        '<div id="g2-esc-erro" class="g-alert g-alert--danger hide" role="alert" style="margin-top:10px"></div>' +
+        '<div style="height:12px"></div><button type="submit" class="g-btn g-btn--primary g-btn--lg" style="width:100%" id="g2-esc-ok">Vincular e entrar</button>' +
+        '<p style="margin:10px 0 0;text-align:center;font-size:13px"><a href="#" id="g2-esc-esq">Esqueci a senha ou o usuário</a></p>' +
+      '</form>' +
+      '<div style="height:10px"></div><button type="button" class="g-btn g-btn--secondary" style="width:100%" id="g2-esc-sair">Cancelar</button>' +
+      '</div>';
+    document.body.appendChild(o);
+    var form = $('g2-esc-form');
+    $('g2-esc-novo').addEventListener('click', async function () {
+      fecharEscolha();
+      if (window.G2_ACESSO && typeof G2_ACESSO.abrirGoogle === 'function') G2_ACESSO.abrirGoogle({ email: r.email, nome: r.nome });
+      else { await sairLocal(); telaLogin(); erroLogin('Não foi possível abrir o cadastro. Atualize a página e tente de novo.'); }
+    });
+    $('g2-esc-tenho').addEventListener('click', function () { $('g2-esc-op').classList.add('hide'); form.classList.remove('hide'); $('g2-esc-u').focus(); });
+    $('g2-esc-sair').addEventListener('click', async function () { fecharEscolha(); await sairLocal(); telaLogin(); });
+    $('g2-esc-esq').addEventListener('click', async function (ev) {
+      ev.preventDefault(); fecharEscolha(); await sairLocal(); telaLogin();
+      var be = $('b-esqueci'); if (be) be.click();
+    });
+    form.addEventListener('submit', function (ev) { ev.preventDefault(); vincularConta(jwt); });
+  }
+  async function vincularConta(jwt) {
+    var eu = $('g2-esc-u'), es = $('g2-esc-s'), err = $('g2-esc-erro'), ok = $('g2-esc-ok');
+    var usuario = String(eu.value || '').trim().toLowerCase(), senha = String(es.value || '');
+    function erro(t) { err.textContent = t || ''; err.classList.toggle('hide', !t); }
+    if (!usuario || !senha) { erro('Informe usuário e senha.'); return; }
+    erro(''); ok.disabled = true; ok.textContent = 'Conferindo...';
+    var r;
+    try { r = await edge('googleVincular', jwt, { usuario: usuario, senha: senha }); }
+    catch (e) {
+      ok.disabled = false; ok.textContent = 'Vincular e entrar';
+      if (e && e.codigo === 'JA_CADASTRADO') { fecharEscolha(); await sairLocal(); telaLogin(); erroLogin(e.message); return; }
+      erro((e && e.message) || 'Não foi possível vincular agora.'); es.value = ''; es.focus(); return;
+    }
+    // a conta Google já está solta e a sessão agora é a da conta real: liga o Google nela e volta para entrar
+    try {
+      var cl = await cliente();
+      var sr = await cl.auth.setSession({ access_token: r.session.access_token, refresh_token: r.session.refresh_token });
+      if (sr && sr.error) throw sr.error;
+      var u = (await cl.auth.getUser()).data.user;
+      if (!u) throw new Error('sem usuário');
+      localStorage.setItem(K, JSON.stringify({ em: Date.now(), modo: 'vincularEntrar', uid: u.id }));
+      ok.textContent = 'Abrindo o Google...';
+      var lk = await cl.auth.linkIdentity({ provider: 'google', options: { redirectTo: location.origin + location.pathname + (location.search || ''), queryParams: { prompt: 'select_account', login_hint: r.emailGoogle || '' } } });
+      if (lk && lk.error) throw lk.error;
+      load(true, 'Abrindo o Google...');
+    } catch (e) {
+      try { localStorage.removeItem(K); } catch (x) { /* ok */ }
+      console.error('[2Gather][google] vincular conta', e && e.message);
+      fecharEscolha(); await sairLocal(); telaLogin();
+      erroLogin('Usuário e senha conferidos, mas o Google não foi ligado: ' + msgVinculo(e && e.message) + ' Entre com usuário e senha e use o menu “Conta Google”.');
     }
   }
 
@@ -223,6 +309,6 @@
   document.addEventListener('click', function () { setTimeout(instalar, 0); }, true);
 
   if (window.G2_GOOGLE_RETORNO) { var P = window.G2_GOOGLE_RETORNO; window.G2_GOOGLE_RETORNO = null; setTimeout(function () { voltar(P); }, 0); }
-  window.G2_GOOGLE = { versao: 'LOGIN-GOOGLE-2', entrar: irGoogle, abrirConta: abrirConta };
-  console.info('[2Gather] google LOGIN-GOOGLE-2');
+  window.G2_GOOGLE = { versao: 'LOGIN-GOOGLE-3', entrar: irGoogle, abrirConta: abrirConta, _escolher: escolher };
+  console.info('[2Gather] google LOGIN-GOOGLE-3');
 })();
