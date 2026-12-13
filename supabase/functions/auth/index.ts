@@ -33,6 +33,8 @@
 // LOGIN_GOOGLE_1 (banco): a situacao do pedido da conta Google vem de app.edge_google_pedido (a Edge nao tem SELECT na tabela).
 // ESQUECI-USUARIO-1: "recuperar" manda pelo Resend um e-mail com o usuario de login e o link de nova senha (generateLink);
 //   sem Resend, conta nao ativa ou falha, volta ao e-mail padrao do Supabase. Limite: 1 e-mail a cada 2 min por conta.
+// GOOGLE-VINCULAR-1: acao "googleVincular" (JWT do Google + usuario e senha): conta Google de outro e-mail passa para a
+//   conta que ja existe; o usuario Auth vazio que o Google criou e apagado (so ele). Ver aGoogleVincular.
 // SENHA-TEMP-1: "redefinirSenha" aceita enviarEmail (true): manda a senha temporaria direto pelo Resend para o e-mail de login
 //   (a senha nao passa pela fila app.outbound_messages, para nao ficar gravada no banco). Devolve usuario, email e emailEnviado.
 //   Falha no e-mail nao desfaz a troca: a senha continua na resposta para o gestor enviar por WhatsApp.
@@ -425,6 +427,69 @@ async function aGoogleCadastro(c: Clients, b: Json, user: Chamador, req: Request
   if (erro) return erro;
   await c.admin.auth.admin.signOut(user.jwt).catch(() => {});   // so entra depois da aprovacao
   return out(200, { ok: true, confirmarEmail: false, google: true }, origin);
+}
+
+// GOOGLE-VINCULAR-1: "Ja tenho usuario e senha" depois do Google (conta Google com outro e-mail, ainda solta).
+//   O Supabase criou sozinho um usuario Auth vazio (B) para essa conta Google. Com usuario e senha corretos da conta real (A),
+//   B e apagado e a Edge devolve a sessao de A; o front liga o Google em A (linkIdentity) e entra. Nada de A muda: pessoa,
+//   perfis, GC, ministerios e historico ficam no usuario do app de A. B so e apagado se: entrou so pelo Google, nao tem conta
+//   no app e nunca fez pedido de acesso (o banco tambem impede: user_accounts e access_requests tem FK RESTRICT para auth.users).
+async function aGoogleVincular(c: Clients, b: Json, user: Chamador, req: Request, origin: string | null) {
+  if (!ehGoogle(user)) return fail(403, "Este vínculo é só para quem entrou com o Google.", origin);
+  const usuario = norm(b.usuario), senha = String(b.senha ?? "");
+  if (!usuario || !senha) return fail(400, M.informe, origin);
+  const st = await estadoGoogle(c, user);
+  if (st.estado === "erro") return fail(500, M.erroGeral, origin);
+  if (st.estado !== "novo") return fail(409, "Esta conta Google já tem cadastro no 2Gather. Volte ao login e toque em “Entrar com Google”.", origin, { codigo: "JA_CADASTRADO" });
+  const rq = await rpc(c.admin, "edge_google_pedido", { p_auth_user_id: user.id });
+  if (rq.code) return fail(500, M.erroGeral, origin);
+  if (rq.data) return fail(409, "Esta conta Google já teve um pedido de acesso. Entre com usuário e senha e vincule o Google no menu “Conta Google”.", origin, { codigo: "GOOGLE_COM_PEDIDO" });
+  const bu = await c.admin.auth.admin.getUserById(user.id);
+  const ids = (bu.data?.user?.identities ?? []) as Array<{ provider: string }>;
+  if (bu.error || !ids.length || ids.some((x) => x.provider !== "google")) {
+    return fail(409, "Não foi possível vincular esta conta Google. Entre com usuário e senha e use o menu “Conta Google”.", origin, { codigo: "GOOGLE_NAO_SOLTA" });
+  }
+
+  // conta real (A): as mesmas travas do login com senha
+  const pre = await rpc(c.admin, "edge_login_precheck", { p_username: usuario });
+  if (pre.code) return fail(500, M.erroGeral, origin);
+  const pst = pre.data?.state as string;
+  const fp = await fingerprint(req);
+  if (pst === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, M.bloqueio, origin); }
+  if (pst === "unknown" || !pre.data?.login_email) {
+    if (pst === "unknown") await logRecusa(c, usuario, "usuario_inexistente");
+    return fail(401, M.invalido, origin);
+  }
+  const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
+  if (error && emailNaoConfirmado(error)) {
+    await logRecusa(c, usuario, "email_nao_confirmado");
+    return fail(403, M.emailNaoConfirmado, origin, { codigo: "EMAIL_NAO_CONFIRMADO" });
+  }
+  if (error || !data?.session || !data.user) {
+    if (pre.data.user_account_id) await rpc(c.admin, "edge_login_register_failure", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
+    return fail(401, M.invalido, origin);
+  }
+  const s = data.session;
+  if (pst !== "active" || data.user.id === user.id) {
+    await c.admin.auth.admin.signOut(s.access_token).catch(() => {});
+    if (pst === "pending") return fail(403, M.pendente, origin);
+    if (pst === "refused") return fail(403, M.recusado, origin);
+    if (pst !== "active") return fail(403, M.bloqueado, origin);
+    return fail(409, M.erroGeral, origin);
+  }
+
+  // solta a conta Google do usuario vazio (B); se nao der, nada muda e a conta real sai da sessao
+  const del = await c.admin.auth.admin.deleteUser(user.id);
+  if (del.error) {
+    await c.admin.auth.admin.signOut(s.access_token).catch(() => {});
+    console.error("[auth] googleVincular deleteUser", del.error.message);
+    return fail(500, "Não foi possível vincular agora. Entre com usuário e senha e use o menu “Conta Google”.", origin, { codigo: "GOOGLE_VINCULO_FALHOU" });
+  }
+  await rpc(c.admin, "edge_login_register_success", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
+  return out(200, {
+    ok: true, usuario, emailGoogle: norm(user.email),
+    session: { access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in, expires_at: s.expires_at, token_type: s.token_type },
+  }, origin);
 }
 
 function emailJaExiste(error: any): boolean {
@@ -1103,9 +1168,10 @@ export async function handle(req: Request): Promise<Response> {
       case "reenviarConfirmacao": return await aResendConfirm(c, b, req, origin);
       case "despacharEmails": return await aDispatch(c, origin);
     }
-    if (acao === "googleEntrar" || acao === "cadastroGoogle") {   // LOGIN-GOOGLE-1: com a sessao do Google
+    if (acao === "googleEntrar" || acao === "cadastroGoogle" || acao === "googleVincular") {   // LOGIN-GOOGLE-1: com a sessao do Google
       const user = await callerOf(c.admin, req);
       if (!user) return fail(401, "Sessão do Google expirada. Toque em “Entrar com Google” de novo.", origin, { sessao: false });
+      if (acao === "googleVincular") return await aGoogleVincular(c, b, user as Chamador, req, origin);
       return acao === "googleEntrar" ? await aGoogleEntrar(c, user as Chamador, req, origin) : await aGoogleCadastro(c, b, user as Chamador, req, origin);
     }
     if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta", "geoLV", "geoBairros",
