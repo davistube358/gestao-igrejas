@@ -17,7 +17,7 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
 (function () {
   'use strict';
-  var VERSAO = 'CAL-1C';   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
+  var VERSAO = 'CAL-1D';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
   if (window.G2_CAL) return;
   var C = window.G2_CAL = { versao: VERSAO };
   console.info('[2Gather] calendario ' + VERSAO);
@@ -45,7 +45,7 @@
   /* ───────── contexto (estado de cada tela que usa o calendário) ───────── */
   var CTX = {};
   C._ctx = CTX;
-  function novoEstado(opts) { return { vis: opts.visPadrao || 'mes', mvis: 'dia', ref: new Date(), ocultos: {}, vistas: {}, busca: '', mExp: false, mMenu: false, mBusca: false, rolouKey: '' }; }
+  function novoEstado(opts) { return { vis: opts.visPadrao || 'mes', mvis: opts.mvisPadrao || 'dia', ref: new Date(), ocultos: {}, vistas: {}, busca: '', mExp: false, mMenu: false, mBusca: false, rolouKey: '' }; }
   function dados(c) {
     var f = {}; try { f = c.fonte() || {}; } catch (e) { console.warn('[2Gather][calendario]', e); }
     var camadas = f.camadas || [], st = c.st;
@@ -288,6 +288,7 @@
     return h + '</div>';
   }
   function mesCel(st, D, ctx) {
+    if (CTX[ctx] && CTX[ctx].opts.mesLista) return mesLista(st, D, ctx);
     var r = st.ref, p = new Date(r.getFullYear(), r.getMonth(), 1), off = p.getDay(), nd = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate(), tot = Math.ceil((off + nd) / 7) * 7, hj = hoje();
     var h = '<div class="mwd">' + DC.map(function (d) { return '<span>' + d.charAt(0) + '</span>'; }).join('') + '</div><div class="mmes">';
     for (var i = 0; i < tot; i++) {
@@ -299,6 +300,30 @@
         (l.length > 3 ? '<div class="mmais">+' + (l.length - 3) + ' ⌄</div>' : '') + '</button>';
     }
     return h + '</div>';
+  }
+
+  /* CAL-1D: mês com bolinhas (uma por item, na cor dele) e os itens do dia tocado embaixo; o item leva os atributos de clique da tela */
+  function mesLista(st, D, ctx) {
+    var r = st.ref, p = new Date(r.getFullYear(), r.getMonth(), 1), off = p.getDay(), nd = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate(), tot = Math.ceil((off + nd) / 7) * 7, hj = hoje();
+    var sel = st.selDia && pd(st.selDia).getMonth() === r.getMonth() ? st.selDia : (pd(hj).getMonth() === r.getMonth() && pd(hj).getFullYear() === r.getFullYear() ? hj : iso(p));
+    var h = '<div class="mwd">' + DC.map(function (d) { return '<span>' + d.charAt(0) + '</span>'; }).join('') + '</div><div class="mmes">';
+    for (var i = 0; i < tot; i++) {
+      var dn = i - off + 1;
+      if (dn < 1 || dn > nd) { h += '<div class="mcel vazio" style="min-height:44px"></div>'; continue; }
+      var d = new Date(r.getFullYear(), r.getMonth(), dn), k = iso(d), l = doDia(D, k), on = k === sel;
+      h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + '"' + cal('mabrir', k, ctx) + ' style="min-height:44px;text-align:center;' + (on ? 'background:var(--g-cloud);box-shadow:inset 0 0 0 2px var(--g-ink);' : '') + '">' +
+        '<div class="n" style="margin:0">' + dn + '</div><div style="line-height:6px;height:8px">' + l.slice(0, 4).map(function (e) { return '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 1px;background:' + e.cor + '"></span>'; }).join('') + '</div></button>';
+    }
+    h += '</div>';
+    var ds = pd(sel), it = doDia(D, sel);
+    h += '<div style="padding:10px 12px"><div style="font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--g-muted)">' + DIAS[ds.getDay()].toUpperCase() + ', ' + pad(ds.getDate()) + '/' + pad(ds.getMonth() + 1) + (sel === hj ? ' · HOJE' : '') + '</div>' +
+      (it.length ? it.map(function (e) {
+        return '<div role="button" tabindex="0" ' + (e.attrs || '') + ' style="display:flex;gap:10px;align-items:center;cursor:pointer;border-left:3px solid ' + e.cor + ';' + soft(e.cor) + 'border-radius:8px;padding:8px 10px;margin-top:8px">' +
+          '<div style="min-width:42px;font-size:12px;font-weight:700;line-height:1.3">' + (e.ini || 'dia todo') + (e.fim ? '<br><span style="font-weight:500;color:var(--g-muted)">' + e.fim + '</span>' : '') + '</div>' +
+          '<div style="flex:1;min-width:0"><div style="font-size:10.5px;font-weight:800;letter-spacing:.5px;color:var(--g-muted)">' + esc(String(e.tipo || '').toUpperCase()) + '</div>' +
+          '<div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(e.titulo) + '</div>' + (e.sub ? '<div style="font-size:12px;color:var(--g-graphite)">' + esc(e.sub) + '</div>' : '') + '</div><span aria-hidden="true">›</span></div>';
+      }).join('') : '<div style="font-size:12.5px;color:var(--g-muted);margin-top:8px">Nada neste dia.</div>') + '</div>';
+    return h;
   }
 
   /* ───────── ações (data-cal) ───────── */
@@ -324,7 +349,7 @@
     else if (a === 'mbusca') { st.mBusca = !st.mBusca; if (!st.mBusca) st.busca = ''; }
     else if (a === 'mvis') { st.mvis = v; st.vis = v; st.mMenu = false; st.mExp = false; }
     else if (a === 'mdia') { st.ref = pd(v); if (t.getAttribute('data-fechar')) st.mExp = false; }
-    else if (a === 'mabrir') { st.ref = pd(v); st.mvis = 'dia'; }
+    else if (a === 'mabrir') { if (c.opts.mesLista) st.selDia = v; else { st.ref = pd(v); st.mvis = 'dia'; } }   // CAL-1D
     else return;
     C.repintar(ctx);
     if (a === 'mbusca' && st.mBusca) foco(ctx);
