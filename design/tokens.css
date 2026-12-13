@@ -584,6 +584,27 @@ span.g-list__title, span.g-list__meta { display: block; }
 .g-field-label { display: block; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--g-graphite); margin: var(--g-s3) 0 6px; }
 .g-btn--danger-text { color: var(--g-danger-ink); }
 .fp-prev svg { width: 28px; height: 28px; color: var(--g-muted); }
+/* CAD-ROTEIRO-2: foto integrada ao cadastro — círculo ao lado do nome, câmera e galeria como selos na própria foto */
+.fp-linha { display: flex; gap: 14px; align-items: flex-end; }
+.fp-linha__c { flex: 1; min-width: 0; }
+.fp-mini { position: relative; flex: 0 0 72px; width: 72px; height: 72px; margin: 6px 4px 6px 2px; }
+.fp-mini .fp-prev { width: 72px; height: 72px; flex: none; border: 1.5px dashed var(--g-line-strong); background-color: var(--g-cloud); }
+.fp-mini .fp-prev svg { width: 24px; height: 24px; }
+.fp-mini--tem .fp-prev { border: 2px solid var(--g-surface); box-shadow: 0 0 0 1px var(--g-line); }
+.fp-bd { position: absolute; bottom: -6px; width: 30px; height: 30px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--g-line); background: var(--g-surface); color: var(--g-ink); box-shadow: var(--g-shadow); cursor: pointer; }
+.fp-bd::after { content: ''; position: absolute; inset: -7px; }
+.fp-bd svg { width: 16px; height: 16px; color: currentColor; }
+.fp-bd--cam { right: -8px; background: var(--g-coral); color: var(--g-on-coral); border-color: transparent; }
+.fp-menu { position: absolute; top: calc(100% + 10px); left: -4px; z-index: 30; min-width: 200px; padding: 6px; border-radius: var(--g-r-md); background: var(--g-surface); border: 1px solid var(--g-line); box-shadow: var(--g-shadow-lg); display: flex; flex-direction: column; }
+.fp-menu.hide { display: none; }
+.fp-menu button { display: flex; align-items: center; gap: 10px; white-space: nowrap; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--g-r-sm); background: transparent; color: var(--g-ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.fp-menu button:hover, .fp-menu button:focus-visible { background: var(--g-hover); }
+.fp-menu svg { width: 18px; height: 18px; color: var(--g-muted); }
+.fp-bd--rem { top: -6px; right: -8px; bottom: auto; width: 24px; height: 24px; font-size: 16px; line-height: 1; display: none; }
+.fp-mini--tem .fp-bd--rem { display: flex; }
+.fp-dica { margin: 4px 0 8px; font-size: 11.5px; }
+
 .g-grid--kpis + .g-tabs, .g-grid--kpis + .g-alert { margin-top: var(--g-s4); }
 .g-checklist { border: var(--g-border); border-radius: var(--g-r-md); padding: 2px 10px; max-height: 230px; overflow-y: auto; background: var(--g-surface); }
 
@@ -600,3 +621,16 @@ span.g-list__title, span.g-list__meta { display: block; }
 /* ── v1.3 · Etapa 5 (Financeiro, Instituto, Ministérios) ────── */
 .g-mods-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: var(--g-s3); }
 @media (max-width: 767px) { .g-mods-auto { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .g-mods-auto .mod { min-width: 0; } .g-mods-auto .mn { overflow-wrap: anywhere; } }
+
+/* CAD-ROTEIRO-3: nascimento só com números + idade ao lado; sugestões de rua */
+.nasc-box { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.nasc-box .nasc-txt { flex: 1 1 auto; min-width: 0; font-size: 17px; font-weight: 700; letter-spacing: .05em; }
+.nasc-idade { flex: 0 0 auto; background: var(--g-info-soft); color: var(--g-info-ink, var(--g-ink)); border-radius: 999px; padding: 5px 10px; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.nasc-idade--erro { background: var(--g-danger-soft); color: var(--g-danger-ink, var(--g-danger)); }
+.nasc-idade.hide { display: none; }
+.rua-sug { margin-top: 4px; background: var(--g-surface, #fff); border: 1px solid var(--g-line); border-radius: var(--g-r-md, 12px); box-shadow: 0 8px 20px rgba(23,32,51,.14); overflow: hidden; max-height: 300px; overflow-y: auto; }
+.rua-sug__t { padding: 6px 12px; font-size: 11.5px; font-weight: 800; letter-spacing: .04em; color: var(--g-muted); text-transform: uppercase; }
+.rua-sug__i { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--g-line); padding: 10px 12px; min-height: 44px; font: inherit; cursor: pointer; color: inherit; }
+.rua-sug__i b { display: block; font-size: 14px; }
+.rua-sug__i span { display: block; font-size: 12px; color: var(--g-muted); }
+.rua-sug__i:hover, .rua-sug__i:focus-visible { background: var(--g-info-soft); }
