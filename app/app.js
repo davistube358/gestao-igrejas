@@ -442,7 +442,14 @@ function gcNome(id) { var g = gcPor(id); return g ? g.nome : '—'; }
 function PES(gcId) { return db.pessoas.filter(function (p) { return !p.deleted && !travaLgpd(p) && (!gcId || p.gcId === gcId); }); }   // QA63R-01: sem anonimizada/restrita
 /** Todos os cadastros não excluídos, inclusive os travados pela LGPD (só para contagens estruturais, ex.: excluir GC). */
 function PEStodos(gcId) { return db.pessoas.filter(function (p) { return !p.deleted && (!gcId || p.gcId === gcId); }); }
-function ENC(gcId) { return db.encontros.filter(function (e) { return !e.deleted && (!gcId || e.gcId === gcId); }); }
+function ENC(gcId) { return db.encontros.filter(function (e) { return !e.deleted && e.tipo !== 'evento' && (!gcId || e.gcId === gcId); }); }   // GC-EVT-1: evento do GC fica fora da chamada, das faltas, da promoção e do histórico de encontros
+/* GC-EVT-1 (13/12/2026, pedido do Diogo: "o evento decide"): evento do GC (evangelismo, confraternização...) é um encontro do tipo
+   "evento" no banco (GC_EVT_1): tem tema, escala, recados e valores, não tem chamada; o visitante cadastrado dentro dele fica no GC. */
+function EVT(gcId) { return db.encontros.filter(function (e) { return !e.deleted && e.tipo === 'evento' && (!gcId || e.gcId === gcId); }).sort(function (a, b) { return (a.data + (a.horario || '')) < (b.data + (b.horario || '')) ? -1 : 1; }); }
+function ENCV(gcId) { return db.encontros.filter(function (e) { return !e.deleted && (!gcId || e.gcId === gcId); }); }   // encontros + eventos (valores e escalas)
+function evtChave(e) { return (e && (e.meetingId || e.id || e._lid)) || ''; }
+function evtPor(k) { return k ? db.encontros.filter(function (e) { return e.tipo === 'evento' && evtChave(e) === k; })[0] || null : null; }
+function evtUuid(e) { return v39Uuid(e && e.meetingId) ? e.meetingId : v39Uuid(e && e.id) ? e.id : ''; }
 function encOrd(gcId) { return ENC(gcId).slice().sort(function (a, b) { return a.data < b.data ? -1 : 1; }); }
 function achaEnc(gcId, data) { var l = ENC(gcId); for (var i = 0; i < l.length; i++) if (l[i].data === data) return l[i]; return null; }
 function presentes(e) { var n = 0; for (var k in e.presencas) if (e.presencas[k] === 'P') n++; return n; }
@@ -508,7 +515,7 @@ function metricas(gcId) {
 }
 function financeiro(gcId, mes) {
   var r = { diz: 0, ofe: 0, enc: 0 };
-  ENC(gcId).forEach(function (e) {
+  ENCV(gcId).forEach(function (e) {   // GC-EVT-1: valores dos eventos do GC entram junto
     if (mes && String(e.data).slice(0, 7) !== mes) return;
     var d = valor(e.dizimo), o = valor(e.oferta);
     if (d || o) r.enc++;
@@ -592,8 +599,8 @@ function enderecoTexto(p) {
   return [rua + (p.complemento ? ' - ' + p.complemento : ''), separarBairroCidade(p.bairro, p.cidade).bairro].filter(Boolean).join(' · ');
 }
 function camposEndereco(px, p, dis) {
-  return '<label>Endereço (rua)</label><input id="' + px + '-endereco" value="' + esc(p ? p.endereco : '') + '" placeholder="Ex.: Rua das Flores"' + dis + '>' +
-    '<div class="g2"><div><label>Número</label><input id="' + px + '-numero" inputmode="numeric" value="' + esc(p ? p.numero : '') + '" placeholder="Ex.: 120"' + dis + '></div>' +
+  return '<label>Rua</label><input id="' + px + '-endereco" value="' + esc(p ? p.endereco : '') + '" placeholder="Ex.: Rua das Flores"' + dis + '>' +
+    '<div class="g2"><div><label>Número</label><input id="' + px + '-numero" value="' + esc(p ? p.numero : '') + '" placeholder="Ex.: 120 ou S/N"' + dis + '></div>' +
     '<div><label>Complemento</label><input id="' + px + '-complemento" value="' + esc(p ? p.complemento : '') + '" placeholder="Apto, fundos..."' + dis + '></div></div>';
 }
 function campoSexo(px, p, dis, obrig) {
@@ -614,6 +621,93 @@ function separarBairroCidade(bairro, cidade) {
   return { bairro: bairro, cidade: cidade };
 }
 function cidadePadrao(gcId) { var g = gcPor(gcId || gcA()); return (g && g.cidade) || cidadeIgreja(); }
+/* CAD-ROTEIRO-3: nascimento fácil. O <input type="date"> continua no formulário (escondido) e guarda a data como sempre (aaaa-mm-dd):
+   salvar, rascunho, validação e o Kids leem o mesmo campo. Na frente fica um campo só de números: as barras entram sozinhas e a idade
+   aparece ao lado. Sem calendário para rolar até o ano. */
+function nascIdade(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); if (!m) return '';
+  var h = new Date(), a = h.getFullYear() - +m[1]; if (h.getMonth() + 1 < +m[2] || (h.getMonth() + 1 === +m[2] && h.getDate() < +m[3])) a--;
+  return a < 1 ? 'menos de 1 ano' : a === 1 ? '1 ano' : a + ' anos';
+}
+function gNascAprimorar(raiz) {
+  if (!raiz || !raiz.querySelectorAll) return;
+  var ls = raiz.querySelectorAll('input[type="date"][id$="-nasc"]:not([data-nasc-ok])');
+  for (var i = 0; i < ls.length; i++) (function (el) {
+    el.setAttribute('data-nasc-ok', '1');
+    var nat = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    var box = document.createElement('div'); box.className = 'nasc-box';
+    var t = document.createElement('input'); t.type = 'text'; t.id = el.id + '-txt'; t.className = 'nasc-txt'; t.inputMode = 'numeric'; t.autocomplete = 'bday';
+    t.placeholder = 'dia/mês/ano'; t.maxLength = 10; t.disabled = el.disabled; t.setAttribute('aria-describedby', el.id + '-idade');
+    var chip = document.createElement('span'); chip.className = 'nasc-idade'; chip.id = el.id + '-idade'; chip.setAttribute('aria-live', 'polite');
+    box.appendChild(t); box.appendChild(chip); el.parentNode.insertBefore(box, el); el.style.display = 'none'; el.tabIndex = -1;
+    var lb = el.parentNode.querySelector('label[for="' + el.id + '"]') || (box.previousElementSibling && box.previousElementSibling.tagName === 'LABEL' ? box.previousElementSibling : null);
+    if (lb) lb.htmlFor = t.id;
+    var pintar = function (iso, erro) {
+      chip.textContent = erro || nascIdade(iso); chip.classList.toggle('nasc-idade--erro', !!erro); chip.classList.toggle('hide', !chip.textContent);
+    };
+    var doIso = function (iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); t.value = m ? m[3] + '/' + m[2] + '/' + m[1] : ''; pintar(m ? iso : '', ''); };
+    Object.defineProperty(el, 'value', { configurable: true, get: function () { return nat.get.call(el); }, set: function (v) { nat.set.call(el, v); doIso(nat.get.call(el)); } });
+    el.focus = function () { t.focus(); };
+    doIso(nat.get.call(el));
+    t.addEventListener('input', function () {
+      var d = t.value.replace(/\D/g, '').slice(0, 8), f = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+      if (t.value !== f) t.value = f;
+      var iso = '', erro = '';
+      if (d.length === 8) {
+        var dd = +d.slice(0, 2), mm = +d.slice(2, 4), aa = +d.slice(4), dt = new Date(aa, mm - 1, dd), hj = new Date();
+        if (dt.getFullYear() !== aa || dt.getMonth() !== mm - 1 || dt.getDate() !== dd || aa < 1900) erro = 'Data inválida';
+        else if (dt > hj) erro = 'Data no futuro';
+        else iso = d.slice(4) + '-' + d.slice(2, 4) + '-' + d.slice(0, 2);
+      }
+      if (nat.get.call(el) !== iso) { nat.set.call(el, iso); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+      pintar(iso, erro);
+    });
+  })(ls[i]);
+}
+/* CAD-ROTEIRO-3: sem CEP, a rua sugere as ruas da cidade (ViaCEP: UF/cidade/rua). Tocou numa sugestão: rua e CEP entram e o CEP
+   completa bairro e cidade (aplicarCep). Só o nome da rua e a cidade vão ao ViaCEP. Sem sinal ou cidade sem UF: o campo segue normal. */
+function ruaCidadeUF(prefixo) {
+  var c = String(($(prefixo + '-cidade') || {}).value || cidadePadrao() || '').trim(), m = /^(.{3,}?)\s*[\/\-–,]\s*([A-Za-z]{2})$/.exec(c);
+  return m ? { cidade: m[1].trim(), uf: m[2].toUpperCase() } : null;
+}
+function ruaSugFechar(prefixo) { var b = $(prefixo + '-ruasug'); if (b) b.remove(); var e = $(prefixo + '-endereco'); if (e) e.setAttribute('aria-expanded', 'false'); }
+var ruaSugTimer = {}, ruaSugSeq = 0;
+document.addEventListener('focusout', function (e) {
+  var id = e.target && e.target.id; if (id !== 'v-endereco' && id !== 'f-endereco') return;
+  var px = id.charAt(0); setTimeout(function () { var b = $(px + '-ruasug'); if (b && !b.contains(document.activeElement)) ruaSugFechar(px); }, 250);
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { ruaSugFechar('v'); ruaSugFechar('f'); } });
+function ruaSugerir(prefixo) {
+  var el = $(prefixo + '-endereco'); if (!el) return;
+  clearTimeout(ruaSugTimer[prefixo]);
+  var cepD = soDigitos(($(prefixo + '-cep') || {}).value || ''), termo = String(el.value || '').replace(/^\s*(rua|r\.|avenida|av\.?|travessa|tv\.?|alameda|al\.|estrada|rodovia|praça|pça\.?)\s+/i, '').trim();
+  var cu = ruaCidadeUF(prefixo);
+  if (cepD.length === 8 || termo.length < 3 || !cu || document.activeElement !== el) { ruaSugFechar(prefixo); return; }
+  ruaSugTimer[prefixo] = setTimeout(function () {
+    if (document.activeElement !== el) return;
+    var meu = ++ruaSugSeq;
+    fetch('https://viacep.com.br/ws/' + encodeURIComponent(cu.uf) + '/' + encodeURIComponent(cu.cidade) + '/' + encodeURIComponent(termo) + '/json/', { credentials: 'omit' })
+      .then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+        if (meu !== ruaSugSeq || document.activeElement !== el) return;
+        var vistos = {}, it = (Array.isArray(l) ? l : []).filter(function (x) { var k = x.cep; if (!x.logradouro || vistos[k]) return false; vistos[k] = 1; return true; }).slice(0, 8);
+        ruaSugFechar(prefixo);
+        if (!it.length) return;
+        var box = document.createElement('div'); box.id = prefixo + '-ruasug'; box.className = 'rua-sug'; box.setAttribute('role', 'listbox');
+        box.innerHTML = '<div class="rua-sug__t">Ruas de ' + esc(cu.cidade) + '/' + esc(cu.uf) + '</div>' + it.map(function (x) {
+          return '<button type="button" role="option" class="rua-sug__i" data-a="ruaSugEsc" data-v="' + esc(prefixo + '|' + x.cep + '|' + x.logradouro) + '">' +
+            '<b>' + esc(x.logradouro) + '</b><span>' + esc([x.bairro, 'CEP ' + x.cep, x.complemento].filter(Boolean).join(' · ')) + '</span></button>';
+        }).join('');
+        el.parentNode.insertBefore(box, el.nextSibling); el.setAttribute('aria-expanded', 'true');
+      }).catch(function () { /* sem sinal: segue digitando */ });
+  }, 400);
+}
+function ruaSugEscolher(v) {
+  var p = String(v || '').split('|'), prefixo = p[0], el = $(prefixo + '-endereco'), cep = $(prefixo + '-cep');
+  ruaSugFechar(prefixo); if (!el) return;
+  el.value = p.slice(2).join('|'); el.dispatchEvent(new Event('input', { bubbles: true }));
+  var n = $(prefixo + '-numero'); if (n) n.focus();   // antes do CEP: aplicarCep devolve o foco a quem estava ativo
+  if (cep) { cep.value = p[1]; aplicarCep(prefixo); }
+}
 var CN = 0;
 /** Consulta o CEP no ViaCEP (gratuito). Usa JSONP: funciona no arquivo local e no Apps Script. */
 function buscarCep(cep) {
@@ -639,10 +733,19 @@ function aplicarCep(prefixo) {
     if (r.bairro && $(prefixo + '-bairro')) { $(prefixo + '-bairro').value = bairroDaLista(r.bairro) || r.bairro; bairroSync(prefixo); bairroTravar(prefixo, true); }   // BAI-1: nome dos Correios, sem digitação
     if (r.cidade && $(prefixo + '-cidade')) $(prefixo + '-cidade').value = r.cidade;
     if (prefixo === 'v' && lvModoCad === 'membro') setTimeout(lvAtualizarGC, 0);
-    if (r.logradouro && $(prefixo + '-endereco') && !$(prefixo + '-endereco').value.trim()) $(prefixo + '-endereco').value = r.logradouro + ($(prefixo + '-numero') ? '' : ', ');
+    /* CAD-ROTEIRO-2: CEP novo troca o endereço inteiro (rua, bairro e cidade). Se a rua mudou, número e complemento eram da rua antiga: ficam vazios para conferir. */
+    var ruaEl = $(prefixo + '-endereco'), ruaMudou = false;
+    if (r.logradouro && ruaEl) {
+      var ruaNova = r.logradouro + ($(prefixo + '-numero') ? '' : ', '), ruaAnt = ruaEl.value.trim();
+      ruaMudou = !!ruaAnt && ruaAnt.toLowerCase().indexOf(r.logradouro.toLowerCase()) !== 0;
+      if (!ruaAnt || ruaMudou) ruaEl.value = ruaNova;
+      if (ruaMudou) ['numero', 'complemento'].forEach(function (k) { var el = $(prefixo + '-' + k); if (el) el.value = ''; });
+      ruaEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     if (info) {
       info.style.color = 'var(--g-success)';
-      info.textContent = 'CEP encontrado: ' + [r.bairro, r.cidade].filter(Boolean).join(' · ') +
+      info.textContent = 'CEP encontrado: ' + [r.logradouro, r.bairro, r.cidade].filter(Boolean).join(' · ') +
+        (ruaMudou ? ' — endereço trocado: confira o número da casa.' : '') +
         (r.bairro ? '' : ' — esta cidade usa CEP único; ' + dicaBuscaBairro(prefixo));
     }
     if (!r.bairro) { cepSemBairro(prefixo, false); return; }
@@ -1006,7 +1109,7 @@ function pendentesLocais() {
   };
 }
 function limpo(o) { var c = {}; for (var k in o) if (k !== '_pend') c[k] = o[k]; return c; }
-function chaveE(e) { return e.gcId + '|' + e.data; }
+function chaveE(e) { return e.tipo === 'evento' ? e.gcId + '|ev|' + evtChave(e) : e.gcId + '|' + e.data; }   // GC-EVT-1: evento não se confunde com o encontro do mesmo dia
 
 function sincronizar(avisar) {
   if (cfg.token === 'supabase-v39') {
@@ -1419,7 +1522,7 @@ var ABAS_GER = [
 var ABAS_GC = [
   { id: 'painel', nome: 'Painel', ic: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 9h8V3h-8z"/>' },
   { id: 'pessoas', nome: 'Pessoas', ic: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>' },
-  { id: 'chamada', nome: 'Encontros', ic: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
+  { id: 'chamada', nome: 'Agenda', ic: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
   { id: 'lar', nome: 'Lar de Vida', ic: IC_LAR },
   { id: 'alertas', nome: 'Alertas', ic: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>' },
   { id: 'mais', nome: 'Mais', ic: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>' }
@@ -1453,7 +1556,7 @@ function abasAtuais() {
     G.push({ id: 'conta', nome: 'Configurações', ic: IC_CONFIG });
     return G;
   }
-  return [{ id: 'painel', nome: 'Início', ic: IC_INICIO }, { id: 'chamada', nome: 'Encontros', ic: IC_AGENDA },
+  return [{ id: 'painel', nome: 'Início', ic: IC_INICIO }, { id: 'chamada', nome: 'Agenda', ic: IC_AGENDA },
           { id: 'pessoas', nome: 'Pessoas', ic: IC_PESSOAS }, { id: 'alertas', nome: 'Avisos', ic: IC_AVISOS },
           { id: 'mais', nome: 'Configurações', ic: IC_CONFIG }];
 }
@@ -1522,7 +1625,7 @@ if (HIST_OK) window.addEventListener('popstate', function () {
   if (cfg.modo === 'gc' && ehGestor()) { cfg.modo = 'ger'; cfg.aba = 'gcs'; salvarCfg(); render(); return; }
   if (cfg.aba !== inicioId()) { cfg.aba = inicioId(); cursoAberto = ''; salvarCfg(); window.scrollTo(0, 0); render(); }
 });
-function irAba(id) { if (id === cfg.aba) return; navegar(function () { cfg.aba = id; }); }
+function irAba(id) { if (id === cfg.aba) return; if (id !== 'lvnovo') { lvModoManual = false; lvIgrejaManual = false; } navegar(function () { cfg.aba = id; }); }   // CAD-UNICO-1 v2: ao sair, o cadastro volta a seguir o lugar
 function abrirGC(id) { navegar(function () { cfg.modo = 'gc'; cfg.gcAtual = id; cfg.aba = 'painel'; filtroP = 'todos'; }); }
 function voltarRede() { if (navStack.length || histTipos.length) return voltar(); cfg.modo = 'ger'; cfg.aba = 'gcs'; salvarCfg(); window.scrollTo(0, 0); render(); }
 
@@ -1546,7 +1649,7 @@ function guardarRascunhos() {
    Rascunho só em memória (some ao recarregar o app), um por aba do cadastro (Visitante do culto / Membro sem GC),
    guardado no modo em que o formulário foi desenhado. Depois de salvar, o rascunho daquele modo é descartado. */
 var LV_RASC_CAMPOS = ['v-nome', 'v-apelido', 'v-fone', 'v-nasc', 'v-sexo', 'v-cep', 'v-endereco', 'v-numero', 'v-complemento', 'v-bairro', 'v-cidade',
-  'v-freqig', 'v-igreja', 'v-aceita', 'v-canal', 'v-canaloutro', 'v-conv', 'v-consent', 'v-resp', 'v-obs', 'v-jornada', 'v-jornadaobs'];   // GC-VIS-1: jornada do Membro sem GC
+  'v-freqig', 'v-igreja', 'v-aceita', 'v-canal', 'v-canaloutro', 'v-conv', 'v-consent', 'v-resp', 'v-obs', 'v-jornada', 'v-jornadaobs', 'v-gcinfsim', 'v-gcinf', 'v-parent'];   // GC-VIS-1: jornada do Membro sem GC · CAD-UNICO-2 · CAD-ROTEIRO-2: parentesco do familiar: Já participa de algum GC?
 var lvRasc = {}, lvRascModo = '', lvRascDescartar = '';   // lvRascDescartar: modo ('visitante'/'membro') cujo rascunho sai no próximo redesenho
 function lvFormNaTela() { var el = $('v-nome'), m = $('main'); return el && m && m.contains(el) ? el : null; }   // formulário na tela (não no modal de edição)
 function lvGuardarRascunho() {
@@ -1581,6 +1684,7 @@ function lvRestaurarRascunho() {
   if (r._correios) { try { bairroTravar('v', true); } catch (e) { /* segue */ } }
   try { pintarConsent('v'); } catch (e) { /* segue */ }
   if (lvRascModo === 'membro') setTimeout(lvAtualizarGC, 0);   // GC sugerido recalculado com sexo, nascimento e bairro restaurados
+  if (lvRascModo === 'membro') setTimeout(cadGCInfBuscar, 0);   // CAD-UNICO-2: botões Sim/Não e a lista de GCs voltam como estavam
 }
 function render() {
   if (!cfg.token) return;
@@ -1723,8 +1827,8 @@ function modulosDisponiveis() {
      abasExtras() decidem se a tela abre; antes, Cultos, Instituto, Financeiro e Treinamentos só apareciam no modo gestor. */
   var m = [], ger = cfg.modo === 'ger', lv = cfg.modo === 'lv';
   if (ger) m.push({ id: 'gcs', nome: 'GCs', ic: IC_GC });
-  else if (cfg.modo === 'gc') m.push({ id: 'chamada', nome: 'Encontros', ic: IC_ENC });
-  if (pode('visitantes')) m.push({ id: 'lvnovo', nome: 'Visitantes', ic: IC_VIS });
+  else if (cfg.modo === 'gc') m.push({ id: 'chamada', nome: 'Agenda', ic: IC_ENC });   // GC-EVT-1: Agenda do GC (encontros e eventos)
+  if (pode('visitantes') && cfg.modo !== 'gc') m.push({ id: 'lvnovo', nome: 'Visitantes', ic: IC_VIS });   // CAD-UNICO-3: dentro do GC não há quadro Visitantes (visitante do GC = chamada; quem já participa = + em Pessoas)
   if (ger && pode('lvDirecionar')) m.push({ id: 'lv', nome: 'Lar de Vida', ic: IC_LAR });
   else if (cfg.modo === 'gc') m.push({ id: 'lar', nome: 'Lar de Vida', ic: IC_LAR });
   else if (lv && pode('lvVisitas')) m.push({ id: 'lvcasas', nome: 'Lar de Vida', ic: IC_LAR });
@@ -2569,6 +2673,7 @@ function rPainel() {
   // GC_PERM_1: o participante do GC vê o mesmo painel do líder (o início dele continua o do discípulo: escalas e casas do Lar de Vida)
   if (!lidera && !podeGC(id, 'encontros')) return inicioDiscipulo(g) + blocoCursosHoje();     // sem vínculo com o GC: início enxuto
   h += (lidera ? inicioLider(g) : inicioDiscipulo(g)) + blocoCursosHoje();
+  h += blocoGCInformados(id);   // CAD-UNICO-2: quem disseram no cadastro que participa deste GC (o líder confirma)
   h += '<h2 class="g-section-title">Indicadores do GC</h2>';
   if (pode('lvLiberar')) h += blocoOrganograma();
   if (podeGC(id, 'dadosGC')) h += '<button class="g-btn g-btn--outline" data-a="editarGC" data-v="' + esc(id) + '" style="margin-bottom:12px">Editar dados do GC</button>';
@@ -2626,7 +2731,7 @@ function rPessoas() {
   }).join('') + '</div>';
   return h + '<div class="meta">' + l.length + ' pessoa(s) · o cadastro do GC não dá acesso ao app</div>' + fabPessoa();
 }
-function fabPessoa() { return editaPessoas() ? '<button class="fab" data-a="novaPessoa" title="Cadastrar pessoa"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>' : ''; }
+function fabPessoa() { return editaPessoas() ? '<button class="fab" data-a="novaPessoa" title="Cadastrar quem já participa do GC" aria-label="Cadastrar quem já participa do GC"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>' : ''; }
 function corAvatar(nome) { return 'background:var(--g-lavender);color:var(--g-ink)'; }   // DS-1: avatar com iniciais = lavanda + Ink (DESIGN.md §3)
 var editP = null;
 var ctxPessoa = {};
@@ -2634,6 +2739,7 @@ function abrirPessoa(id, ctx) {
   var p = id ? db.pessoas.filter(function (x) { return x.id === id; })[0] : null;
   editP = id || null; ctx = ctx || {}; ctxPessoa = ctx;
   var ro = p ? !podeAlterarPessoa(p) : !editaPessoas(), dis = ro ? ' disabled' : '';
+  if (!p && !ro) return abrirNovoGC(ctx);   // CAD-UNICO-1 v2: pessoa nova dentro do GC = ficha simples "Fica no GC"
   // GC_PERM_1: situação de quem é do GC só muda com "Mudar a situação das pessoas" (liderança do GC ou quem ela liberou), secretaria, pastor ou master
   var semSit = !ro && !!p && !!p.gcId && !ehDecisor() && papel() !== 'secretaria' && !podeGC(p.gcId, 'situacao'), disS = semSit ? ' disabled' : dis;
   var g = function (k, d) { return esc(p ? (p[k] || '') : (d || '')); };
@@ -2641,8 +2747,7 @@ function abrirPessoa(id, ctx) {
   fotoNovaP = null; fpAlvo = { pid: id || '', direto: false };
   abrirModal('<h2 class="g-h2">' + (p ? (ro ? esc(p.nome) : 'Editar pessoa') : (ctx.addChamada ? 'Visitante — 1ª visita' : 'Nova pessoa')) + '</h2>' +
     (p && p.origem ? '<span class="g-badge g-badge--coral">' + esc(p.origem) + (p.gcOrigemNome ? ' · ' + esc(p.gcOrigemNome) : '') + '</span>' : '') + (p && p.soGC ? ' <span class="g-badge g-badge--warning">vai só no GC</span>' : '') + (p ? lvResumoPill(p) + pillIgreja(p) : '') +   // GC-VIS-1 (p && travaLgpd(p) ? avisoTravaLgpd(p) : p && ro && editaPessoas() ? avisoSoLeitura(p) : '') +
-    (ro ? '' : campoFotoPessoa(id || '')) +
-    '<label>Nome completo *</label><input id="f-nome" value="' + g('nome') + '"' + dis + '>' +
+    cadNomeFoto(id || '', '<label>Nome completo *</label><input id="f-nome" value="' + g('nome') + '"' + dis + '>', ro) +   // CAD-ROTEIRO-2
     '<label>Como gostaria de ser chamado(a) / apelido</label><input id="f-apelido" value="' + g('apelido') + '" placeholder="Ex.: Juninho, Dona Cida"' + dis + '>' +
     '<div class="g2"><div><label>Tipo</label><select id="f-tipo"' + dis + '>' + opts([['Membro', 'Membro'], ['Visitante', 'Visitante'], ['Criança/Adolescente', 'Criança/Adolescente'], ['Instituto', 'Instituto']], p ? p.tipo : 'Visitante') + '</select></div>' +
     '<div><label>Status</label><select id="f-status"' + disS + (semSit ? ' title="Só a liderança do GC muda a situação"' : '') + '>' + opts([['Em visita', 'Em visita'], ['Ativo', 'Ativo'], ['Inativo', 'Inativo'], ['Mudou de GC', 'Mudou de GC'], ['Afastado', 'Afastado'], ['Instituto', 'Instituto']], p ? p.status : (ctx.tipo === 'Membro' ? 'Ativo' : 'Em visita')) + '</select></div></div>' +
@@ -2679,6 +2784,7 @@ function salvarPessoa(forcar) {
   if (ant && travaLgpd(ant)) return toast(msgTravaLgpd(travaLgpd(ant)), 5500);                // QA63R-04: não grava nem enfileira
   if (ant && !podeAlterarPessoa(ant)) return toast('Somente secretaria, pastor ou master alteram este cadastro.', 4500);
   var errC = validarConsent('f', !ant); if (errC) return toast(errC, 4500);
+  if (!ant && v('f-aceita') === 'Sim' && (!v('f-endereco') || !v('f-numero'))) { cadIr(v('f-endereco') ? 'f-numero' : 'f-endereco'); return toast('Aceitou a visita: informe a rua e o número da casa (sem número? escreva S/N).', 4500); }   // CAD-ROTEIRO-2
   if (trocarNivelAntes(ant, function () { salvarPessoa(forcar); })) return;   // PESSOAS-NIVEL-1: nível primeiro (direto no banco, com motivo)
   var o = {};
   if (ant) for (var kk in ant) o[kk] = ant[kk];      // preserva campos que o formulário não mostra (Lar de Vida, origem...)
@@ -2690,15 +2796,21 @@ function salvarPessoa(forcar) {
     updatedAt: agora(), deleted: false, _pend: true,
     frequentaIgreja: v('f-freqig'), igrejaQual: v('f-freqig') === 'Sim' ? v('f-igreja') : '', aceitaVisita: v('f-aceita') };
   for (var kn in novoO) o[kn] = novoO[kn];
+  if (!ant && o.soGC) o.jornada = '';   // CAD-UNICO-1 (GC_VIS_2): só no GC fica sem etapa; vira a etapa de visitante na 1ª visita ao culto
   aplicarConsent(o, v('f-consent'), v('f-resp'));
   // GC-VIS-1: cadastro feito no GC guarda a origem e o GC (o banco grava o GC e não manda para a fila do supervisor)
   if (!ant) { o.criadoPor = eu().id; o.origem = o.tipo === 'Visitante' ? 'visita GC' : (o.tipo === 'Membro' && o.gcId ? 'membro GC' : ''); }
   if (!o.origem && o.tipo === 'Visitante') o.origem = 'visita GC';
   if (!ant && !o.gcId && (o.tipo === 'Visitante' || o.tipo === 'Membro') && ctxPessoa && ctxPessoa.addChamada) return toast('Escolha o GC antes de salvar.', 4000);
-  /* GC-VIS-3 (12/12/2026, pedido do Diogo: evangelismo do GC): visitante novo do GC sem horário para quem faz a chamada do GC
-     (líder, co-líder ou discípulo liberado). O banco confere (GC_VIS_3: só o próprio GC, só quem faz a chamada). */
-  if (!ant && o.tipo === 'Visitante' && o.gcId && !pode('gcEvento') && !diaEncontroHoje(o.gcId) && !podeGC(o.gcId, 'chamada'))
-    return toast('Visitante novo do GC: só quem faz a chamada do GC cadastra fora do dia do encontro. Fale com o líder.', 4500);
+  /* GC-EVT-1 (13/12/2026, "o evento decide"; substitui o atalho e a liberação do GC-VIS-3): visitante novo do GC entra pela chamada do
+     encontro, no horário, ou dentro de um evento do GC (Agenda). A liderança do GC cadastra a qualquer hora. O banco confere (GC_EVT_1). */
+  var evGC = !ant && ctxPessoa && ctxPessoa.eventoGC ? evtPor(ctxPessoa.eventoGC) : null;
+  if (!ant && o.tipo === 'Visitante' && o.gcId && !evGC && !pode('gcEvento') && !podeGC(o.gcId, 'situacao') && !diaEncontroHoje(o.gcId))
+    return toast('Visitante novo do GC entra pela chamada do encontro (no horário) ou dentro de um evento do GC, na Agenda. Fale com o líder.', 5500);
+  if (evGC) {
+    if (!evtUuid(evGC)) return toast('O evento ainda não foi enviado ao servidor. Sincronize e tente de novo.', 5000);
+    o.gcId = evGC.gcId; o.eventoId = evtUuid(evGC); o.cadastradoEm = agora(); o.prim = o.prim || evGC.data;   // a visita fica registrada no evento (GC_EVT_1d)
+  }
   if (!ant && forcar !== true) { var oc = o; return checarAntesGC(o, function () { gravarPessoaGC(oc, null); }); }
   if (forcar === true && gcPendente) { o = gcPendente.o; gcPendente = null; }
   gravarPessoaGC(o, ant);
@@ -2706,7 +2818,9 @@ function salvarPessoa(forcar) {
 function gravarPessoaGC(o, ant) {
   lvAjustarPendencia(o); aplicarFotoNova(o.id);
   db.pessoas = db.pessoas.filter(function (x) { return x.id !== o.id; }).concat([o]);
-  if (!ant && ctxPessoa.addChamada) { incluirNaChamada(o.id, true); toast(nomeChamado(o) + ' cadastrado(a) e marcado(a) presente na chamada ✓'); }
+  if (!ant && ctxPessoa.eventoGC) { var evGr = evtPor(ctxPessoa.eventoGC); if (evGr) { evGr.presencas = evGr.presencas || {}; evGr.presencas[o.id] = 'P'; }   // GC-EVT-1: mostra já na lista do evento (o banco grava ao sincronizar)
+    toast(nomeChamado(o) + ' cadastrado(a) no GC e registrado(a) no evento ✓' + (o.lvStatus === 'pendente' ? ' — o líder libera o Lar de Vida' : ''), 4500); }
+  if (!ant && ctxPessoa.addChamada) { incluirNaChamada(o.id, true); toast(nomeChamado(o) + ' cadastrado(a) e marcado(a) presente na chamada ✓' + (o.lvStatus === 'pendente' ? ' — o líder libera o Lar de Vida' : ''), 4500); }
   ctxPessoa = {};
   salvarDB(); fechar(); render(); sincAuto();
   if (ant && ant.gcId !== o.gcId) toast(pri(o.nome) + ' transferido(a) para ' + gcNome(o.gcId));
@@ -2774,6 +2888,11 @@ function dataChamada() {
 }
 function rChamada() {
   var id = gcA(), d = dataChamada(), e = achaEnc(id, d);
+  if (cfg.evtSel) {   // GC-EVT-1: evento do GC aberto na Agenda
+    var evS = evtPor(cfg.evtSel);
+    if (evS && evS.gcId === id && !evS.deleted) return blocoMinhasEscalas() + listaEncontros(id, '') + rEventoGC(evS);
+    cfg.evtSel = '';
+  }
   var topo = blocoMinhasEscalas() + listaEncontros(id, d);
   if (!e) {
     return topo + '<div class="g-card"><h3 class="g-h3" style="margin:0">' + (d === hoje() ? 'Nenhum encontro criado para hoje' : 'Nenhum encontro em ' + brCompleto(d)) + '</h3>' +   // DS-1 Etapa 2
@@ -2970,7 +3089,9 @@ function v39EncontroLegado(detalhe) {
     if (x.justification) justif[x.person_id] = x.justification;   // GC-PERM-1B
     if (x.was_added_during_roll_call) add.push(x.person_id);
   });
-  return { id:m.id, meetingId:m.id, gcId:m.growth_group_id, data:m.meeting_date || '', horario:String(m.starts_at || '').slice(0, 5), fim:String(m.ends_at || '').slice(0, 5), tema:m.theme || '', recados:m.announcements || '', obs:m.notes || '', status:m.status || 'planned', deleted:m.status === 'cancelled', presencas:pres, justif:justif, lista:{add:add,rem:[]}, _supabase:true, _pend:false };
+  return { id:m.id, meetingId:m.id, gcId:m.growth_group_id, data:m.meeting_date || '', horario:String(m.starts_at || '').slice(0, 5), fim:String(m.ends_at || '').slice(0, 5), tema:m.theme || '', recados:m.announcements || '', obs:m.notes || '', status:m.status || 'planned', deleted:m.status === 'cancelled', presencas:pres, justif:justif, lista:{add:add,rem:[]}, _supabase:true, _pend:false,
+           tipo:m.meeting_kind === 'evento' ? 'evento' : 'encontro', titulo:m.title || '', tipoEvento:m.event_type || '', local:m.location_text || '',   // GC-EVT-1
+           abreAntes:m.visitor_reg_before_min == null ? '' : m.visitor_reg_before_min, fechaDepois:m.visitor_reg_after_min == null ? '' : m.visitor_reg_after_min };
 }
 /* GC_ESCALA_1B: a escala lida do banco vale; se o banco não tem escala para o encontro (ou a leitura falhou),
    mantém a que está no aparelho. Chave = ID da conta do usuário (mesma de equipeDoGC e de "Sua escala").
@@ -3026,12 +3147,16 @@ async function v39PersistirEncontro(e) {
   if (!v39Uuid(gcId)) throw new Error('GC inválido para persistência no Supabase.');
   var meetingId = v39Uuid(e.meetingId) ? e.meetingId : (v39Uuid(e.id) ? e.id : null);
   // GC_PERM_1: quem só faz a chamada (sem editar o encontro agora) grava só as presenças; o encontro não é regravado
-  var soChamada = !!meetingId && !e.deleted && !podeEditarEnc(e) && podeGC(gcId, 'chamada');
+  var ehEvt = e.tipo === 'evento';   // GC-EVT-1: evento grava os dados e a escala; não tem chamada
+  var soChamada = !ehEvt && !!meetingId && !e.deleted && !podeEditarEnc(e) && podeGC(gcId, 'chamada');
   var meeting = soChamada ? { id: meetingId } : await v39RpcApp('v39_save_gc_meeting', {
     p_growth_group_id: gcId, p_meeting_id: meetingId,
     p_payload: { meeting_date: e.data, starts_at: e.horario || null, ends_at: e.fim || null, theme: e.tema || null, host_person_id: null,
-                 location_text: e.local || null, announcements: e.recados || null, notes: e.obs || null, status: e.deleted ? 'cancelled' : 'planned' },
-    p_reason: e.deleted ? 'Encontro excluído no app' : null
+                 location_text: e.local || null, announcements: e.recados || null, notes: e.obs || null, status: e.deleted ? 'cancelled' : 'planned',
+                 meeting_kind: ehEvt ? 'evento' : 'encontro', title: ehEvt ? (e.titulo || 'Evento do GC') : null, event_type: ehEvt ? (e.tipoEvento || null) : null,   // GC-EVT-1
+                 visitor_reg_before_min: ehEvt && e.abreAntes !== '' && e.abreAntes != null ? +e.abreAntes : null,
+                 visitor_reg_after_min: ehEvt && e.fechaDepois !== '' && e.fechaDepois != null ? +e.fechaDepois : null },
+    p_reason: e.deleted ? (ehEvt ? 'Evento do GC cancelado no app' : 'Encontro excluído no app') : null
   });
   // sem escala no aparelho (nunca definida aqui ou leitura falhou) não manda nada: não apaga a escala gravada por outro aparelho
   if (!soChamada && !e.deleted && meeting && meeting.id && e.escala && typeof e.escala === 'object') {
@@ -3051,12 +3176,13 @@ async function v39PersistirEncontro(e) {
   }).filter(Boolean);
   // GC-CHAMADA-3: encontro já encerrado (nas 24 h de ajustes) — o banco exige motivo na correção da chamada; vai o mesmo motivo automático do encontro
   var encStatus = (meeting && meeting.status) || ((typeof travaDe === 'function' && travaDe('gc', meeting.id)) || {}).status;
-  if (itens.length) await v39RpcApp('save_gc_attendance', { p_meeting_id: meeting.id, p_items: itens, p_reason: encStatus === 'completed' ? 'Atualizacao da chamada pelo app' : null });
+  if (itens.length && !ehEvt) await v39RpcApp('save_gc_attendance', { p_meeting_id: meeting.id, p_items: itens, p_reason: encStatus === 'completed' ? 'Atualizacao da chamada pelo app' : null });
   var remoto = v39EncontroLegado(await v39RpcApp('get_gc_meeting', { p_meeting_id: meeting.id }));
   var junto = Object.assign({}, e, remoto);
   junto.presencas = Object.assign({}, e.presencas || {}, remoto.presencas || {});
   junto.justif = Object.assign({}, e.justif || {}, remoto.justif || {});   // não perde marcação local de pessoa ainda sem UUID
   junto._pend = semUuid > 0;
+  if (ehEvt) { junto._pend = false; if (e._lid && cfg.evtSel === e._lid) { cfg.evtSel = evtChave(junto); salvarCfg(); } }   // GC-EVT-1: a visita no evento vem do banco
   var idx = db.encontros.indexOf(e);
   if (idx >= 0) db.encontros[idx] = junto; else db.encontros.push(junto);
   return { encontro: junto, semUuid: semUuid };
@@ -3241,7 +3367,9 @@ function v39CarregarEquipeFotos(r) {
       .then(function () { return v39LerRotas(ig, r.pessoas || db.pessoas || []); })
       .then(function () { setTimeout(function () { v39GeoCasas(ig); }, 1500); });
   });
-  return Promise.all([pEq, pPerm, pMenu, pLivre, pFoto, pFotoGC, pRot]).then(function () { if (r.gcs) db.gcs = r.gcs; return r; });
+  // CAD-UNICO-2: cadastros que disseram participar do GC do líder (o banco manda a cada líder só os do GC dele)
+  var pInf = v39RpcApp('v39_gc_informados', { p_church_id: ig }).then(function (l) { gcInformados = Array.isArray(l) ? l : []; }).catch(function () { return null; });
+  return Promise.all([pEq, pPerm, pMenu, pLivre, pFoto, pFotoGC, pRot, pInf]).then(function () { if (r.gcs) db.gcs = r.gcs; return r; });
 }
 /** ENCAMINHA-GC-1 + GEO-GC-1: GC sugerido, responsável e (GEO_GC_1) a lista de GCs compatíveis com a distância calculada no banco. */
 function v39LerRotas(ig, pessoas) {
@@ -3252,8 +3380,9 @@ function v39LerRotas(ig, pessoas) {
       if (x) {
         p.supRespId = x.supRespId || ''; p.supRespNome = x.supRespNome || ''; p.gcSugeridoId = x.gcSugeridoId || ''; p.filaMotivo = x.supRespId === PASTOR ? (x.filaMotivo || '') : '';
         p.geoOpc = Array.isArray(x.opcoes) ? x.opcoes : null; p.casaFonte = x.casaFonte || '';
+        p.comLider = !!x.comLider;   // CAD-UNICO-2: informado no cadastro, aguardando o líder do GC confirmar
       }
-      else if (!p._pend && p.supRespId) { p.supRespId = ''; p.supRespNome = ''; p.gcSugeridoId = ''; p.filaMotivo = ''; p.geoOpc = null; p.casaFonte = ''; }
+      else if (!p._pend && p.supRespId) { p.supRespId = ''; p.supRespNome = ''; p.gcSugeridoId = ''; p.filaMotivo = ''; p.geoOpc = null; p.casaFonte = ''; p.comLider = false; }
     });
   }).catch(function (e) { console.warn('[2Gather][encaminhamento] leitura falhou', e); });
 }
@@ -3518,6 +3647,11 @@ async function v39EnviarPendentes() {
             res.falhas.push('Visita ao culto de ' + (pe.nome || 'pessoa') + ' no cadastro que já existia: ' + ((eVis && eVis.message) || eVis));
           }
         }
+        // GC-EVT-1: cadastrado num evento do GC e já existia: a visita do evento vai para o cadastro existente (evento não tem chamada)
+        if (v39Uuid(pe.eventoId) && String(pe.origem || '') !== 'visita igreja' && db.encontros.some(function (en) { return en.tipo === 'evento' && evtUuid(en) === pe.eventoId; })) {
+          try { await v39RpcApp('v39_gc_evento_presenca', { p_meeting_id: pe.eventoId, p_person_id: dupId, p_cadastrado_em: pe.cadastradoEm || null }); res.dupVisitas++; }
+          catch (eEv) { console.warn('[2Gather][evento GC] visita no cadastro existente', eEv); res.falhas.push('Visita ao evento do GC de ' + (pe.nome || 'pessoa') + ' no cadastro que já existia: ' + ((eEv && eEv.message) || eEv)); }
+        }
         // CAD-VIS-1: autorização LGPD dada agora vale para o cadastro existente (o banco confere a permissão; recusa não trava o envio)
         if (pe._consentPend && pe.consentimento === 'Sim') {
           try { await v39RpcApp('v39_person_consent_set', { p_church_id: igrejaId, p_person_id: dupId, p_consent: 'Sim', p_responsavel: pe.responsavel || null }); }
@@ -3525,8 +3659,10 @@ async function v39EnviarPendentes() {
         }
         // CAD-VIS-1: foto tirada no cadastro duplicado não substitui a do cadastro existente: sai da fila do aparelho
         if (fotoPend[pe.id] || fotosP[pe.id]) { delete fotoPend[pe.id]; delete fotosP[pe.id]; salvarFotosP(); }
+        if (v39Uuid(dupId)) { cadTrocaId(pe.id, dupId); if (pe._vinculo) await cadVincGravar(igrejaId, pe, dupId, res); }   // CAD-ROTEIRO-2
         continue;
       }
+      if (nova && nova.id && nova.id !== pe.id) cadTrocaId(pe.id, nova.id);   // CAD-ROTEIRO-2: família ligada depois
       if (nova && nova.id && nova.id !== pe.id) {               // troca o id local pelo UUID em encontros, listas e fotos
           if (fotoPend[pe.id]) { fotoPend[nova.id] = fotoPend[pe.id]; delete fotoPend[pe.id]; }
           if (fotosP[pe.id]) { fotosP[nova.id] = fotosP[pe.id]; delete fotosP[pe.id]; }
@@ -3553,6 +3689,7 @@ async function v39EnviarPendentes() {
         }
       }
       db.pessoas = db.pessoas.filter(function (x) { return x.id !== pe.id && (!nova || x.id !== nova.id); }).concat([gravada]);
+      if (gravada._vinculo && v39Uuid(gravada.id)) await cadVincGravar(igrejaId, gravada, gravada.id, res);   // CAD-ROTEIRO-2
       if (pe.lvStatus !== undefined && v39Uuid(gravada.id)) {
         try { await v39RpcApp('v39_save_life_home', { p_church_id: igrejaId, p_person: Object.assign({}, envioP, { id: gravada.id }) }); }
         catch (eLv) { gravada._pend = true; res.falhas.push('Lar de Vida de ' + (pe.nome || 'pessoa') + ': ' + (eLv && eLv.message || eLv)); }
@@ -3598,8 +3735,8 @@ async function v39EnviarPendentes() {
     try { await v39PersistirEncontro(encs[j]); res.enviados++; }
     catch (err2) {
       if (String((err2 && (err2.message || err2.code)) || '') === 'REGISTRO_TRAVADO') {   // TRAVA-1: encontro travado no servidor; descarta a alteração local (não reenvia para sempre)
-        encs[j]._pend = false; res.falhas.push('Encontro ' + br(encs[j].data) + ': encerrado há mais de 24h; a alteração feita sem sinal não foi gravada.');
-      } else res.falhas.push('Encontro ' + br(encs[j].data) + ': ' + (err2 && err2.message || err2));
+        encs[j]._pend = false; res.falhas.push((encs[j].tipo === 'evento' ? 'Evento ' : 'Encontro ') + br(encs[j].data) + ': encerrado há mais de 24h; a alteração feita sem sinal não foi gravada.');
+      } else res.falhas.push((encs[j].tipo === 'evento' ? 'Evento ' + (encs[j].titulo || '') + ' ' : 'Encontro ') + br(encs[j].data) + ': ' + (err2 && err2.message || err2));
     }
   }
   salvarDB();
@@ -4158,6 +4295,8 @@ fila.sort(function (a, b) { return (a.supRespId === PASTOR ? 0 : 1) - (b.supResp
 fila.forEach(function (p) {
   var end = separarBairroCidade(p.bairro, p.cidade), opG = opcoesGCDirecionar(p, p.gcSugeridoId);
   var enc = p.supRespId === PASTOR ? '<div class="g-alert g-alert--danger" style="margin:10px 0 0"><b>Fila do pastor:</b> ' + esc(p.filaMotivo || 'decisão do pastor') + '</div>'
+    : p.comLider ? '<div class="g-alert g-alert--info" style="margin:10px 0 0"><b>Aguardando o líder:</b> no cadastro disseram que participa do ' + esc(gcNome(p.gcSugeridoId)) +
+        '. ' + esc(p.supRespNome || 'O líder') + ' confirma pelo painel do GC; se não conhecer ou não responder em 7 dias, volta para cá.</div>'   // CAD-UNICO-2
     : p.supRespId ? '<div style="font-size:12px;color:var(--g-success-ink);margin-top:6px"><b>Encaminhado a:</b> ' + esc(p.supRespNome || 'supervisor') + (p.gcSugeridoId ? ' · GC sugerido: ' + esc(gcNome(p.gcSugeridoId)) : '') + '</div>'
     : '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Encaminhamento em cálculo — sincronize.</div>';
   h += '<div class="g-card"><div class="row" style="padding:0;border:none">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) +
@@ -4239,10 +4378,125 @@ salvarDB(); sincronizar(false); toast('Reencaminhando ao supervisor do GC compat
 
 /* ── cadastro de visitante da igreja (voluntário e gestores) ── */
 function lvForm(p) {
+if (p) return lvFormEdit(p);   // CAD-UNICO-1 v2: editar continua igual; o cadastro novo fica curto e os opcionais vão em "+ Mais dados"
+return '<div class="g-steps"><section class="g-card g-step"><h3 class="g-h3 g-step__t"><span class="g-step__n" aria-hidden="true">1</span>Quem é</h3>' +
+  '<div id="cad-vinc-slot">' + cadVincBloco() + '</div>' + cadLigarFamBotao() +   // CAD-ROTEIRO-2: familiar de quem acabou de ser cadastrado (ou ligado depois)
+  cadDiga('Pergunte primeiro o WhatsApp: se a pessoa já tem cadastro, o app mostra logo abaixo.') +
+  cadCampoFone('v', '') +
+  cadNomeFoto('', '<label>Nome completo *</label><input id="v-nome" value="" autocomplete="off">') + '<div id="v-dupbox"></div>' +
+  '<div class="g2"><div>' + campoSexo('v', null, '', true) + '</div><div><label>Nascimento</label><input id="v-nasc" type="date" value=""></div></div>' +
+  '<div class="g-hint">O sexo define o GC indicado: masculino → GC de homens, feminino → GC de mulheres.</div>' +
+  '</section><section class="g-card g-step"><h3 class="g-h3 g-step__t"><span class="g-step__n" aria-hidden="true">2</span>Onde mora</h3>' +
+  cadDiga('Pergunte: “Qual a rua e o número da sua casa?” Depois o bairro. O CEP só se a pessoa souber.') +   // CAD-ROTEIRO-2: endereço completo à vista
+  camposEndereco('v', null, '') +
+  '<div class="g2"><div>' + campoBairro('v', '', true, '') + '</div>' +
+  '<div><label>Cidade</label><input id="v-cidade" value="' + esc(cidadeIgreja()) + '"></div></div>' +
+  '<label>CEP <span style="font-weight:500;color:var(--g-muted)">(se souber)</span></label><input id="v-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="">' +
+  '<div id="v-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
+  '<div class="g-hint">O bairro é usado para encaminhar ao GC mais próximo.</div>' +
+  camposIgrejaVisita('v', null, '') +
+  (lvModoCad === 'membro' ? campoJornadaCad('v', JM(), '') : '') +   // GC-VIS-1: jornada no cadastro do Membro sem GC (opcional)
+  camposConsent('v', null, '') + cadDiga('Leia para a pessoa: “Podemos guardar seus dados para a igreja falar com você?” e toque na resposta.') +
+  cadMais('<label>Como gostaria de ser chamado(a) / apelido</label><input id="v-apelido" value="" placeholder="Ex.: Juninho, Dona Cida">' +
+    campoCanal('v', null, '') +
+    '<label>Convidado por</label><input id="v-conv" value="">' +
+    '<label>Observações</label><textarea id="v-obs" rows="2" placeholder="Pedido de oração, melhor horário para visita..."></textarea>') +
+  '</section>' + (lvModoCad === 'membro' ? cadGCInfSecao() : '') + '</div>';
+}
+/* CAD-UNICO-2: "Já participa de algum GC?" no cadastro do membro sem GC.
+   Não  → segue o fluxo de hoje (o banco sugere o GC e o supervisor libera).
+   Sim  → lista do banco só com os GCs compatíveis por sexo e idade (v39_gc_compativeis; pastor/master veem as exceções no fim);
+          o cadastro vai ao LÍDER do GC escolhido, que confirma ou recusa (recusa e 7 dias sem resposta voltam ao supervisor). */
+var cadGCInfLista = null, cadGCInfBusca = '';
+function cadGCInfSecao() {
+  return '<section class="g-card g-step"><h3 class="g-h3 g-step__t"><span class="g-step__n" aria-hidden="true">3</span>Já participa de algum GC?</h3>' +
+    '<input type="hidden" id="v-gcinfsim" value=""><input type="hidden" id="v-gcinf" value="">' +
+    '<div class="cad-vaiwrap" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+    '<button type="button" class="g-btn g-btn--outline cad-gcinf" data-a="cadGCInf" data-v="nao">Não, ainda não</button>' +
+    '<button type="button" class="g-btn g-btn--outline cad-gcinf" data-a="cadGCInf" data-v="sim">Sim, já participa</button></div>' +
+    '<div id="v-gcinfbox" class="g-hint" style="margin-top:8px">Na dúvida, toque em <b>Não</b>: o supervisor encaminha ao GC certo.</div></section>';
+}
+function cadGCInfPintar() {
+  var sim = $('v-gcinfsim') ? $('v-gcinfsim').value : '', box = $('v-gcinfbox'); if (!box) return;
+  document.querySelectorAll('.cad-gcinf').forEach(function (b) {
+    var on = b.getAttribute('data-v') === sim;
+    b.className = 'g-btn cad-gcinf ' + (on ? 'g-btn--primary' : 'g-btn--outline');
+  });
+  var bt = $('cad-salvar');
+  if (bt) bt.textContent = sim === 'sim' && $('v-gcinf').value ? 'Salvar e enviar ao líder do GC' : 'Salvar e enviar ao supervisor';
+  if (sim !== 'sim') { box.className = 'g-hint'; box.innerHTML = sim === 'nao' ? 'O sistema sugere o GC mais compatível e o <b>supervisor</b> libera.' : 'Na dúvida, toque em <b>Não</b>: o supervisor encaminha ao GC certo.'; return; }
+  box.className = '';
+  if (!$('v-sexo') || !$('v-sexo').value) { box.innerHTML = '<div class="g-alert g-alert--warning" style="margin:0">Informe o <b>sexo</b> no passo 1 para ver os GCs.</div>'; return; }
+  if (!$('v-nasc') || !$('v-nasc').value) { box.innerHTML = '<div class="g-alert g-alert--warning" style="margin:0">Informe o <b>nascimento</b> no passo 1: a idade define os GCs (jovens ou adultos).</div>'; return; }
+  if (cadGCInfLista === null) { box.innerHTML = '<div class="g-hint">Buscando os GCs...</div>'; return; }
+  if (cadGCInfLista === 'erro') { box.innerHTML = '<div class="g-alert g-alert--warning" style="margin:0">Sem conexão para listar os GCs. Toque em <b>Não</b> e salve: o supervisor encaminha.</div>'; return; }
+  if (!cadGCInfLista.length) { box.innerHTML = '<div class="g-alert g-alert--warning" style="margin:0">Nenhum GC compatível com o sexo e a idade informados. Toque em <b>Não</b>: o supervisor decide.</div>'; return; }
+  var esc1 = $('v-gcinf').value, excAberto = false;
+  box.innerHTML = '<div class="g-hint" style="margin-bottom:6px">Toque no GC. O <b>líder</b> recebe o aviso e confirma.</div>' + cadGCInfLista.map(function (g) {
+    var cab = g.excecao && !excAberto ? (excAberto = true, '<div class="g-eyebrow" style="margin:10px 0 4px">Exceção — fora da regra (pastor/master)</div>') : '';
+    var on = g.gcId === esc1;
+    return cab + '<button type="button" class="g-btn ' + (on ? 'g-btn--primary' : 'g-btn--outline') + '" data-a="cadGCInfEsc" data-v="' + esc(g.gcId) + '" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px">' +
+      (on ? '✓ ' : '') + esc(g.nome) + (g.bairro ? ' <span style="font-weight:500;opacity:.8">· ' + esc(g.bairro) + '</span>' : '') + '</button>';
+  }).join('');
+}
+function cadGCInfBuscar() {
+  if (!$('v-gcinfsim') || $('v-gcinfsim').value !== 'sim') return cadGCInfPintar();
+  var sx = $('v-sexo') ? $('v-sexo').value : '', ns = $('v-nasc') ? $('v-nasc').value : '';
+  var chave = [sx, ns, $('v-bairro') ? $('v-bairro').value : '', $('v-cidade') ? $('v-cidade').value : ''].join('|');
+  if (!sx || !ns) { cadGCInfPintar(); return; }
+  if (chave === cadGCInfBusca && cadGCInfLista !== null && cadGCInfLista !== 'erro') return cadGCInfPintar();
+  cadGCInfBusca = chave; cadGCInfLista = null; cadGCInfPintar();
+  if (cfg.token !== 'supabase-v39') { cadGCInfLista = 'erro'; return cadGCInfPintar(); }
+  v39RpcApp('v39_gc_compativeis', { p_church_id: cfg.usuario.igrejaId, p_sexo: sx, p_nasc: ns, p_bairro: $('v-bairro') ? $('v-bairro').value : null, p_cidade: $('v-cidade') ? $('v-cidade').value : null })
+    .then(function (r) {
+      if (chave !== cadGCInfBusca) return;
+      cadGCInfLista = r && Array.isArray(r.gcs) ? r.gcs : [];
+      if ($('v-gcinf') && $('v-gcinf').value && !cadGCInfLista.some(function (g) { return g.gcId === $('v-gcinf').value; })) $('v-gcinf').value = '';   // mudou sexo/idade: GC escolhido saiu da lista
+      cadGCInfPintar();
+    })
+    .catch(function () { if (chave === cadGCInfBusca) { cadGCInfLista = 'erro'; cadGCInfPintar(); } });
+}
+/* CAD-UNICO-2: painel do GC — o líder confirma quem foi cadastrado dizendo que participa do GC dele, ou recusa com motivo (vai ao supervisor). */
+var gcInformados = [];
+function blocoGCInformados(gid) {
+  var l = gcInformados.filter(function (x) { return x.gcId === gid; });
+  if (!l.length) return '';
+  return '<div class="g-card" style="border:2px solid var(--g-info);background:var(--g-info-soft)"><h3 class="g-h3" style="margin:0 0 4px">Confirme ' + (l.length > 1 ? l.length + ' pessoas' : '1 pessoa') + ' no GC</h3>' +
+    '<div class="g-sm" style="margin-bottom:10px">Foram cadastradas dizendo que já participam deste GC. Se participa, toque em <b>Participa</b>; se não conhece, o cadastro volta ao supervisor.</div>' +
+    l.map(function (x) {
+      return '<div class="row" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><div class="info" style="min-width:160px"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' +
+        esc([x.idade != null ? x.idade + ' anos' : '', x.bairro || '', x.cadastradoPor ? 'cadastrado por ' + x.cadastradoPor : '', x.desde ? br(String(x.desde).slice(0, 10)) : ''].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-a="gcInfDecidir" data-v="' + esc(x.personId) + '|sim">Participa</button>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" data-a="gcInfDecidir" data-v="' + esc(x.personId) + '|nao">Não conheço</button></div></div>';
+    }).join('') + '</div>';
+}
+function gcInfDecidir(v) {
+  var pa = String(v || '').split('|'), pid = pa[0], sim = pa[1] === 'sim', x = gcInformados.filter(function (i) { return i.personId === pid; })[0];
+  if (!x) return;
+  var enviar = function (motivo) {
+    carregando(true, sim ? 'Confirmando...' : 'Enviando ao supervisor...');
+    v39RpcApp('v39_gc_informado_decidir', { p_church_id: cfg.usuario.igrejaId, p_person_id: pid, p_confirma: sim, p_motivo: motivo || null }).then(function () {
+      carregando(false);
+      gcInformados = gcInformados.filter(function (i) { return i.personId !== pid; });
+      toast(sim ? x.nome + ' entrou no ' + (x.gcNome || 'GC') + ' ✓' : 'Enviado ao supervisor ✓', 4000);
+      render(); sincronizar(false);
+    }).catch(function (e) {
+      carregando(false);
+      toast(/REASON_REQUIRED/.test(String(e && e.message || e)) ? 'Informe o motivo.' : 'Não foi possível registrar agora. Tente de novo.', 5000);
+    });
+  };
+  if (sim) return enviar(null);
+  gPedirTexto({ texto: 'Você não conhece ' + x.nome + '? O cadastro volta ao supervisor. Motivo:', valor: '' }).then(function (m) {
+    if (m === null) return;
+    if (String(m).trim().length < 3) return toast('Informe o motivo (ex.: não conheço, nunca veio).', 4500);
+    enviar(String(m).trim());
+  });
+}
+function lvFormEdit(p) {
 var g = function (k, d) { return esc(p ? (p[k] || '') : (d || '')); };
 var end = separarBairroCidade(p ? p.bairro : '', p ? p.cidade : '');
 return '<div class="g-steps"><section class="g-card g-step"><h3 class="g-h3 g-step__t"><span class="g-step__n" aria-hidden="true">1</span>Quem é</h3>' +   // DS-5: cadastro em 2 passos (todos os campos visíveis)
-  campoFotoPessoa(p ? p.id : '') + '<label>Nome completo *</label><input id="v-nome" value="' + g('nome') + '">' +
+  cadNomeFoto(p ? p.id : '', '<label>Nome completo *</label><input id="v-nome" value="' + g('nome') + '">') +
   '<label>Como gostaria de ser chamado(a) / apelido</label><input id="v-apelido" value="' + g('apelido') + '" placeholder="Ex.: Juninho, Dona Cida">' +
   '<div class="g2"><div><label>WhatsApp</label><input id="v-fone" type="tel" inputmode="numeric" value="' + g('fone') + '"></div>' +
   '<div><label>Nascimento</label><input id="v-nasc" type="date" value="' + g('nasc') + '"></div></div>' +
@@ -4272,6 +4526,325 @@ function campoJornadaCad(px, jor, obs, dis, comSoGC, soGC) {
     '<label>Informações da jornada na igreja <span style="font-weight:500;color:var(--g-muted)">(opcional)</span></label>' +
     '<input id="' + px + '-jornadaobs" maxlength="500" value="' + esc(obs || '') + '" placeholder="Ex.: batizado em 2019, fez o curso de membros"' + dis + '>';
 }
+function cadContatosOk() { return !!(navigator.contacts && typeof navigator.contacts.select === 'function'); }
+function cadCampoFone(px, val) {
+  return '<label for="' + px + '-fone">WhatsApp <span style="font-weight:500;color:var(--g-muted)">(primeiro: mostra se a pessoa já tem cadastro)</span></label>' +
+    '<div style="display:flex;gap:8px;align-items:stretch"><input id="' + px + '-fone" type="tel" inputmode="numeric" autocomplete="off" value="' + esc(val || '') + '" placeholder="(16) 99999-0000" style="flex:1;min-width:0">' +
+    (cadContatosOk() ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="cadContato" data-v="' + px + '" style="flex:none;width:auto">Contatos</button>' : '') + '</div>';
+}
+function cadGCDoCadastro() {   // GC aberto na tela em que quem está logado cadastra pessoas (líder, co-líder ou discípulo)
+  var g = cfg.modo === 'gc' && gcA() ? gcPor(gcA()) : null;   // só com o GC aberto (no Início ou na rede, o último GC visitado não conta)
+  return g && !g.deleted && editaPessoas() ? g : null;
+}
+/* CAD-UNICO-1 v2b (11/12/2026): O MOMENTO DECIDE, sem depender de botão nem de cor.
+   1. Encontro deste GC aberto agora (1h antes até 2h depois do horário) -> fica no GC.
+   2. Culto aberto agora (janela do culto)                                 -> visitante do culto (supervisor).
+   3. Fora desses horários                                                 -> fica no GC (visitante novo só no dia do
+      encontro, regra que já existia: quem não é da liderança cadastra como membro do GC, e a ficha avisa antes).
+   O "+ Visitante" da chamada é sempre do GC (é a presença no encontro). */
+function cadDestinoGC() {
+  var g = cadGCDoCadastro(); if (!g) return null;
+  if (diaEncontroHoje(g.id)) return g;
+  return eventoAbertoAgora() ? null : g;
+}
+/* CAD-UNICO-1 v2 (aprovado pelo Diogo em 11/12/2026): "o lugar decide". Ninguém escolhe o caminho:
+   dentro do GC que a pessoa cuida = fica no GC; na igreja = visitante do culto (culto aberto) ou membro sem GC.
+   Uma faixa colorida no topo diz para onde vai; o botão Salvar tem a mesma cor e o destino escrito. */
+function cadFaixa(tipo, rotulo, titulo, texto, ids) {
+  var c = { gc: ['--g-success-soft', '--g-success-ink', '--g-success'], culto: ['--g-coral-soft', '--g-coral-deep', '--g-coral'], membro: ['--g-info-soft', '--g-info', '--g-info'] }[tipo];
+  ids = ids || {};
+  return '<div class="cad-faixa" style="background:var(' + c[0] + ');color:var(' + c[1] + ');border-left:5px solid var(' + c[2] + ');border-radius:12px;padding:12px 14px;margin:4px 0 10px">' +
+    '<div style="font-size:11.5px;font-weight:800;letter-spacing:.05em">' + esc(rotulo) + '</div>' +
+    '<h2 class="g-h2" style="margin:2px 0 4px;color:inherit"' + (ids.titulo ? ' id="' + ids.titulo + '"' : '') + '>' + esc(titulo) + '</h2>' +
+    '<div style="font-size:13px;line-height:1.45">' + texto + '</div></div>';
+}
+function cadMais(html) {   // campos opcionais recolhidos: continuam no formulário e são gravados normalmente
+  return '<details class="cad-mais" style="margin-top:12px"><summary class="g-btn g-btn--outline" style="width:100%;list-style:none;cursor:pointer">+ Mais dados (opcional)</summary>' +
+    '<div style="padding-top:4px">' + html + '</div></details>';
+}
+function cadBtnSalvar(tipo, acao, rotulo, idb) {
+  var cor = { gc: 'background:var(--g-success);color:#fff', culto: '', membro: 'background:var(--g-info);color:#fff' }[tipo];
+  return '<button type="button" class="g-btn g-btn--primary g-btn--lg" id="' + (idb || 'cad-salvar') + '" data-a="' + acao + '" style="width:100%;' + cor + '">' + esc(rotulo) + '</button>';
+}
+/* CAD-ROTEIRO-1 (12/12/2026, pedido do Diogo: "um roteiro simples, à prova de idiotas, check no lugar de select box").
+   1. Botões grandes no lugar das listas curtas (sexo, frequenta igreja, aceita visita, autorização LGPD, como conheceu, etapa).
+      O <select> continua no formulário, escondido: rascunho (LV-RASC), validação e gravação seguem lendo o mesmo campo.
+   2. "Pergunte / Leia" em cada passo: o que dizer para a pessoa, na ordem.
+   3. Roteiro antes do Salvar: o que já foi preenchido (✓) e o que falta; tocar no que falta leva ao campo.
+   Vale para todos os cadastros novos e edições que usam esses campos (prefixos v- e f-). Nada muda no banco. */
+var CAD_BOTOES = ['sexo', 'freqig', 'aceita', 'consent', 'canal', 'jornada', 'parent'];
+function cadDiga(txt) { return '<div class="cad-diga" style="background:var(--g-neutral-soft);border-radius:10px;padding:8px 10px;margin:2px 0 10px;font-size:13px;line-height:1.4"><b>' + txt + '</b></div>'; }
+function cadBotoes() {
+  ['v', 'f'].forEach(function (px) {
+    CAD_BOTOES.forEach(function (k) {
+      var sel = $(px + '-' + k);
+      if (!sel || sel.tagName !== 'SELECT' || sel.getAttribute('data-bt')) return;
+      sel.setAttribute('data-bt', '1'); sel.classList.add('hide');
+      var w = document.createElement('div'); w.className = 'cad-bt'; w.id = sel.id + '-bt'; w.setAttribute('role', 'group');
+      sel.parentNode.insertBefore(w, sel.nextSibling);
+      cadBotoesPintar(w);
+    });
+  });
+}
+function cadBotoesPintar(so) {
+  var lista = so ? [so] : [].slice.call(document.querySelectorAll('.cad-bt'));
+  lista.forEach(function (w) {
+    var sel = $(w.id.slice(0, -3)); if (!sel) return;
+    var ops = [].slice.call(sel.options).filter(function (o) { return o.value !== ''; }), dis = sel.disabled;
+    w.style.cssText = 'display:grid;gap:8px;margin-top:4px;min-width:0;grid-template-columns:' + (ops.length <= 3 ? 'repeat(' + ops.length + ',minmax(0,1fr))' : 'repeat(auto-fit,minmax(min(140px,100%),1fr))');   // APP-TRAVA-1: não estica a linha além da tela
+    w.innerHTML = ops.map(function (o) {
+      var on = sel.value === o.value;
+      return '<button type="button" class="g-btn ' + (on ? 'g-btn--primary' : 'g-btn--outline') + '" data-a="cadBt" data-v="' + esc(sel.id + '|' + o.value) + '" aria-pressed="' + on + '"' +
+        (dis ? ' disabled' : '') + ' style="width:100%;white-space:normal;line-height:1.25">' + (on ? '✓ ' : '') + esc(o.textContent) + '</button>';
+    }).join('');
+  });
+}
+function cadBt(v) {
+  var i = v.indexOf('|'), sel = $(v.slice(0, i)), val = v.slice(i + 1);
+  if (!sel || sel.disabled) return;
+  sel.value = val; sel.dispatchEvent(new Event('change', { bubbles: true }));
+  cadBotoesPintar(); cadRoteiroPintar();
+}
+function cadRoteiro(px) { return '<div id="cad-roteiro" data-px="' + px + '" style="margin:14px 0 10px"></div>'; }
+function cadFaltas(px) {
+  var val = function (k) { var el = $(px + '-' + k); return el ? String(el.value || '').trim() : ''; };
+  var it = [[px + '-nome', 'Nome', !!val('nome')]];
+  if (px === 'v') { it.push([px + '-sexo', 'Sexo', !!val('sexo')]); it.push([$('v-bairrosel') && !$('v-bairrosel').classList.contains('hide') && !val('bairro') ? 'v-bairrosel' : 'v-bairro', 'Bairro', !!val('bairro')]); }
+  if ($(px + '-parent')) it.push([px + '-parent', 'Parentesco', !!val('parent')]);   // CAD-ROTEIRO-2
+  if (val('aceita') === 'Sim' && $(px + '-endereco')) { it.push([px + '-endereco', 'Rua (para a visita)', !!val('endereco')]); it.push([px + '-numero', 'Número da casa', !!val('numero')]); }
+  if ($(px + '-consent')) it.push([px + '-consent', 'Autorização (LGPD)', !!val('consent')]);
+  var rw = $(px + '-respwrap'); if (rw && !rw.classList.contains('hide')) it.push([px + '-resp', 'Responsável (menor)', !!val('resp')]);
+  if (px === 'v' && val('gcinfsim') === 'sim') it.push(['v-gcinfbox', 'Escolher o GC', !!val('gcinf')]);
+  return it;
+}
+function cadRoteiroPintar() {
+  var box = $('cad-roteiro'); if (!box) return;
+  var it = cadFaltas(box.getAttribute('data-px') || 'v'), falta = it.filter(function (x) { return !x[2]; });
+  var h = falta.length
+    ? '<div class="g-alert g-alert--warning" style="margin:0"><b>Para salvar, falta:</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' +
+        falta.map(function (x) { return '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="cadIr" data-v="' + esc(x[0]) + '" style="width:auto">○ ' + esc(x[1]) + '</button>'; }).join('') +
+        '</div><div style="font-size:12px;margin-top:6px">Feito: ' + (it.filter(function (x) { return x[2]; }).map(function (x) { return '✓ ' + esc(x[1]); }).join(' · ') || 'nada ainda') + '</div></div>'
+    : '<div class="g-alert g-alert--success" style="margin:0"><b>✓ Tudo certo.</b> Confira o nome e toque em salvar.</div>';
+  if (box.getAttribute('data-h') === h) return;   // sem redesenho à toa (o observador de telas chama esta função)
+  box.setAttribute('data-h', h); box.innerHTML = h;
+}
+function cadIr(id) {
+  var el = $(id); if (!el) return;
+  var alvo = el.classList.contains('hide') ? ($(id + '-bt') || el.parentNode) : el;
+  var mais = alvo.closest && alvo.closest('details'); if (mais && !mais.open) mais.open = true;
+  alvo.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (!el.classList.contains('hide') && el.focus) setTimeout(function () { try { el.focus(); } catch (e) { /* segue */ } }, 300);
+}
+function abrirNovoGC(ctx) {
+  var gid = ctx.gcId || gcA(), nomeGC = gcNome(gid) || 'GC';
+  var evG = ctx.eventoGC ? evtPor(ctx.eventoGC) : null, evang = !!evG;   // GC-EVT-1: cadastro dentro de um evento do GC
+  var semVisita = !evang && !pode('gcEvento') && !diaEncontroHoje(gid);   // visitante novo do GC só no horário do encontro (regra que já existia) ou num evento do GC
+  /* CAD-UNICO-3 (12/12/2026, aprovado pelo Diogo) + GC-EVT-1 (13/12): visitante do GC entra pela chamada do encontro ou dentro de um evento
+     do GC (Agenda). Fora deles (o + do GC), a ficha é de quem JÁ participa do GC: entra como membro do GC, sem a opção Visitante. */
+  var pelaChamada = !!ctx.addChamada, visGC = pelaChamada || evang, membro = !visGC || ctx.tipo === 'Membro' || semVisita;
+  fotoNovaP = null; fpAlvo = { pid: '', direto: false };
+  var ini = ETAPAS[1] || JV();   // "Sim, já vai": etapa sugerida 2. Frequentando (muda no seletor)
+  abrirModal(cadFaixa('gc', 'FICA NO GC', (evang ? 'Visitante do ' : pelaChamada ? 'Novo no ' : 'Participante do ') + nomeGC, 'Não vai para o supervisor. Quem cadastra é quem cuida.' + (pelaChamada ? ' A presença já fica marcada na chamada.' : '') +
+      (evang ? '<br>Cadastro no evento <b>' + esc(evG.titulo || 'Evento do GC') + '</b> (' + br(evG.data) + '): a visita fica registrada no evento.'
+        : !pelaChamada ? '<br><b>Aqui entra quem já participa do GC.</b> Visitante novo é cadastrado pela <b>chamada do encontro</b> ou dentro de um <b>evento do GC</b> (Agenda).'
+        : semVisita ? '<br><b>Hoje não tem encontro do GC:</b> entra como membro do GC (quem já participa). Visitante novo é cadastrado no dia do encontro.' : ''), { titulo: 'f-faixanome' }) +
+    cadDiga('Pergunte primeiro o WhatsApp: se a pessoa já tem cadastro, o app mostra logo abaixo.') +
+    cadCampoFone('f', '') +
+    cadNomeFoto('', '<label>Nome completo *</label><input id="f-nome" value="" autocomplete="off">') + '<div id="f-dupbox"></div>' +   // CAD-ROTEIRO-2
+    '<div class="g-card" style="box-shadow:none;background:var(--g-neutral-soft);margin:12px 0 4px;padding:12px">' +
+    '<div style="font-weight:800;margin-bottom:8px">Já vai aos cultos da igreja?</div>' +
+    '<input type="checkbox" id="f-sogc" checked hidden>' +
+    '<div class="g2"><div><button type="button" class="g-btn cad-vai" data-a="cadVai" data-v="nao" aria-pressed="true" style="width:100%;background:var(--g-success);color:#fff">Ainda não</button></div>' +
+    '<div><button type="button" class="g-btn g-btn--outline cad-vai" data-a="cadVai" data-v="sim" aria-pressed="false" style="width:100%">Sim, já vai</button></div></div>' +
+    '<div class="g-hint" id="f-vaidica">Fica sem etapa. Na 1ª visita ao culto vira "' + esc(JV()) + '" sozinha e você recebe um aviso.</div>' +
+    '<div id="f-etapawrap" class="hide">' + campoJornadaCad('f', ini, '', '', false, false) + '</div></div>' +
+    '<div class="g2"><div>' + campoSexo('f', null, '', false) + '</div>' +
+    '<div><label>Nascimento</label><input id="f-nasc" type="date" value=""></div></div>' +
+    cadDiga('Pergunte: “Qual a rua e o número da sua casa?” Depois o bairro. O CEP só se a pessoa souber.') +   // CAD-ROTEIRO-2: endereço completo à vista
+    camposEndereco('f', null, '') +
+    '<div class="g2"><div>' + campoBairro('f', '', false, '') + '</div>' +
+    '<div><label>Cidade</label><input id="f-cidade" value="' + esc(cidadePadrao(gid)) + '" placeholder="Ex.: Matão/SP"></div></div>' +
+    '<label>CEP <span style="font-weight:500;color:var(--g-muted)">(se souber)</span></label><input id="f-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="">' +
+    '<div id="f-cepinfo" style="font-size:11.5px;margin-top:5px;line-height:1.4"></div>' +
+    camposIgrejaVisita('f', visGC && !membro ? { aceitaVisita: 'Sim' } : null, '') +   // CAD-UNICO-3: visitante da chamada (e do evento do GC, GC-EVT-1) já vai para o líder liberar o Lar de Vida (muda para Não se a pessoa recusar a visita)
+    (visGC && !membro ? '<div class="g-hint" style="margin-top:4px"><b>Visitante do GC:</b> recebe o selo do ' + esc(nomeGC) + ' e vai para o <b>líder</b> escolher o discípulo do Lar de Vida (Lar de Vida › Aguardando liberação).</div>' : '') +
+    camposConsent('f', null, '') + cadDiga('Leia para a pessoa: “Podemos guardar seus dados para a igreja falar com você?” e toque na resposta.') +
+    cadMais(
+      '<label>Como gostaria de ser chamado(a) / apelido</label><input id="f-apelido" value="" placeholder="Ex.: Juninho, Dona Cida">' +
+      campoCanal('f', { canal: 'GC' }, '') +
+      '<div class="g2"><div><label>Convidado por</label><input id="f-conv" value=""></div>' +
+      '<div><label>Discipulador</label><input id="f-disc" value=""></div></div>' +
+      '<div class="g2"><div><label>Tipo</label><select id="f-tipo">' + opts([['Membro', 'Membro']].concat(visGC ? [['Visitante', 'Visitante']] : []).concat([['Criança/Adolescente', 'Criança/Adolescente'], ['Instituto', 'Instituto']]), membro ? 'Membro' : 'Visitante') + '</select></div>' +   // CAD-UNICO-3: Visitante só pela chamada
+      '<div><label>Status</label><select id="f-status">' + opts([['Em visita', 'Em visita'], ['Ativo', 'Ativo'], ['Inativo', 'Inativo'], ['Mudou de GC', 'Mudou de GC'], ['Afastado', 'Afastado'], ['Instituto', 'Instituto']], membro ? 'Ativo' : 'Em visita') + '</select></div></div>' +
+      '<label>1ª participação</label><input id="f-prim" type="date" value="' + esc(ctx.prim || hoje()) + '">' +
+      (ehGestor() ? '<label>GC</label><select id="f-gc">' + opts(GCS().map(function (x) { return [x.id, x.nome]; }), gid) + '</select>' : '') +
+      '<label>Observações</label><textarea id="f-obs" rows="2"></textarea>') +
+    cadRoteiro('f') + cadBtnSalvar('gc', 'salvarPessoa', 'Salvar no ' + nomeGC) +
+    '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar" style="width:100%">Cancelar</button>');
+}
+function cadVai(v) {   // "Já vai aos cultos da igreja?" Ainda não = só no GC, sem etapa; Sim = escolhe a etapa
+  var sim = v === 'sim';
+  if ($('f-sogc')) $('f-sogc').checked = !sim;
+  if ($('f-etapawrap')) $('f-etapawrap').className = sim ? '' : 'hide';
+  if ($('f-vaidica')) $('f-vaidica').textContent = sim ? 'Escolha a etapa da pessoa na igreja.' : 'Fica sem etapa. Na 1ª visita ao culto vira "' + JV() + '" sozinha e você recebe um aviso.';
+  document.querySelectorAll('.cad-vai').forEach(function (b) {
+    var on = b.getAttribute('data-v') === v; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.className = 'g-btn cad-vai' + (on ? '' : ' g-btn--outline'); b.style.background = on ? 'var(--g-success)' : ''; b.style.color = on ? '#fff' : '';
+  });
+}
+var cadDupSeq = 0, cadDupT = null;
+function cadDupAgendar(px) { clearTimeout(cadDupT); cadDupT = setTimeout(function () { cadDupChecar(px); }, 650); }
+function cadDupChecar(px) {
+  var box = $(px + '-dupbox'); if (!box) return;
+  var val = function (k) { var el = $(px + '-' + k); return el ? el.value.trim() : ''; };
+  var nome = val('nome'), fone = val('fone'), nasc = val('nasc');
+  var nomeOk = nome.split(/\s+/).filter(function (w) { return w.length >= 2; }).length >= 2;
+  if (!nomeOk && soDigitos(fone).length < 10) { box.innerHTML = ''; return; }
+  var seq = ++cadDupSeq;
+  chamar('checarPessoa', { nome: nome, fone: fone, nasc: nasc }).then(function (r) {
+    var b = $(px + '-dupbox'); if (seq !== cadDupSeq || !b) return;
+    var itens = (px === 'v' ? cadSemBaseFam((r && r.itens) || []) : ((r && r.itens) || [])).slice(0, 3);   // CAD-ROTEIRO-2: o familiar tem o mesmo telefone de quem veio junto
+    if (!itens.length) { b.innerHTML = ''; return; }
+    var gid = px === 'f' ? ((ctxPessoa && ctxPessoa.gcId) || ($('f-gc') ? $('f-gc').value : gcA())) : '';
+    b.innerHTML = '<div class="g-eyebrow" style="margin-top:8px;color:var(--g-warning-ink)">Já cadastrado?</div>' + blocoCorrespondencias(itens, function (x) {
+      if (px === 'f') {
+        if (ctxPessoa && ctxPessoa.eventoGC) return '<div class="gap"></div><button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evtVisitaExist" data-v="' + esc(x.id) + '">É esta pessoa — registrar a visita no evento</button>';   // GC-EVT-1
+        if (x.gcId === gid) return '<div class="gap"></div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="gcAbrirExistente" data-v="' + esc(x.id) + '">Já está no seu GC — abrir cadastro</button>';
+        return '<div class="gap"></div><button type="button" class="g-btn g-btn--' + (x.gcId ? 'outline' : 'primary') + ' g-btn--sm" data-a="gcAssociar" data-v="' + esc(x.id) + '">É esta pessoa — ' + (x.gcId ? 'pedir transferência' : 'associar ao ' + esc(gcNome(gid))) + '</button>';
+      }
+      if (lvModoCad === 'visitante') return '<div class="gap"></div><button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="lvVincular" data-v="' + esc(x.id) + '">É esta pessoa — registrar ' + ((x.visitasIgreja || 0) + 1) + 'ª visita ao culto</button>';
+      return '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Se for a mesma pessoa, ela já está na base e não precisa de novo cadastro.</div>';
+    });
+  }).catch(function () { /* sem sinal: o aviso ao salvar continua */ });
+}
+function cadArrumarNome(t) {   // "maria DA silva" -> "Maria da Silva"
+  var s = String(t || '').replace(/\s+/g, ' ').trim(); if (!s) return s;
+  return s.toLowerCase().split(' ').map(function (w, i) {
+    if (i > 0 && /^(da|de|do|das|dos|e|di|du)$/.test(w)) return w;
+    return w.split('-').map(function (q) { return q.charAt(0).toUpperCase() + q.slice(1); }).join('-');
+  }).join(' ');
+}
+function cadContato(px) {
+  if (!cadContatosOk()) return toast('Este aparelho não deixa escolher contatos pelo app. Digite o número.', 4500);
+  navigator.contacts.select(['name', 'tel'], { multiple: false }).then(function (l) {
+    var c = l && l[0]; if (!c) return;
+    var fo = $(px + '-fone'), no = $(px + '-nome'), tel = (c.tel || [])[0] || '', nm = (c.name || [])[0] || '';
+    if (fo && tel) { fo.value = tel; fo.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (no && nm && !no.value.trim()) { no.value = cadArrumarNome(nm); no.dispatchEvent(new Event('input', { bubbles: true })); }
+    cadDupChecar(px);
+  }).catch(function () { /* cancelou */ });
+}
+var cadFamilia = null;   // CAD-UNICO-1: "Veio com alguém?" — base do último cadastro salvo na tela Visitantes
+function cadFamiliaBloco() { return ''; }   // CAD-ROTEIRO-2: a pergunta "Veio com alguém?" virou janela (cadFamiliaJanela), aberta logo depois de salvar
+/* CAD-ROTEIRO-2: janela bem visível logo depois de salvar — confirma o cadastro e pergunta pela família */
+function cadFamiliaJanela() {
+  var f = cadFamilia; if (!f || f.modo !== lvModoCad || cfg.aba !== 'lvnovo') return;
+  var ult = f.ultimo || f.nome;
+  abrirModal('<div style="text-align:center;padding:6px 4px 2px">' +
+    '<div aria-hidden="true" style="width:64px;height:64px;border-radius:50%;margin:0 auto 10px;background:var(--g-success-soft);color:var(--g-success-ink);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800">✓</div>' +
+    '<h2 class="g-h2" style="margin:0 0 4px">' + esc(ult) + ' está cadastrado(a)!</h2>' +
+    '<div style="font-size:13.5px;color:var(--g-muted);line-height:1.45">' + (f.ultimoTexto || 'Obrigado! O cadastro já está guardado.') + '</div></div>' +
+    '<div style="margin:16px 0 4px;padding:16px;border-radius:var(--g-r-lg);background:var(--g-info-soft);border:2px solid var(--g-info);text-align:center">' +
+    '<div style="font-size:19px;font-weight:800;line-height:1.3;margin-bottom:4px">' + esc(f.nome) + ' veio com ' + (f.mais ? 'mais alguém' : 'alguém') + ' da família?</div>' +
+    '<div style="font-size:13px;line-height:1.45;margin-bottom:12px">Cônjuge, filhos, pais, irmãos… O próximo cadastro já vem com o mesmo WhatsApp e endereço e fica ligado à família.</div>' +
+    '<button type="button" class="g-btn g-btn--primary" data-a="cadFamiliar" style="width:100%;min-height:52px;font-size:16px">Sim, cadastrar o familiar</button><div class="gap"></div>' +
+    '<button type="button" class="g-btn g-btn--outline" data-a="cadFamiliaNao" style="width:100%;min-height:48px">Não, veio só</button></div>' +
+    '');
+}
+/* CAD-ROTEIRO-2: "Veio com alguém?" agora grava o vínculo de família (app.v39_family_link_set, a mesma função do Kids e da ficha).
+   O parentesco é escolhido em botões; o vínculo sobe depois dos dois cadastros (sincronização). */
+var cadVinc = null, PAR_FAM = ['Cônjuge', 'Filho', 'Filha', 'Pai', 'Mãe', 'Irmão', 'Irmã', 'Outro'];
+var idsTroca = lerJSON('g2_idstroca', {});
+var cadRecentes = (lerJSON('g2_cadrecentes', []) || []).filter(function (x) { return x && x.dia === hoje(); });   // cadastros de hoje deste aparelho (para "Ligar à família")
+function cadRecentesHoje() {   // só quem foi cadastrado hoje e continua na base (inativado/excluído sai da lista)
+  return cadRecentes.filter(function (x) { if (x.dia !== hoje()) return false; var p = pessoaPor(x.id) || pessoaPor(idsTroca[x.id]); if (!p) return /^p\d/.test(String(x.id || '')); return !p.deleted && p.status !== 'Inativo'; });   // sem a pessoa na base: só vale o id local ainda não enviado
+}
+function cadRecentesGuardar(base) {
+  cadRecentes = [Object.assign({}, base, { dia: hoje() })].concat(cadRecentes.filter(function (x) { return x.id !== base.id; })).slice(0, 8);
+  lsSet('g2_cadrecentes', JSON.stringify(cadRecentes));
+}
+/* CAD-ROTEIRO-2: tocou em "Não" sem querer? Liga o cadastro em andamento a alguém cadastrado hoje neste aparelho */
+function cadLigarFamBotao() {
+  if (cadVinc || !cadRecentesHoje().length) return '';
+  return '<div style="text-align:right;margin:-4px 0 6px"><a href="#" data-a="cadLigarFam" style="font-size:12px;color:var(--g-muted);text-decoration:underline">Ligar à família</a></div>';   // CAD-ROTEIRO-2: discreto (só para corrigir um "Não" tocado sem querer)
+}
+function cadLigarFamAbrir() {
+  var l = cadRecentesHoje();
+  if (!l.length) return toast('Nenhum cadastro feito hoje neste aparelho. Para cadastros antigos, use Família na ficha da pessoa.', 5000);
+  abrirModal('<h2 class="g-h2">Ligar à família de quem?</h2><div style="font-size:13px;color:var(--g-muted);margin:2px 0 12px">Cadastros feitos hoje neste aparelho. Toque na pessoa que veio junto.</div>' +
+    l.map(function (x) {
+      return '<button type="button" class="g-btn g-btn--outline" data-a="cadLigarFamEsc" data-v="' + esc(x.id) + '" style="width:100%;justify-content:flex-start;text-align:left;min-height:52px;margin-bottom:8px">' +
+        '<span><b>' + esc(x.nomeCompleto || x.nome) + '</b><br><span style="font-size:12px;color:var(--g-muted);font-weight:500">' + esc([x.fone, x.bairro].filter(Boolean).join(' · ')) + '</span></span></button>';
+    }).join('') + '<button type="button" class="g-btn g-btn--ghost" data-a="fechar" style="width:100%">Cancelar</button>');
+}
+function cadLigarFamEscolher(id) {
+  var b = cadRecentes.filter(function (x) { return x.id === id; })[0]; if (!b) return;
+  cadVinc = Object.assign({}, b, { modo: lvModoCad }); fechar();
+  setTimeout(function () {
+    var slot = $('cad-vinc-slot'); if (slot) slot.innerHTML = cadVincBloco();
+    var lk = document.querySelector('[data-a="cadLigarFam"]'); if (lk && lk.parentNode) lk.parentNode.remove();   // já ligado: o link sai
+    ['fone', 'cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade'].forEach(function (k) { var el = $('v-' + k); if (el && b[k] && !el.value.trim()) { el.value = b[k]; el.dispatchEvent(new Event('input', { bubbles: true })); } });
+    try { cadBotoes(); cadRoteiroPintar(); } catch (e) { /* segue */ }
+    if (slot) slot.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, 80);
+}   // id local → id do banco (para ligar a família depois que o 1º cadastro sobe)
+function cadVincBloco() {
+  if (!cadVinc || cadVinc.modo !== lvModoCad) return '';
+  return '<div id="cad-vinc" class="g-alert g-alert--info" style="display:flex;flex-direction:column;gap:6px;margin:0 0 10px"><div style="font-size:15px"><b>Familiar de ' + esc(cadVinc.nome) + '</b></div>' +
+    '<div style="font-size:12px">WhatsApp e endereço já vêm preenchidos: troque se forem diferentes.</div>' +
+    cadDiga('Pergunte: “Você é o quê de ' + esc(cadVinc.nome) + '?” e toque na resposta.') +
+    '<label>Esta pessoa é, de ' + esc(cadVinc.nome) + ': *</label><select id="v-parent">' + opts([['', '— escolha —']].concat(PAR_FAM.map(function (x) { return [x, x]; })), '') + '</select>' +
+    '<div class="g-hint">Criança com menos de 12 anos (com nascimento) entra na família de ' + esc(cadVinc.nome) + ' e aparece no Kids.</div>' +
+    '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-a="cadVincSair" style="align-self:flex-start;width:auto">Não é da família</button></div>';
+}
+function cadSemBaseFam(itens) {
+  if (!cadVinc || !$('v-parent')) return itens;
+  var ids = [cadVinc.id, idsTroca[cadVinc.id]].filter(Boolean), nm = String(cadVinc.nomeCompleto || '').trim().toLowerCase();
+  var pri = function (t) { return String(t || '').trim().split(/\s+/)[0].toLowerCase(); }, meu = pri($('v-nome') ? $('v-nome').value : '');
+  return itens.filter(function (x) {
+    if (ids.indexOf(x.id) >= 0 || (nm && String(x.nome || '').trim().toLowerCase() === nm)) return false;
+    return !(x.mesmoFone && !x.forte && meu && pri(x.nome) !== meu);   // só o telefone da família bate: não é a mesma pessoa
+  });
+}
+function cadTrocaId(de, para) {
+  idsTroca[de] = para;
+  var ks = Object.keys(idsTroca); if (ks.length > 60) ks.slice(0, ks.length - 60).forEach(function (k) { delete idsTroca[k]; });
+  lsSet('g2_idstroca', JSON.stringify(idsTroca));
+  if (cadFamilia && cadFamilia.id === de) cadFamilia.id = para;
+  if (cadVinc && cadVinc.id === de) cadVinc.id = para;
+  var mudouR = false; cadRecentes.forEach(function (x) { if (x.id === de) { x.id = para; mudouR = true; } }); if (mudouR) lsSet('g2_cadrecentes', JSON.stringify(cadRecentes));
+  (db.pessoas || []).forEach(function (x) { if (x._vinculo && x._vinculo.com === de) x._vinculo.com = para; });
+}
+async function cadVincGravar(igrejaId, pe, idB, res) {
+  var vi = pe._vinculo; delete pe._vinculo; if (!vi) return;
+  var idA = idsTroca[vi.com] || vi.com, a = pessoaPor(idA) || {};
+  if (!v39Uuid(idA)) { res.falhas.push('Família de ' + (pe.nome || 'pessoa') + ': o cadastro de quem veio junto não chegou ao servidor. Ligue pela ficha (Família).'); return; }
+  var par = vi.parentesco, sa = a.sexo || vi.comSexo, ia = idadeDe({ nasc: a.nasc || vi.comNasc }), ib = idadeDe(pe);
+  var inv = par === 'Cônjuge' || par === 'Outro' ? par
+    : sa !== 'Feminino' && sa !== 'Masculino' ? null
+    : /^Filh/.test(par) ? (sa === 'Feminino' ? 'Mãe' : 'Pai') : /^(Pai|Mãe)$/.test(par) ? (sa === 'Feminino' ? 'Filha' : 'Filho') : /^Irm/.test(par) ? (sa === 'Feminino' ? 'Irmã' : 'Irmão') : null;
+  var papelB = ib != null && ib < 12 ? 'crianca' : (ia != null && ia < 12 && /^(Pai|Mãe)$/.test(par) ? 'responsavel' : 'outro');
+  try {
+    var rF = await v39RpcApp('v39_family_link_set', { p_church_id: igrejaId, p: { pessoaId: idA, vinculadoId: idB, parentescoVinculado: par, papelVinculado: papelB, parentescoPessoa: inv } });
+    /* criança ligada a um adulto que já estava na família (ex.: entrou antes como cônjuge): o banco só troca o parentesco dele,
+       não o papel. Grava o adulto como responsável que pode retirar no Kids (mesma função, no sentido contrário). */
+    if (papelB === 'crianca' && ia != null && ia >= 13) {
+      await v39RpcApp('v39_family_link_set', { p_church_id: igrejaId, p: { pessoaId: idB, vinculadoId: idA, familiaId: (rF && rF.familiaId) || null, parentescoVinculado: inv, papelVinculado: 'responsavel', podeRetirar: true } });
+    }
+  } catch (eF) {
+    console.warn('[2Gather][familia] vínculo no cadastro', eF);
+    res.falhas.push('Família de ' + (pe.nome || 'pessoa') + ' com ' + (a.nome || 'o familiar') + ': ' + ((eF && eF.message) || eF) + '. Ligue pela ficha (Família).');
+  }
+}
+function cadFamiliar() {
+  var f = cadFamilia; if (!f) return;
+  cadVinc = f; cadFamilia = null; if ($('modal') && $('modal').classList.contains('on')) fechar(); render();
+  setTimeout(function () {
+    ['fone', 'cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade'].forEach(function (k) { var el = $('v-' + k); if (el && f[k] && !el.value) el.value = f[k]; });
+    if ($('v-fone')) $('v-fone').dispatchEvent(new Event('input', { bubbles: true }));
+    var n = $('v-nome'); if (n) { n.value = f.sobrenome ? ' ' + f.sobrenome : ''; n.focus(); try { n.setSelectionRange(0, 0); } catch (e) { /* segue */ } }
+  }, 60);
+}
 function lvAbrirForm(pid) {
 var p = pid ? pessoaPor(pid) : null;
 if (p && travaLgpd(p)) return toast(msgTravaLgpd(travaLgpd(p)), 5500);                        // QA63R-04
@@ -4289,14 +4862,21 @@ if (!pid && !forcar && $('v-nome')) {
   if (!v('v-nome')) return toast('Informe o nome.');
   if (!v('v-sexo')) return toast('Informe o sexo — ele define o GC indicado (homens ou mulheres).');
   if (!v('v-bairro')) return toast('Informe o bairro — ele define o GC mais próximo.');
+  if (v('v-aceita') === 'Sim' && (!v('v-endereco') || !v('v-numero'))) { cadIr(v('v-endereco') ? 'v-numero' : 'v-endereco'); return toast('Aceitou a visita: informe a rua e o número da casa (sem número? escreva S/N).', 4500); }   // CAD-ROTEIRO-2
+  if ($('v-parent') && !v('v-parent')) { cadIr('v-parent'); return toast('Toque no parentesco — ou em "Não é da família".', 4500); }
   var errV = validarConsent('v', true); if (errV) return toast(errV, 4500);
+  if (lvModoCad === 'membro' && v('v-gcinfsim') === 'sim' && !v('v-gcinf')) {   // CAD-UNICO-2
+    var bx = $('v-gcinfbox'); if (bx) bx.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return toast('Escolha o GC em que a pessoa já participa — ou toque em "Não, ainda não".', 4500);
+  }
   var campos = {};
   ['v-nome', 'v-apelido', 'v-fone', 'v-nasc', 'v-cep', 'v-bairro', 'v-cidade', 'v-freqig', 'v-igreja', 'v-aceita', 'v-canal', 'v-canaloutro', 'v-conv', 'v-obs',
-   'v-sexo', 'v-endereco', 'v-numero', 'v-complemento', 'v-gc', 'v-consent', 'v-resp', 'v-jornada', 'v-jornadaobs'].forEach(function (k) { campos[k] = v(k); });
+   'v-sexo', 'v-endereco', 'v-numero', 'v-complemento', 'v-gc', 'v-consent', 'v-resp', 'v-jornada', 'v-jornadaobs', 'v-gcinf', 'v-gcinfsim', 'v-parent'].forEach(function (k) { campos[k] = v(k); });
   campos._modo = lvModoCad;
   carregando(true, 'Consultando a base dos GCs...');
   chamar('checarPessoa', { nome: campos['v-nome'], fone: campos['v-fone'], nasc: campos['v-nasc'] }).then(function (r) {
     carregando(false);
+    if (r) r.itens = cadSemBaseFam(r.itens || []);   // CAD-ROTEIRO-2: quem veio junto não conta como "já cadastrado"
     if (!r.itens || !r.itens.length) { lvPendente = campos; lvSalvarForm(null, true); return; }
     lvPendente = campos;
     if (campos._modo === 'membro') {
@@ -4336,6 +4916,7 @@ else if (modo === 'membro') {
   // ENCAMINHA-GC-1 (decisão do Diogo, 30/11): sem escolha de GC no cadastro; o sistema sugere o GC e o supervisor libera
   o.id = 'p' + Date.now() + Math.floor(Math.random() * 1000); o.tipo = 'Membro'; o.status = 'Ativo'; o.gcId = '';
   o.origem = 'membro igreja'; o.prim = hoje(); o.jornada = v('v-jornada') || JM(); o.jornadaObs = v('v-jornadaobs'); o.criadoPor = eu().id; o.deleted = false; o.lvStatus = '';   // GC-VIS-1
+  if (v('v-gcinfsim') === 'sim' && v('v-gcinf')) o.gcInformado = v('v-gcinf');   // CAD-UNICO-2: o banco manda ao líder desse GC (só no cadastro novo)
 }
 else {
   o.id = 'p' + Date.now() + Math.floor(Math.random() * 1000); o.tipo = 'Visitante'; o.status = 'Em visita'; o.gcId = '';
@@ -4347,6 +4928,8 @@ o.aceitaVisita = v('v-aceita'); o.canal = v('v-canal'); o.canalOutro = o.canal =
 if (pid && $('v-consent')) { var errE = validarConsent('v', false); if (errE) return toast(errE, 4500); }
 aplicarConsent(o, v('v-consent'), v('v-resp'));
 o.sexo = v('v-sexo'); o.endereco = v('v-endereco'); o.numero = v('v-numero'); o.complemento = v('v-complemento');
+var baseFam = !ant && cadVinc && v('v-parent') ? cadVinc : null;   // CAD-ROTEIRO-2: o vínculo é gravado no banco depois que os dois cadastros sobem
+if (baseFam) o._vinculo = { com: baseFam.id, parentesco: v('v-parent'), comSexo: baseFam.sexo || '', comNasc: baseFam.nasc || '' };
 if (!ant) {
   var evA = eventoAbertoAgora();
   if (modo === 'visitante' && !cadastroForaDaJanela() && !evA) { lvPendente = null; render(); return toast(msgBloqueioCadastro(), 6000); }
@@ -4359,12 +4942,26 @@ if (modo !== 'membro') lvAjustarPendencia(o);
 db.pessoas = db.pessoas.filter(function (x) { return x.id !== o.id; }).concat([o]);
 lvPendente = null;
 if (!ant && cfg.aba === 'lvnovo') lvRascDescartar = modo;   // LV-RASC-1: salvo, o próximo cadastro começa vazio
-if ($('v-nome') && !ant && cfg.aba === 'lvnovo') ['v-nome', 'v-apelido', 'v-fone', 'v-nasc', 'v-cep', 'v-endereco', 'v-numero', 'v-complemento', 'v-bairro', 'v-obs', 'v-conv'].forEach(function (k) { if ($(k)) $(k).value = ''; });
+if (!ant && cfg.aba === 'lvnovo') {   // CAD-UNICO-1: "Veio com alguém?" — oferece cadastrar a família com o mesmo telefone e endereço
+  var pn = String(o.nome || '').trim().split(/\s+/);
+  var baseNova = { modo: modo, id: o.id, nome: nomeChamado(o), nomeCompleto: o.nome, sexo: o.sexo, nasc: o.nasc, sobrenome: pn.length > 1 ? pn[pn.length - 1] : '', fone: o.fone, cep: o.cep, endereco: o.endereco,
+    numero: o.numero, complemento: o.complemento, bairro: o.bairro, cidade: o.cidade };
+  cadRecentesGuardar(baseNova);
+  cadFamilia = baseFam ? Object.assign({}, baseFam, { mais: true }) : baseNova;
+}
+if (!ant) cadVinc = null;
+if ($('v-nome') && !ant && cfg.aba === 'lvnovo') ['v-nome', 'v-apelido', 'v-fone', 'v-nasc', 'v-cep', 'v-endereco', 'v-numero', 'v-complemento', 'v-bairro', 'v-obs', 'v-conv', 'v-gcinfsim', 'v-gcinf', 'v-parent'].forEach(function (k) { if ($(k)) $(k).value = ''; });
 salvarDB(); fechar(); render(); sincronizar(false);
 if (!ant && window.G2_KIDS && typeof G2_KIDS.aposCadastroVisitante === 'function') { try { G2_KIDS.aposCadastroVisitante(o); } catch (eK) { /* segue */ } }   // KIDS-5: volta ao Kids
 lvGCManual = false;
-toast(ant ? 'Cadastro atualizado ✓' : modo === 'membro' ? nomeChamado(o) + ' cadastrado(a) ✓ — segue para o supervisor do GC mais compatível analisar e liberar'
-  : nomeChamado(o) + ' cadastrado(a) ✓ — segue para o supervisor direcionar ao GC', 4200);
+if (!ant) { cadGCInfLista = null; cadGCInfBusca = ''; }   // CAD-UNICO-2
+// CAD-ROTEIRO-2: nota mais amigável; a mesma frase aparece na janela "Veio com alguém?"
+var proxTxt = modo === 'membro' && o.gcInformado ? 'O líder do ' + gcNome(o.gcInformado) + ' vai receber um aviso e confirmar a participação.'
+  : modo === 'membro' ? 'Agora o supervisor indica o GC mais compatível e libera.'
+  : 'Agora o supervisor indica um GC perto de casa. Que bom ter ' + nomeChamado(o) + ' com a gente!';
+if (o._vinculo) proxTxt += ' Ficou ligado(a) à família de ' + baseFam.nome + '.';
+if (!ant && cadFamilia) { cadFamilia.ultimo = nomeChamado(o); cadFamilia.ultimoTexto = esc(proxTxt); setTimeout(cadFamiliaJanela, 250); }
+toast(ant ? 'Cadastro atualizado ✓' : '✓ Pronto! ' + nomeChamado(o) + ' está cadastrado(a). ' + proxTxt, 5000);
 }
 /* VISITA-IGREJA-1: "É esta pessoa — registrar Nª visita ao culto" grava no banco (app.v39_registrar_visita_igreja: presença de visitante
    no culto liberado, mesma trava de horário do cadastro novo; avisa o líder do GC). Antes a ação 'visitaIgreja' não existia na v39
@@ -4391,7 +4988,7 @@ function lvNaoEMesma(pid) {
   p.matchId = ''; p.matchInfo = ''; p.updatedAt = agora(); p._pend = true;
   salvarDB(); render(); sincAuto(); toast('Ok, mantido como novo visitante');
 }
-var lvModoCad = 'visitante', lvGCManual = false;
+var lvModoCad = 'visitante', lvGCManual = false, lvModoManual = false, lvIgrejaManual = false;   // CAD-UNICO-1 v2: o modo vem do lugar; Manual = a pessoa tocou no link
 /** Situação do cadastro de visitantes agora: aberto, ainda vai abrir hoje, já encerrou ou sem evento. */
 function situacaoCadastro() {
   var ab = eventoAbertoAgora();
@@ -4440,32 +5037,45 @@ function lvAtualizarGC() {
     .concat(GCSativos().filter(function (g) { return g.bairro; }).map(function (g) { return { chave: geoChave(g.bairro, g.cidade), bairro: g.bairro, cidade: g.cidade || 'Matão/SP' }; }));
   buscarGeo(itens).then(function (mudou) { if (mudou && $('v-gcwrap')) $('v-gcwrap').innerHTML = gcSelectHtml(); });
 }
-function rLVNovo() {
-var topo = lvModoCad === 'visitante' && pode('visitantes') ? inicioVoluntario(true) : '';
-var h = topo + '<div class="g-tabs" role="tablist" id="lv-tabs">' + [['visitante', 'Visitante do culto'], ['membro', 'Membro sem GC']].map(function (x) {
-  return '<button type="button" role="tab" aria-selected="' + (lvModoCad === x[0]) + '" data-a="lvModo" data-v="' + x[0] + '" class="g-tab' + (lvModoCad === x[0] ? ' is-active on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
-if (lvModoCad === 'membro') {
-  return h + '<div class="g-alert g-alert--warning">Cadastre aqui quem <b>já frequenta a igreja</b> e ainda <b>não está em um GC</b>. O sistema analisa sexo, idade e endereço, ' +
-    'sugere o GC mais compatível e envia ao supervisor desse GC, que analisa e libera. Não depende do horário do culto.</div>' +
-    '<h2 class="g-section-title">Membro da igreja sem GC</h2>' + lvForm(null) +
-    '<div class="g-actions g-actions--form"><button class="g-btn g-btn--primary g-btn--lg" data-a="lvSalvarNovo">Salvar e enviar ao supervisor</button></div>';
+function rLVNovo() {   // CAD-UNICO-1 v2: o lugar decide (sem abas). No GC que a pessoa cuida = fica no GC; na igreja = culto aberto ? visitante : membro sem GC
+var gcCad = null, gcMeu = cadGCDoCadastro();   // CAD-UNICO-3: a tela Visitantes é sempre da igreja; visitante do GC só pela chamada do encontro
+if (gcCad) {
+  return cadFaixa('gc', 'FICA NO GC', 'Novo no ' + gcCad.nome, 'Você está no ' + esc(gcCad.nome) + '. Quem você cadastrar aqui fica no GC e <b>não</b> vai para o supervisor.') +
+    cadBtnSalvar('gc', 'cadNovoGC', '+ Cadastrar pessoa no ' + gcCad.nome, 'cad-novogc') +
+    '<div class="g-note" style="margin-top:16px">Está na recepção do culto da igreja? <a href="#" data-a="cadIrIgreja">Cadastrar pela igreja →</a></div>';
 }
-var st = situacaoCadastro();
-if (st.s !== 'aberto' && !cadastroForaDaJanela()) {
+var st = situacaoCadastro(), cultoDisp = st.s === 'aberto' || cadastroForaDaJanela();
+var digitando = lvFormNaTela() && (lvFormNaTela().value.trim() || ($('v-fone') && $('v-fone').value.trim()));   // não troca o caminho com o formulário preenchido
+if (!lvModoManual && !digitando) lvModoCad = cultoDisp ? 'visitante' : 'membro';
+var topo = lvModoCad === 'visitante' && pode('visitantes') ? inicioVoluntario(true) : '';
+var h = topo + (gcCad ? '<div style="margin:0 0 8px"><a href="#" data-a="cadIrGC">← Voltar para o cadastro no ' + esc(gcCad.nome) + '</a></div>'
+    : gcMeu ? '<div class="g-alert g-alert--info" style="margin:0 0 10px">Aqui é o cadastro da <b>igreja</b>. Visitante do encontro do ' + esc(gcMeu.nome) + ' entra pela <b>chamada do encontro</b>; quem já participa do GC, pelo <b>+</b> em Pessoas do GC.</div>' : '') +
+  '<div id="lv-tabs"></div>' + cadFamiliaBloco();
+var linkTroca = function (v, t) { return '<div style="margin:-2px 0 12px"><a href="#" data-a="lvModo" data-v="' + v + '" style="font-weight:700">' + t + '</a></div>'; };
+if (lvModoCad === 'membro') {
+  var hojeM = cultoDisp ? [] : eventosHoje();
+  return h + cadFaixa('membro', 'DA IGREJA, SEM GC', 'Membro sem GC', 'Quem <b>já frequenta a igreja</b> e ainda <b>não tem GC no app</b>. Se já participa de um GC, escolha o GC no passo 3: o <b>líder</b> confirma. Se não, o sistema sugere o GC mais compatível e o <b>supervisor</b> libera. Pode ser feito a qualquer hora.') +
+    (cultoDisp ? linkTroca('visitante', '← É visitante do culto de hoje?')
+      : '<div class="g-hint" style="margin:-2px 0 12px">Nenhum culto aberto agora: visitante do culto só no dia e no horário liberado pela liderança.' +
+        (hojeM.length ? ' Hoje: ' + hojeM.map(function (x) { return esc(x.titulo) + (x.inicio ? ' ' + esc(x.inicio) + (x.fim ? '–' + esc(x.fim) : '') : ''); }).join(' · ') + '.' : '') + '</div>') +
+    lvForm(null) +
+    cadRoteiro('v') + '<div class="g-actions g-actions--form">' + cadBtnSalvar('membro', 'lvSalvarNovo', 'Salvar e enviar ao supervisor') + '</div>';
+}
+if (!cultoDisp) {
   var hojeL = eventosHoje();
   return h + '<div class="g-card is-closed"><h3 class="g-h3">Novos cadastros bloqueados</h3>' +
     '<div class="g-alert g-alert--danger">' + esc(msgBloqueioCadastro()) + '</div>' +
     '<div class="g-sm g-muted" style="margin-top:var(--g-s2)">O cadastro de visitantes só funciona no dia e dentro do horário do culto ou evento liberado pela liderança.</div>' +
     (hojeL.length ? '<div class="g-eyebrow" style="margin-top:var(--g-s4)">Cultos de hoje</div>' + hojeL.map(function (x) {
       return '<div class="row"><div class="info"><div class="nm">' + esc(x.titulo) + (x.inicio ? ' · ' + esc(x.inicio) + (x.fim ? '–' + esc(x.fim) : '') : '') + '</div><div class="sb">' + textoJanela(x) + '</div></div></div>';
-    }).join('') : '') + '</div>' +
-    '<div class="g-note">Membros que já frequentam a igreja e não estão em GC podem ser cadastrados a qualquer hora na aba <b>Membro sem GC</b>.</div>';
+    }).join('') : '') + '</div>' + linkTroca('membro', 'É da igreja e está sem GC? Cadastrar membro sem GC →');
 }
 var ev = st.ev;
-return h + (ev ? cabecalhoEvento(ev) : '<div class="g-alert g-alert--warning">Nenhum culto liberado agora — o cadastro ficará sem culto de referência.</div>') +
-  '<div class="g-alert g-alert--info">O cadastro recebe a marcação <b>“visita igreja”</b> e segue para o supervisor direcionar ao GC mais próximo do bairro. Quem aceitar visita entra no Lar de Vida.</div>' +
-  '<h2 class="g-section-title">Novo visitante' + (ev ? ' — ' + esc(ev.titulo) : '') + '</h2>' + lvForm(null) +
-  '<div class="g-actions g-actions--form"><button class="g-btn g-btn--primary g-btn--lg" data-a="lvSalvarNovo">Salvar visitante</button></div>';
+return h + cadFaixa('culto', 'VISITANTE DO CULTO', ev ? ev.titulo : 'Visitante da igreja', 'Vai para o supervisor direcionar a um GC perto de casa. Quem aceitar visita entra no Lar de Vida.') +
+  linkTroca('membro', 'Não é visitante? É da igreja e está sem GC →') +
+  (ev ? cabecalhoEvento(ev) : '<div class="g-alert g-alert--warning">Nenhum culto liberado agora — o cadastro ficará sem culto de referência.</div>') +
+  lvForm(null) +
+  cadRoteiro('v') + '<div class="g-actions g-actions--form">' + cadBtnSalvar('culto', 'lvSalvarNovo', 'Salvar visitante') + '</div>';
 }
 function rLVMeus() {
 var l = PES().filter(function (p) { return p.criadoPor === eu().id; }).sort(function (a, b) { return String(b.prim).localeCompare(String(a.prim)) || a.nome.localeCompare(b.nome, 'pt-BR'); });
@@ -5850,7 +6460,7 @@ function blocoVisaoIgreja(gcs, enxuto) {
   var entradas = function (f) {
     var t = 0;
     EVS().forEach(function (e) { if (f(e.data)) t += totalEvento(e); });
-    ENC().forEach(function (e) { if (ids.indexOf(e.gcId) >= 0 && f(e.data)) t += valor(e.dizimo) + valor(e.oferta); });
+    ENCV().forEach(function (e) { if (ids.indexOf(e.gcId) >= 0 && f(e.data)) t += valor(e.dizimo) + valor(e.oferta); });
     return t;
   };
   var vMes = visIgreja(P.noPer), vAnt = visIgreja(P.noAnt);
@@ -5912,11 +6522,11 @@ function blocoVisaoIgreja(gcs, enxuto) {
     var mx = 1; por.forEach(function (x) { if (x.t > mx) mx = x.t; });
     var atual = { c: 0, g: 0, t: 0, pm: 0 }, pr = 0, np = 0;
     EVS().forEach(function (e) { if (!P.noPer(e.data)) return; atual.c += totalEvento(e); if (e.presentes) { pr += +e.presentes; np++; } });
-    ENC().forEach(function (e) { if (P.noPer(e.data) && ids.indexOf(e.gcId) >= 0) atual.g += valor(e.dizimo) + valor(e.oferta); });
+    ENCV().forEach(function (e) { if (P.noPer(e.data) && ids.indexOf(e.gcId) >= 0) atual.g += valor(e.dizimo) + valor(e.oferta); });
     atual.t = atual.c + atual.g; atual.pm = np ? pr / np : 0;
     var ateAno = P.ate < hoje() ? P.ate : hoje(), ano = ateAno.slice(0, 4), anoTot = 0;
     EVS().forEach(function (e) { if (String(e.data).slice(0, 4) === ano && e.data <= ateAno) anoTot += totalEvento(e); });
-    ENC().forEach(function (e) { if (String(e.data).slice(0, 4) === ano && e.data <= ateAno && ids.indexOf(e.gcId) >= 0) anoTot += valor(e.dizimo) + valor(e.oferta); });
+    ENCV().forEach(function (e) { if (String(e.data).slice(0, 4) === ano && e.data <= ateAno && ids.indexOf(e.gcId) >= 0) anoTot += valor(e.dizimo) + valor(e.oferta); });
     h += '<h2 class="g-section-title">Arrecadação — cultos e GCs</h2><div class="g-card"><div class="kpis" style="margin-bottom:6px">' +
       kpi(moeda(atual.t), 'Total — ' + esc(P.rot), 'dk') + kpi(moeda(anoTot), 'Acumulado ' + ano + ' até ' + br(ateAno)) +
       kpi(moeda(atual.c), 'Cultos e eventos') + kpi(moeda(atual.g), 'GCs') + '</div>' +
@@ -6770,6 +7380,7 @@ function checarAntesGC(o, seguir) {
     abrirModal('<h2 class="g-h2">Esta pessoa já está na base?</h2><div style="font-size:13px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">Encontramos ' +
       (itens.length > 1 ? 'cadastros parecidos' : 'um cadastro parecido') + ' com <b>' + esc(o.nome) + '</b>:</div>' +
       blocoCorrespondencias(itens, function (x) {
+        if (ctxPessoa && ctxPessoa.eventoGC) return '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--sm" data-a="evtVisitaExist" data-v="' + esc(x.id) + '">É esta pessoa — registrar a visita no evento</button>';   // GC-EVT-1
         if (x.gcId === gid) return '<div class="gap"></div><button class="g-btn g-btn--outline g-btn--sm" data-a="gcAbrirExistente" data-v="' + esc(x.id) + '">Já está no seu GC — abrir cadastro</button>';
         if (!x.gcId) return '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--sm" data-a="gcAssociar" data-v="' + esc(x.id) + '">É esta pessoa — associar ao ' + esc(gcNome(gid)) + '</button>';
         return '<div class="gap"></div><button class="g-btn g-btn--outline g-btn--sm" data-a="gcAssociar" data-v="' + esc(x.id) + '">É esta pessoa — pedir transferência para o ' + esc(gcNome(gid)) + '</button>';
@@ -7395,24 +8006,181 @@ function statusEnc(e) {
   return ['p-vermelho', 'sem chamada'];
 }
 function listaEncontros(id, sel) {
-  var hj = hoje(), todos = encOrd(id);
-  var prox = todos.filter(function (e) { return e.data >= hj; }).slice(0, 6);
-  var pass = todos.filter(function (e) { return e.data < hj; }).slice(-5).reverse();
+  var hj = hoje(), ord = function (a, b) { return (a.data + (a.horario || '')) < (b.data + (b.horario || '')) ? -1 : 1; };
+  var todos = encOrd(id).concat(EVT(id)).sort(ord);   // GC-EVT-1: encontros e eventos do GC na mesma Agenda
+  var prox = todos.filter(function (e) { return e.data >= hj; }).slice(0, 8);
+  var pass = todos.filter(function (e) { return e.data < hj; }).slice(-6).reverse();
   var linha = function (e) {
-    var d = parseData(e.data), st = statusEnc(e), on = e.data === sel;
+    if (e.tipo === 'evento') return linhaEvtGC(e);
+    var d = parseData(e.data), st = statusEnc(e), on = !cfg.evtSel && e.data === sel;
     return '<div class="row cl" data-a="encSel" data-v="' + esc(e.data) + '" style="' + (on ? 'background:var(--g-warning-soft);border-radius:10px;padding-left:6px;padding-right:6px' : '') + '">' +
       '<div class="av" style="flex-direction:column;font-size:10.5px;line-height:1.1"><b style="font-size:14px">' + e.data.slice(8, 10) + '</b>' + MESES[d.getMonth()] + '</div>' +
       '<div class="info"><div class="nm">' + DIAS[d.getDay()] + (e.horario ? ' · ' + esc(e.horario) : '') + (e.tema ? ' — ' + esc(e.tema) : '') + '</div>' +
       '<div class="sb">' + (e.anfitriao ? 'Pregador: ' + esc(e.anfitriao) : 'pregador a definir') + '</div></div>' +
       '<span class="pill ' + st[0] + '">' + st[1] + '</span></div>';
   };
-  var h = '<h2 class="g-section-title" style="margin-top:0">Encontros</h2><div class="g-card">' +
-    (prox.length ? prox.map(linha).join('') : '<div class="g-empty" style="padding:10px">Nenhum encontro de hoje em diante.' + (podeGC(id, 'abrir') ? '' : ' O líder cria os encontros.') + '</div>') +
+  var h = '<h2 class="g-section-title" style="margin-top:0">Agenda</h2><div class="g-card">' +
+    (prox.length ? prox.map(linha).join('') : '<div class="g-empty" style="padding:10px">Nenhum encontro ou evento de hoje em diante.' + (podeGC(id, 'abrir') ? '' : ' O líder cria os encontros.') + '</div>') +
     (pass.length ? '<div style="font-size:10.5px;color:var(--g-muted);font-weight:800;letter-spacing:.6px;margin:10px 0 2px">ANTERIORES</div>' + pass.map(linha).join('') : '') +
     (podeGC(id, 'abrir') ? '<div class="g2" style="margin-top:10px"><button class="g-btn g-btn--outline" data-a="encAgendar">+ Novo encontro</button>' +
       '<div><input type="date" id="ch-outra" aria-label="Encontro de outra data" max="' + hj + '" title="Encontro de outra data"></div></div>' +
-      '<div style="font-size:10.5px;color:var(--g-muted);margin-top:4px">Use a data para abrir ou lançar um encontro passado.</div>' : '') + '</div>';
+      '<div style="font-size:10.5px;color:var(--g-muted);margin-top:4px">Use a data para abrir ou lançar um encontro passado.</div>' : '') +
+    (podeEvtGC(id) ? '<button type="button" class="g-btn g-btn--outline" data-a="evtNovo" style="width:100%;margin-top:8px">+ Novo evento do GC (evangelismo, confraternização...)</button>' : '') + '</div>';
   return h;
+}
+/* ── GC-EVT-1: eventos do GC na Agenda ── */
+var EVT_TIPOS = ['Evangelismo', 'Confraternização', 'Ação social', 'Outro'];
+function podeEvtGC(gid) { return podeGC(gid, 'abrir') || pode('eventos'); }   // liderança do GC; secretaria/pastor pelo módulo de eventos (o banco confere)
+function evtFaixa(e) {   // mesma regra do banco (private.v39_gc_evt_faixa): abre X min antes do início, fecha Y min depois do fim
+  var d = parseData(e && e.data); if (!d) return null;
+  var ini = minStr(e.horario), fim = minStr(e.fim);
+  var antes = e.abreAntes === '' || e.abreAntes == null ? 60 : +e.abreAntes, depois = e.fechaDepois === '' || e.fechaDepois == null ? 120 : +e.fechaDepois;
+  var fimMin = ini === null && fim === null ? 1440 : fim !== null ? fim + (ini !== null && fim < ini ? 1440 : 0) : ini + 120;
+  return { de: d.getTime() + ((ini === null ? 0 : ini - antes) * 60000), ate: d.getTime() + (fimMin + depois) * 60000 };
+}
+function evtAberto(e) { var f = evtFaixa(e), t = Date.now(); return !!f && t >= f.de && t <= f.ate; }
+function podeCadEvt(e) { var g = e.gcId || gcA(); return podeGC(g, 'situacao') || pode('gcEvento') || (podeGC(g, 'chamada') && evtAberto(e)); }
+function evtQuando(t) { var x = new Date(t); return br(isoData(x)) + ' às ' + hhmm(x.getHours() * 60 + x.getMinutes()); }
+function linhaEvtGC(e) {
+  var d = parseData(e.data), k = evtChave(e), on = cfg.evtSel === k, f = evtFaixa(e), t = Date.now();
+  var st = f && t > f.ate ? ['p-cinza', 'realizado'] : evtAberto(e) ? ['p-dour', 'cadastro aberto'] : ['p-cinza', 'agendado'];
+  var nVis = Object.keys(e.presencas || {}).filter(function (p) { return e.presencas[p] === 'P'; }).length;
+  return '<div class="row cl" data-a="evtAbrir" data-v="' + esc(k) + '" style="' + (on ? 'background:var(--g-warning-soft);border-radius:10px;padding-left:6px;padding-right:6px' : '') + '">' +
+    '<div class="av" style="flex-direction:column;font-size:10.5px;line-height:1.1;background:var(--g-coral-soft, #FCE3DC)"><b style="font-size:14px">' + e.data.slice(8, 10) + '</b>' + MESES[d.getMonth()] + '</div>' +
+    '<div class="info"><div class="nm"><span class="g-badge g-badge--coral" style="margin-right:6px">Evento</span>' + esc(e.titulo || 'Evento do GC') + '</div>' +
+    '<div class="sb">' + DIAS[d.getDay()] + (e.horario ? ' · ' + esc(e.horario) + (e.fim ? '–' + esc(e.fim) : '') : '') + (e.local ? ' · ' + esc(e.local) : '') + (nVis ? ' · ' + nVis + ' visita(s)' : '') + '</div></div>' +
+    '<span class="pill ' + st[0] + '">' + st[1] + '</span></div>';
+}
+function rEventoGC(ev) {
+  var g = ev.gcId, k = evtChave(ev), f = evtFaixa(ev), t = Date.now(), aberto = evtAberto(ev), id = evtUuid(ev);
+  var trv = id && typeof travado === 'function' && travado('gc', id), edita = podeEvtGC(g) && !trv;
+  var es = ev.escala || {}, temEsc = FUNCOES_GC.some(function (x) { return es[x[0]]; });
+  var vis = Object.keys(ev.presencas || {}).filter(function (p) { return ev.presencas[p] === 'P'; });
+  var quando = DIAS[parseData(ev.data).getDay()] + ', ' + brCompleto(ev.data) + (ev.horario ? ' · ' + esc(ev.horario) + (ev.fim ? ' às ' + esc(ev.fim) : '') : ' · dia todo');
+  var situ = !f ? '' : t < f.de ? 'O cadastro de visitantes abre em ' + evtQuando(f.de) + '.' : t > f.ate ? 'O cadastro de visitantes fechou em ' + evtQuando(f.ate) + '.' : 'Cadastro de visitantes aberto até ' + evtQuando(f.ate) + '.';
+  var h = '<div class="g-card" id="evt-gc" style="border-left:5px solid var(--g-coral, #E8674A)">' +
+    '<div style="font-size:11px;color:var(--g-muted);font-weight:800;letter-spacing:.6px">EVENTO DO GC' + (ev.tipoEvento ? ' · ' + esc(ev.tipoEvento).toUpperCase() : '') + ' · SEM CHAMADA</div>' +
+    '<h3 class="g-h3" style="margin:4px 0 2px">' + esc(ev.titulo || 'Evento do GC') + '</h3>' +
+    '<div style="font-size:13px;color:var(--g-ink);line-height:1.55">' + quando + (ev.local ? '<br>' + esc(ev.local) : '') + '</div>' +
+    (situ ? '<div class="g-sm g-muted" style="margin-top:6px">' + situ + '</div>' : '') +
+    (id ? '' : '<div class="g-alert g-alert--warning" style="margin-top:8px">Evento ainda não enviado ao servidor. Sincronize para liberar o cadastro de visitantes.</div>') + '</div>';
+  h += '<div class="g-card"><h3 class="g-h3" style="margin:0 0 4px">Visitantes do evento</h3>' +
+    '<div class="g-sm g-muted" style="margin-bottom:8px">Quem é cadastrado aqui fica no ' + esc(gcNome(g)) + ' e a visita fica registrada neste evento. Quem aceita visita vai para o líder liberar o Lar de Vida.</div>' +
+    (podeCadEvt(ev) && id
+      ? '<button type="button" class="g-btn g-btn--primary" data-a="evtVisitante" data-v="' + esc(k) + '" style="width:100%">+ Cadastrar visitante</button>' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evtBuscar" data-v="' + esc(k) + '" style="width:100%;margin-top:8px">Já tem cadastro? Registrar a visita</button>'
+      : '<div class="g-alert g-alert--neutral">' + (aberto || !f ? 'Só quem faz a chamada do GC cadastra visitantes no evento.' : 'Fora do horário do evento: só a liderança do GC cadastra visitantes.') + '</div>') +
+    (vis.length ? '<div style="margin-top:10px">' + vis.map(function (pid) {
+      var p = pessoaPor(pid);
+      return '<div class="row">' + (p ? avatarP(p) : '') + '<div class="info"><div class="nm">' + esc(p ? p.nome : 'Pessoa cadastrada') + '</div>' +
+        '<div class="sb">' + (p && p.status === 'Em visita' ? 'visitante' : 'participante') + (p && p.lvStatus === 'pendente' ? ' · aguarda o líder liberar o Lar de Vida' : '') + '</div></div></div>';
+    }).join('') + '</div>' : '<div class="g-empty" style="padding:10px 0 0">Nenhum visitante registrado ainda.</div>') + '</div>';
+  h += '<div class="g-card"><div style="font-size:13px;line-height:1.6"><b>Tema:</b> ' + esc(ev.tema || '—') + '<br><b>Responsável:</b> ' + esc(ev.anfitriao || '—') + '</div>' +
+    (temEsc ? '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">' + FUNCOES_GC.filter(function (x) { return es[x[0]]; }).map(function (x) {
+      return '<span style="background:' + (es[x[0]] === eu().id ? 'var(--g-warning-soft)' : 'var(--cc)') + ';border-radius:8px;padding:4px 8px;font-size:11.5px"><b>' + x[1] + ':</b> ' + esc(nomeEquipe(g, es[x[0]]) || '—') + '</span>';
+    }).join('') + '</div>' : '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">Escala ainda não definida.</div>') +
+    (ev.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line"><b>Recados:</b> ' + esc(ev.recados) + '</div>' : '') +
+    (podeGC(g, 'valores') && (valor(ev.dizimo) || valor(ev.oferta)) ? '<div style="font-size:12.5px;margin-top:8px"><b>Valores arrecadados:</b> dízimos ' + moeda(valor(ev.dizimo)) + ' · ofertas ' + moeda(valor(ev.oferta)) + '</div>' : '') +
+    (edita ? '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap"><button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evtEditar" data-v="' + esc(k) + '">Editar evento, escala e valores</button>' +
+      (!vis.length ? '<button type="button" class="g-btn g-btn--danger g-btn--sm" data-a="evtCancelar" data-v="' + esc(k) + '">Cancelar este evento</button>' : '') + '</div>' : '') + '</div>';
+  return h;
+}
+function evtEditar(k) {
+  var gid = gcA(), e = k ? evtPor(k) : null;
+  if (!podeEvtGC(gid)) return toast('Só a liderança do GC, a secretaria ou o pastor criam e editam eventos do GC.', 4500);
+  if (e && evtUuid(e) && travado('gc', evtUuid(e))) return toast('Este evento está encerrado.');
+  var x = e || { data: hoje(), horario: '', fim: '', titulo: '', tipoEvento: 'Evangelismo', local: '', tema: '', anfitriao: '', recados: '', abreAntes: 60, fechaDepois: 120, escala: {} };
+  var verV = podeGC(gid, 'valores'), tp = x.tipoEvento || 'Evangelismo';
+  abrirModal('<h2 class="g-h2">' + (e ? 'Editar evento do GC' : 'Novo evento do GC') + '</h2><div class="g-sm g-muted">' + esc(gcNome(gid)) + ' · sem chamada: o visitante cadastrado no evento fica no GC</div>' +
+    '<label>Tipo</label><input type="hidden" id="et-tipo" value="' + esc(tp) + '"><div class="g2">' + EVT_TIPOS.map(function (t) {
+      var on = t === tp;
+      return '<div><button type="button" class="g-btn et-tipo" data-a="evtTipo" data-v="' + esc(t) + '" aria-pressed="' + on + '" style="width:100%;margin-bottom:6px;' + (on ? 'background:var(--g-ink);color:#fff' : '') + '">' + esc(t) + '</button></div>';
+    }).join('') + '</div>' +
+    '<label>Nome do evento *</label><input id="et-tit" value="' + esc(x.titulo) + '" placeholder="Ex.: Evangelismo na praça">' +
+    '<label>Local</label><input id="et-local" value="' + esc(x.local) + '" placeholder="Ex.: Praça da Matriz">' +
+    '<label>Data *</label><input id="et-data" type="date" value="' + esc(x.data) + '">' +
+    '<div class="g2"><div><label>Início</label><input id="et-ini" type="time" value="' + esc(x.horario) + '"></div><div><label>Fim</label><input id="et-fim" type="time" value="' + esc(x.fim) + '"></div></div>' +
+    '<div class="g2"><div><label>Cadastro abre (min antes)</label><input id="et-antes" inputmode="numeric" value="' + esc(x.abreAntes === '' || x.abreAntes == null ? 60 : x.abreAntes) + '"></div>' +
+    '<div><label>Fecha (min depois do fim)</label><input id="et-depois" inputmode="numeric" value="' + esc(x.fechaDepois === '' || x.fechaDepois == null ? 120 : x.fechaDepois) + '"></div></div>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">Sem horário, o cadastro fica aberto o dia todo. Sem fim, conta 2h depois do início.</div>' +
+    '<label>Tema</label><input id="et-tema" value="' + esc(x.tema) + '">' +
+    '<label>Responsável</label><input id="et-resp" value="' + esc(x.anfitriao) + '" placeholder="Quem conduz">' +
+    '<label>Recados</label><textarea id="et-rec" rows="3">' + esc(x.recados) + '</textarea>' + escalaCampos(x, gid) +
+    (verV && x.data <= hoje() ? '<div class="g2"><div><label>Dízimos (R$)</label><input id="et-diz" inputmode="decimal" value="' + esc(campoMoeda(x.dizimo)) + '" placeholder="0,00"></div>' +
+      '<div><label>Ofertas (R$)</label><input id="et-ofe" inputmode="decimal" value="' + esc(campoMoeda(x.oferta)) + '" placeholder="0,00"></div></div>' : '') +
+    '<div style="height:16px"></div><button type="button" class="g-btn g-btn--primary" data-a="evtSalvar" data-v="' + esc(k || '') + '">' + (e ? 'Salvar' : 'Criar evento') + '</button><div class="gap"></div><button type="button" class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+}
+function evtTipo(t) {
+  if ($('et-tipo')) $('et-tipo').value = t;
+  document.querySelectorAll('.et-tipo').forEach(function (b) { var on = b.getAttribute('data-v') === t; b.setAttribute('aria-pressed', on); b.style.background = on ? 'var(--g-ink)' : ''; b.style.color = on ? '#fff' : ''; });
+}
+function evtSalvar(k) {
+  var gid = gcA(), e = k ? evtPor(k) : null, v = function (i) { return ($(i) && $(i).value || '').trim(); };
+  if (!podeEvtGC(gid)) return toast('Sem permissão para eventos do GC.');
+  var tit = v('et-tit'), d = v('et-data');
+  if (!tit) return toast('Informe o nome do evento.');
+  if (!d) return toast('Informe a data.');
+  var num = function (i, padrao) { var tx = v(i); if (tx === '') return padrao; var n = parseInt(tx, 10); return isNaN(n) || n < 0 || n > 1440 ? null : n; };
+  var an = num('et-antes', 60), de = num('et-depois', 120);
+  if (an === null || de === null) return toast('Abertura e fechamento do cadastro: de 0 a 1440 minutos.');
+  var novo = !e;
+  if (novo) { e = { tipo: 'evento', _lid: 'ev' + Date.now().toString(36), gcId: gid, presencas: {}, justif: {}, lista: { add: [], rem: [] }, deleted: false, dizimo: '', oferta: '' }; db.encontros.push(e); }
+  e.escala = lerEscala(); e.titulo = tit; e.tipoEvento = v('et-tipo'); e.local = v('et-local'); e.data = d; e.horario = v('et-ini'); e.fim = v('et-fim');
+  e.abreAntes = an; e.fechaDepois = de; e.tema = v('et-tema'); e.recados = v('et-rec');
+  e.anfitriao = v('et-resp') || (e.escala.pregador ? nomeEquipe(gid, e.escala.pregador) : '');
+  if ($('et-diz') && podeGC(gid, 'valores')) { e.dizimo = valor(v('et-diz')) ? String(valor(v('et-diz'))) : ''; e.oferta = valor(v('et-ofe')) ? String(valor(v('et-ofe'))) : ''; }
+  e.updatedAt = agora(); e._pend = true; cfg.evtSel = evtChave(e); salvarCfg();
+  salvarDB(); fechar(); render(); sincronizar(false); toast(novo ? 'Evento ' + tit + ' criado ✓' : 'Evento salvo ✓');
+}
+function evtCancelar(k) {
+  var e = evtPor(k); if (!e) return;
+  if (!podeEvtGC(e.gcId)) return toast('Sem permissão para cancelar eventos do GC.');
+  if (Object.keys(e.presencas || {}).some(function (p) { return e.presencas[p] === 'P'; })) return toast('Este evento já tem visitante registrado e não pode ser cancelado.');
+  if (!confirm('Cancelar o evento ' + (e.titulo || '') + ' de ' + brCompleto(e.data) + '?')) return;
+  if (!evtUuid(e)) db.encontros = db.encontros.filter(function (x) { return x !== e; });   // nunca foi ao servidor: só sai do aparelho
+  else { e.deleted = true; e.updatedAt = agora(); e._pend = true; }
+  cfg.evtSel = ''; salvarCfg(); salvarDB(); render(); sincronizar(false); toast('Evento cancelado');
+}
+function evtVisitante(k) {
+  var e = evtPor(k); if (!e) return;
+  if (!evtUuid(e)) return toast('O evento ainda não foi enviado ao servidor. Toque em Sincronizar e tente de novo.', 5000);
+  if (!podeCadEvt(e)) return toast('Fora do horário do evento: só a liderança do GC cadastra visitantes.', 4500);
+  abrirPessoa(null, { eventoGC: k, tipo: 'Visitante', gcId: e.gcId, prim: e.data });
+}
+var evtBuscaK = '';
+function evtBuscar(k) {
+  evtBuscaK = k; var e = evtPor(k); if (!e) return;
+  abrirModal('<h2 class="g-h2">Registrar a visita</h2><div class="g-sm g-muted">' + esc(e.titulo || 'Evento do GC') + ' · ' + br(e.data) + '</div>' +
+    '<label>Nome ou WhatsApp</label><input id="eb-q" autocomplete="off" placeholder="Digite e toque em Buscar">' +
+    '<div class="gap"></div><button type="button" class="g-btn g-btn--outline" data-a="evtBuscarIr">Buscar</button><div id="eb-res" style="margin-top:10px"></div>' +
+    '<div class="g-sm g-muted" style="margin-top:8px">Não achou? Feche e use + Cadastrar visitante: o app avisa se a pessoa já tiver cadastro.</div>' +
+    '<div class="gap"></div><button type="button" class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+}
+function evtBuscarIr() {
+  var q = String(($('eb-q') && $('eb-q').value) || '').trim(), box = $('eb-res'); if (!box) return;
+  var semAc = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+  var dq = soDigitos(q), nq = semAc(q);
+  if (nq.length < 3 && dq.length < 4) { box.innerHTML = '<div class="g-sm g-muted">Digite pelo menos 3 letras ou 4 números.</div>'; return; }
+  var l = PES().filter(function (p) { return (nq.length >= 3 && semAc(p.nome + ' ' + (p.apelido || '')).indexOf(nq) >= 0) || (dq.length >= 4 && soDigitos(p.fone).indexOf(dq) >= 0); }).slice(0, 8);
+  box.innerHTML = l.length ? l.map(function (p) {
+    return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' + esc(p.gcId ? gcNome(p.gcId) : 'sem GC') + '</div></div>' +
+      '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evtVisitaExist" data-v="' + esc(p.id) + '">É esta</button></div>';
+  }).join('') : '<div class="g-sm g-muted">Ninguém encontrado na sua lista.</div>';
+}
+function evtVisitaExist(pid) {
+  var k = (ctxPessoa && ctxPessoa.eventoGC) || evtBuscaK, e = evtPor(k);
+  if (!e || !evtUuid(e)) return toast('Evento não encontrado. Sincronize e tente de novo.');
+  if (!v39Uuid(pid)) return toast('Este cadastro ainda não foi enviado ao servidor. Sincronize e tente de novo.', 5000);
+  carregando(true, 'Registrando a visita...');
+  v39RpcApp('v39_gc_evento_presenca', { p_meeting_id: evtUuid(e), p_person_id: pid, p_cadastrado_em: agora() }).then(function (r) {
+    e.presencas = e.presencas || {}; e.presencas[pid] = 'P';
+    gcPendente = null; ctxPessoa = {}; evtBuscaK = ''; salvarDB(); fechar(); render();
+    var p = pessoaPor(pid);
+    toast((p ? nomeChamado(p) : 'Visita') + (r && r.novo === false ? ' já estava registrado(a) neste evento.' : ' registrado(a) no evento ✓'), 4000);
+  }).catch(function (err) {
+    var tx = String((err && (err.message || err.details)) || '');
+    toast(/VISITOR_REGISTRATION_CLOSED/.test(tx) ? 'Fora do horário de cadastro deste evento.' : /GC_MEETING_NOT_FOUND|PERSON_NOT_FOUND/.test(tx) ? 'Evento ou pessoa não encontrados.' : (tx || 'Não foi possível registrar agora.'), 5500);
+  }).then(function () { carregando(false); });
 }
 function cartaoEncontro(e) {
   var es = e.escala || {}, temEsc = FUNCOES_GC.some(function (f) { return es[f[0]]; });
@@ -7424,12 +8192,13 @@ function cartaoEncontro(e) {
       return '<span style="background:' + (meu ? 'var(--g-warning-soft)' : 'var(--cc)') + ';border-radius:8px;padding:4px 8px;font-size:11.5px"><b>' + f[1] + ':</b> ' + esc(nomeEquipe(e.gcId, es[f[0]]) || '—') + '</span>';
     }).join('') + '</div>' : '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">Escala ainda não definida.</div>') +
     (e.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line"><b>Recados:</b> ' + esc(e.recados) + '</div>' : '') +
+    (podeChamada(e) && e.data === hoje() && !travado('gc', e.id) ? '<button type="button" class="g-btn g-btn--primary" data-a="novoVisitanteChamada" style="width:100%;margin-top:10px">+ Cadastrar visitante (fica no GC e presente no encontro)</button>' : '') +   // GC-EVT-1: visitante do encontro à vista, como no evento
     (podeEditarEnc(e) && !travado('gc', e.id) ? '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' +
       (temEsc ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="avisarEscala" data-v="' + esc(e.data) + '">Avisar escala no WhatsApp</button>' : '') + '</div>' : '') + '</div>';
 }
 function blocoMinhasEscalas() {
   var me = eu().id, hj = hoje(), l = [];
-  ENC().forEach(function (e) {
+  ENCV().forEach(function (e) {   // GC-EVT-1: escala dos eventos do GC também
     if (e.data < hj || !e.escala) return;
     FUNCOES_GC.forEach(function (f) { if (e.escala[f[0]] === me) l.push({ e: e, f: f[1] }); });
   });
@@ -7437,7 +8206,7 @@ function blocoMinhasEscalas() {
   l.sort(function (a, b) { return a.e.data < b.e.data ? -1 : 1; });
   return '<div class="g-card" style="border-left:5px solid var(--dourado);background:var(--g-cloud)"><h3 style="margin-bottom:4px">Minhas escalas</h3>' + l.slice(0, 6).map(function (x) {
     return '<div class="row" style="padding:7px 0"><div class="info"><div class="nm">' + esc(x.f) + ' · ' + esc(gcNome(x.e.gcId)) + '</div>' +
-      '<div class="sb">' + DIAS[parseData(x.e.data).getDay()] + ', ' + br(x.e.data) + (x.e.horario ? ' às ' + esc(x.e.horario) : '') + (x.e.tema ? ' · ' + esc(x.e.tema) : '') + '</div></div>' +
+      '<div class="sb">' + DIAS[parseData(x.e.data).getDay()] + ', ' + br(x.e.data) + (x.e.horario ? ' às ' + esc(x.e.horario) : '') + (x.e.tipo === 'evento' ? ' · ' + esc(x.e.titulo || 'Evento do GC') : x.e.tema ? ' · ' + esc(x.e.tema) : '') + '</div></div>' +
       (x.e.data === hj ? '<span class="g-badge g-badge--coral">hoje</span>' : '') + '</div>';
   }).join('') + '</div>';
 }
@@ -7545,7 +8314,7 @@ function quandoTxt(iso, hora) {
 function proximoEncGC(gcId) { var hj = hoje(); return encOrd(gcId).filter(function (e) { return e.data >= hj; })[0] || null; }
 function minhasEscalas() {
   var me = eu().id, hj = hoje(), l = [];
-  ENC().forEach(function (e) {
+  ENCV().forEach(function (e) {   // GC-EVT-1: escala dos eventos do GC também
     if (e.data < hj || !e.escala) return;
     FUNCOES_GC.forEach(function (f) { if (e.escala[f[0]] === me) l.push({ e: e, f: f[1] }); });
   });
@@ -7846,7 +8615,7 @@ function somaFin(ids, f) {
     r.diz += d; r.ofe += o; r.out += x; r.cul += tt; if (tt) r.nCul++;
     var tp = e.tipo || 'Culto'; r.porTipo[tp] = (r.porTipo[tp] || 0) + tt;
   });
-  ENC().forEach(function (e) {
+  ENCV().forEach(function (e) {
     if (ids.indexOf(e.gcId) < 0 || !f(e.data)) return;
     var d = valor(e.dizimo), o = valor(e.oferta);
     r.diz += d; r.ofe += o; r.gc += d + o; r.porGC[e.gcId] = (r.porGC[e.gcId] || 0) + d + o;
@@ -8098,17 +8867,36 @@ function processarFotoPessoa(file, pronto) {
 /** Campo de foto dos formulários: prévia + Tirar foto (câmera) + Galeria. */
 var SVG_CAMERA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 function campoFotoPessoa(pid) {
+  /* CAD-ROTEIRO-2: foto integrada ao cadastro (círculo ao lado do nome; câmera e galeria como selos na própria foto). */
   var CAM = SVG_CAMERA;
   var f = fotoNovaP && fotoNovaP !== '__remover__' ? fotoNovaP : (fotoNovaP === '__remover__' ? '' : fotoP(pid));
-  var GAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>';
-  return '<div class="g-field-label">Foto</div><div class="fp-campo"><div class="fp-prev" id="fp-prev" data-a="fpVer" title="Ver foto" role="img" aria-label="' + (f ? 'Foto da pessoa' : 'Sem foto') + '" style="' + (f ? "background-image:url('" + f + "')" : '') + '">' + (f ? '' : CAM) + '</div>' +
-    '<div class="fp-bts"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="fpCam">' + CAM + 'Tirar foto</button><button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="fpGal">' + GAL + 'Galeria</button>' +
-    (f ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm g-btn--danger-text" data-a="fpRem">Remover</button>' : '') +
-    '<div class="g-hint">A foto aparece para quem cuida da pessoa (GC, supervisor e Lar de Vida). O uso da imagem faz parte da autorização LGPD.</div></div></div>';
+  var GAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>';
+  return '<div class="fp-mini' + (f ? ' fp-mini--tem' : '') + '" id="fp-mini">' +
+    '<div class="fp-prev" id="fp-prev" data-a="fpVer" title="' + (f ? 'Ver foto' : 'Tirar foto') + '" role="img" aria-label="' + (f ? 'Foto da pessoa' : 'Sem foto') + '" style="' + (f ? "background-image:url('" + f + "')" : '') + '">' + (f ? '' : CAM) + '</div>' +
+    '<button type="button" class="fp-bd fp-bd--cam" data-a="fpMenu" aria-label="Foto: tirar ou escolher da galeria" aria-expanded="false" aria-controls="fp-menu" title="Foto">' + CAM + '</button>' +
+    '<button type="button" class="fp-bd fp-bd--rem" data-a="fpRem" aria-label="Remover foto" title="Remover foto">×</button>' +
+    '<div class="fp-menu hide" id="fp-menu" role="menu"><button type="button" role="menuitem" data-a="fpCam">' + CAM + 'Tirar foto</button>' +
+    '<button type="button" role="menuitem" data-a="fpGal">' + GAL + 'Escolher da galeria</button></div></div>';
+}
+function fpMenuAbrir() { var m = $('fp-menu'), b = document.querySelector('[data-a="fpMenu"]'); if (!m) return; var abre = m.classList.contains('hide'); m.classList.toggle('hide', !abre); if (b) b.setAttribute('aria-expanded', String(abre)); }
+function fpMenuFechar() { var m = $('fp-menu'), b = document.querySelector('[data-a="fpMenu"]'); if (m) m.classList.add('hide'); if (b) b.setAttribute('aria-expanded', 'false'); }
+document.addEventListener('click', function (e) { var m = $('fp-menu'); if (m && !m.classList.contains('hide') && !(e.target.closest && e.target.closest('#fp-mini'))) fpMenuFechar(); });
+/* APP-TRAVA-1: no iPhone o Safari ignora o user-scalable=no; o gesto de pinça é barrado aqui (menos no mapa e no enquadramento da foto). */
+(function () {
+  var livre = function (e) { return e.target && e.target.closest && e.target.closest('.leaflet-container,.fpc-palco'); };
+  document.addEventListener('gesturestart', function (e) { if (!livre(e)) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1 && !livre(e)) e.preventDefault(); }, { passive: false });
+})();
+/* CAD-ROTEIRO-2: nome com a foto ao lado, em todos os cadastros (o aviso de uso da imagem continua, em uma linha) */
+function cadNomeFoto(pid, nomeHtml, semFoto) {
+  if (semFoto) return nomeHtml;
+  return '<div class="fp-linha">' + campoFotoPessoa(pid) + '<div class="fp-linha__c">' + nomeHtml + '</div></div>' +
+    '<div class="g-hint fp-dica">Foto opcional: toque na câmera para tirar ou escolher da galeria. Só quem cuida da pessoa vê; faz parte da autorização LGPD.</div>';
 }
 function pintarFotoCampo(url) {
   var p = $('fp-prev'); if (!p) return;
   p.style.backgroundImage = url ? "url('" + url + "')" : ''; p.innerHTML = url ? '' : SVG_CAMERA;
+  var m = $('fp-mini'); if (m) m.classList.toggle('fp-mini--tem', !!url);   // CAD-ROTEIRO-2: mostra o "remover" só com foto
 }
 /** Guarda a foto escolhida no formulário para o cadastro salvo (sobe depois da sincronização). */
 function aplicarFotoNova(pid) {
@@ -8217,7 +9005,7 @@ function verFotoPessoa(pid) {
 /* foto do formulário (ainda não salva ou já salva) */
 function verFotoCampo() {
   var f = fotoNovaP && fotoNovaP !== '__remover__' ? fotoNovaP : (fotoNovaP === '__remover__' ? '' : fotoP(fpAlvo && fpAlvo.pid));
-  if (f) verFotoUrl(f, '', ''); else $('fp-cam').click();
+  if (f) verFotoUrl(f, '', ''); else if ($('fp-menu')) fpMenuAbrir(); else $('fp-cam').click();
 }
 /* ── voluntário do Lar de Vida ── */
 function nomeResponsavelLV(g, id) {
@@ -9213,7 +10001,7 @@ function blocoAgendados(gcId, naChamada) {
       (gere ? '<span class="g-badge g-badge--neutral">editar</span>' : '') + '</div>';
   }).join('') : '<div class="g-empty" style="padding:12px">Nenhum encontro agendado.</div>';
   if (naChamada && gere) h += '<button class="g-btn g-btn--outline" data-a="encAgendar" style="margin-top:8px">+ Agendar encontro</button>';
-  else if (!naChamada && l.length > 3) h += '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">+ ' + (l.length - 3) + ' na aba Encontros</div>';
+  else if (!naChamada && l.length > 3) h += '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px">+ ' + (l.length - 3) + ' na aba Agenda</div>';
   return h + '</div>';
 }
 function encAgendar() {
@@ -9233,7 +10021,7 @@ function encAgendar() {
 function encSalvarAgenda() {
   var d = $('ag-data').value;
   if (!d) return toast('Informe a data.');
-  if (d < hoje()) return toast('Para datas passadas, escolha a data em “Encontros” e toque em Criar encontro.');
+  if (d < hoje()) return toast('Para datas passadas, escolha a data na Agenda do GC e toque em Criar encontro.');
   if (achaEnc(gcA(), d)) return toast('Já existe encontro nesta data. Toque nele na lista para editar.');
   var escA = lerEscala(), pregA = $('ag-preg').value.trim() || (escA.pregador ? nomeEquipe(gcA(), escA.pregador) : '');
   db.encontros.push({ data: d, gcId: gcA(), horario: $('ag-hora').value, anfitriao: pregA, tema: $('ag-tema').value.trim(), escala: escA,
@@ -9672,12 +10460,12 @@ function gRotular(raiz) {
 }
 (function () {
   function ligar() {
-    gRotular(document.body);
+    gRotular(document.body); try { gNascAprimorar(document.body); } catch (e) { /* CAD-ROTEIRO-3 */ }
     if (!window.MutationObserver) return;
     var pend = false;
     new MutationObserver(function () {
       if (pend) return; pend = true;
-      (window.requestAnimationFrame || setTimeout)(function () { pend = false; gRotular(document.body); });
+      (window.requestAnimationFrame || setTimeout)(function () { pend = false; gRotular(document.body); try { gNascAprimorar(document.body); } catch (e) { /* CAD-ROTEIRO-3 */ } try { cadBotoes(); cadRoteiroPintar(); } catch (e) { /* CAD-ROTEIRO-1: não derruba a tela */ } });
     }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);
@@ -9714,7 +10502,8 @@ var ACOES = {
   contaGoogle: function () { if (window.G2_GOOGLE && G2_GOOGLE.abrirConta) G2_GOOGLE.abrirConta(); else toast('Atualize a página para vincular a conta Google.'); },   // LOGIN-GOOGLE-1
   sincronizar: function () { sincronizar(true); }, logCarregar: logCarregar, servidor: servidor, salvarServidor: function () { salvarServidor(); },
   padraoServidor: function () { salvarServidor(URL_PADRAO); },
-  novaPessoa: function () { abrirPessoa(null); }, abrirPessoa: function (v) { abrirPessoa(v); }, salvarPessoa: function () { salvarPessoa(); }, modulo: abrirModulo,
+  cadBt: cadBt, cadIr: cadIr,   // CAD-ROTEIRO-1
+  novaPessoa: function () { abrirPessoa(null); }, abrirPessoa: function (v) { abrirPessoa(v); }, salvarPessoa: function () { salvarPessoa(); }, modulo: abrirModulo,   // CAD-UNICO-1 v2b: fora do encontro, o + segue o momento (culto aberto = visitante do culto)
     instProfForm: instProfForm, instProfSalvar: instProfSalvar,
     instTab: function (v) { if (v !== cfg.aba) { cursoAberto = ''; irAba(v); } },
     partInstAdd: partInstAdd, partInstRem: partInstRem, partInstSalvar: partInstSalvar,
@@ -9754,7 +10543,7 @@ var ACOES = {
     instBloqAdd: function () { var d = $('ag-bloqd').value; if (d && instAgForm.bloq.indexOf(d) < 0) { instAgForm.bloq.push(d); pintarBloq(); } $('ag-bloqd').value = ''; },
     instBloqRem: function (v) { instAgForm.bloq = instAgForm.bloq.filter(function (x) { return x !== v; }); pintarBloq(); },
     instEmBreve: function (v) { abrirModal('<h2>' + esc(v) + '</h2><div class="g-alert g-alert--warning" style="margin-top:8px"><b>Em construção.</b> Entrada e saída de produtos, saldo em estoque, limite de entrega por pessoa' + (/Farm/.test(v) ? ' e receita registrada com imagem para medicamentos' : '') + ' — usando a mesma base de pessoas do Instituto.</div><div class="gap"></div><button class="g-btn g-btn--primary" data-a="fechar">Entendi</button>'); },
-    fpCam: function () { $('fp-cam').click(); }, fpGal: function () { $('fp-gal').click(); }, fpRem: function () { fotoEscolhida('__remover__'); },
+    fpCam: function () { fpMenuFechar(); $('fp-cam').click(); }, fpGal: function () { fpMenuFechar(); $('fp-gal').click(); }, fpMenu: function () { fpMenuAbrir(); },   // CAD-ROTEIRO-2 fpRem: function () { fotoEscolhida('__remover__'); },
     fotoDireta: function (v) { trocarFotoDireta(v); },
     verFotoPessoa: function (v) { verFotoPessoa(v); }, fpVer: function () { verFotoCampo(); },   // MEMBROS-FOTO-1
     muralTipo: function (v) { var t = $('mural-txt') ? $('mural-txt').value : ''; muralTipo = v; render(); if ($('mural-txt')) $('mural-txt').value = t; },
@@ -9763,9 +10552,12 @@ var ACOES = {
     muralApagar: function (v) { if (confirm('Apagar esta mensagem do mural?')) muralAcao('muralApagar', { id: v }, 'Mensagem apagada'); },
     muralOrar: function (v) { muralAcao('muralOrar', { id: v }); }, muralReagir: muralReagir, notifAtivar: notifAtivar,
     filtroCh: function (v) { filtroCh = v; render(); }, chTodosP: chTodosP,
-    lvIrForm: function () { var t = $('lv-tabs'); if (!t) { lvModoCad = 'visitante'; irAba('lvnovo'); t = $('lv-tabs'); }   // INICIO-1: do Início, abre o cadastro
+    lvIrForm: function () { var t = $('lv-tabs'); if (!t) { lvModoManual = false; irAba('lvnovo'); t = $('lv-tabs'); }   // INICIO-1: do Início, abre o cadastro
       if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { if ($('v-nome')) $('v-nome').focus(); }, 350); },
-    encSel: function (v) { chDraft = null; cfg.dataChamada = v; cfg.dataChamadaGC = gcA(); salvarCfg(); render(); },
+    evtAbrir: function (v) { cfg.evtSel = v; salvarCfg(); render(); setTimeout(function () { var el = $('evt-gc'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); },   // GC-EVT-1
+    evtNovo: function () { evtEditar(''); }, evtEditar: evtEditar, evtSalvar: evtSalvar, evtTipo: evtTipo, evtCancelar: evtCancelar, evtVisitante: evtVisitante,
+    evtBuscar: evtBuscar, evtBuscarIr: evtBuscarIr, evtVisitaExist: evtVisitaExist,
+    encSel: function (v) { chDraft = null; cfg.evtSel = ''; cfg.dataChamada = v; cfg.dataChamadaGC = gcA(); salvarCfg(); render(); },
     avisarEscala: function (v) { avisarEscalaModal(v); }, recEnviar: recEnviar, salvarSenhaNova: salvarSenhaNova,
     sairSenhaTemp: function () { senhaObrig = false; fechar(); sair(false); },
     evEscolherImg: function () { $('msg-input').click(); }, evRemImg: function () { msgImgNova = '__remover__'; pintarImgMsg(''); },
@@ -9775,9 +10567,16 @@ var ACOES = {
   incluirChamada: function (v) { incluirNaChamada(v, false); fechar(); render(); var p = db.pessoas.filter(function (x) { return x.id === v; })[0]; toast((p ? nomeChamado(p) : 'Pessoa') + ' incluído(a) na chamada'); },
   novoVisitanteChamada: function () { fechar(); abrirPessoa(null, { addChamada: true, tipo: 'Visitante', prim: ($('ch-data') && $('ch-data').value) || dataChamada() }); }, trocarGC: function (v) { cfg.gcAtual = v; cfg.aba = 'painel'; salvarCfg(); window.scrollTo(0, 0); render(); }, csv: exportarCSV, fechar: fechar,
     faltaJust: function (v) { faltaResponder(v, 'justificativa'); }, faltaVoltou: function (v) { faltaResponder(v, 'retorno'); },   // GC-FALTAS-1
-    lvSalvarNovo: function () { lvSalvarForm(null); }, lvEditar: function (v) { lvAbrirForm(v); }, lvForaJanela: lvForaJanela, lvForaJanelaReenviar: lvForaJanelaReenviar, lvForaJanelaDescartar: lvForaJanelaDescartar, lvSalvarEd: function (v) { lvSalvarForm(v); },
+    lvSalvarNovo: function () { lvSalvarForm(null); },
+    cadGCInf: function (v) { if (!$('v-gcinfsim')) return; $('v-gcinfsim').value = v; if (v !== 'sim') $('v-gcinf').value = ''; cadGCInfBuscar(); },   // CAD-UNICO-2
+    cadGCInfEsc: function (v) { if (!$('v-gcinf')) return; $('v-gcinf').value = v; cadGCInfPintar(); },
+    gcInfDecidir: gcInfDecidir, lvEditar: function (v) { lvAbrirForm(v); }, lvForaJanela: lvForaJanela, lvForaJanelaReenviar: lvForaJanelaReenviar, lvForaJanelaDescartar: lvForaJanelaDescartar, lvSalvarEd: function (v) { lvSalvarForm(v); },
     lvNovoModal: function () { lvAbrirForm(null); }, lvDirecionar: lvDirecionar,
-    lerAlerta: lerAlerta, lvVincular: function (v) { lvVincular(v, ''); }, lvForcarNovo: function () { fechar(); lvSalvarForm(null, true); },
+    lerAlerta: lerAlerta, lvVincular: function (v) { lvVincular(v, ''); }, cadContato: function (v) { cadContato(v); }, cadFamiliar: cadFamiliar, cadVai: function (v) { cadVai(v); },
+    cadNovoGC: function () { var gq = cadGCDoCadastro(); if (gq) abrirPessoa(null, { tipo: 'Membro', gcId: gq.id }); },   // CAD-UNICO-3: fora da chamada, só quem já participa   // CAD-UNICO-1 v2
+    ruaSugEsc: function (v) { ruaSugEscolher(v); },
+    cadIrIgreja: function () { lvIgrejaManual = true; lvModoManual = false; render(); }, cadIrGC: function () { lvIgrejaManual = false; lvModoManual = false; render(); }, cadFamiliaNao: function () { cadFamilia = null; cadVinc = null; if ($('modal') && $('modal').classList.contains('on')) fechar(); render(); }, cadLigarFam: function () { cadLigarFamAbrir(); }, cadLigarFamEsc: function (v) { cadLigarFamEscolher(v); }, cadVincSair: function () { cadVinc = null; var b = $('cad-vinc'); if (b) b.remove(); cadRoteiroPintar(); },   // CAD-UNICO-1
+     lvForcarNovo: function () { fechar(); lvSalvarForm(null, true); },
     lvMesmaPessoa: function () {   // LV-RASC-1: Membro sem GC já cadastrado — nada é gravado e o próximo cadastro começa vazio
       var m = lvPendente ? (lvPendente._modo || 'membro') : 'membro'; lvPendente = null; fechar();
       if (cfg.aba === 'lvnovo') { lvRascDescartar = m; render(); }
@@ -9845,7 +10644,8 @@ var ACOES = {
     cfInstNovo: function () { cfgInstAbrir(''); },
     cfPoliticaAnterior: function () { cfgDraft = lerCfgForm(); cfgDraft.politica = cfgDraft.politicaAnterior || ''; render(); },   // CONFIG-1b
     lgpdPublicar: lgpdPublicar, lgpdRetirarRestricao: lgpdRetirarRestricao,
-    perModo: function (v) { perBI.modo = v; if (v === 'per' && !perBI.de) { var P0 = periodoBI(); perBI.de = hoje().slice(0, 7) + '-01'; perBI.ate = hoje(); } render(); }, lvModo: function (v) { lvModoCad = v; lvGCManual = false; if (!$('lv-tabs')) irAba('lvnovo'); else render(); }   /* INICIO-MEMBRO-1: o atalho do Início abre o cadastro (antes só redesenhava o Início) */, encAgendar: encAgendar, encSalvarAgenda: encSalvarAgenda, encCancelar: encCancelar,
+    perModo: function (v) { perBI.modo = v; if (v === 'per' && !perBI.de) { var P0 = periodoBI(); perBI.de = hoje().slice(0, 7) + '-01'; perBI.ate = hoje(); } render(); }, lvModo: function (v) {
+      lvModoCad = v; lvGCManual = false; lvModoManual = true; lvIgrejaManual = true; if (!$('lv-tabs')) irAba('lvnovo'); else render(); }   /* INICIO-MEMBRO-1: o atalho do Início abre o cadastro (antes só redesenhava o Início) */, encAgendar: encAgendar, encSalvarAgenda: encSalvarAgenda, encCancelar: encCancelar,
     togFiltrosM: function () { fMAberto = !fMAberto; render(); },
     limparFiltrosM: function () { for (var k in fM) fM[k] = k === 'ordem' ? 'nome' : ''; render(); },
     filtroTipoCulto: function (v) { filtroTipoCulto = v || ''; render(); },
@@ -9869,10 +10669,13 @@ document.addEventListener('click', function (ev) {
   if (ACOES[a]) { ev.preventDefault(); ACOES[a](t.getAttribute('data-v'), t); }
 });
 document.addEventListener('input', function (ev) {
+  if ((ev.target.id === 'v-nome' || ev.target.id === 'v-fone') && $('v-dupbox')) cadDupAgendar('v');   // CAD-UNICO-1
+  if ((ev.target.id === 'f-nome' || ev.target.id === 'f-fone') && $('f-dupbox')) cadDupAgendar('f');
   if (ev.target.id === 'busca-m' && false) {}
   if (ev.target.id === 'busca-p') { buscaP = ev.target.value; var pos = ev.target.selectionStart; render(); var el = $('busca-p'); el.focus(); el.setSelectionRange(pos, pos); }
   if (ev.target.id === 'cf-cnpj' || ev.target.id === 'ii-cnpj' || ev.target.id === 'fl-cnpj') ev.target.value = mascaraCnpj(ev.target.value);
     if (ev.target.id === 'ip-busca') { instPac.q = ev.target.value; clearTimeout(instPacT); instPacT = setTimeout(function () { carregarInstPac(instPac.q); }, 350); }
+  if (ev.target.id === 'v-endereco' || ev.target.id === 'f-endereco') ruaSugerir(ev.target.id.charAt(0));   // CAD-ROTEIRO-3: sugestões de rua
   if (['f-cep', 'g-cep', 'v-cep', 'cf-cep', 'ii-cep', 'fl-cep'].indexOf(ev.target.id) >= 0) {
     var pxc = ev.target.id.replace('-cep', '');
     ev.target.value = mascaraCep(ev.target.value);
@@ -9899,8 +10702,11 @@ document.addEventListener('input', function (ev) {
     if (el2) { el2.focus(); el2.setSelectionRange(pos2, pos2); }
   }
 });
+['input', 'change'].forEach(function (t) { document.addEventListener(t, function () { if ($('cad-roteiro')) { try { cadRoteiroPintar(); } catch (e) { /* segue */ } } }); });   // CAD-ROTEIRO-1: o que falta acompanha a digitação
 document.addEventListener('change', function (ev) {
   var id = ev.target.id;
+  if ((id === 'v-nome' && $('v-dupbox')) || (id === 'f-nome' && $('f-dupbox'))) ev.target.value = cadArrumarNome(ev.target.value);   // CAD-UNICO-1: nome arrumado ao sair do campo
+  if (id === 'f-gc' && $('f-faixanome') && $('cad-salvar')) { var ngc = gcNome(ev.target.value) || 'GC'; $('f-faixanome').textContent = 'Novo no ' + ngc; $('cad-salvar').textContent = 'Salvar no ' + ngc; }   // CAD-UNICO-1 v2: gestor trocou o GC
   if (id === 'gcx-ordem') { ordemGC = ev.target.value; render(); return; }   // GCS-2
   if (id === 'ch-outra' && ev.target.value) { chDraft = null; cfg.dataChamada = ev.target.value; cfg.dataChamadaGC = gcA(); salvarCfg(); render(); }
   if (id === 'ch-data') { chDraft = null; cfg.dataChamada = ev.target.value; cfg.dataChamadaGC = gcA(); salvarCfg(); render(); }
@@ -9923,7 +10729,7 @@ document.addEventListener('change', function (ev) {
   if (id === 'foto-input') { processarFoto(ev.target.files[0]); ev.target.value = ''; }
   if (id === 'icone-input') { processarIcone(ev.target.files[0], 256, function (u) { cfgDraft = lerCfgForm(); iconeNovo = u; render(); }); ev.target.value = ''; }
   if (id === 'iconegc-input') { processarIcone(ev.target.files[0], 192, function (u) { iconeGCNovo = u; pintarIconeGC(u); }); ev.target.value = ''; }
-  if (lvModoCad === 'membro' && ['v-sexo', 'v-nasc', 'v-bairro', 'v-cidade'].indexOf(id) >= 0) lvAtualizarGC();
+  if (lvModoCad === 'membro' && ['v-sexo', 'v-nasc', 'v-bairro', 'v-cidade'].indexOf(id) >= 0) { lvAtualizarGC(); cadGCInfBuscar(); }   // CAD-UNICO-2: lista de GCs segue sexo e idade
   if (id === 'v-gc') lvGCManual = true;
   if (id === 'f-canal' || id === 'v-canal') { var cwr = $(id.charAt(0) + '-canalwrap'); if (cwr) cwr.classList.toggle('hide', ev.target.value !== 'Outros'); }
   if (id === 'g-tipo') { var pw = $('g-pubwrap'); if (pw) pw.classList.toggle('hide', ev.target.value !== 'Jovens e adolescentes'); }
@@ -10709,7 +11515,7 @@ window.__gcLV = {
 (function () {
   'use strict';
   if (window.G2_BUILD) return;                       // evita carregar duas vezes
-  var BUILD = 'DS-9.CAL-1C.EVENTO-MSG-1.CULTO-FIN-1.LV-RASC-1.GC-VIS-1.INICIO-MEMBRO-1.GC-VIS-3';   // GC-VIS-3: visitante novo do GC sem horário para quem faz a chamada (evangelismo do GC; GC_VIS_3 no banco). Antes: GC-VIS-1: cadastro feito no GC guarda a origem e o GC e não vai para o supervisor; etapa e informações da jornada no cadastro (Membro sem GC e GC) e caixa "Vai só no GC"; 1ª visita ao culto de quem ia só no GC avisa o líder (GC_VIS_1). Antes: LV-RASC-1: o cadastro de visitante (aba Visitantes) guarda o que foi digitado enquanto a sincronização redesenha a tela e o formulário volta vazio só depois de salvar; Meus cadastros com a situação embaixo do nome. Antes: CULTO-FIN-1: dízimos e ofertas do culto/evento só com Tesouraria e Secretaria (lançam) e Pastor (vê); Ficha só para quem vê; botão Valores (Tesouraria/Secretaria) separado da Presença (quem cuida do culto); aba Financeiro de Cultos sai e o resumo vai para Relatórios (CULTO_FIN_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" perto dos botões manuais de WhatsApp (GC, aniversários, escala, Lar de Vida, ficha do visitante, eventos, convites, Instituto, Mercado). Antes: CAL-1C (+ merge da main até EVENTO-MSG-1 e CAD-LIDER-1): arrastar culto/evento no calendário para reagendar (salva pelo mesmo caminho do Editar; travado e encerrado não se movem; pergunta antes). Antes: DS-9.EVENTO-MSG-1 · EVENTO-MSG-1 (+ merge da main até CAL-1B.CONFIG-3): mensagem do culto/evento gravada no banco (texto, imagem, público), envio programado como Comunicado do módulo Mensagens, enviar agora pelo número da igreja, envio manual registrado (ATEND_WA_4). Antes: GEO-GC-1: GC sugerido pela menor distância casa x GC (coordenada pelo endereço no OpenStreetMap, consultado pelo navegador, ou pelo GPS das visitas do Lar de Vida), respeitando sexo e idade; a fila mostra a ordem e os km do banco e de onde veio a posição da casa (GEO_GC_1). Antes: GC-CHAMADA-3: chamada salva com presença antiga de quem saiu da igreja (GC_CHAMADA_VINC_1) e com motivo automático quando o encontro já está encerrado. Antes: TRAVA-3: encontro do GC / culto reaberto pelo pastor e encerrado de novo trava na hora (TRAVA24_3). Antes: ANIV-1: lembrete de aniversários no painel de Avisos (hoje e 7 dias) com botão do WhatsApp. Antes: MAPA-GEO-3: posição dos bairros consultada pelo navegador no OpenStreetMap (pela Edge o OSM recusava e nenhum bairro ganhava ponto); CSP libera nominatim.openstreetmap.org. Antes: DS-9.MAPA-GEO-2   // MAPA-GEO-2: bairro sem posição (null, também o cache antigo da v38) é buscado de novo uma vez por sessão; antes o mapa ficava sem pontos e nem chamava a Edge. Antes: DS-9.MAPA-REL-1   // MAPA-REL-1: mapa de Relatórios desenhado (a tela limpava a lista de GCs do mapa fora de painel/bi e ficava em "Carregando mapa..."). Antes: DS-9.MAPA-TIPOS-1   // MAPA-TIPOS-1 + MAPA-GEO-1: mapa de distribuição com Visitas igreja, Visitas GC e Membros (filtro e cores); posição dos bairros pela Edge auth (geoBairros) — na v39 a ação 'bairros' caía no Apps Script e o mapa ficava sem pontos. Antes: DS-9.VISITA-IGREJA-1   // VISITA-IGREJA-1 + VISITA-JANELA-1: visitante do culto só dentro da janela do culto/evento liberado (quem fica fora da trava vem do banco: master, pastor, supervisor); Abre/Fecha do evento gravados; "É esta pessoa — registrar Nª visita ao culto" grava a visita no banco e conta as visitas. Antes: DS-9.MURAL-REACAO-1   // MURAL-REACAO-1: Curti e Amei em todas as mensagens do mural (MURAL_REACAO_1) + LGPD-CADASTRO-1: autorização LGPD lida do banco e gravada pela ficha da pessoa (LGPD_CADASTRO_1). Antes: DS-9.PWA-ATUALIZAR-1 // (merge da main: LOG-1 e SOBRE-1 já incluídos) PWA-ATUALIZAR-1: o app procura versão nova ao voltar do segundo plano; com janela aberta ou campo em digitação mostra o aviso em vez de recarregar; botão Atualizar manda SKIP_WAITING. Antes: DS-9.DS-HOTFIX-1 (gBadgeCls e gTok no window) · DS-9.LV-DECISAO-1 · merge da main (até o #94) no branch do Design Kit Ink + Coral; no branch: DS-1 a DS-9 (ver design/RELATORIO_INK_CORAL.md). Na main: LV-DECISAO-1: ponte do Lar de Vida passa também as etapas da jornada (decisão do líder no fim do Lar de Vida). Antes: MEMBROS-SESSAO-2   // MEMBROS-SESSAO-2: a leitura do Supabase voltou (P13 declarado na v39SincronizarDados; desde o MEMBROS-FOTO-1 a lista de pessoas ficava vazia). Antes: MEMBROS-FOTO-1   // MEMBROS-FOTO-1: foto da pessoa enquadrada no rosto pelo usuário (arrastar/aproximar) e tocar na foto abre a foto inteira; MEMBROS-SESSAO-1: sessão do Supabase conferida antes de ler (antes a lista sumia até sair e entrar), fotos saem do armazenamento cheio antes dos dados. Antes: LV-VISITA-2B   // LV-VISITA-2B: ponte do Lar de Vida passa também avatarP, enderecoTexto, idadeDe, gcNome, fone e brCompleto (casa mostra foto e cadastro). Antes: LV-VISITA-1C   // LV-VISITA-1C: ponte do Lar de Vida passa também opts (Registrar visita dava 'Can't find variable: opts'). Antes: LV-VISITA-1B   // LV-VISITA-1B: ponte window.__gcLV para o módulo do Lar de Vida (app_v39_lv_visita.js); visita conferida pelo banco. Antes: INST-PERM-1   // INST-PERM-1: agenda do Instituto liga quem tem a função de atender (pastor e profissional de saúde), sem cadastro à parte; abas do Instituto pelo banco (INST_PERM_1). Antes: LV-PERM-1   // LV-PERM-1 + PESSOAS-USU-1 (usuário de acesso ao app na lista e na ficha de Pessoas, para quem vê Usuários). LV-PERM-1: Lar de Vida do GC mostra a quem não libera casas só as suas (Minhas casas); o banco envia a cada um só as casas que lhe cabem (LV_PERM_1). Antes: ACESSO-MOD-2   // ACESSO-MOD-2: menu dos módulos do nível pelo banco (v39_my_menu; Cultos, Pessoas, Agenda pastoral, Treinamentos, Usuários, Configurações em Módulos e níveis). Antes: GC-VOL-1   // GC-VOL-1: Voluntário com Ver o GC liberado pelo master passa a ver a aba do GC (v39_my_gc_liberados; lista de pessoas só do GC, GC_VOL_1). Antes: GC-ACESSOS-2   // GC-ACESSOS-2: botão Acessos dos participantes saiu do GC (acessos só em Configurações; USUARIOS-14). Antes: GC-FALTAS-1: GC-FALTAS-1: Enviar (Quem precisa de contato) registra a mensagem no banco; Acompanhamento das faltas com Justificou/Voltou ao GC; Lar de Vida aberto pelas faltas aparece no Lar de Vida do GC e nas casas do discípulo; chamada aberta até 2h após o início (GC_FALTAS_LV_1). Antes: GC-CHAMADA-2   // GC-CHAMADA-2: dados do encontro (tema, pregador, dízimos, ofertas, recados) só em "Editar encontro e escala"; a chamada mostra só leitura para quem não edita o encontro. Antes: GC-PERM-1B   // GC-PERM-1B: falta justificada (J) pede o motivo (o banco recusava a chamada sem ele); o pregador de quem edita o encontro no horário é gravado (GC_PERM_1B). Antes: GC-PERM-1   // GC-PERM-1: permissões do GC por vínculo (app.v39_gc_my_access): participante vê o painel do GC, faz a chamada e edita o encontro no horário; abrir encontro, dízimos, situação das pessoas e dados do GC seguem o banco; Acessos dos participantes (líder) e Padrão do módulo GC (Perfis). Antes: INSTALAR-1   // INSTALAR-1: botão Instalar o app (tela de entrada, Conta e link ?instalar=1 da página inicial) com o passo a passo de cada aparelho. Antes: CAD-MIN-2   // CAD-MIN-2: no cadastro o nível define se é líder ou participante dos ministérios (sem 'Sou líder' em cada um). Antes: CAD-MIN-1   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
+  var BUILD = 'DS-9.CAL-1C.EVENTO-MSG-1.CULTO-FIN-1.LV-RASC-1.GC-VIS-1.INICIO-MEMBRO-1.CAD-UNICO-2.CAD-UNICO-3.CAD-ROTEIRO-1.CAD-ROTEIRO-2.APP-TRAVA-1.CAD-ROTEIRO-3.GC-EVT-1';   // GC-EVT-1: Agenda do GC (aba Encontros vira Agenda): eventos do GC (evangelismo, confraternização) sem chamada, com tema, escala, recados e valores; visitante cadastrado no evento fica no GC e a visita fica no evento; quem já tem cadastro tem a visita registrada (v39_gc_evento_presenca); botão + Cadastrar visitante no encontro; sai o atalho Visitante do GC e a liberação do GC-VIS-3 (GC_EVT_1). Antes: GC-VIS-3: atalho "Visitante do GC" na tela do GC, sem horário (evangelismo; quem faz a chamada; GC_VIS_3). CAD-UNICO-2: "Já participa de algum GC?" no cadastro do membro sem GC (lista do banco só com os GCs compatíveis por sexo e idade; o líder do GC confirma ou devolve ao supervisor; cartão no painel do GC). CAD-UNICO-1: cadastro único. GC-VIS-1: cadastro feito no GC guarda a origem e o GC e não vai para o supervisor; etapa e informações da jornada no cadastro (Membro sem GC e GC) e caixa "Vai só no GC"; 1ª visita ao culto de quem ia só no GC avisa o líder (GC_VIS_1). Antes: LV-RASC-1: o cadastro de visitante (aba Visitantes) guarda o que foi digitado enquanto a sincronização redesenha a tela e o formulário volta vazio só depois de salvar; Meus cadastros com a situação embaixo do nome. Antes: CULTO-FIN-1: dízimos e ofertas do culto/evento só com Tesouraria e Secretaria (lançam) e Pastor (vê); Ficha só para quem vê; botão Valores (Tesouraria/Secretaria) separado da Presença (quem cuida do culto); aba Financeiro de Cultos sai e o resumo vai para Relatórios (CULTO_FIN_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" perto dos botões manuais de WhatsApp (GC, aniversários, escala, Lar de Vida, ficha do visitante, eventos, convites, Instituto, Mercado). Antes: CAL-1C (+ merge da main até EVENTO-MSG-1 e CAD-LIDER-1): arrastar culto/evento no calendário para reagendar (salva pelo mesmo caminho do Editar; travado e encerrado não se movem; pergunta antes). Antes: DS-9.EVENTO-MSG-1 · EVENTO-MSG-1 (+ merge da main até CAL-1B.CONFIG-3): mensagem do culto/evento gravada no banco (texto, imagem, público), envio programado como Comunicado do módulo Mensagens, enviar agora pelo número da igreja, envio manual registrado (ATEND_WA_4). Antes: GEO-GC-1: GC sugerido pela menor distância casa x GC (coordenada pelo endereço no OpenStreetMap, consultado pelo navegador, ou pelo GPS das visitas do Lar de Vida), respeitando sexo e idade; a fila mostra a ordem e os km do banco e de onde veio a posição da casa (GEO_GC_1). Antes: GC-CHAMADA-3: chamada salva com presença antiga de quem saiu da igreja (GC_CHAMADA_VINC_1) e com motivo automático quando o encontro já está encerrado. Antes: TRAVA-3: encontro do GC / culto reaberto pelo pastor e encerrado de novo trava na hora (TRAVA24_3). Antes: ANIV-1: lembrete de aniversários no painel de Avisos (hoje e 7 dias) com botão do WhatsApp. Antes: MAPA-GEO-3: posição dos bairros consultada pelo navegador no OpenStreetMap (pela Edge o OSM recusava e nenhum bairro ganhava ponto); CSP libera nominatim.openstreetmap.org. Antes: DS-9.MAPA-GEO-2   // MAPA-GEO-2: bairro sem posição (null, também o cache antigo da v38) é buscado de novo uma vez por sessão; antes o mapa ficava sem pontos e nem chamava a Edge. Antes: DS-9.MAPA-REL-1   // MAPA-REL-1: mapa de Relatórios desenhado (a tela limpava a lista de GCs do mapa fora de painel/bi e ficava em "Carregando mapa..."). Antes: DS-9.MAPA-TIPOS-1   // MAPA-TIPOS-1 + MAPA-GEO-1: mapa de distribuição com Visitas igreja, Visitas GC e Membros (filtro e cores); posição dos bairros pela Edge auth (geoBairros) — na v39 a ação 'bairros' caía no Apps Script e o mapa ficava sem pontos. Antes: DS-9.VISITA-IGREJA-1   // VISITA-IGREJA-1 + VISITA-JANELA-1: visitante do culto só dentro da janela do culto/evento liberado (quem fica fora da trava vem do banco: master, pastor, supervisor); Abre/Fecha do evento gravados; "É esta pessoa — registrar Nª visita ao culto" grava a visita no banco e conta as visitas. Antes: DS-9.MURAL-REACAO-1   // MURAL-REACAO-1: Curti e Amei em todas as mensagens do mural (MURAL_REACAO_1) + LGPD-CADASTRO-1: autorização LGPD lida do banco e gravada pela ficha da pessoa (LGPD_CADASTRO_1). Antes: DS-9.PWA-ATUALIZAR-1 // (merge da main: LOG-1 e SOBRE-1 já incluídos) PWA-ATUALIZAR-1: o app procura versão nova ao voltar do segundo plano; com janela aberta ou campo em digitação mostra o aviso em vez de recarregar; botão Atualizar manda SKIP_WAITING. Antes: DS-9.DS-HOTFIX-1 (gBadgeCls e gTok no window) · DS-9.LV-DECISAO-1 · merge da main (até o #94) no branch do Design Kit Ink + Coral; no branch: DS-1 a DS-9 (ver design/RELATORIO_INK_CORAL.md). Na main: LV-DECISAO-1: ponte do Lar de Vida passa também as etapas da jornada (decisão do líder no fim do Lar de Vida). Antes: MEMBROS-SESSAO-2   // MEMBROS-SESSAO-2: a leitura do Supabase voltou (P13 declarado na v39SincronizarDados; desde o MEMBROS-FOTO-1 a lista de pessoas ficava vazia). Antes: MEMBROS-FOTO-1   // MEMBROS-FOTO-1: foto da pessoa enquadrada no rosto pelo usuário (arrastar/aproximar) e tocar na foto abre a foto inteira; MEMBROS-SESSAO-1: sessão do Supabase conferida antes de ler (antes a lista sumia até sair e entrar), fotos saem do armazenamento cheio antes dos dados. Antes: LV-VISITA-2B   // LV-VISITA-2B: ponte do Lar de Vida passa também avatarP, enderecoTexto, idadeDe, gcNome, fone e brCompleto (casa mostra foto e cadastro). Antes: LV-VISITA-1C   // LV-VISITA-1C: ponte do Lar de Vida passa também opts (Registrar visita dava 'Can't find variable: opts'). Antes: LV-VISITA-1B   // LV-VISITA-1B: ponte window.__gcLV para o módulo do Lar de Vida (app_v39_lv_visita.js); visita conferida pelo banco. Antes: INST-PERM-1   // INST-PERM-1: agenda do Instituto liga quem tem a função de atender (pastor e profissional de saúde), sem cadastro à parte; abas do Instituto pelo banco (INST_PERM_1). Antes: LV-PERM-1   // LV-PERM-1 + PESSOAS-USU-1 (usuário de acesso ao app na lista e na ficha de Pessoas, para quem vê Usuários). LV-PERM-1: Lar de Vida do GC mostra a quem não libera casas só as suas (Minhas casas); o banco envia a cada um só as casas que lhe cabem (LV_PERM_1). Antes: ACESSO-MOD-2   // ACESSO-MOD-2: menu dos módulos do nível pelo banco (v39_my_menu; Cultos, Pessoas, Agenda pastoral, Treinamentos, Usuários, Configurações em Módulos e níveis). Antes: GC-VOL-1   // GC-VOL-1: Voluntário com Ver o GC liberado pelo master passa a ver a aba do GC (v39_my_gc_liberados; lista de pessoas só do GC, GC_VOL_1). Antes: GC-ACESSOS-2   // GC-ACESSOS-2: botão Acessos dos participantes saiu do GC (acessos só em Configurações; USUARIOS-14). Antes: GC-FALTAS-1: GC-FALTAS-1: Enviar (Quem precisa de contato) registra a mensagem no banco; Acompanhamento das faltas com Justificou/Voltou ao GC; Lar de Vida aberto pelas faltas aparece no Lar de Vida do GC e nas casas do discípulo; chamada aberta até 2h após o início (GC_FALTAS_LV_1). Antes: GC-CHAMADA-2   // GC-CHAMADA-2: dados do encontro (tema, pregador, dízimos, ofertas, recados) só em "Editar encontro e escala"; a chamada mostra só leitura para quem não edita o encontro. Antes: GC-PERM-1B   // GC-PERM-1B: falta justificada (J) pede o motivo (o banco recusava a chamada sem ele); o pregador de quem edita o encontro no horário é gravado (GC_PERM_1B). Antes: GC-PERM-1   // GC-PERM-1: permissões do GC por vínculo (app.v39_gc_my_access): participante vê o painel do GC, faz a chamada e edita o encontro no horário; abrir encontro, dízimos, situação das pessoas e dados do GC seguem o banco; Acessos dos participantes (líder) e Padrão do módulo GC (Perfis). Antes: INSTALAR-1   // INSTALAR-1: botão Instalar o app (tela de entrada, Conta e link ?instalar=1 da página inicial) com o passo a passo de cada aparelho. Antes: CAD-MIN-2   // CAD-MIN-2: no cadastro o nível define se é líder ou participante dos ministérios (sem 'Sou líder' em cada um). Antes: CAD-MIN-1   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)   // CAD-MIN-1: cadastro por ministério (a pessoa marca onde serve e se é líder; perfis padrão do ministério na liberação; configuração na aba Equipe). Antes: EMAIL-1   // EMAIL-1: confirmação de e-mail no cadastro antes da aprovação (login avisa e reenvia), usuário disponível com sugestões, link de nova senha que abre a tela certa (SENHA-2), e-mail de acesso liberado (fila + Edge). Antes: MULTI-1   // MULTI-1: tela de login neutra (2Gather) para todas as igrejas; link da igreja (?igreja=<slug>) traz a marca dela e marca a igreja no Solicitar acesso; ao sair volta à neutra; logo embutido da Viver Church removido do index.html. Antes: LANDING-1   // LANDING-1: app movido para /app/ (pasta app/ do repositório); a raiz do domínio passa a ser a página de apresentação do 2Gather. Antes: RAIZ-2   // RAIZ-2: arquivos da v39 movidos para a raiz do repositório; v38 arquivada na tag v38-final; mapa volta a achar lib/leaflet (em /v39/ dava 404). Antes: RAIZ-1   // RAIZ-1: v39 servida na raiz de 2gather.app.br (manifest com start_url/scope relativos, _headers próprio da v39). Antes: DOMINIO-1   // DOMINIO-1: domínio oficial 2gather.app.br (config.js: appUrl e origens; o pages.dev continua aceito) + APPS-SCRIPT-0 (v39 sem Apps Script: ações públicas pela Edge auth; Esqueci a senha por e-mail manda link do Supabase Auth). Antes: INICIO-1   // INICIO-1: tela Início com os módulos também no modo voluntário; a grade de módulos mostra cada módulo pela permissão em todos os modos (antes Cultos, Instituto, Financeiro e Treinamentos só no modo gestor); card Visitantes. Antes: ENCAMINHA-GC-1   // ENCAMINHA-GC-1: cadastro de visitante e de membro sem escolha de GC; o banco sugere o GC compatível mais próximo e envia ao supervisor do setor (ou ao pastor), que analisa e libera (v39_gc_route_pending, v39_gc_routing_list, devolver e reencaminhar no banco). Antes: PERFIS-3B   // PERFIS-3B: o menu pelos perfis e exceções passa a ser calculado também para quem não pode listar pessoas (a sincronização pulava esse passo e o nível Voluntário ficava sem menu). Antes: PERFIS-3   // PERFIS-3: perfil novo (Recepção, Músico, perfil da igreja) abre no menu os módulos em que o master marcou permissão (modulosPorPerfil, PERFIS_2C). Antes: MENU-MIN-1   // MENU-MIN-1: no modo voluntário a aba Ministérios entra na barra quando sobra lugar (quem tem só o nível Voluntário abre o Kids). Antes: PERFIS-2   // PERFIS-2: nível Voluntário (volunteer_level → voluntarioNivel, menu vazio; os perfis somados abrem os módulos); ficha, Perfis, liberação e cadastro com nível + perfis com ministério (USUARIOS-9, ACESSO-6). Antes: GCS-3   // GCS-3 (USUARIOS-8): perfil e acesso num lugar só, em Configurações (cartão "Perfis e acessos"); Configurações da igreja aponta para lá. Antes: GCS-2   // GCS-2: lista de GCs redesenhada (mobile primeiro; resumo, contagem nas abas, filtro por setor com "Meu setor", ordenação, botão +); Lar de Vida: supervisor filtra "Só os encaminhados a mim". Antes: JORNADA-1   // JORNADA-1: jornada (perfil principal) separada das funções somadas; líder/supervisor sem "GC e Lar de Vida" fica no nível de discípulo no GC (v39_my_functions); função somada soma o mesmo que daria como principal. Antes: CAD-IGREJA-1   // CAD-IGREJA-1: quadro "Cadastro de novos usuários" em Configurações (igreja aparece no campo Igreja do Solicitar acesso). Antes: PERFIS-1   // PERFIS-1: visão da equipe do ministério abre o módulo no menu (doMinisterio); atalho "Perfis por ministério e função" em Configurações (master). Antes: AUD-1   // AUD-1: logout limpa o cache de fotos de pessoas; tela de login pela Edge auth na v39. Antes: KIDS-5   // KIDS-5: família (vínculos) na ficha da pessoa; tela de visitante volta ao Kids; __gc.pode/pessoas. KIDS-3: culto mostra "Kids: N" (soma no total exibido; visitantes do Kids nos visitantes) e avisa ao encerrar quem falta retirar. KIDS-2: crianças do Kids (canal kids) fora da fila de visita e do direcionamento a GC; aba Crianças no Kids (app_v39_kids.js). MIN-1: módulo Ministérios (aba ministerios desenhada pelo app_v39_ministerios.js; eventos de ministério fora da lista de cultos). BAI-1: bairros pela base dos Correios (CEP trava o bairro; lista da cidade montada pelos CEPs). FIL-2: trocar de igreja/filial pelo menu do usuário (só master). FIL-1: filiais (derivações do CNPJ) como igrejas no app; troca de igreja. CAD-1: cadastro legal único (Igreja e Instituto em Configurações); CEP sem bairro busca na cidade da igreja. CONFIG-1b: editor da política já vem com o modelo v1 quando não há versão publicada. CONFIG-1: Configurações da igreja gravadas no Supabase (logo/ícone no Storage; encarregado em 3 campos). Antes: SYNC-V39-27   // SYNC-V39-27: checagem de duplicado no cadastro na v39; perfil sem lista de pessoas/cultos não repete chamadas; foto nova avisa o Instituto; sem Encerrar antes do dia (TRAVA24_2). SYNC-V39-26: TRAVA-1 (encerrar encontro do GC/culto; edição travada 24h depois; pastor reabre). SYNC-V39-25: INST-9 (agenda do Instituto navega por semana, passadas e futuras). SYNC-V39-24: QA-63R (pessoa restringida/anonimizada fora das listas e travada na edição). SYNC-V39-23: LGPD-1 (Build 63: aceite, política, anonimização e auditoria pelo Supabase)
   window.G2_BUILD = BUILD;
   console.info('[2Gather] versão ' + BUILD);
 
@@ -10772,9 +11578,11 @@ window.__gcLV = {
   }
 
   /* ── 2. encontros de GC ── */
-  function salvarResumoGC(meetingId, gcId, data) {
+  function salvarResumoGC(meetingId, gcId, data, kind, titulo) {
     var d = db(); if (!d || !uuid(meetingId)) return Promise.resolve();
-    var e = (d.encontros || []).filter(function (x) { return x.gcId === gcId && x.data === data && !x.deleted; })[0];
+    // GC-EVT-1: acha pelo id; sem id (recém-criado), pelo dia e pelo tipo (evento e encontro podem cair no mesmo dia)
+    var e = (d.encontros || []).filter(function (x) { return (x.meetingId === meetingId || x.id === meetingId) && !x.deleted; })[0] ||
+      (d.encontros || []).filter(function (x) { return x.gcId === gcId && x.data === data && !x.deleted && (x.tipo === 'evento') === (kind === 'evento') && (kind !== 'evento' || (x.titulo || 'Evento do GC') === titulo); })[0];
     if (!e) return Promise.resolve();
     // GC-PERM-1B: o resumo leva o pregador; quem edita o encontro grava o pregador e o banco só grava valores de quem tem "Dízimos e ofertas"
     if (typeof podeGC === 'function' && !podeGC(gcId, 'valores') && !podeEditarEnc(e)) return Promise.resolve();
@@ -10872,7 +11680,7 @@ window.__gcLV = {
             if (fn !== 'v39_save_gc_meeting' && fn !== 'save_gc_meeting') return q;
             return Promise.resolve(q).then(function (res) {
               if (res && !res.error && res.data && res.data.id && args && args.p_payload)
-                return salvarResumoGC(res.data.id, args.p_growth_group_id, args.p_payload.meeting_date).then(function () { return res; });
+                return salvarResumoGC(res.data.id, args.p_growth_group_id, args.p_payload.meeting_date, args.p_payload.meeting_kind, args.p_payload.title).then(function () { return res; });
               return res;
             });
           };
@@ -10928,6 +11736,8 @@ window.__gcLV = {
     PERSON_STATUS_DENIED: 'Somente a liderança do GC (ou quem ela liberou), secretaria, pastor ou master mudam a situação desta pessoa.',   // GC_PERM_1
     EVENT_WINDOW_INVALID: 'Abre e Fecha do cadastro de visitantes: de 0 a 1440 minutos.',   // VISITA_JANELA_1
     VISITOR_REGISTRATION_CLOSED: 'Novos cadastros de visitantes só no dia e dentro do horário do culto ou evento liberado.',   // VISITA_JANELA_1
+    VISITOR_REGISTRATION_CLOSED_GC: 'Visitante novo do GC só no horário do encontro (pela chamada) ou dentro de um evento do GC.',   // GC-EVT-1
+    GC_EVENT_NO_ROLL_CALL: 'Evento do GC não tem chamada. Cadastre o visitante pelo botão do evento.', GC_NOT_EVENT: 'Este item é um encontro: a presença é pela chamada.',
     PERSON_EDIT_DENIED: 'Somente secretaria, pastor ou master alteram este cadastro. Quem cadastrou pode corrigir nas primeiras 48 horas.',
     PERSON_NOT_LINKED: 'O usuário escolhido não tem cadastro de pessoa ligado. Procure o master.',
     LIFE_HOME_CONFLICT: 'Não foi possível salvar o Lar de Vida: o discípulo pode já estar no limite de casas.',
