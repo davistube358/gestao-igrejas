@@ -1833,7 +1833,7 @@ function modulosDisponiveis() {
   if (ger && pode('lvDirecionar')) m.push({ id: 'lv', nome: 'Lar de Vida', ic: IC_LAR });
   else if (cfg.modo === 'gc') m.push({ id: 'lar', nome: 'Lar de Vida', ic: IC_LAR });
   else if (lv && pode('lvVisitas')) m.push({ id: 'lvcasas', nome: 'Lar de Vida', ic: IC_LAR });
-  if (temCultos()) m.push({ id: 'cultos', nome: 'Cultos', ic: IC_CULTO });
+  if (temCultos() || cultosNoGC()) m.push({ id: 'cultos', nome: 'Cultos', ic: IC_CULTO });   // GC-CULTOS-1: no GC, quem cadastra visitante chega ao culto da igreja por aqui
   if (temInst()) m.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST });
   if (pode('consulta') && cfg.modo !== 'gc') m.push({ id: 'membros', nome: 'Membros', ic: IC_MEM });
   else if (cfg.modo === 'gc') m.push({ id: 'pessoas', nome: 'Pessoas', ic: IC_MEM });
@@ -2672,8 +2672,8 @@ function rPainel() {
   if (!g) return '<div class="g-empty">GC não encontrado.</div>';
   var lidera = pode('gcEvento') || pode('lvLiberar');
   // GC_PERM_1: o participante do GC vê o mesmo painel do líder (o início dele continua o do discípulo: escalas e casas do Lar de Vida)
-  if (!lidera && !podeGC(id, 'encontros')) return inicioDiscipulo(g) + blocoCursosHoje();     // sem vínculo com o GC: início enxuto
-  h += (lidera ? inicioLider(g) : inicioDiscipulo(g)) + blocoCursosHoje();
+  if (!lidera && !podeGC(id, 'encontros')) return avisoCultoGC() + inicioDiscipulo(g) + blocoCursosHoje();     // sem vínculo com o GC: início enxuto
+  h += avisoCultoGC() + (lidera ? inicioLider(g) : inicioDiscipulo(g)) + blocoCursosHoje();   // GC-CULTOS-1: culto aberto agora → atalho ao cadastro
   h += blocoGCInformados(id);   // CAD-UNICO-2: quem disseram no cadastro que participa deste GC (o líder confirma)
   h += '<h2 class="g-section-title">Indicadores do GC</h2>';
   if (pode('lvLiberar')) h += blocoOrganograma();
@@ -5474,7 +5474,7 @@ function abasExtras() {
   if (pode('rede')) x.push('novo');
   if (pode('config')) x.push('config');
   if (pode('visitantes')) x.push('lvnovo', 'lvmeus');
-  if (temCultos()) x.push('cultos');
+  if (temCultos() || cultosNoGC()) x.push('cultos');   // GC-CULTOS-1
   if (pode('consulta')) x.push('membros');
   if (temCursos()) x.push('cursos');
   if (window.G2_ATEND && G2_ATEND.pode()) x.push('atendimento');   // ATEND-1
@@ -5542,10 +5542,47 @@ function cardEventoCulto(e, ab, agoraMs) {
       (pode('eventos') && (e.msgTexto || e.temImg) ? '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evMensagem" data-v="' + esc(e.id) + '">Mensagem WhatsApp</button>' : '') +
       '</div></div>';
 }
+/* GC-CULTOS-1 (13/12/2026, pedido do Diogo): discípulo e líder ficam no modo GC e, desde o CAD-UNICO-3b, não tinham caminho para o
+   cadastro de visitante do culto (a única porta era o aviso dentro de Cultos, módulo que só aparecia para quem cuida de eventos).
+   GC e igreja ficam separados: o quadro "Cultos" no Início do GC leva ao culto da igreja (servindo na igreja); o GC segue com a chamada.
+   A tela Cultos para quem só cadastra visitante é de leitura: Editar, Liberar, Valores e Ficha continuam presos às permissões de cada um.
+   Nada muda no banco: o cadastro continua conferido pela janela do culto (VISITA_JANELA_1) e pela permissão de visitantes. */
+function cultosNoGC() { return cfg.modo === 'gc' && pode('visitantes'); }
+function proximoCultoLiberado() {   // próximo culto/evento com cadastro liberado que ainda não terminou (para o cartão fora do horário)
+  var agora = Date.now(), h = hoje();
+  return EVS().filter(function (e) { return e.liberado && e.data && e.data >= h && !eventoTerminou(e, agora); })
+    .sort(function (a, b) { return (a.data + (a.inicio || '')).localeCompare(b.data + (b.inicio || '')); })[0] || null;
+}
+function cadastrosHojeMeus() { return PES().filter(function (p) { return meuCadastro(p) && p.prim === hoje(); }).length; }
+function cartaoCadastroCulto(ab) {
+  var ev = ab || proximoCultoLiberado(), n = cadastrosHojeMeus();
+  var quando = ev ? (ev.data === hoje() ? 'Hoje' : DIAS[parseData(ev.data).getDay()] + ', ' + br(ev.data)) + (ev.inicio ? ' · ' + esc(ev.inicio) : '') : '';
+  var j = ev ? janelaEvento(ev) : null;
+  var meus = '<div style="text-align:center;margin-top:10px"><a href="#" data-a="aba" data-v="lvmeus" style="font-weight:700;color:var(--g-coral-deep)">Meus cadastros' + (n ? ' · ' + n + ' hoje' : '') + '</a></div>';   // no GC, Meus cadastros não tinha outro caminho
+  var membro = '<div style="text-align:center;margin-top:8px;font-size:13px"><a href="#" data-a="lvModo" data-v="membro" style="color:var(--g-info)">É da igreja e está sem GC? Cadastrar membro →</a></div>';
+  if (ab) {
+    return '<div class="g-card" style="border:2px solid var(--g-coral)">' +
+      '<div class="g-eyebrow" style="color:var(--g-coral-deep)">Servindo na igreja · agora</div>' +
+      '<h3 class="g-h3" style="margin:4px 0 2px">' + esc(ab.titulo) + '</h3>' +
+      '<div class="g-sm g-muted" style="margin-bottom:12px">' + quando + ' · ' + textoJanela(ab) + '</div>' +
+      '<button type="button" class="g-btn g-btn--primary g-btn--lg" style="width:100%" data-a="aba" data-v="lvnovo">+ Cadastrar visitante</button>' + meus + '</div>';
+  }
+  return '<div class="g-card">' +
+    '<div class="g-eyebrow">' + (ev ? 'Próximo culto' : 'Cadastro de visitantes') + '</div>' +
+    (ev ? '<h3 class="g-h3" style="margin:4px 0 2px">' + esc(ev.titulo) + '</h3><div class="g-sm g-muted" style="margin-bottom:12px">' + quando + (j ? ' · cadastro abre ' + hhmm(j.de) : '') + '</div>'
+      : '<div class="g-sm g-muted" style="margin:4px 0 12px">Nenhum culto com cadastro liberado pela liderança.</div>') +
+    '<button type="button" class="g-btn g-btn--outline g-btn--lg" style="width:100%" data-a="lvModo" data-v="visitante">' + (cadastroForaDaJanela() ? '+ Cadastrar visitante' : 'Cadastro fechado agora') + '</button>' +
+    meus + membro + '</div>';
+}
+/* GC-CULTOS-1: no Início do GC, durante o culto, o aviso que leva direto ao cadastro (o mesmo aviso que a tela Cultos tinha) */
+function avisoCultoGC() {
+  var ab = cultosNoGC() ? eventoAbertoAgora() : null; if (!ab) return '';
+  return '<div class="g-alert g-alert--success" role="button" tabindex="0" data-a="aba" data-v="lvnovo" style="cursor:pointer">' +
+    '<b>Culto aberto: ' + esc(ab.titulo) + '</b> · ' + textoJanela(ab) + '. Toque para cadastrar visitante do culto.</div>';
+}
 function rCultos() {   // DS-1 Etapa 1: markup .g-* (mesmas regras, ações e permissões)
   var evs = EVS(), h = '', ab = eventoAbertoAgora();
-  if (ab && pode('visitantes')) h += '<div class="g-alert g-alert--success" role="button" tabindex="0" data-a="aba" data-v="lvnovo">' +
-    '<b>Cadastro de visitantes aberto:</b> ' + esc(ab.titulo) + ' · ' + textoJanela(ab) + '. Toque para cadastrar.</div>';
+  if (pode('visitantes')) h += cartaoCadastroCulto(ab);   // GC-CULTOS-1: antes só o aviso verde no horário; agora o cartão do culto com o botão, aberto ou fechado
   if (window.G2_LOC) h += G2_LOC.bannerAprovacoes();   // CAL-1B: fila de aprovação (só para quem aprova, pelo banco)
   var btLoc = window.G2_LOC ? G2_LOC.botaoCultos() : '';   // CAL-1B: Locais (quem cadastra locais)
   if (pode('eventos')) {
