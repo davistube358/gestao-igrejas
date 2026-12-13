@@ -1197,7 +1197,7 @@ function sincronizarLegado(avisar) {
   env.encontros.forEach(function (e) { mapE[chaveE(e)] = e.updatedAt; });
   return chamar('sync', { dados: env }, function (i, n) { pintarStatus('Enviando ' + i + '/' + n + '...'); })
     .then(function (r) {
-      if (r.usuario && cfg.usuario && r.usuario.id === cfg.usuario.id) { cfg.usuario = r.usuario; setTimeout(verificarSenhaTemp, 200); }
+      if (r.usuario && cfg.usuario && r.usuario.id === cfg.usuario.id) { if (cfg.usuario.trocarSenha) r.usuario.trocarSenha = true; cfg.usuario = r.usuario; setTimeout(verificarSenhaTemp, 200); }   // SENHA-OBRIG-1: a sincronização não apaga a troca pendente
       if (r.semMudanca) {                                    // nada mudou no servidor: não reprocessa nem redesenha
         cfg.ultima = agora(); salvarCfg(); if (avisar) toast('Sincronizado ✓');
         return;
@@ -6366,7 +6366,7 @@ function v39TrocarIgreja(id) {
     var acc = (ctx.churches || []).filter(function (x) { return x && x.church_id === id && x.status === 'active'; })[0];
     if (!acc) throw new Error('Você não tem acesso ativo a esta igreja.');
     var ant = cfg.usuario, u = v39LegacyUsuario(ant.usuario, { data: {}, context: ctx, session: { user: ctx.authUser } }, id);
-    u.trocarSenha = false; u.consent = ant.consent; if (ant.consentEm) u.consentEm = ant.consentEm;
+    u.trocarSenha = !!ant.trocarSenha; u.consent = ant.consent;   // SENHA-OBRIG-1 if (ant.consentEm) u.consentEm = ant.consentEm;
     lsSet(K_IGREJA_ATIVA, id);
     db = { pessoas: [], encontros: [], gcs: [], equipe: [], pendentes: 0 }; fotos = {}; salvarDB(); salvarFotos();
     igr = { config: {}, logo: '', logoV: '' }; salvarIgr();
@@ -8436,6 +8436,14 @@ function recEnviar() {
   }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
 }
 var senhaObrig = false;
+/* SENHA-OBRIG-1: com a senha temporária, o app não segue sem a senha nova. Além das travas no abrirModal/fecharModalSo, este vigia
+   reabre a janela se outra tela, módulo ou janela a tirar da frente (ex.: aviso, política, menu). Só sai por "Salvar e continuar" ou "Sair". */
+setInterval(function () {
+  if (!cfg.token || !cfg.usuario || !cfg.usuario.trocarSenha) return;
+  if (senhaObrig && $('ns-n') && $('modal').classList.contains('on')) return;
+  if ($('carregando') && $('carregando').classList.contains('on')) return;   // saindo ou salvando: espera
+  senhaObrig = false; verificarSenhaTemp();
+}, 1500);
 function verificarSenhaTemp() {
   if (!cfg.token || !cfg.usuario || !cfg.usuario.trocarSenha || senhaObrig) return;
   senhaObrig = true;
@@ -10626,6 +10634,7 @@ function v39SignOut(escopo) {
 
 /* ───────── modal ───────── */
 function abrirModal(html) {
+  if (senhaObrig && String(html).indexOf('id="ns-n"') < 0) return;   // SENHA-OBRIG-1: nada abre por cima da troca obrigatória de senha
   var jaAberto = $('modal').classList.contains('on');
   $('modal-sheet').innerHTML = '<div class="grab"></div>' + html; $('modal').classList.add('on');
   if (!jaAberto && HIST_OK && cfg.token) { empilhar('modal'); modalHist = true; }
@@ -10655,7 +10664,8 @@ function gRotular(raiz) {
   }
   if (document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);
 })();
-function fecharModalSo() { $('modal').classList.remove('on'); gcForm = cfg.aba === 'novo' ? gcForm : null; }
+function fecharModalSo() { if (senhaObrig) return;   // SENHA-OBRIG-1: a troca obrigatória só sai por "Salvar e continuar" ou "Sair"
+  $('modal').classList.remove('on'); gcForm = cfg.aba === 'novo' ? gcForm : null; }
 function fechar() {
   fecharModalSo();
   if (modalHist) { modalHist = false; ignorarPop++; try { history.back(); } catch (e) { ignorarPop--; } }
