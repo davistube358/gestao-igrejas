@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'ATEND-IA-1';   // ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'ATEND-IA-2';   // ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -76,6 +76,9 @@
     FREQUENCY_INVALID: 'Frequência inválida.',
     LEAD_INVALID: 'Antecedência entre 0 e 336 horas.',
     REQUIRED_FIELD: 'Preencha a pergunta e a resposta.',
+    ANSWER_INCOMPLETE: 'Complete a resposta (tire o "(preencher…" e o [CONFIRMAR]) antes de aceitar.',
+    ALREADY_DECIDED: 'Esta sugestão já foi revisada. Atualize a tela.',
+    INVALID_VALUE: 'Valor inválido. Confira os campos.',
     PERSON_NOT_IN_CHURCH: 'Esta pessoa não está ativa nesta igreja.',
     CONTACT_ALREADY_LINKED: 'Este contato já está ligado a uma pessoa.',
     ACTION_NOT_FOUND: 'Ponto de envio não encontrado.',
@@ -204,7 +207,15 @@
     return rpc('atend_settings_get', { p_church_id: S.igreja }).then(function (s) { S.ajustes = s || {}; }, function (e) { S.ajustes = { _erro: traduz(e) }; });
   }
   function carregarBase() {
-    return rpc('atend_knowledge_list', { p_church_id: S.igreja }).then(function (l) { S.base = Array.isArray(l) ? l : []; }, function (e) { S.base = { _erro: traduz(e) }; });
+    return Promise.all([
+      rpc('atend_knowledge_list', { p_church_id: S.igreja }).then(function (l) { S.base = Array.isArray(l) ? l : []; }, function (e) { S.base = { _erro: traduz(e) }; }),
+      carregarSugestoes()
+    ]);
+  }
+  /** ATEND_IA_2: sugestões para a base (inicial + aprendidas das respostas da equipe). Sem a função no servidor: lista vazia. */
+  function carregarSugestoes() {
+    return rpc('atend_suggestions_list', { p_church_id: S.igreja }).then(function (l) { S.sugs = Array.isArray(l) ? l : []; },
+      function (e) { S.sugs = semFuncao(e) ? [] : { _erro: traduz(e) }; });
   }
   function carregarAutos() {
     return Promise.all([
@@ -495,9 +506,53 @@
         (k.tema ? badge(k.tema, 'neutral') : '') + (k.ativo ? '' : ' ' + badge('Desativada', 'neutral')) + '</button>';
     };
     corpo('<div class="g-alert g-alert--info" style="margin-bottom:12px">A IA só responde com o que está aqui (horários, endereço, eventos, como entrar num GC…). O que não estiver aqui, ela passa para a equipe.</div>' +
+      cardSugestoes() +
       '<div class="g-actions" style="margin-bottom:12px"><button type="button" class="g-btn g-btn--primary" data-at="novaBase">+ Nova informação</button></div>' +
       (ativos.length ? '<div class="g-card"><div class="g-list">' + ativos.map(item).join('') + '</div></div>' : '<div class="g-empty">Nenhuma informação ainda. Comece pelos horários dos cultos e o endereço.</div>') +
       (inativos.length ? '<h3 class="g-section-title" style="margin-top:16px">Desativadas</h3><div class="g-card"><div class="g-list">' + inativos.map(item).join('') + '</div></div>' : ''));
+  }
+  /** ATEND_IA_2: nada entra sozinho na base; cada sugestão é aceita (dá para editar) ou descartada com motivo. */
+  var INCOMPLETA = /\(preencher|\[CONFIRMAR\]/i;
+  function cardSugestoes() {
+    var l = S.sugs;
+    if (l && l._erro) return '<div class="g-alert g-alert--warning" style="margin-bottom:12px">Sugestões: ' + esc(l._erro) + '</div>';
+    if (!l || !l.length) return '';
+    var it = function (g) {
+      var falta = INCOMPLETA.test(g.resposta || '');
+      return '<button type="button" class="g-list__item" style="width:100%;text-align:left;background:none;border:0;cursor:pointer" data-at="revisarSug" data-v="' + g.id + '">' +
+        '<span class="g-list__body"><span class="g-list__title">' + esc(g.pergunta) + '</span><span class="g-list__meta">' + esc(g.resposta).slice(0, 160) + '</span></span>' +
+        (g.origem === 'equipe' ? badge('Da conversa com a equipe', 'lavender') : badge('Base inicial', 'neutral')) + (falta ? ' ' + badge('Completar', 'warning') : '') + '</button>';
+    };
+    return '<h3 class="g-section-title">Sugestões para revisar (' + l.length + ')</h3>' +
+      '<p class="g-hint" style="margin:0 0 8px">A IA só usa depois que alguém aceita. Toque para conferir, completar e aceitar ou descartar.</p>' +
+      '<div class="g-card" style="margin-bottom:16px"><div class="g-list">' + l.map(it).join('') + '</div></div>';
+  }
+  function formSugestao(g) {
+    S.sugId = g.id;
+    modal('<h2 class="g-h2">Revisar sugestão</h2>' +
+      '<p class="g-muted" style="margin:4px 0 8px">' + (g.origem === 'equipe' ? 'Montada a partir do que a equipe respondeu numa conversa. Confira se serve para qualquer pessoa.' : 'Sugestão da base inicial. Complete o que estiver marcado antes de aceitar.') + '</p>' +
+      (g.nota ? '<div class="g-alert g-alert--warning" style="margin-bottom:8px">' + esc(g.nota) + '</div>' : '') +
+      '<label class="g-label" for="atd-gtema">Assunto (opcional)</label><input id="atd-gtema" class="g-input" maxlength="60" value="' + esc(g.tema || '') + '">' +
+      '<label class="g-label" for="atd-gperg" style="margin-top:8px">Pergunta</label><input id="atd-gperg" class="g-input" maxlength="300" value="' + esc(g.pergunta || '') + '">' +
+      '<label class="g-label" for="atd-gresp" style="margin-top:8px">Resposta</label><textarea id="atd-gresp" class="g-textarea" rows="6" maxlength="3000">' + esc(g.resposta || '') + '</textarea>' +
+      '<label class="g-label" for="atd-mot" style="margin-top:8px">Motivo (só para descartar)</label><input id="atd-mot" class="g-input" maxlength="500" placeholder="Ex.: informação pessoal, não vale para todos">' +
+      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Fechar</button>' +
+      '<button type="button" class="g-btn g-btn--ghost" data-at="descartarSug">Descartar</button>' +
+      '<button type="button" class="g-btn g-btn--primary" data-at="aceitarSug">Aceitar</button></div>');
+  }
+  function decidirSug(aceitar, t) {
+    var p = { aceitar: aceitar };
+    if (aceitar) {
+      p.pergunta = $('atd-gperg').value; p.resposta = $('atd-gresp').value; p.tema = $('atd-gtema').value;
+      if (!p.pergunta.trim() || !p.resposta.trim()) return toast(MSG.REQUIRED_FIELD, true);
+      if (INCOMPLETA.test(p.resposta)) return toast(MSG.ANSWER_INCOMPLETE, true);
+    } else {
+      var m = motivo(); if (!m) return; p.motivo = m;
+    }
+    if (t) t.disabled = true;
+    rpc('atend_suggestion_decide', { p_church_id: S.igreja, p_id: S.sugId, p: p }).then(function () {
+      fecharModal(); toast(aceitar ? 'Informação aceita ✓ A IA já pode usar.' : 'Sugestão descartada ✓'); return carregarBase();
+    }, function (e) { if (t) t.disabled = false; toast(traduz(e), true); }).then(pintarBase);
   }
   function formBase(k) {
     k = k || {};
@@ -752,6 +807,7 @@
       campo('atd-sfranq', 'Limite de gasto da IA por mês (US$)', a.franquiaUsd, 'number', ' min="0" step="0.5"', 'Gasto neste mês: US$ ' + Number(u.custoMes || 0).toFixed(2) + (semFranquia ? '' : ' (' + esc(u.pct) + '%)')) + '</div>' +
       (semFranquia ? '<div class="g-alert g-alert--warning" style="margin-top:8px">Sem limite de gasto definido a IA não responde. A IA é paga pela igreja: defina um valor mensal.</div>' : '') +
       '</div></div>' +
+      ('nomeIa' in a ? cardPerfil(a) : '') +
       '<p class="g-hint" style="margin:0 0 12px">Intervalo entre mensagens, limites e horário dos envios automáticos ficam no módulo Mensagens › Regras de envio.</p>' +
       '<div class="g-card" style="margin-bottom:12px"><div class="g-card__body"><h3 class="g-card__title">Guarda das conversas</h3>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">' +
@@ -760,11 +816,39 @@
       '<p class="g-hint" style="margin-top:8px">Depois desse prazo o texto das mensagens é removido; o registro da conversa continua.</p></div></div>' +
       '<div class="g-actions"><button type="button" class="g-btn g-btn--primary" data-at="salvarAjustes">Salvar ajustes</button></div>');
   }
+  /** ATEND_IA_2: como a atendente se apresenta e escreve. Texto vazio limpa o campo. */
+  function cardPerfil(a) {
+    var pend = +a.sugestoesPendentes || 0;
+    return '<div class="g-card" style="margin-bottom:12px"><div class="g-card__body"><h3 class="g-card__title">Atendente</h3>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">' +
+      campo('atd-snome', 'Nome da atendente', a.nomeIa || '', 'text', ' maxlength="40" placeholder="Ex.: Ana"', 'em branco: sem nome') +
+      '<div><label class="g-label" for="atd-stam">Tamanho das respostas</label><select id="atd-stam" class="g-select">' +
+      '<option value="curta"' + (a.tamanho !== 'media' ? ' selected' : '') + '>Curtas (até 3 parágrafos)</option>' +
+      '<option value="media"' + (a.tamanho === 'media' ? ' selected' : '') + '>Médias (até 5 parágrafos)</option></select></div></div>' +
+      '<label class="g-label" for="atd-ssaud" style="margin-top:8px">Saudação da primeira resposta</label>' +
+      '<input id="atd-ssaud" class="g-input" maxlength="300" placeholder="Ex.: Oi! Aqui é a Ana, da Viver Church. Que bom falar com você!" value="' + esc(a.saudacao || '') + '">' +
+      '<label class="g-label" for="atd-shor" style="margin-top:8px">Horário de atendimento da equipe</label>' +
+      '<input id="atd-shor" class="g-input" maxlength="200" placeholder="Ex.: segunda a sexta, das 9h às 18h" value="' + esc(a.horarioEquipe || '') + '">' +
+      '<div class="g-hint">Fora desse horário, quando passar a conversa para a equipe, a IA avisa que a resposta vem no próximo horário.</div>' +
+      '<label class="g-label" for="atd-sreg" style="margin-top:8px">Orientações extras para a IA</label>' +
+      '<textarea id="atd-sreg" class="g-textarea" rows="3" maxlength="1500" placeholder="Ex.: Chame o pastor de Pr. Rafael. Convide sempre para o culto de domingo.">' + esc(a.regrasExtras || '') + '</textarea>' +
+      '<div class="g-hint">Valem junto com as regras de segurança da IA (que não mudam: não pede documentos, não aconselha, passa assuntos sensíveis para a equipe).</div>' +
+      '<label class="g-check" style="margin-top:8px"><input type="checkbox" id="atd-sbot"' + (a.seApresentaComoIa ? ' checked' : '') + '> Na primeira resposta, dizer que é a atendente automática</label>' +
+      '<label class="g-check" style="margin-top:4px"><input type="checkbox" id="atd-semo"' + (a.emojis !== false ? ' checked' : '') + '> Usar emojis (no máximo um por mensagem)</label>' +
+      '<label class="g-check" style="margin-top:4px"><input type="checkbox" id="atd-sapr"' + (a.aprender !== false ? ' checked' : '') + '> Aprender com as respostas da equipe</label>' +
+      '<div class="g-hint">A IA lê as conversas que a equipe respondeu (nunca as sensíveis) e sugere perguntas e respostas em Informações para a IA. Nada entra sem alguém aceitar.' +
+      (pend ? ' <b>' + pend + ' sugest' + (pend === 1 ? 'ão' : 'ões') + ' para revisar.</b>' : '') + '</div>' +
+      '</div></div>';
+  }
   function salvarAjustes() {
     var p = { iaLigada: $('atd-sia').checked, iaEmSensivel: $('atd-ssens').checked, tom: $('atd-stom').value,
       pausaMin: num('atd-spausa', null), slaMin: num('atd-ssla', null), franquiaUsd: num('atd-sfranq', null),
       retencaoDias: num('atd-sret', null), retencaoSensivelDias: num('atd-sretsens', null) };
     Object.keys(p).forEach(function (x) { if (p[x] === null) delete p[x]; });
+    if ($('atd-snome') && 'nomeIa' in (S.ajustes || {})) {   // ATEND_IA_2: só manda o perfil se o servidor já tem os campos
+      p.nomeIa = $('atd-snome').value; p.saudacao = $('atd-ssaud').value; p.horarioEquipe = $('atd-shor').value; p.regrasExtras = $('atd-sreg').value;
+      p.tamanho = $('atd-stam').value; p.seApresentaComoIa = $('atd-sbot').checked; p.emojis = $('atd-semo').checked; p.aprender = $('atd-sapr').checked;
+    }
     var b = document.querySelector('[data-at="salvarAjustes"]'); if (b) b.disabled = true;
     rpc('atend_settings_save', { p_church_id: S.igreja, p: p }).then(function (s) {
       S.ajustes = s || S.ajustes; toast('Ajustes salvos ✓'); autoCarregar(true); return Promise.all([carregarCanal(), carregarStatus()]);
@@ -880,6 +964,9 @@
     novaBase: function () { formBase(null); },
     editarBase: function (v) { var k = (S.base || []).filter(function (x) { return x.id === v; })[0]; if (k) formBase(k); },
     salvarBase: salvarBase,
+    revisarSug: function (v) { var g = (S.sugs || []).filter(function (x) { return x.id === v; })[0]; if (g) formSugestao(g); },
+    aceitarSug: function (v, t) { decidirSug(true, t); },
+    descartarSug: function (v, t) { decidirSug(false, t); },
     salvarAuto: salvarAuto,
     novoCom: function () { formCom(null); },
     editarCom: function (v) { var c = (S.coms || []).filter(function (x) { return x.id === v; })[0]; if (c) formCom(c); },

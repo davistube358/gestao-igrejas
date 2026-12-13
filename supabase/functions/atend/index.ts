@@ -15,9 +15,11 @@
 //     canalEncerrar {motivo}             inativa o canal (com motivo) e desconecta o numero. Nada e apagado.
 //     iaRetomar {conversaId}             devolve a conversa para a IA e responde se a pessoa ficou sem resposta.
 //     empurrarFila                       envia ja o que a equipe respondeu (sem esperar o minuto do cron).
+// ATEND_IA_2: o cron tambem dispara o aprendizado (aprender.ts): respostas da equipe viram sugestoes para a base.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Zapster, ErroZapster, traduzirEvento } from "./zapster.ts";
 import { responderConversa } from "./ia.ts";
+import { aprenderPendentes } from "./aprender.ts";
 
 type Json = Record<string, unknown>;
 const env = (n: string) => Deno.env.get(n) ?? "";
@@ -252,7 +254,9 @@ async function acaoApp(req: Request, b: Json, origin: string | null): Promise<Re
     const z = Zapster.doAmbiente(env);
     let instancia = canal.instancia;
 
-    if (acao === "canalConectar") {
+    // ATEND-CONEXAO-1: canal criado antes dos segredos (ou com falha na Zapster) fica sem instancia/webhook;
+    // Gerar QR e Gerar codigo tambem preparam o numero, senao a tela pedia "Conectar WhatsApp" sem ter o botao.
+    if (acao === "canalConectar" || (acao !== "canalDesconectar" && (!instancia || !canal.webhookOk))) {
       if (!instancia) {
         const i = await z.criarInstancia(`2gather-${igrejaId.slice(0, 8)}`, canal.id);
         instancia = i.id;
@@ -300,7 +304,10 @@ Deno.serve(async (req) => {
     if (b.acao === "processarFila") {
       const ok = await rpcDe(adminClient())("edge_atend_check_key", { p_key: req.headers.get("x-atend-chave") ?? "" });
       if (ok.code || ok.data !== true) return fail(401, "nao_autorizado");
-      return out(200, { ok: true, ...(await processarFila()) });
+      const fila = await processarFila();
+      // ATEND_IA_2: depois da fila, aprende com as conversas que a equipe respondeu (vira sugestao para a base, nunca direto)
+      emSegundoPlano(aprenderPendentes(rpcDe(adminClient()), env));
+      return out(200, { ok: true, ...fila });
     }
     return await acaoApp(req, b, origin);
   } catch (e) {
