@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'ATEND-IA-2';   // ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'ATEND-FILA-1';   // ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -86,7 +86,8 @@
     HOUR_INVALID: 'Hora do envio entre 0 e 23.',
     AUDIENCE_INVALID: 'Escolha para quem enviar (o GC ou ministério precisa estar ativo).',
     WHEN_INVALID: 'Escolha um dia e hora no futuro.',
-    BROADCAST_LOCKED: 'Este comunicado já começou a sair ou foi cancelado.',
+    BROADCAST_LOCKED: 'Este comunicado já saiu todo ou foi cancelado.',
+    PEOPLE_INVALID: 'Escolha de 1 a 500 pessoas desta igreja.',
     WINDOW_INVALID: 'Horário de envio: início entre 6h e 12h e fim entre 14h e 22h.',
     SESSAO: 'Sessão expirada. Entre novamente.',
     SEM_SERVIDOR: 'Sem conexão com o servidor.',
@@ -684,7 +685,7 @@
   }
 
   /* ── Comunicados ── */
-  var PUBLICO = { all: 'Toda a igreja (membros e visitantes)', members: 'Membros', visitors: 'Visitantes', gc: 'Um GC', ministry: 'Um ministério' };
+  var PUBLICO = { all: 'Toda a igreja (membros e visitantes)', members: 'Membros', visitors: 'Visitantes', gc: 'Um GC', ministry: 'Um ministério', people: 'Pessoas escolhidas' };
   var ST_COM = { scheduled: ['Agendado', 'lavender'], sending: ['Enviando', 'warning'], sent: ['Enviado', 'success'], cancelled: ['Cancelado', 'neutral'] };
   function carregarComs() {
     return Promise.all([
@@ -705,25 +706,40 @@
       (k.limiteDiario ? ' (' + esc(k.limiteDiario) + ' por dia)' : '') + ': listas grandes saem ao longo de alguns dias. Só recebe quem tem WhatsApp no cadastro e permitiu contato; quem respondeu SAIR fica de fora.</div>' +
       (!S.canal || S.canal.status !== 'connected' ? '<div class="g-alert g-alert--warning" style="margin-bottom:12px">Sem número conectado, os comunicados ficam esperando. <a href="#" data-at="irConexao">Ver conexão</a></div>' : '') +
       (S.resumo && S.resumo.pausada ? '<div class="g-alert g-alert--warning" style="margin-bottom:12px">Os envios automáticos estão pausados: os comunicados esperam até religar (aba <a href="#" data-at="aba" data-v="auto">Envios por módulo</a>).</div>' : '') +
-      '<div class="g-actions" style="justify-content:flex-start;margin-bottom:12px"><button type="button" class="g-btn g-btn--primary" data-at="novoCom">Novo comunicado</button></div>';
+      '<div class="g-actions" style="justify-content:flex-start;margin-bottom:12px"><button type="button" class="g-btn g-btn--primary" data-at="novoCom">Novo comunicado</button>' +
+      (temFila(l) ? '<button type="button" class="g-btn g-btn--outline" data-at="limparFila">Cancelar todos os envios na fila</button>' : '') + '</div>';
     if (!l || !l.length) h += '<div class="g-empty">Nenhum comunicado ainda.</div>';
     else h += l.map(function (c) {
       var st = ST_COM[c.status] || ['', 'neutral'];
       return '<div class="g-card" style="margin-bottom:10px"><div class="g-card__body">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h4 class="g-card__title" style="margin:0">' + esc(c.titulo) + '</h4>' + badge(st[0], st[1]) + '</div>' +
-        '<p class="g-hint" style="margin:4px 0">' + esc(dataHora(c.quando)) + ' · ' + esc(c.publicoNome ? (c.publico === 'gc' ? (/^gc/i.test(c.publicoNome) ? '' : 'GC ') : 'Ministério ') + c.publicoNome : PUBLICO[c.publico] || c.publico) + '</p>' +
+        '<p class="g-hint" style="margin:4px 0">' + esc(dataHora(c.quando)) + ' · ' + esc(c.publicoNome ? (c.publico === 'gc' ? (/^gc/i.test(c.publicoNome) ? '' : 'GC ') : c.publico === 'ministry' ? 'Ministério ' : '') + c.publicoNome : PUBLICO[c.publico] || c.publico) + '</p>' +
         (c.origem ? '<p class="g-hint" style="margin:4px 0">' + (c.origem.tipo === 'worship_service' ? 'Do culto' : 'Do evento') + ' (Cultos e eventos)' +
           (c.imagem ? ' · com imagem' : '') + ' · edite pela tela do evento</p>' : '') +
         '<p class="g-muted" style="margin:4px 0 8px;white-space:pre-wrap">' + esc(String(c.mensagem || '').slice(0, 240)) + (String(c.mensagem || '').length > 240 ? '…' : '') + '</p>' +
+        andamento(c) +
         (c.status !== 'scheduled' && c.status !== 'cancelled' || c.enfileiradas ? '<p class="g-hint" style="margin:0 0 6px">Na fila: ' + esc(c.enfileiradas) + ' · enviadas: ' + esc(c.enviadas) + ' · entregues: ' + esc(c.entregues) +
           ' · falhas: ' + esc(c.falhas) + ' · fora (sem WhatsApp, sem permissão, SAIR ou limite): ' + esc(c.puladas) + '</p>' : '') +
         (c.status === 'cancelled' ? '<p class="g-hint" style="margin:0 0 6px">Motivo do cancelamento: ' + esc(c.motivoCancelamento || '') + '</p>' : '') +
         '<div class="g-actions" style="justify-content:flex-end">' +
         (c.status === 'scheduled' && !c.origem ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="editarCom" data-v="' + esc(c.id) + '">Editar</button>' : '') +
-        (c.status === 'scheduled' || c.status === 'sending' ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-at="cancelarCom" data-v="' + esc(c.id) + '">Cancelar</button>' : '') +
+        (c.status === 'scheduled' || c.status === 'sending' || (c.status === 'sent' && +c.pendentes > 0) ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-at="cancelarCom" data-v="' + esc(c.id) + '">' + (c.status === 'sent' ? 'Cancelar o que falta' : 'Cancelar') + '</button>' : '') +
         '</div></div></div>';
     }).join('');
     corpo(h);
+  }
+  /* ATEND-FILA-1: andamento do envio. Concluído = enviadas + falhas; falta = esperando na fila + ainda não entrou na fila. */
+  function temFila(l) { return Array.isArray(l) && l.some(function (c) { return c.status === 'scheduled' || c.status === 'sending' || +c.pendentes > 0; }); }
+  function andamento(c) {
+    if (c.status === 'scheduled' && !+c.enfileiradas) return +c.aEnfileirar ? '<p class="g-hint" style="margin:0 0 6px">Público estimado: ' + esc(c.aEnfileirar) + ' pessoa(s)</p>' : '';
+    var env = +c.enviadas || 0, fal = +c.falhas || 0, pend = +c.pendentes || 0, aen = +c.aEnfileirar || 0, canc = +c.canceladas || 0;
+    var feito = env + fal, total = feito + pend + aen;
+    if (!total) return canc ? '<p class="g-hint" style="margin:0 0 6px">' + esc(canc) + ' cancelada(s) antes de sair.</p>' : '';
+    var pct = Math.round(feito * 100 / total);
+    return '<div style="margin:6px 0 8px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:4px"><b>' + pct + '% concluído</b>' +
+      '<span class="g-muted">' + esc(env) + ' enviada(s) de ' + esc(total) + (pend + aen ? ' · faltam ' + esc(pend + aen) : '') + (canc ? ' · ' + esc(canc) + ' cancelada(s)' : '') + '</span></div>' +
+      '<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" style="height:8px;border-radius:999px;background:var(--g-surface-2,#eef0f4);overflow:hidden">' +
+      '<div style="height:100%;width:' + pct + '%;background:var(--g-primary,#16a34a);transition:width .3s"></div></div></div>';
   }
   function dataHora(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
   function dois(n) { return (n < 10 ? '0' : '') + n; }
@@ -733,6 +749,7 @@
     var dia = d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()), hora = dois(d.getHours()) + ':' + dois(d.getMinutes());
     var p = S.publicos || { gcs: [], ministerios: [] }, pub = c ? c.publico : 'members';
     S.comEd = c ? c.id : null;
+    S.comPes = c && Array.isArray(c.pessoas) ? c.pessoas.map(function (x) { return { id: x.id, nome: x.nome }; }) : [];
     modal('<h2 class="g-h2">' + (c ? 'Editar comunicado' : 'Novo comunicado') + '</h2>' +
       '<label class="g-label" for="atd-ctit" style="margin-top:8px">Título (só para a equipe)</label><input id="atd-ctit" class="g-input" maxlength="120" value="' + esc(c ? c.titulo : '') + '">' +
       '<label class="g-label" for="atd-cmsg" style="margin-top:8px">Mensagem</label><textarea id="atd-cmsg" class="g-textarea" rows="5" maxlength="1000">' + esc(c ? c.mensagem : 'Olá, {nome}! ') + '</textarea>' +
@@ -741,6 +758,9 @@
       Object.keys(PUBLICO).map(function (x) { return '<option value="' + x + '"' + (pub === x ? ' selected' : '') + '>' + PUBLICO[x] + '</option>'; }).join('') + '</select>' +
       '<div id="atd-cgcw"' + (pub === 'gc' ? '' : ' hidden') + '><label class="g-label" for="atd-cgc" style="margin-top:8px">GC</label><select id="atd-cgc" class="g-select"><option value="">Escolha…</option>' +
       (p.gcs || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (c && c.publicoRef === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
+      '<div id="atd-cpesw"' + (pub === 'people' ? '' : ' hidden') + '><label class="g-label" for="atd-cpq" style="margin-top:8px">Buscar pessoa pelo nome</label>' +
+      '<input id="atd-cpq" class="g-input" autocomplete="off" data-atd-cbusca="1"><div id="atd-cpres" class="g-list" style="margin-top:6px"></div>' +
+      '<div id="atd-cpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div></div>' +
       '<div id="atd-cminw"' + (pub === 'ministry' ? '' : ' hidden') + '><label class="g-label" for="atd-cmin" style="margin-top:8px">Ministério</label><select id="atd-cmin" class="g-select"><option value="">Escolha…</option>' +
       (p.ministerios || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (c && c.publicoRef === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="g-label" for="atd-cdia">Dia</label><input id="atd-cdia" class="g-input" type="date" value="' + dia + '"></div>' +
@@ -748,21 +768,42 @@
       '<div id="atd-cprev" class="g-hint" style="margin-top:8px"></div>' +
       '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="previaCom">Ver alcance</button>' +
       '<button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="salvarCom">' + (c ? 'Salvar' : 'Agendar') + '</button></div>');
+    pintarPes();
+  }
+  function pintarPes() {
+    var w = $('atd-cpsel'); if (!w) return;
+    w.innerHTML = S.comPes.length ? S.comPes.map(function (x) {
+      return '<span class="g-badge g-badge--lavender" style="display:inline-flex;gap:4px;align-items:center">' + esc(x.nome) +
+        ' <button type="button" aria-label="Tirar ' + esc(x.nome) + '" data-at="tirarPesCom" data-v="' + esc(x.id) + '" style="border:0;background:none;cursor:pointer;padding:0 2px">×</button></span>';
+    }).join('') + '<span class="g-hint" style="width:100%">' + S.comPes.length + ' pessoa(s) escolhida(s)</span>' : '<span class="g-hint">Nenhuma pessoa escolhida ainda.</span>';
+  }
+  function buscarPesCom(q) {
+    var res = $('atd-cpres'); if (!res) return;
+    q = String(q || '').trim().toLowerCase(); if (q.length < 2) { res.innerHTML = ''; return; }
+    var g = G(), l = []; try { l = (g && g.pessoas && g.pessoas()) || []; } catch (e) { l = []; }
+    var ja = {}; S.comPes.forEach(function (x) { ja[x.id] = 1; });
+    var achou = l.filter(function (p) { return p && p.id && !ja[p.id] && String(p.nome || '').toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+    res.innerHTML = achou.length ? achou.map(function (p) {
+      return '<button type="button" class="g-list__item" style="width:100%;text-align:left;background:none;border:0;cursor:pointer" data-at="addPesCom" data-v="' + esc(p.id) + '" data-nome="' + esc(p.nome) + '">' +
+        '<span class="g-list__body"><span class="g-list__title">' + esc(p.nome) + '</span></span></button>';
+    }).join('') : '<div class="g-hint">Ninguém com esse nome na lista carregada.</div>';
   }
   function publicoForm() {
     var pub = $('atd-cpub').value, ref = pub === 'gc' ? $('atd-cgc').value : pub === 'ministry' ? $('atd-cmin').value : null;
-    return { publico: pub, publicoRef: ref };
+    return { publico: pub, publicoRef: ref, pessoas: pub === 'people' ? S.comPes.map(function (x) { return x.id; }) : null };
   }
   function trocarPublico() {
     var pub = $('atd-cpub').value;
-    $('atd-cgcw').hidden = pub !== 'gc'; $('atd-cminw').hidden = pub !== 'ministry';
+    $('atd-cgcw').hidden = pub !== 'gc'; $('atd-cminw').hidden = pub !== 'ministry'; $('atd-cpesw').hidden = pub !== 'people';
     var pv = $('atd-cprev'); if (pv) pv.innerHTML = '';
   }
   function previaCom() {
     var f = publicoForm(), pv = $('atd-cprev');
     if ((f.publico === 'gc' || f.publico === 'ministry') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : 'Escolha o ministério.', true);
+    if (f.publico === 'people' && !f.pessoas.length) return toast('Escolha pelo menos uma pessoa.', true);
     pv.textContent = 'Calculando…';
-    rpc('atend_broadcast_preview', { p_church_id: S.igreja, p_audience: f.publico, p_ref: f.publicoRef }).then(function (r) {
+    var pp = { p_church_id: S.igreja, p_audience: f.publico, p_ref: f.publicoRef }; if (f.publico === 'people') pp.p_people = f.pessoas;
+    rpc('atend_broadcast_preview', pp).then(function (r) {
       r = r || {};
       pv.innerHTML = '<b>' + esc(r.alcancaveis || 0) + '</b> de ' + esc(r.pessoas || 0) + ' pessoas vão receber. Ficam de fora: ' + esc(r.semTelefone || 0) + ' sem WhatsApp no cadastro, ' +
         esc(r.semPermissao || 0) + ' sem permissão de contato, ' + esc(r.recusaram || 0) + ' que responderam SAIR.' +
@@ -773,10 +814,12 @@
     var f = publicoForm(), tit = $('atd-ctit').value.trim(), msg = $('atd-cmsg').value.trim(), dia = $('atd-cdia').value, hora = $('atd-chora').value;
     if (!tit || !msg) return toast('Preencha o título e a mensagem.', true);
     if ((f.publico === 'gc' || f.publico === 'ministry') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : 'Escolha o ministério.', true);
+    if (f.publico === 'people' && !f.pessoas.length) return toast('Escolha pelo menos uma pessoa.', true);
     var d = new Date(dia + 'T' + (hora || '00:00'));
     if (!dia || isNaN(d)) return toast('Informe o dia e a hora.', true);
     if (d.getTime() < Date.now() - 60000) return toast(MSG.WHEN_INVALID, true);
     var p = { titulo: tit, mensagem: msg, publico: f.publico, publicoRef: f.publicoRef, quando: d.toISOString() };
+    if (f.publico === 'people') p.pessoas = f.pessoas;
     if (S.comEd) p.id = S.comEd;
     var b = document.querySelector('[data-at="salvarCom"]'); if (b) b.disabled = true;
     rpc('atend_broadcast_save', { p_church_id: S.igreja, p: p }).then(function () {
@@ -980,6 +1023,24 @@
         fecharModal(); toast('Comunicado cancelado ✓' + (r && r.canceladas ? ' (' + r.canceladas + ' na fila)' : '')); return carregarComs().then(pintarComs);
       }, function (e) { t.disabled = false; toast(traduz(e), true); });
     },
+    addPesCom: function (v, t) {
+      if (S.comPes.length >= 500) return toast(MSG.PEOPLE_INVALID, true);
+      S.comPes.push({ id: v, nome: t.getAttribute('data-nome') }); var q = $('atd-cpq'); if (q) { q.value = ''; q.focus(); } $('atd-cpres').innerHTML = ''; pintarPes();
+      var pv = $('atd-cprev'); if (pv) pv.innerHTML = '';
+    },
+    tirarPesCom: function (v) { S.comPes = S.comPes.filter(function (x) { return x.id !== v; }); pintarPes(); var pv = $('atd-cprev'); if (pv) pv.innerHTML = ''; },
+    limparFila: function () {
+      formMotivo('Cancelar todos os envios na fila', 'Cancela os comunicados agendados ou em andamento e todas as mensagens automáticas que ainda não saíram. ' +
+        'Nada é apagado: ficam como canceladas, com o motivo. As mensagens já enviadas não voltam, e as respostas da equipe nas conversas não são afetadas.', 'confLimparFila');
+    },
+    confLimparFila: function (v, t) {
+      var m = motivo(); if (!m) return;
+      t.disabled = true;
+      rpc('atend_queue_cancel_all', { p_church_id: S.igreja, p_reason: m }).then(function (r) {
+        r = r || {}; fecharModal(); toast('Fila limpa ✓ ' + (r.mensagens || 0) + ' mensagem(ns) e ' + (r.comunicados || 0) + ' comunicado(s) cancelados');
+        autoCarregar(true); return carregarComs().then(pintarComs);
+      }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
     salvarAjustes: salvarAjustes,
     salvarRegras: salvarRegras,
     irConexao: function () { S.abaMod.atendimento = 'conexao'; var g = G(); if (g && g.irAba) g.irAba('atendimento'); },
@@ -1030,6 +1091,7 @@
     var t = ev.target; if (!t || !t.id) return;
     if (t.id === 'atd-txt') S.rascunho = t.value;
     else if (t.getAttribute('data-atd-busca')) buscarPessoa(t.value);
+    else if (t.getAttribute('data-atd-cbusca')) buscarPesCom(t.value);
   });
   document.addEventListener('change', function (ev) {
     var t = ev.target; if (!t) return;
