@@ -22,9 +22,19 @@
 <link rel="stylesheet" href="../design/legacy.css?v=DS-11">
 <style>/* APP-TRAVA-1: o app fica enquadrado como aplicativo — sem zoom de pinça, sem toque duplo para ampliar e sem arrastar a tela para os lados.
    Mapa (Leaflet) e o enquadramento da foto têm regras próprias (classe) e continuam com seus gestos. */
-html, body, body * { touch-action: pan-x pan-y; }
+/* APP-TRAVA-2 (iPhone com iOS mais antigo: toques que não pegavam dentro do GC):
+   (1) touch-action "manipulation" no lugar de "pan-x pan-y": é o valor que o Safari do iPhone trata como toque rápido desde o iOS 9.3
+       (rola, sem toque duplo para ampliar); a pinça continua barrada pelo gesturestart no app.js.
+   (2) o corte lateral fica só no <html>: "overflow-x: hidden" no <body> transformava o body numa área de rolagem própria nos iPhones
+       sem "overflow-x: clip" (iOS 15 e anteriores) e o Safari passava a tratar o toque como rolagem. O "clip" só entra onde existe.
+   (3) todo item com ação (data-a) tem cursor de mão: no Safari do iPhone o toque num item que não é botão nem link só vira clique
+       para o app quando o item tem cursor: pointer. */
+html, body, body * { touch-action: manipulation; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior-x: none; }
-html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
+html { max-width: 100%; overflow-x: hidden; }
+body { max-width: 100%; }
+@supports (overflow-x: clip) { html, body { overflow-x: clip; } }
+[data-a]:not(:disabled) { cursor: pointer; }
 .g2 > * { min-width: 0; }
 .g2 input, .g2 select, .g2 textarea { min-width: 0; max-width: 100%; }
 </style>
