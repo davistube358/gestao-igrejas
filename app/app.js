@@ -1385,7 +1385,7 @@ function v39AplicarContextoIgreja(usuario, context) {
 }
 function entrar() {
   var u = $('l-usuario').value.trim().toLowerCase(), s = $('l-senha').value;
-  if (!u || !s) { erroEm('l-erro', 'Informe usuário e senha.'); return; }
+  if (!u || !s) { erroEm('l-erro', 'Informe usuário (ou e-mail) e senha.'); return; }   // LOGIN-EMAIL-1: aceita o e-mail de login
   erroEm('l-erro', ''); $('b-entrar').disabled = true; carregando(true, 'Entrando...');
   v39AuthLogin(u, s)
     .then(function (auth) { $('l-senha').value = ''; return v39EntrarComAuth(u, auth); })
