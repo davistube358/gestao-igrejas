@@ -6,6 +6,8 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
 
+- `envioslayout1` · ENVIOS-LAYOUT-1 (Agenda de envios no mesmo calendário da agenda)
+- `publicoextra1` · PUBLICO-EXTRA-1 (um só Para quem no evento, + Pessoa no evento e no comunicado)
 - `agendahero1` · AGENDA-HERO-1 (novo layout do cartão do próximo culto na Agenda)
 - `aggrupos2` · AGENDA-GRUPOS-2 ("Para quem" do evento igual ao do comunicado)
 - `swlog1` · SW-LOG-1 (histórico de versões movido para docs/CHANGELOG_SW.md)

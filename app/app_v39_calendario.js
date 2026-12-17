@@ -6,6 +6,7 @@
           Não grava nada: cada evento leva os atributos de clique da tela que o usou (data-a do app.js, data-m de
           Ministérios), então o clique abre o mesmo card e os mesmos botões, com as mesmas permissões de hoje.
           Exporta .ics e monta o link "Adicionar ao Google Agenda" só com título, data, horário, local e tipo (LGPD).
+   ENVIOS-LAYOUT-1: opts.tituloCamadas troca o título "Meus calendários" (Mensagens › Agenda de envios usa "Mostrar").
    API: G2_CAL.html(ctx, fonte, opts) · G2_CAL.repintar(ctx) · G2_CAL.linkGoogle(item) · G2_CAL.ics(itens, nome)
         fonte() → { itens: [{ id, titulo, data:'AAAA-MM-DD', ini:'HH:MM'|'', fim, cor, camada, attrs, listrado, cinza,
                               icone, sub, local, tipo, cancelado }], camadas: [{ id, nome, cor, rotulo, ligada }] }
@@ -17,7 +18,7 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
 (function () {
   'use strict';
-  var VERSAO = 'CAL-1E';   // AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
+  var VERSAO = 'CAL-1F';   // ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
   var VERSAO_ANT = 'CAL-1D';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
   if (window.G2_CAL) return;
   var C = window.G2_CAL = { versao: VERSAO };
@@ -155,7 +156,7 @@
     var st = c.st, o = c.opts, D = dados(c), h = '<div class="gcal-d"><aside class="gcal-side">';
     if (o.lateralTopo) h += o.lateralTopo;
     h += '<div class="gcal-box">' + miniCal(st, D, ctx) + '</div>';
-    if (D.camadas.length) h += '<div class="gcal-box"><h4>Meus calendários</h4>' + listaCamadas(c, D, ctx) + '</div>';
+    if (D.camadas.length) h += '<div class="gcal-box"><h4>' + esc(o.tituloCamadas || 'Meus calendários') + '</h4>' + listaCamadas(c, D, ctx) + '</div>';
     h += '<div class="gcal-box"><h4>Próximos</h4>' + proximos(D) + '</div></aside><div class="gcal-main"><div class="gcal-tb">' +
       '<button type="button" class="g-btn g-btn--outline g-btn--sm"' + cal('hoje', null, ctx) + '>Hoje</button>' +
       '<button type="button" class="gcal-ico"' + cal('nav', '-1', ctx) + ' aria-label="Anterior">‹</button><button type="button" class="gcal-ico"' + cal('nav', '1', ctx) + ' aria-label="Próximo">›</button>' +
