@@ -16,9 +16,11 @@
     var C = window.V39_CONFIG || window.APP_CONFIG || {}, A = window.APP_CONFIG || {};
     return { url: String(C.supabaseUrl || '').replace(/\/$/, ''), key: C.supabaseAnonKey || '', app: A.appUrl || C.appUrl || (location.origin + location.pathname) };   // link sempre no endereço oficial
   }
-  function toast(t, ms) { if (typeof window.toast === 'function') window.toast(t, ms || 4500); else alert(t); }
-  function rpc(fn, args) { return window.v39RpcApp(fn, args); }
-  function igrejaId() { var c = window.__gc && window.__gc.cfg ? window.__gc.cfg() : (window.cfg || {}); return (c.usuario && c.usuario.igrejaId) || ''; }
+  // CONVITE-APP-2: o app.js roda dentro de uma função; o que o módulo usa vem pela ponte window.__gcConvite
+  function A() { return window.__gcConvite || {}; }
+  function toast(t, ms) { if (typeof A().toast === 'function') A().toast(t, ms || 4500); else alert(t); }
+  function rpc(fn, args) { return A().v39RpcApp(fn, args); }
+  function igrejaId() { var c = typeof A().cfg === 'function' ? A().cfg() || {} : {}; return (c.usuario && c.usuario.igrejaId) || ''; }
   function codigo(e) { return String((e && (e.message || e.code)) || ''); }
   function dataHora(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
   var ERR = {
@@ -43,7 +45,7 @@
 
   /* ---------- ficha da pessoa ---------- */
   function pintar(box, p) {
-    if (!box || !p || !p.id || !igrejaId() || typeof window.v39RpcApp !== 'function') return;
+    if (!box || !p || !p.id || !igrejaId() || typeof A().v39RpcApp !== 'function') return;
     rpc('v39_invite_status', { p_church_id: igrejaId(), p_person_id: p.id }).then(function (s) {
       if (!s || !s.pode || s.barreira || !document.body.contains(box)) { box.innerHTML = ''; return; }
       var pe = s.pendente;
@@ -59,11 +61,11 @@
     }).catch(function () { box.innerHTML = ''; });   // banco sem CONVITE_APP_1: nada aparece
   }
   function abrirConvite(p, box) {
-    var lista = (typeof window.carregarNiveisApp === 'function' ? window.carregarNiveisApp() : Promise.resolve([]));
+    var lista = (typeof A().carregarNiveisApp === 'function' ? A().carregarNiveisApp() : Promise.resolve([]));
     lista.then(function (l) {
-      var souMaster = typeof window.papel === 'function' && window.papel() === 'master';
+      var souMaster = typeof A().papel === 'function' && A().papel() === 'master';
       var niv = (l || []).filter(function (n) { return n.code !== 'master' && (n.code !== 'pastor' || souMaster); });
-      var atual = typeof window.nivelDaPessoa === 'function' ? window.nivelDaPessoa(p) : '';
+      var atual = typeof A().nivelDaPessoa === 'function' ? A().nivelDaPessoa(p) : '';
       if (!niv.some(function (n) { return n.code === atual; })) atual = 'volunteer_level';
       var ov = janela('Convidar ' + (p.nome || '').split(' ')[0] + ' para o app',
         '<label class="g-label" for="cv-nivel">Nível no app</label><select id="cv-nivel" class="g-input">' +
@@ -81,7 +83,7 @@
   }
   function mostrarLink(p, r) {
     var link = cfgSb().app.replace(/[?#].*$/, '') + '?convite=' + encodeURIComponent(r.token);
-    var igr = typeof window.igrNome === 'function' ? window.igrNome() : 'igreja';
+    var igr = typeof A().igrNome === 'function' ? A().igrNome() : 'igreja';
     var msg = 'Olá, ' + (r.nome || '') + '! Você foi convidado(a) para usar o app da ' + igr + ' como ' + (r.nivelNome || '') + '.\n' +
       'Toque no link para criar seu usuário e sua senha (vale até ' + dataHora(r.expira) + '):\n' + link;
     var f = String(r.fone || '').replace(/\D/g, '');
