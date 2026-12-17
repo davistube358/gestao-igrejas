@@ -5638,25 +5638,23 @@ function proximoCultoLiberado() {   // próximo culto/evento com cadastro libera
     .sort(function (a, b) { return (a.data + (a.inicio || '')).localeCompare(b.data + (b.inicio || '')); })[0] || null;
 }
 function cadastrosHojeMeus() { return PES().filter(function (p) { return meuCadastro(p) && p.prim === hoje(); }).length; }
-function cartaoCadastroCulto(ab) {
+function cartaoCadastroCulto(ab) {   // AGENDA-HERO-1: só o layout (data, informações e botão lado a lado; atalhos no rodapé do cartão)
   var ev = ab || proximoCultoLiberado(), n = cadastrosHojeMeus();
   var quando = ev ? (ev.data === hoje() ? 'Hoje' : DIAS[parseData(ev.data).getDay()] + ', ' + br(ev.data)) + (ev.inicio ? ' · ' + esc(ev.inicio) : '') : '';
   var j = ev ? janelaEvento(ev) : null;
-  var meus = '<div style="text-align:center;margin-top:10px"><a href="#" data-a="aba" data-v="lvmeus" style="font-weight:700;color:var(--g-coral-deep)">Meus cadastros' + (n ? ' · ' + n + ' hoje' : '') + '</a></div>';   // no GC, Meus cadastros não tinha outro caminho
-  var membro = '<div style="text-align:center;margin-top:8px;font-size:13px"><a href="#" data-a="lvModo" data-v="membro" style="color:var(--g-info)">É da igreja e está sem GC? Cadastrar membro →</a></div>';
-  if (ab) {
-    return '<div class="g-card" style="border:2px solid var(--g-coral)">' +
-      '<div class="g-eyebrow" style="color:var(--g-coral-deep)">Servindo na igreja · agora</div>' +
-      '<h3 class="g-h3" style="margin:4px 0 2px">' + esc(ab.titulo) + '</h3>' +
-      '<div class="g-sm g-muted" style="margin-bottom:12px">' + quando + ' · ' + textoJanela(ab) + '</div>' +
-      '<button type="button" class="g-btn g-btn--primary g-btn--lg" style="width:100%" data-a="aba" data-v="lvnovo">+ Cadastrar visitante</button>' + meus + '</div>';
-  }
-  return '<div class="g-card">' +
-    '<div class="g-eyebrow">' + (ev ? 'Próximo culto' : 'Cadastro de visitantes') + '</div>' +
-    (ev ? '<h3 class="g-h3" style="margin:4px 0 2px">' + esc(ev.titulo) + '</h3><div class="g-sm g-muted" style="margin-bottom:12px">' + quando + (j ? ' · cadastro abre ' + hhmm(j.de) : '') + '</div>'
-      : '<div class="g-sm g-muted" style="margin:4px 0 12px">Nenhum culto com cadastro liberado pela liderança.</div>') +
-    '<button type="button" class="g-btn g-btn--outline g-btn--lg" style="width:100%" data-a="lvModo" data-v="visitante">' + (cadastroForaDaJanela() ? '+ Cadastrar visitante' : 'Cadastro fechado agora') + '</button>' +
-    meus + membro + '</div>';
+  var meus = '<a href="#" class="g-hero-culto__meus" data-a="aba" data-v="lvmeus">Meus cadastros' + (n ? ' · ' + n + ' hoje' : '') + '</a>';   // no GC, Meus cadastros não tinha outro caminho
+  var membro = '<a href="#" class="g-hero-culto__membro" data-a="lvModo" data-v="membro">É da igreja e está sem GC? Cadastrar membro&nbsp;→</a>';
+  var dia = ev ? '<div class="g-hero-culto__data" aria-hidden="true"><b>' + esc(ev.data.slice(8, 10)) + '</b><span>' +
+    ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(ev.data.slice(5, 7)) - 1] + '</span></div>' : '';
+  var olho = ab ? 'Servindo na igreja · agora' : ev ? 'Próximo culto' : 'Cadastro de visitantes';
+  var texto = ab ? '<h3 class="g-h3">' + esc(ab.titulo) + '</h3><div class="g-sm g-muted">' + quando + ' · ' + textoJanela(ab) + '</div>'
+    : ev ? '<h3 class="g-h3">' + esc(ev.titulo) + '</h3><div class="g-sm g-muted">' + quando + (j ? ' · cadastro abre ' + hhmm(j.de) : '') + '</div>'
+      : '<div class="g-sm g-muted">Nenhum culto com cadastro liberado pela liderança.</div>';
+  var botao = ab ? '<button type="button" class="g-btn g-btn--primary g-btn--lg g-hero-culto__btn" data-a="aba" data-v="lvnovo">+ Cadastrar visitante</button>'
+    : '<button type="button" class="g-btn g-btn--outline g-btn--lg g-hero-culto__btn" data-a="lvModo" data-v="visitante">' + (cadastroForaDaJanela() ? '+ Cadastrar visitante' : 'Cadastro fechado agora') + '</button>';
+  return '<div class="g-card g-hero-culto' + (ab ? ' is-aberto' : '') + '">' +
+    '<div class="g-hero-culto__topo">' + dia + '<div class="g-hero-culto__info"><div class="g-eyebrow">' + olho + '</div>' + texto + '</div>' + botao + '</div>' +
+    '<div class="g-hero-culto__links">' + meus + (ab ? '' : membro) + '</div></div>';
 }
 /* GC-CULTOS-1: no Início do GC, durante o culto, o aviso que leva direto ao cadastro (o mesmo aviso que a tela Cultos tinha) */
 function avisoCultoGC() {
