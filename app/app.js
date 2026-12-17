@@ -1406,7 +1406,7 @@ function v39EntrarComAuth(u, auth) {
   var trocouIgreja = !trocou && cfg.usuario && cfg.usuario.igrejaId && usuario.igrejaId && cfg.usuario.igrejaId !== usuario.igrejaId;
   if (trocou || trocouIgreja) { db = { pessoas: [], encontros: [], gcs: [], equipe: [], pendentes: 0 }; fotos = {}; salvarDB(); salvarFotos(); }
   if (trocouIgreja) { igr = { config: {}, logo: '', logoV: '' }; salvarIgr(); }
-  cfg.token = 'supabase-v39'; cfg.usuario = usuario; cfg.ultima = ''; cfg.hashSync = '';
+  cfg.token = 'supabase-v39'; cfg.usuario = usuario; cfg.ultima = ''; cfg.hashSync = ''; sairMarcarAtividade(true);   // SAIR-1
   if (window.G2_V39 && G2_V39.runtime && G2_V39.runtime.state) {
     G2_V39.runtime.state.authenticated = true;
     G2_V39.runtime.state.context = auth.context || null;
@@ -1478,8 +1478,11 @@ function sair(confirmar) {
   }
   if (confirmar && pendentesLocais().pessoas.length + pendentesLocais().encontros.length > 0 &&
       !confirm('Há alterações que ainda não foram enviadas. Se sair agora, elas serão perdidas. Sair mesmo assim?')) return;
-  if (confirmar && !confirm('Sair do app neste aparelho?')) return;
-  if (cfg.token === 'supabase-v39') g2LogEvento('logout').then(function () { return v39SignOut('local'); }).catch(function () {});   // LOG_1
+  if (confirmar && !confirm(cfg.token === 'supabase-v39' ? 'Sair do app? Você sairá deste e de todos os outros aparelhos onde entrou.' : 'Sair do app neste aparelho?')) return;
+  if (cfg.token === 'supabase-v39') {   // SAIR-1: sair é sempre de todos os aparelhos (global); se falhar (sem rede), ao menos sai deste
+    g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return v39SignOut('global'); })
+      .catch(function () { return v39SignOut('local'); }).catch(function () {});   // LOG_1
+  }
   else if (cfg.token) chamar('logout', {}).catch(function () {});
   fecharMenuUsuario();
   limparSessao();
@@ -10812,6 +10815,7 @@ function aceitarPolitica() {
   }).then(function () { carregando(false); });
 }
 function sairTodos() {
+  if (cfg.token === 'supabase-v39') { sair(true); return; }   // SAIR-1: na v39 o Sair já encerra todos os aparelhos
   if (!confirm('Sair de TODOS os aparelhos onde você entrou (inclusive este)?')) return;
   carregando(true, 'Encerrando sessões...');
   (cfg.token === 'supabase-v39' ? g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return v39SignOut('global'); }) : chamar('sairTodos', {})).catch(function (e) { console.warn('[2Gather] sair de todos', e); }).then(function () {
@@ -11060,7 +11064,7 @@ function avisoNovoEndereco() {
 
 /* ═══════════════════ v39: MENU DO USUÁRIO (canto superior direito) ═══════════════════
    Um único botão com as iniciais. Ao tocar: dados do usuário, sincronizar, trocar senha,
-   política de privacidade, sair deste aparelho e sair de todos os aparelhos. */
+   política de privacidade e sair (SAIR-1: na v39 sair encerra todos os aparelhos). */
 var IC_CONFIG = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>';
 function umEstilo() { /* DS-1: o visual do botão e do menu do usuário está em design/tokens.css (.g-apphead__user, .g-menu) */ }
 function umPendentes() { var p = pendentesLocais(); return p.pessoas.length + p.encontros.length; }
@@ -11102,8 +11106,8 @@ function abrirMenuUsuario() {
     itemMenu('nav', IC_CONFIG, 'Configurações').replace('data-a="nav"', 'data-a="nav" data-v="' + (cfg.modo === 'gc' ? 'mais' : 'conta') + '"') +
     itemMenu('verPolitica', '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', 'Política de privacidade') +
     '<hr>' +
-    itemMenu('sair', '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5M5 12h12"/>', 'Sair deste aparelho', 'dg') +
-    itemMenu('sairTodos', '<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 18h5M17 8h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6"/>', 'Sair de todos os aparelhos', 'dg');
+    itemMenu('sair', '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5M5 12h12"/>', (cfg.token === 'supabase-v39' ? 'Sair' : 'Sair deste aparelho'), 'dg') +
+    (cfg.token === 'supabase-v39' ? '' : itemMenu('sairTodos', '<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 18h5M17 8h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6"/>', 'Sair de todos os aparelhos', 'dg'));   // SAIR-1: na v39 um só Sair (todos os aparelhos)
   document.body.appendChild(m);
   var r = b.getBoundingClientRect();
   m.style.top = Math.round(r.bottom + 8) + 'px';
@@ -11503,6 +11507,41 @@ $('b-voltar').addEventListener('click', voltar);
 window.addEventListener('online', function () { if (cfg.token) sincronizar(false); });
 setInterval(function () { if (cfg.token && (document.visibilityState === 'visible' || notifStatus() === 'granted')) sincronizar(false); }, 120000);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && cfg.token) sincronizar(false); });
+/* SAIR-1: (a) sem uso por SAIR_INATIVO_MS, o app sai sozinho neste aparelho; (b) se a pessoa saiu em outro aparelho (sessão revogada no
+   servidor), este aparelho percebe em até 5 min com a tela aberta, ou ao voltar ao app, e volta ao login. Alterações não enviadas ficam guardadas. */
+var SAIR_INATIVO_MS = 8 * 3600 * 1000, K_ATIVIDADE = 'gcbv5_ultima_atividade', sairUltMarca = 0, sairChecando = false, sairUltCheck = 0;
+function sairMarcarAtividade(forcar) {
+  var t = Date.now(); if (!forcar && t - sairUltMarca < 60000) return;
+  sairUltMarca = t; lsSet(K_ATIVIDADE, String(t));
+}
+function sairPorInatividade() {
+  var aviso = 'Você ficou um tempo sem usar o app e saiu por segurança. Entre novamente.';
+  Promise.resolve().then(function () { return g2LogEvento('logout', 'saiu por inatividade'); }).catch(function () {})
+    .then(function () { return v39SignOut('local'); }).catch(function () {});   // LOG_1: registra antes de encerrar a sessão
+  var pend = pendentesLocais();
+  if (pend.pessoas.length + pend.encontros.length) { v39SessaoCaiu(); erroEm('l-erro', aviso + ' ' + (pend.pessoas.length + pend.encontros.length) + ' alteração(ões) guardada(s) no aparelho serão enviadas.'); }
+  else { fecharMenuUsuario(); sessaoExpirada(); erroEm('l-erro', aviso); }
+  lsDel(K_ATIVIDADE);
+}
+function sairVigiar(forcarServidor) {
+  if (cfg.token !== 'supabase-v39' || sairChecando) return;
+  var ult = Number(lsGet(K_ATIVIDADE) || 0);
+  if (!ult) { sairMarcarAtividade(true); return; }
+  if (Date.now() - ult > SAIR_INATIVO_MS) { sairPorInatividade(); return; }
+  if (document.visibilityState !== 'visible' || (!forcarServidor && Date.now() - sairUltCheck < 300000)) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  sairChecando = true; sairUltCheck = Date.now();
+  v39Cliente().then(function (c) { return c.auth.getUser(); }).then(function (r) {
+    var er = r && r.error, st = er && Number(er.status || 0);
+    var caiu = er && (er.name === 'AuthSessionMissingError' || st === 401 || st === 403 || /session_not_found|session.*not.*exist|refresh_token_not_found/i.test(String(er.code || er.message || '')));
+    if (caiu && cfg.token === 'supabase-v39') { fecharMenuUsuario(); v39SessaoCaiu(); erroEm('l-erro', 'Você saiu do app (neste ou em outro aparelho). Entre novamente.'); }
+  }).catch(function () { /* sem rede: decide na próxima */ }).then(function () { sairChecando = false; });
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function () { if (cfg.token) sairMarcarAtividade(false); }, { passive: true, capture: true }); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sairVigiar(true); });
+window.addEventListener('pageshow', function () { sairVigiar(true); });
+setInterval(function () { sairVigiar(false); }, 60000);
+setTimeout(function () { sairVigiar(true); }, 3000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.tipo === 'ABRIR' && cfg.token) irRaiz(cfg.modo === 'gc' ? 'alertas' : 'avisos'); });
 
 
