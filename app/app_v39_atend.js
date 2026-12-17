@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'CANAIS-1';   // CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'ENVIOS-LAYOUT-1';   // ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -753,8 +753,34 @@
      com andamento e as ações (Pausar, Retomar, Cancelar, Editar). Pausar um envio é diferente da pausa geral do módulo. */
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var COR_ST = { scheduled: 'var(--g-lavender,#7c6cf0)', sending: 'var(--g-warning,#f59e0b)', sent: 'var(--g-success,#16a34a)', cancelled: 'var(--g-muted,#9aa0aa)', paused: 'var(--g-coral,#f97362)' };
-  function chaveDia(d) { return d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()); }
+  /* ENVIOS-LAYOUT-1: a Agenda de envios usa o mesmo calendário da agenda de Cultos e eventos (G2_CAL: mini calendário, filtros,
+     Hoje, Buscar, Mês / Semana / Dia / Agenda). Os filtros da lateral são os status do envio. Tocar no envio abre o cartão com
+     andamento e as mesmas ações de antes (Pausar, Retomar, Editar, Cancelar, Recolher aviso do app). Sem o G2_CAL fica a grade antiga. */
+  var COR_CAL = { scheduled: 'var(--g-lavender)', sending: 'var(--g-warning)', sent: 'var(--g-success)', cancelled: 'var(--g-muted)', paused: 'var(--g-coral)' };
   function agendaEnvios(l) {
+    if (!window.G2_CAL) return agendaGrade(l);
+    S.agLista = l;
+    return window.G2_CAL.html('envios', function () {
+      var cont = {}, itens = (S.agLista || []).map(function (c) {
+        var d = new Date(c.quando); if (isNaN(d)) return null;
+        cont[c.status] = (cont[c.status] || 0) + 1;
+        return { id: c.id, titulo: c.titulo || 'Envio', data: chaveDia(d), ini: dois(d.getHours()) + ':' + dois(d.getMinutes()), fim: '',
+          cor: COR_CAL[c.status] || 'var(--g-muted)', camada: ST_COM[c.status] ? c.status : 'scheduled', cancelado: c.status === 'cancelled',
+          sub: (ST_COM[c.status] || [c.status])[0] + ' · ' + nomeCanais(c.canais), tipo: c.origem ? (c.origem.tipo === 'worship_service' ? 'Culto' : 'Evento') : 'Comunicado',
+          attrs: 'data-at="agItem" data-v="' + esc(c.id) + '"' };
+      }).filter(Boolean);
+      return { itens: itens, camadas: Object.keys(ST_COM).map(function (k) { return { id: k, nome: ST_COM[k][0] + (cont[k] ? ' (' + cont[k] + ')' : ''), cor: COR_CAL[k] }; }) };
+    }, { exportar: false, tituloCamadas: 'Mostrar',
+      legenda: '<span>Toque no envio para ver, pausar, retomar ou cancelar. Para criar, use “Novo comunicado” (ou a tela do evento).</span>' });
+  }
+  function agendaCartao(v) {
+    var c = (S.agLista || S.coms || []).filter(function (x) { return x.id === v; })[0];
+    if (!c) return toast('Envio não encontrado. Atualize a tela.', true);
+    modal('<div id="g2atd-agcard"><p class="g-hint" style="margin:0 0 8px">' + esc(dataHora(c.quando)) + '</p>' + cardCom(c) +
+      '<div class="g-actions"><button type="button" class="g-btn g-btn--outline" data-at="agFechar">Fechar</button></div></div>');
+  }
+  function chaveDia(d) { return d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()); }
+  function agendaGrade(l) {   // AGENDA-1 (grade antiga, só quando o G2_CAL não carregou)
     var hoje = new Date(), m = S.agMes || (S.agMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1));
     var porDia = {};
     l.forEach(function (c) { var d = new Date(c.quando); if (!isNaN(d)) (porDia[chaveDia(d)] = porDia[chaveDia(d)] || []).push(c); });
@@ -1207,16 +1233,18 @@
     comVista: function (v) { S.comVista = v === 'agenda' ? 'agenda' : 'lista'; pintarComs(); },   // AGENDA-1
     agMes: function (v) { var m = S.agMes || new Date(); S.agMes = new Date(m.getFullYear(), m.getMonth() + (+v || 0), 1); S.agDia = null; pintarComs(); },
     agDia: function (v) { S.agDia = S.agDia === v ? null : v; pintarComs(); },
+    agItem: function (v) { agendaCartao(v); },   // ENVIOS-LAYOUT-1
+    agFechar: function () { fecharModal(); },
     pausarCom: function (v, t) {
       t.disabled = true;
       rpc('atend_broadcast_pause', { p_church_id: S.igreja, p_id: v }).then(function (r) {
-        toast('Envio pausado ✓' + (r && r.seguradas ? ' (' + r.seguradas + ' mensagem(ns) seguras na fila)' : '') + '. Nada sai até retomar.'); return carregarComs().then(pintarComs);
+        toast('Envio pausado ✓' + (r && r.seguradas ? ' (' + r.seguradas + ' mensagem(ns) seguras na fila)' : '') + '. Nada sai até retomar.'); if (document.getElementById('g2atd-agcard')) fecharModal(); return carregarComs().then(pintarComs);
       }, function (e) { t.disabled = false; toast(traduz(e), true); });
     },
     retomarCom: function (v, t) {
       t.disabled = true;
       rpc('atend_broadcast_resume', { p_church_id: S.igreja, p_id: v }).then(function (r) {
-        toast('Envio retomado ✓' + (r && r.soltas ? ' (' + r.soltas + ' mensagem(ns) voltaram para a fila)' : '')); return carregarComs().then(pintarComs);
+        toast('Envio retomado ✓' + (r && r.soltas ? ' (' + r.soltas + ' mensagem(ns) voltaram para a fila)' : '')); if (document.getElementById('g2atd-agcard')) fecharModal(); return carregarComs().then(pintarComs);
       }, function (e) { t.disabled = false; toast(traduz(e), true); });
     },
     cancelarCom: function (v) { S.comCancelar = v; formMotivo('Cancelar comunicado', 'As mensagens de WhatsApp que ainda estão na fila são canceladas e os avisos do app saem do sino. O que já saiu pelo WhatsApp continua registrado.', 'confCancelarCom'); },
