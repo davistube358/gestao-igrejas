@@ -6,6 +6,8 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
 
+- `agendahero1` · AGENDA-HERO-1 (novo layout do cartão do próximo culto na Agenda)
+- `aggrupos2` · AGENDA-GRUPOS-2 ("Para quem" do evento igual ao do comunicado)
 - `swlog1` · SW-LOG-1 (histórico de versões movido para docs/CHANGELOG_SW.md)
 - `aggrupos1` · AGENDA-GRUPOS-1 (PR #191: AGENDA-GRUPOS-1: grupos de envio do Mensagens no culto/evento da Agenda)
 - `agperiodo2` · AGENDA-PERIODO-2 (data de término só para Evento e Conferência)
