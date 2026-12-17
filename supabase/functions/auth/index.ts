@@ -1261,7 +1261,7 @@ export async function handle(req: Request): Promise<Response> {
     }
     if (acao === "passkeyEntrar") {   // PASSKEY-1: com a sessao aberta pelo passkey
       const user = await callerOf(c.admin, req);
-      if (!user) return fail(401, M.sessao, origin);
+      if (!user) return fail(401, "Sessão expirada. Entre com Face ID / digital de novo.", origin, { sessao: false });
       return await aPasskeyEntrar(c, user as Chamador, req, origin);
     }
     if (acao === "googleEntrar" || acao === "cadastroGoogle" || acao === "googleVincular") {   // LOGIN-GOOGLE-1: com a sessao do Google
