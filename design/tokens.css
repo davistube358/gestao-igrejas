@@ -634,3 +634,20 @@ span.g-list__title, span.g-list__meta { display: block; }
 .rua-sug__i b { display: block; font-size: 14px; }
 .rua-sug__i span { display: block; font-size: 12px; color: var(--g-muted); }
 .rua-sug__i:hover, .rua-sug__i:focus-visible { background: var(--g-info-soft); }
+
+/* AGENDA-HERO-1: cartão do próximo culto (Agenda) */
+.g-hero-culto { margin-bottom: var(--g-s4); }
+.g-hero-culto.is-aberto { border: 2px solid var(--g-coral); }
+.g-hero-culto.is-aberto .g-eyebrow { color: var(--g-coral-deep); }
+.g-hero-culto__topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--g-s4); }
+.g-hero-culto__data { flex: 0 0 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--g-r-md); background: var(--g-cloud); color: var(--g-ink); font-family: var(--g-font-ui); }
+.g-hero-culto__data b { font-size: 24px; line-height: 26px; font-variant-numeric: tabular-nums; }
+.g-hero-culto__data span { font-size: 12px; line-height: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--g-muted); }
+.g-hero-culto__info { flex: 1 1 220px; min-width: 0; }
+.g-hero-culto__info .g-h3 { margin: 4px 0 2px; overflow-wrap: anywhere; }
+.g-hero-culto__btn { flex: 0 0 auto; }
+.g-hero-culto__links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--g-s4); margin-top: var(--g-s4); padding-top: var(--g-s2); margin-bottom: calc(-1 * var(--g-s2)); border-top: var(--g-border); font-size: 14px; }
+.g-hero-culto__links a { display: inline-flex; align-items: center; min-height: 44px; }
+.g-hero-culto__meus { font-weight: 700; color: var(--g-coral-deep); }
+.g-hero-culto__membro { color: var(--g-info); }
+@media (max-width: 600px) { .g-hero-culto__btn { flex: 1 1 100%; } }
