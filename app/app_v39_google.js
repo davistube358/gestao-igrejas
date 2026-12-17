@@ -7,7 +7,7 @@
        pendente / recusado / bloqueado / travado → mensagem no login e a sessão do Google é encerrada.
    - O app_v39_password_recovery.js separa a volta do Google (marca g2_google_ida) dos links de e-mail e deixa o código em
      window.G2_GOOGLE_RETORNO. Carregar DEPOIS do app.js e do app_v39_cadastro_acesso.js.
-   - Vincular (pedido do Diogo 12/12/2026): quem já entra com usuário e senha liga a conta Google em menu do usuário → "Conta Google"
+   - Vincular (pedido do Diogo 12/12/2026): quem já entra com usuário e senha liga a conta Google em Meus dados → "Formas de entrar"
      (Supabase linkIdentity: a identidade Google entra no MESMO usuário Auth, mesmo com e-mail diferente; precisa do
      "Manual linking" ligado no Supabase). Depois entra pelo botão ou pela senha, como quiser. Desvincular (unlinkIdentity) só
      quando sobra outra forma de entrar. A conta Google já ligada a outro usuário é recusada pelo próprio Supabase.
@@ -100,7 +100,7 @@
     }
     if (P.error) {
       if (ida && ida.modo === 'vincularEntrar') {   // GOOGLE-VINCULAR-1: a conta real já está certa; só o Google não ligou
-        await sairLocal(); telaLogin(); erroLogin(msgVinculo(P.error) + ' Entre com usuário e senha; depois use o menu “Conta Google”.'); return;
+        await sairLocal(); telaLogin(); erroLogin(msgVinculo(P.error) + ' Entre com usuário e senha; depois use o “Formas de entrar” em Meus dados.'); return;
       }
       telaLogin(); erroLogin('O Google não concluiu o login. Tente de novo.'); return;
     }
@@ -117,7 +117,7 @@
       if (r.estado === 'novo') {
         load(false);
         if (ida && ida.modo === 'vincularEntrar') {   // GOOGLE-VINCULAR-1: voltou do vínculo sem a conta Google ligada
-          await sairLocal(); telaLogin(); erroLogin('A conta Google não foi vinculada. Entre com usuário e senha e use o menu “Conta Google”.'); return;
+          await sairLocal(); telaLogin(); erroLogin('A conta Google não foi vinculada. Entre com usuário e senha e use o “Formas de entrar” em Meus dados.'); return;
         }
         escolher(r, ses.access_token);
         return;
@@ -212,11 +212,11 @@
       try { localStorage.removeItem(K); } catch (x) { /* ok */ }
       console.error('[2Gather][google] vincular conta', e && e.message);
       fecharEscolha(); await sairLocal(); telaLogin();
-      erroLogin('Usuário e senha conferidos, mas o Google não foi ligado: ' + msgVinculo(e && e.message) + ' Entre com usuário e senha e use o menu “Conta Google”.');
+      erroLogin('Usuário e senha conferidos, mas o Google não foi ligado: ' + msgVinculo(e && e.message) + ' Entre com usuário e senha e use o “Formas de entrar” em Meus dados.');
     }
   }
 
-  /* Conta Google (menu do usuário): vincular / desvincular */
+  /* Conta Google: vincular / desvincular (chamado por Meus dados) */
   async function irVincular(btn) {
     if (btn) btn.disabled = true;
     try {
@@ -235,40 +235,26 @@
     }
   }
   async function desvincular(ident, btn) {
-    if (!confirm('Desvincular a conta Google? Você continua entrando com o seu usuário e senha.')) return;
+    if (!confirm('Desvincular a conta Google? Você continua entrando com o seu usuário e senha.')) return false;
     if (btn) btn.disabled = true;
     try {
       var cl = await cliente();
       var r = await cl.auth.unlinkIdentity(ident);
       if (r && r.error) throw r.error;
       toast('Conta Google desvinculada.', 4000);
-      var gc = window.__gc; if (gc && gc.fechar) gc.fechar();
+      return true;
     } catch (e) {
       console.error('[2Gather][google] desvincular', e && e.message);
       if (btn) btn.disabled = false;
       toast('Não foi possível desvincular agora. Tente de novo.', 5000);
+      return false;
     }
   }
-  function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  async function abrirConta() {
-    var gc = window.__gc; if (!gc || !gc.abrirModal) return;
-    var ids = [];
-    try { var cl = await cliente(); var r = await cl.auth.getUserIdentities(); if (r && r.error) throw r.error; ids = (r && r.data && r.data.identities) || []; }
-    catch (e) { toast('Não foi possível ler a sua conta agora. Tente de novo.', 5000); return; }
-    var g = ids.filter(function (x) { return x.provider === 'google'; })[0];
-    var mail = g && g.identity_data ? g.identity_data.email : '';
-    gc.abrirModal('<h2 class="g-h2">Conta Google</h2>' + (g
-      ? '<div class="g-alert g-alert--success" style="margin:10px 0">Vinculada' + (mail ? ': <b>' + escH(mail) + '</b>' : '') + '.</div>' +
-        '<p class="g-muted" style="line-height:1.5;margin:0 0 14px">Na tela de login, toque em <b>Entrar com Google</b> com esta conta. O seu usuário e senha continuam valendo.</p>' +
-        (ids.length > 1 ? '<button type="button" class="g-btn g-btn--outline" style="width:100%" id="g2-google-desv">Desvincular a conta Google</button>'
-          : '<p class="g-muted" style="font-size:12.5px">O Google é a única forma de entrar nesta conta, por isso não pode ser desvinculado.</p>')
-      : '<p class="g-muted" style="line-height:1.5;margin:10px 0 14px">Vincule uma conta Google para entrar com um toque, sem digitar a senha. O seu usuário e senha continuam valendo. A conta Google pode ter outro e-mail.</p>' +
-        '<button type="button" class="g-btn g-btn--outline g-btn--lg" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px" id="g2-google-vinc">' + G_SVG + '<span>Vincular conta Google</span></button>') +
-      '<div style="height:10px"></div><button type="button" class="g-btn g-btn--secondary" style="width:100%" id="g2-google-fechar">Fechar</button>');
-    var bv = $('g2-google-vinc'), bd = $('g2-google-desv'), bf = $('g2-google-fechar');
-    if (bv) bv.addEventListener('click', function () { irVincular(bv); });
-    if (bd) bd.addEventListener('click', function () { desvincular(g, bd); });
-    if (bf) bf.addEventListener('click', function () { if (gc.fechar) gc.fechar(); });
+  /* Meus dados → Formas de entrar (app_v39_passkey.js): situação da conta Google */
+  async function estado() {
+    var cl = await cliente(); var r = await cl.auth.getUserIdentities(); if (r && r.error) throw r.error;
+    var ids = (r && r.data && r.data.identities) || [], g = ids.filter(function (x) { return x.provider === 'google'; })[0];
+    return { ident: g || null, email: (g && g.identity_data && g.identity_data.email) || '', unica: !!g && ids.length < 2 };
   }
 
   /* botões */
@@ -309,6 +295,6 @@
   document.addEventListener('click', function () { setTimeout(instalar, 0); }, true);
 
   if (window.G2_GOOGLE_RETORNO) { var P = window.G2_GOOGLE_RETORNO; window.G2_GOOGLE_RETORNO = null; setTimeout(function () { voltar(P); }, 0); }
-  window.G2_GOOGLE = { versao: 'LOGIN-GOOGLE-3', entrar: irGoogle, abrirConta: abrirConta, _escolher: escolher };
-  console.info('[2Gather] google LOGIN-GOOGLE-3');
+  window.G2_GOOGLE = { versao: 'LOGIN-GOOGLE-4', entrar: irGoogle, estado: estado, vincular: irVincular, desvincular: desvincular, icone: G_SVG, _escolher: escolher };
+  console.info('[2Gather] google LOGIN-GOOGLE-4');
 })();

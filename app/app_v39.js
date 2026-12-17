@@ -19,7 +19,7 @@
   V39.init = function () {
     assertConfig();
     V39.client = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, experimental: { passkey: true } }   // PASSKEY-1
     });
     V39.ready = true;
     if (typeof V39.bindAuthEvents === 'function') V39.bindAuthEvents();

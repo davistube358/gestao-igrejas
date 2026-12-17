@@ -1418,6 +1418,7 @@ function v39EntrarComAuth(u, auth) {
   salvarCfg();
   iniciarApp();
   g2LogEvento('login');   // LOG_1
+  if (window.g2PasskeyOferecer) setTimeout(window.g2PasskeyOferecer, 2000);   // PASSKEY-1: pergunta uma vez
   return sincronizar(false);
 }
 /* EMAIL-1: login de quem ainda não confirmou o e-mail do cadastro: botão para reenviar a confirmação
@@ -11202,7 +11203,6 @@ function abrirMenuUsuario() {
     itemMenu('sincronizar', '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>', 'Sincronizar agora') +
     (cfg.token === 'supabase-v39' && u.papel === 'master' ? itemMenu('trocarIgreja', '<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/>', 'Trocar de igreja / filial') : '') +   // FIL-2: só master
     itemMenu('trocarSenha', '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 'Trocar minha senha') +
-    (cfg.token === 'supabase-v39' && window.G2_GOOGLE ? itemMenu('contaGoogle', '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', 'Conta Google') : '') +   // LOGIN-GOOGLE-1: vincular / desvincular
     itemMenu('nav', IC_CONFIG, 'Configurações').replace('data-a="nav"', 'data-a="nav" data-v="' + (cfg.modo === 'gc' ? 'mais' : 'conta') + '"') +
     itemMenu('verPolitica', '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', 'Política de privacidade') +
     '<hr>' +
@@ -11294,7 +11294,6 @@ var ACOES = {
   aprovar: aprovar, recusar: recusar, corrigirUsuario: corrigirUsuario, excluirUsuario: excluirUsuario, salvarCorrecao: salvarCorrecao, editarUsuario: editarUsuario, salvarUsuario: salvarUsuario, redefinirSenha: redefinirSenha,
   recarregarUsuarios: function () { usuariosCache = null; render(); carregarUsuarios(true); },
   trocarSenha: trocarSenha, confirmarSenha: confirmarSenha, sair: function () { sair(true); },
-  contaGoogle: function () { if (window.G2_GOOGLE && G2_GOOGLE.abrirConta) G2_GOOGLE.abrirConta(); else toast('Atualize a página para vincular a conta Google.'); },   // LOGIN-GOOGLE-1
   sincronizar: function () { sincronizar(true); }, logCarregar: logCarregar, servidor: servidor, salvarServidor: function () { salvarServidor(); },
   padraoServidor: function () { salvarServidor(URL_PADRAO); },
   cadBt: cadBt, cadIr: cadIr,   // CAD-ROTEIRO-1
@@ -12336,7 +12335,7 @@ if (cfg.token && cfg.usuario) {
 }
 else mostrarTela('s-login');
 
-window.__gc = { db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); },   // MIN-1: modal e navegação para módulos
+window.__gc = { toast: toast, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); },   // MIN-1: modal e navegação para módulos
   estRecarregar: function () { estD = { mercado: estNovo(), farmacia: estNovo() }; if (cfg.token && /^inst(mercado|farmacia)$/.test(cfg.aba || '')) render(); },
   instRecarregar: function () { instD.t = 0; instD.carregando = false; if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '')) render(); },
     instFoto: function (pid, url) { if (instD.pac && instD.pac[pid]) instD.pac[pid].foto = url; },
