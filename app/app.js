@@ -5953,11 +5953,11 @@ function salvarEventoSrv(ev, msg, depois) {   // depois(salvo): passo extra com 
     return Promise.resolve(depois ? depois(salvo) : null).then(function (aviso) { fechar(); render(); toast(aviso || msg || 'Salvo ✓', aviso ? 6500 : undefined); });
   }).catch(function (e) { toast(window.G2_LOC ? G2_LOC.msg(e) : e.message, /LOCATION_CONFLICT/.test(String(e && e.message)) ? 9000 : 4500); }).then(function () { carregando(false); });   // CAL-1B: choque de local com o texto do banco
 }
-function evNovo() { msgImgNova = null;
+function evNovo() { msgImgNova = null; EVGRP.lista = null;
   abrirModal(evFormCab('Novo culto ou evento') + evForm(null) + evFormBotoes(null));   // CAL-1A2: layout do print 2
   if (window.G2_LOC) G2_LOC.vigiar({ sel: 'ev-local', data: 'ev-data', dataFim: 'ev-datafim', ini: 'ev-ini', fim: 'ev-fim' });   // CAL-1B: avisa antes de salvar se o local está ocupado
 }
-function evEditar(id) { msgImgNova = null;
+function evEditar(id) { msgImgNova = null; EVGRP.lista = null;
   var e = eventoPor(id); if (!e) return;
   abrirModal(evFormCab('Editar culto/evento') + evForm(e) + evFormBotoes(id));   // CAL-1A2: Salvar, Cancelar e Excluir na mesma linha
   if (window.G2_LOC) G2_LOC.vigiar({ sel: 'ev-local', data: 'ev-data', dataFim: 'ev-datafim', ini: 'ev-ini', fim: 'ev-fim', evento: id });   // CAL-1B
@@ -7826,8 +7826,49 @@ var EVGRP = { lista: null, carregando: false };
 function evGrpLista() {
   if (EVGRP.lista || EVGRP.carregando || !evMsgV39()) return;
   EVGRP.carregando = true;
-  evMsgRpc('msg_groups_list', { p_church_id: cfg.usuario.igrejaId }).then(function (r) { EVGRP.lista = (r && r.grupos) || []; })
+  evMsgRpc('msg_groups_list', { p_church_id: cfg.usuario.igrejaId }).then(function (r) { EVGRP.lista = (r && r.grupos) || []; EVGRP.pode = !!(r && r.podeEditar); evGrpPintar(); })
     .catch(function (e) { EVMSG.falta = false; EVGRP.lista = []; console.warn('[2Gather][grupos]', e.message); }).then(function () { EVGRP.carregando = false; });
+}
+/* AGENDA-GRUPOS-1: a mesma lógica de grupos e pessoas do módulo Mensagens dentro do culto/evento. */
+function evGrpOpcoes(sel) {
+  return '<option value="">' + (EVGRP.lista ? (EVGRP.lista.length ? 'Escolha…' : 'Nenhum grupo criado (Mensagens › Grupos de envio)') : 'Carregando…') + '</option>' +
+    opts((EVGRP.lista || []).map(function (g) { return [g.id, g.nome + ' (' + (g.qtd || 0) + ')']; }), sel);
+}
+function evGrpPintar() {   // chegou a lista: preenche os selects e mostra o que é de quem administra o Mensagens
+  var m = $('ev-msggrp'); if (m) m.innerHTML = evGrpOpcoes(m.value);
+  var c = $('ev-convgrp'); if (c) c.innerHTML = evGrpOpcoes(c.value);
+  Array.prototype.forEach.call(document.querySelectorAll('.ev-so-mensagens'), function (x) { x.classList.toggle('hide', !EVGRP.pode); });
+}
+function evSalvarGrupo(campo, pessoas) {   // "Salvar como grupo": fica em Mensagens › Grupos de envio
+  var nome = String((($(campo) || {}).value) || '').trim();
+  if (!pessoas.length) return toast('Escolha pelo menos uma pessoa.');
+  if (pessoas.length > 500) return toast('Um grupo vai até 500 pessoas.');
+  if (!nome) return toast('Dê um nome ao grupo.');
+  evMsgRpc('msg_group_save', { p_church_id: cfg.usuario.igrejaId, p: { nome: nome, tipo: 'pessoas', pessoas: pessoas.map(function (x) { return x.id; }) } }).then(function () {
+    if ($(campo)) $(campo).value = '';
+    toast('Grupo "' + nome + '" salvo ✓'); EVGRP.lista = null; evGrpLista();
+  }).catch(function (x) {
+    toast(/GROUP_DUPLICATE/.test(x.message) ? 'Já existe um grupo com esse nome.' : /GROUP_INVALID/.test(x.message) ? 'Nome do grupo de 1 a 80 letras.' : x.message);
+  });
+}
+function evGrpSalvarHtml(campo, acao) {
+  return '<div class="ev-so-mensagens' + (EVGRP.pode ? '' : ' hide') + '" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">' +
+    '<input id="' + campo + '" maxlength="80" placeholder="Nome do grupo" style="flex:1;min-width:160px">' +
+    '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="' + acao + '">Salvar como grupo</button></div>';
+}
+function evMsgAlcance() {   // "Ver alcance", como no comunicado
+  var box = $('ev-msgalc'), pub = ($('ev-msgpub') || {}).value; if (!box) return;
+  var ref = pub === 'gc' ? $('ev-msggc').value : pub === 'ministerio' ? $('ev-msgmin').value : pub === 'grupo' ? $('ev-msggrp').value : null;
+  if ((pub === 'gc' || pub === 'ministerio' || pub === 'grupo') && !ref) return toast(pub === 'gc' ? 'Escolha o GC.' : pub === 'grupo' ? 'Escolha o grupo de envio.' : 'Escolha o ministério.');
+  if (pub === 'pessoas' && !EVPES.length) return toast('Escolha pelo menos uma pessoa.');
+  var p = { p_church_id: cfg.usuario.igrejaId, p_audience: PUB_V39[pub] || 'members', p_ref: ref };
+  if (pub === 'pessoas') p.p_people = EVPES.map(function (x) { return x.id; });
+  box.textContent = 'Calculando…';
+  evMsgRpc('atend_broadcast_preview', p).then(function (r) {
+    r = r || {};
+    box.innerHTML = 'WhatsApp: <b>' + esc(r.alcancaveis || 0) + '</b> de ' + esc(r.pessoas || 0) + ' pessoas vão receber. Ficam de fora: ' + esc(r.semTelefone || 0) +
+      ' sem WhatsApp no cadastro, ' + esc(r.semPermissao || 0) + ' sem permissão de contato, ' + esc(r.recusaram || 0) + ' que responderam SAIR.';
+  }).catch(function (x) { box.textContent = x.message; });
 }
 function evPesPintar() {
   var w = $('ev-msgpsel'); if (!w) return;
@@ -8040,7 +8081,9 @@ function evMsgMinPes(e) {   // ATEND-FILA-1
       '<option value="">' + (EVGRP.lista ? (EVGRP.lista.length ? 'Escolha…' : 'Nenhum grupo criado (Mensagens › Grupos de envio)') : 'Carregando…') + '</option>' + opts(grps, e.msgGrpId) + '</select></div>' +
     '<div id="ev-msgpeswrap" class="' + (e.msgPublico === 'pessoas' ? '' : 'hide') + '" style="grid-column:1/-1"><label>Buscar pessoa pelo nome</label>' +
       '<input id="ev-msgpq" autocomplete="off"><div id="ev-msgpres" class="g-list" style="margin-top:6px"></div>' +
-      '<div id="ev-msgpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div></div>';
+      '<div id="ev-msgpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>' + evGrpSalvarHtml('ev-msggrpnome', 'evPesGrupo') + '</div>' +
+    '<div class="ev-so-mensagens' + (EVGRP.pode ? '' : ' hide') + '" style="grid-column:1/-1;margin-top:8px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evMsgAlcance">Ver alcance</button>' +
+      '<div id="ev-msgalc" style="font-size:11.5px;color:var(--g-muted);line-height:1.45;margin-top:6px"></div></div>';
 }
 /* CONFIRMA-1 (CONFIRMA_1 no banco): confirmação de presença no culto/evento. Quem cria marca "Pede confirmação" e os canais:
    WhatsApp (a mensagem do evento leva "responda 1 = VOU, 2 = NÃO VOU" e a resposta é gravada pelo webhook) e/ou app (Vou / Não vou / Talvez
@@ -8200,8 +8243,33 @@ function evFormConvidados(e) {
   return evFormSec('Convidados', e && e.id ? 'pessoas convidadas' : 'opcional', !!(e && e.id),
     '<label style="margin-top:4px">Incluir pessoa pelo nome</label><input id="ev-convq" autocomplete="off" placeholder="Digite 2 letras do nome">' +
     '<div id="ev-convres" class="g-list" style="margin-top:6px"></div>' +
+    convLoteHtml() +
     '<div id="ev-convsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + convChips() + '</div>' +
+    evGrpSalvarHtml('ev-convgrpnome', 'convGrupo') +
     '<div style="font-size:11px;color:var(--g-muted);line-height:1.45;margin-top:6px">Para os convidados responderem <b>Aceitar / Recusar / Provisório</b>, ligue “Pedir confirmação de presença” (app) na seção abaixo. Cada convidado vê o convite no Início.</div>');
+}
+/* AGENDA-GRUPOS-1 (CONVITE_2): convidar de uma vez um grupo de envio criado no módulo Mensagens. Entra quem está no grupo agora. */
+function convLoteHtml() {
+  evGrpLista();
+  return '<label style="margin-top:8px">Incluir um grupo de envio</label><select id="ev-convgrp">' + evGrpOpcoes('') + '</select>' +
+    '<div style="font-size:11px;color:var(--g-muted);line-height:1.45;margin-top:4px">São os grupos criados em Mensagens › Grupos de envio.</div>' +
+    '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="convLote" style="margin-top:8px">Incluir nos convidados</button>';
+}
+function convLote() {
+  var ref = ($('ev-convgrp') || {}).value, form = EVCONV;
+  if (!EVCONV.carregado || EVCONV.falta) return toast('Aguarde os convidados carregarem.');
+  if (!ref) return toast('Escolha o grupo de envio.');
+  evMsgRpc('event_audience_people', { p_church_id: cfg.usuario.igrejaId, p_audience: 'group', p_ref: ref }).then(function (r) {
+    if (EVCONV !== form) return;   // o formulário foi trocado enquanto carregava
+    var ja = {}; EVCONV.sel.forEach(function (x) { ja[x.id] = 1; });
+    var novos = ((r && r.pessoas) || []).filter(function (p) { return !ja[p.id]; });
+    if (EVCONV.sel.length + novos.length > 500) return toast('Até 500 convidados por evento.');
+    novos.forEach(function (p) { EVCONV.sel.push({ id: p.id, nome: p.nome, resposta: '' }); });
+    convPintar(); toast(novos.length ? novos.length + ' pessoa(s) incluída(s). Toque em Salvar para gravar.' : 'Ninguém novo para incluir.');
+  }).catch(function (x) {
+    toast(EVMSG.falta ? 'Convidar por grupo precisa da atualização CONVITE_2 no servidor.' : /INVITE_TOO_MANY/.test(x.message) ? 'Até 500 convidados por evento.' : x.message);
+    EVMSG.falta = false;
+  });
 }
 function convDoEvento(e) {
   evMsgRpc('event_rsvp_list', { p_church_id: cfg.usuario.igrejaId, p_origem: evMsgOrigem(e), p_id: e.id }).then(function (r) {
@@ -11318,6 +11386,8 @@ var ACOES = {
     avisarEscala: function (v) { avisarEscalaModal(v); }, recEnviar: recEnviar, salvarSenhaNova: salvarSenhaNova,
     sairSenhaTemp: function () { senhaObrig = false; fechar(); sair(false); },
     evEscolherImg: function () { $('msg-input').click(); }, evRemImg: function () { msgImgNova = '__remover__'; pintarImgMsg(''); },
+    evMsgAlcance: evMsgAlcance, convLote: convLote,   // AGENDA-GRUPOS-1
+    evPesGrupo: function () { evSalvarGrupo('ev-msggrpnome', EVPES); }, convGrupo: function () { evSalvarGrupo('ev-convgrpnome', EVCONV.sel); },
     evPesAdd: function (v) {   // ATEND-FILA-1
       var p = PES().filter(function (x) { return x.id === v; })[0]; if (!p) return;
       if (EVPES.length >= 500) return toast('Até 500 pessoas por mensagem.');
@@ -11529,6 +11599,7 @@ document.addEventListener('change', function (ev) {
     var pw = $('ev-msgpeswrap'); if (pw) pw.classList.toggle('hide', ev.target.value !== 'pessoas');
     var grw = $('ev-msggrpwrap'); if (grw) grw.classList.toggle('hide', ev.target.value !== 'grupo');   // GRUPOS-1
   }
+  if (/^ev-msg(pub|gc|min|grp)$/.test(id)) { var al = $('ev-msgalc'); if (al) al.innerHTML = ''; }
   if (id === 'ev-rsvp') { var rw = $('ev-rsvpwrap'); if (rw) rw.classList.toggle('hide', ev.target.value !== 'sim'); }   // CONFIRMA-1
   if (id === 'ev-msgprog') {
     var qw = $('ev-msgquandowrap'); if (qw) qw.classList.toggle('hide', ev.target.value !== 'sim');
