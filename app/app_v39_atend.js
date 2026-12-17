@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'AGENDA-1';   // AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'GRUPOS-1';   // GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -84,7 +84,10 @@
     ACTION_NOT_FOUND: 'Ponto de envio não encontrado.',
     MODE_NOT_ALLOWED: 'Este ponto não aceita esse modo de envio.',
     HOUR_INVALID: 'Hora do envio entre 0 e 23.',
-    AUDIENCE_INVALID: 'Escolha para quem enviar (o GC ou ministério precisa estar ativo).',
+    AUDIENCE_INVALID: 'Escolha para quem enviar (o GC, ministério ou grupo de envio precisa estar ativo).',
+    GROUP_INVALID: 'Confira o grupo: nome de 1 a 80 letras e pelo menos um nível.',
+    GROUP_DUPLICATE: 'Já existe um grupo de envio com esse nome.',
+    GROUP_IN_USE: 'Este grupo está num envio agendado/em andamento ou na mensagem de um culto/evento. Troque o público ou cancele o envio antes.',
     WHEN_INVALID: 'Escolha um dia e hora no futuro.',
     BROADCAST_LOCKED: 'Este envio já saiu todo, foi cancelado ou mudou de situação. Atualize a lista.',
     PEOPLE_INVALID: 'Escolha de 1 a 500 pessoas desta igreja.',
@@ -141,7 +144,7 @@
     var ig = igrejaId();
     if (ig !== S.igreja) {
       S.igreja = ig; S.ver = null; S.gerir = null; S.status = null; S.lista = null; S.conv = null; S.msgs = null;
-      S.canal = undefined; S.ajustes = null; S.base = null; S.autos = null; S.coms = null; S.publicos = null; S.comEd = null; S.aba = 'caixa'; S.erro = '';
+      S.canal = undefined; S.ajustes = null; S.base = null; S.autos = null; S.coms = null; S.publicos = null; S.comEd = null; S.grupos = null; S.grpEd = null; S.aba = 'caixa'; S.erro = '';
       S.resumo = undefined; S.abaMod = { atendimento: 'caixa', mensagens: 'auto' };
     }
   }
@@ -236,7 +239,7 @@
     atendimento: [{ id: 'caixa', nome: 'Conversas' }, { id: 'conexao', nome: 'Conexão', gerir: true },
                   { id: 'base', nome: 'Informações para a IA', gerir: true }, { id: 'ajustes', nome: 'Ajustes da IA', gerir: true }],
     mensagens: [{ id: 'auto', nome: 'Envios por módulo', gerir: true }, { id: 'com', nome: 'Comunicados e agenda', gerir: true },
-                { id: 'regras', nome: 'Regras de envio', gerir: true }]
+                { id: 'grupos', nome: 'Grupos de envio', gerir: true }, { id: 'regras', nome: 'Regras de envio', gerir: true }]
   };
   function abasDoModulo() { return ABAS[modulo()].filter(function (a) { return !a.gerir || S.gerir; }); }
   function html() { return '<div id="g2atd"><div class="g-empty">Carregando atendimento…</div></div>'; }
@@ -267,6 +270,7 @@
     else if (id === 'base') { corpo('<div class="g-empty">Carregando…</div>'); carregarBase().then(pintarBase); }
     else if (id === 'auto') { corpo('<div class="g-empty">Carregando…</div>'); carregarAutos().then(pintarAutos); }
     else if (id === 'com') { corpo('<div class="g-empty">Carregando…</div>'); carregarComs().then(pintarComs); }
+    else if (id === 'grupos') { corpo('<div class="g-empty">Carregando…</div>'); carregarGrupos().then(pintarGrupos); }
     else if (id === 'ajustes') { corpo('<div class="g-empty">Carregando…</div>'); Promise.all([carregarAjustes(), S.canal === undefined ? carregarCanal() : null]).then(pintarAjustes); }
     else if (id === 'regras') { corpo('<div class="g-empty">Carregando…</div>'); Promise.all([carregarAjustes(), carregarCanal(), carregarResumo()]).then(pintarRegras); }
   }
@@ -685,7 +689,7 @@
   }
 
   /* ── Comunicados ── */
-  var PUBLICO = { all: 'Toda a igreja (membros e visitantes)', members: 'Membros', visitors: 'Visitantes', gc: 'Um GC', ministry: 'Um ministério', people: 'Pessoas escolhidas' };
+  var PUBLICO = { all: 'Toda a igreja (membros e visitantes)', members: 'Membros', visitors: 'Visitantes', gc: 'Um GC', ministry: 'Um ministério', people: 'Pessoas escolhidas', group: 'Um grupo de envio' };
   var ST_COM = { scheduled: ['Agendado', 'lavender'], sending: ['Enviando', 'warning'], sent: ['Enviado', 'success'], cancelled: ['Cancelado', 'neutral'], paused: ['Pausado', 'coral'] };
   function carregarComs() {
     return Promise.all([
@@ -693,7 +697,8 @@
       S.publicos ? null : rpc('atend_broadcast_audiences', { p_church_id: S.igreja }).then(function (p) { S.publicos = p || { gcs: [], ministerios: [] }; }, function () { S.publicos = { gcs: [], ministerios: [] }; }),
       S.ajustes ? null : carregarAjustes(),
       S.canal === undefined ? carregarCanal() : null,
-      S.resumo === undefined ? carregarResumo() : null
+      S.resumo === undefined ? carregarResumo() : null,
+      S.grupos && !S.grupos._erro ? null : carregarGrupos()
     ]);
   }
   function pintarComs() {
@@ -804,7 +809,12 @@
       (p.gcs || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (c && c.publicoRef === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
       '<div id="atd-cpesw"' + (pub === 'people' ? '' : ' hidden') + '><label class="g-label" for="atd-cpq" style="margin-top:8px">Buscar pessoa pelo nome</label>' +
       '<input id="atd-cpq" class="g-input" autocomplete="off" data-atd-cbusca="1"><div id="atd-cpres" class="g-list" style="margin-top:6px"></div>' +
-      '<div id="atd-cpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div></div>' +
+      '<div id="atd-cpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>' +
+      '<div style="display:flex;gap:6px;align-items:flex-end;margin-top:8px"><div style="flex:1"><label class="g-label" for="atd-cpgn">Guardar estas pessoas como grupo (opcional)</label>' +
+      '<input id="atd-cpgn" class="g-input" maxlength="80" placeholder="Nome do grupo"></div><button type="button" class="g-btn g-btn--ghost" data-at="pesComoGrupo">Salvar grupo</button></div></div>' +
+      '<div id="atd-cgrpw"' + (pub === 'group' ? '' : ' hidden') + '><label class="g-label" for="atd-cgrp" style="margin-top:8px">Grupo de envio</label><select id="atd-cgrp" class="g-select">' +
+      opcoesGrupo(c && c.publico === 'group' ? c.publicoRef : '') + '</select>' +
+      '<div class="g-hint">Os grupos ficam em Mensagens › Grupos de envio. Grupo por nível é recalculado na hora do envio.</div></div>' +
       '<div id="atd-cminw"' + (pub === 'ministry' ? '' : ' hidden') + '><label class="g-label" for="atd-cmin" style="margin-top:8px">Ministério</label><select id="atd-cmin" class="g-select"><option value="">Escolha…</option>' +
       (p.ministerios || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (c && c.publicoRef === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="g-label" for="atd-cdia">Dia</label><input id="atd-cdia" class="g-input" type="date" value="' + dia + '"></div>' +
@@ -833,17 +843,17 @@
     }).join('') : '<div class="g-hint">Ninguém com esse nome na lista carregada.</div>';
   }
   function publicoForm() {
-    var pub = $('atd-cpub').value, ref = pub === 'gc' ? $('atd-cgc').value : pub === 'ministry' ? $('atd-cmin').value : null;
+    var pub = $('atd-cpub').value, ref = pub === 'gc' ? $('atd-cgc').value : pub === 'ministry' ? $('atd-cmin').value : pub === 'group' ? $('atd-cgrp').value : null;
     return { publico: pub, publicoRef: ref, pessoas: pub === 'people' ? S.comPes.map(function (x) { return x.id; }) : null };
   }
   function trocarPublico() {
     var pub = $('atd-cpub').value;
-    $('atd-cgcw').hidden = pub !== 'gc'; $('atd-cminw').hidden = pub !== 'ministry'; $('atd-cpesw').hidden = pub !== 'people';
+    $('atd-cgcw').hidden = pub !== 'gc'; $('atd-cminw').hidden = pub !== 'ministry'; $('atd-cpesw').hidden = pub !== 'people'; $('atd-cgrpw').hidden = pub !== 'group';
     var pv = $('atd-cprev'); if (pv) pv.innerHTML = '';
   }
   function previaCom() {
     var f = publicoForm(), pv = $('atd-cprev');
-    if ((f.publico === 'gc' || f.publico === 'ministry') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : 'Escolha o ministério.', true);
+    if ((f.publico === 'gc' || f.publico === 'ministry' || f.publico === 'group') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : f.publico === 'group' ? 'Escolha o grupo de envio.' : 'Escolha o ministério.', true);
     if (f.publico === 'people' && !f.pessoas.length) return toast('Escolha pelo menos uma pessoa.', true);
     pv.textContent = 'Calculando…';
     var pp = { p_church_id: S.igreja, p_audience: f.publico, p_ref: f.publicoRef }; if (f.publico === 'people') pp.p_people = f.pessoas;
@@ -857,7 +867,7 @@
   function salvarCom() {
     var f = publicoForm(), tit = $('atd-ctit').value.trim(), msg = $('atd-cmsg').value.trim(), dia = $('atd-cdia').value, hora = $('atd-chora').value;
     if (!tit || !msg) return toast('Preencha o título e a mensagem.', true);
-    if ((f.publico === 'gc' || f.publico === 'ministry') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : 'Escolha o ministério.', true);
+    if ((f.publico === 'gc' || f.publico === 'ministry' || f.publico === 'group') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : f.publico === 'group' ? 'Escolha o grupo de envio.' : 'Escolha o ministério.', true);
     if (f.publico === 'people' && !f.pessoas.length) return toast('Escolha pelo menos uma pessoa.', true);
     var d = new Date(dia + 'T' + (hora || '00:00'));
     if (!dia || isNaN(d)) return toast('Informe o dia e a hora.', true);
@@ -873,6 +883,126 @@
       var t = String((e && (e.message || e.code)) || '');
       toast(/REQUIRED_FIELD/.test(t) ? 'Preencha o título e a mensagem.' : /TEXT_INVALID/.test(t) ? 'Mensagem até 1.000 caracteres e título até 120.' : traduz(e), true);
     });
+  }
+
+  /* ── Grupos de envio (GRUPOS_1) ──
+     Dois tipos: por nível na igreja (o do usuário; quem não tem usuário, o nível marcado na pessoa; "Sem nível") — recalculado na hora do
+     envio — e pessoas escolhidas (1 a 500). Nada é apagado: o grupo é inativado com motivo e fica no histórico. */
+  function carregarGrupos() {
+    return rpc('msg_groups_list', { p_church_id: S.igreja, p_inativos: !!S.grpInativos }).then(function (r) {
+      S.grupos = r && Array.isArray(r.grupos) ? r : { grupos: [], niveis: [] };
+    }, function (e) { S.grupos = { _erro: semFuncao(e) ? 'Os grupos de envio precisam da atualização GRUPOS_1 no servidor.' : traduz(e), grupos: [], niveis: [] }; });
+  }
+  function nomeNivel(c) {
+    var n = ((S.grupos && S.grupos.niveis) || []).filter(function (x) { return x.codigo === c; })[0];
+    return n ? n.nome : c;
+  }
+  function descGrupo(g) {
+    if (g.tipo === 'pessoas') return (g.pessoas || []).length + ' pessoa(s) escolhida(s)';
+    return 'Nível: ' + (g.niveis || []).map(nomeNivel).join(', ') + (g.incluirVisitantes ? ' · com visitantes' : '');
+  }
+  function opcoesGrupo(sel) {
+    var l = ((S.grupos && S.grupos.grupos) || []).filter(function (g) { return g.status === 'active'; });
+    if (sel && !l.some(function (g) { return g.id === sel; })) l = [{ id: sel, nome: 'Grupo escolhido (inativo ou fora da lista)', qtd: 0 }].concat(l);
+    return '<option value="">' + (l.length ? 'Escolha…' : 'Nenhum grupo criado ainda') + '</option>' + l.map(function (g) {
+      return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.nome) + ' (' + esc(g.qtd || 0) + ' pessoa' + (+g.qtd === 1 ? '' : 's') + ')</option>';
+    }).join('');
+  }
+  function pintarGrupos() {
+    if (S.aba !== 'grupos') return;
+    var G0 = S.grupos || { grupos: [] };
+    if (G0._erro) return corpo('<div class="g-empty">' + esc(G0._erro) + '</div>');
+    var l = G0.grupos || [];
+    corpo('<div class="g-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+      '<div><h2 class="g-h2" style="margin:0">Grupos de envio</h2><p class="g-hint" style="margin:4px 0 0">Monte o público uma vez e use nos comunicados e nas mensagens de cultos e eventos.</p></div>' +
+      '<button type="button" class="g-btn g-btn--primary" data-at="novoGrupo">Novo grupo</button></div>' +
+      '<label class="g-check" style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="atd-ginat"' + (S.grpInativos ? ' checked' : '') + '> Mostrar inativos</label></div>' +
+      (l.length ? '<div class="g-list" style="margin-top:12px">' + l.map(function (g) {
+        var ativo = g.status === 'active';
+        return '<div class="g-card" style="margin-top:8px' + (ativo ? '' : ';opacity:.7') + '"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start">' +
+          '<div><b>' + esc(g.nome) + '</b> <span class="g-badge g-badge--' + (g.tipo === 'pessoas' ? 'lavender' : 'success') + '">' + (g.tipo === 'pessoas' ? 'Pessoas escolhidas' : 'Por nível') + '</span>' +
+          (ativo ? '' : ' <span class="g-badge g-badge--neutral">Inativo</span>') +
+          '<p class="g-hint" style="margin:4px 0">' + esc(descGrupo(g)) + '</p>' +
+          '<p style="margin:0"><b>' + esc(g.qtd || 0) + '</b> pessoa' + (+g.qtd === 1 ? '' : 's') + ' hoje</p>' +
+          (ativo ? '' : '<p class="g-hint" style="margin:4px 0 0">Inativado' + (g.inativadoEm ? ' em ' + esc(dataHora(g.inativadoEm)) : '') + (g.motivo ? ': ' + esc(g.motivo) : '') + '</p>') + '</div>' +
+          (ativo ? '<div class="g-actions"><button type="button" class="g-btn g-btn--ghost" data-at="editarGrupo" data-v="' + esc(g.id) + '">Editar</button>' +
+            '<button type="button" class="g-btn g-btn--ghost" data-at="inativarGrupo" data-v="' + esc(g.id) + '">Inativar</button></div>' : '') +
+          '</div></div>';
+      }).join('') + '</div>' : '<div class="g-empty" style="margin-top:12px">Nenhum grupo de envio' + (S.grpInativos ? '' : ' ativo') + ' ainda.</div>'));
+  }
+  function formGrupo(g) {
+    var niv = (S.grupos && S.grupos.niveis) || [], tipo = g ? g.tipo : 'niveis', marc = {};
+    (g && g.niveis || []).forEach(function (c) { marc[c] = 1; });
+    S.grpEd = g ? g.id : null;
+    S.grpPes = g && Array.isArray(g.pessoas) ? g.pessoas.map(function (x) { return { id: x.id, nome: x.nome }; }) : [];
+    modal('<h2 class="g-h2">' + (g ? 'Editar grupo de envio' : 'Novo grupo de envio') + '</h2>' +
+      '<label class="g-label" for="atd-gnome" style="margin-top:8px">Nome do grupo</label><input id="atd-gnome" class="g-input" maxlength="80" value="' + esc(g ? g.nome : '') + '" placeholder="Ex.: Líderes e supervisores">' +
+      '<label class="g-label" for="atd-gtipo" style="margin-top:8px">Como montar</label><select id="atd-gtipo" class="g-select">' +
+      '<option value="niveis"' + (tipo === 'niveis' ? ' selected' : '') + '>Pelo nível na igreja</option><option value="pessoas"' + (tipo === 'pessoas' ? ' selected' : '') + '>Escolher as pessoas</option></select>' +
+      '<div id="atd-gnivw"' + (tipo === 'niveis' ? '' : ' hidden') + ' style="margin-top:8px"><div class="g-label">Níveis</div>' +
+      niv.map(function (n) {
+        return '<label class="g-check" style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" data-atd-gniv="' + esc(n.codigo) + '"' + (marc[n.codigo] ? ' checked' : '') + '> ' + esc(n.nome) + '</label>';
+      }).join('') +
+      '<label class="g-check" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="atd-gvis"' + (g && g.incluirVisitantes ? ' checked' : '') + '> Incluir visitantes</label>' +
+      '<div class="g-hint">Nível do usuário no app; quem não tem usuário entra pelo nível marcado no cadastro. Recalculado na hora de cada envio.</div></div>' +
+      '<div id="atd-gpesw"' + (tipo === 'pessoas' ? '' : ' hidden') + '><label class="g-label" for="atd-gpq" style="margin-top:8px">Buscar pessoa pelo nome</label>' +
+      '<input id="atd-gpq" class="g-input" autocomplete="off" data-atd-gbusca="1"><div id="atd-gpres" class="g-list" style="margin-top:6px"></div>' +
+      '<div id="atd-gpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div></div>' +
+      '<div id="atd-gprev" class="g-hint" style="margin-top:8px"></div>' +
+      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="previaGrupo">Ver quem entra</button>' +
+      '<button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="salvarGrupo">Salvar</button></div>');
+    pintarGrpPes();
+  }
+  function pintarGrpPes() {
+    var w = $('atd-gpsel'); if (!w) return;
+    w.innerHTML = S.grpPes.length ? S.grpPes.map(function (x) {
+      return '<span class="g-badge g-badge--lavender" style="display:inline-flex;gap:4px;align-items:center">' + esc(x.nome) +
+        ' <button type="button" aria-label="Tirar ' + esc(x.nome) + '" data-at="tirarPesGrp" data-v="' + esc(x.id) + '" style="border:0;background:none;cursor:pointer;padding:0 2px">×</button></span>';
+    }).join('') + '<span class="g-hint" style="width:100%">' + S.grpPes.length + ' pessoa(s) escolhida(s)</span>' : '<span class="g-hint">Nenhuma pessoa escolhida ainda.</span>';
+  }
+  function buscarPesGrp(q) {
+    var res = $('atd-gpres'); if (!res) return;
+    q = String(q || '').trim().toLowerCase(); if (q.length < 2) { res.innerHTML = ''; return; }
+    var g = G(), l = []; try { l = (g && g.pessoas && g.pessoas()) || []; } catch (e) { l = []; }
+    var ja = {}; S.grpPes.forEach(function (x) { ja[x.id] = 1; });
+    var achou = l.filter(function (p) { return p && p.id && !ja[p.id] && String(p.nome || '').toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+    res.innerHTML = achou.length ? achou.map(function (p) {
+      return '<button type="button" class="g-list__item" style="width:100%;text-align:left;background:none;border:0;cursor:pointer" data-at="addPesGrp" data-v="' + esc(p.id) + '" data-nome="' + esc(p.nome) + '">' +
+        '<span class="g-list__body"><span class="g-list__title">' + esc(p.nome) + '</span></span></button>';
+    }).join('') : '<div class="g-hint">Ninguém com esse nome na lista carregada.</div>';
+  }
+  function grupoForm() {
+    var tipo = $('atd-gtipo').value, p = { nome: $('atd-gnome').value.trim(), tipo: tipo };
+    if (tipo === 'niveis') {
+      p.niveis = Array.prototype.map.call(document.querySelectorAll('[data-atd-gniv]:checked'), function (x) { return x.getAttribute('data-atd-gniv'); });
+      p.incluirVisitantes = !!($('atd-gvis') && $('atd-gvis').checked);
+    } else p.pessoas = S.grpPes.map(function (x) { return x.id; });
+    return p;
+  }
+  function grupoValido(p, comNome) {
+    if (comNome && !p.nome) { toast('Dê um nome ao grupo.', true); return false; }
+    if (p.tipo === 'niveis' && !p.niveis.length) { toast('Marque pelo menos um nível.', true); return false; }
+    if (p.tipo === 'pessoas' && !p.pessoas.length) { toast('Escolha pelo menos uma pessoa.', true); return false; }
+    return true;
+  }
+  function limparPrevGrp() { var pv = $('atd-gprev'); if (pv) pv.innerHTML = ''; }
+  function previaGrupo() {
+    var p = grupoForm(), pv = $('atd-gprev'); if (!grupoValido(p, false)) return;
+    pv.textContent = 'Calculando…';
+    rpc('msg_group_preview', { p_church_id: S.igreja, p: p }).then(function (r) {
+      r = r || {}; var n = r.nomes || [];
+      pv.innerHTML = '<b>' + esc(r.pessoas || 0) + '</b> pessoa(s) no grupo hoje, ' + esc(r.comWhatsApp || 0) + ' com WhatsApp no cadastro.' +
+        (n.length ? '<br>' + n.map(esc).join(', ') + (+r.pessoas > n.length ? '…' : '') : '');
+    }, function (e) { pv.textContent = ''; toast(traduz(e), true); });
+  }
+  function salvarGrupo(t) {
+    var p = grupoForm(); if (!grupoValido(p, true)) return;
+    if (S.grpEd) p.id = S.grpEd;
+    t.disabled = true;
+    rpc('msg_group_save', { p_church_id: S.igreja, p: p }).then(function (g) {
+      fecharModal(); toast((S.grpEd ? 'Grupo salvo ✓ ' : 'Grupo criado ✓ ') + ((g && g.qtd) || 0) + ' pessoa(s)'); S.grpEd = null;
+      return carregarGrupos().then(pintarGrupos);
+    }, function (e) { t.disabled = false; toast(traduz(e), true); });
   }
 
   /* ── Ajustes ── */
@@ -1087,6 +1217,41 @@
       S.comPes.push({ id: v, nome: t.getAttribute('data-nome') }); var q = $('atd-cpq'); if (q) { q.value = ''; q.focus(); } $('atd-cpres').innerHTML = ''; pintarPes();
       var pv = $('atd-cprev'); if (pv) pv.innerHTML = '';
     },
+    /* GRUPOS-1 */
+    novoGrupo: function () { formGrupo(null); },
+    editarGrupo: function (v) { var g = ((S.grupos && S.grupos.grupos) || []).filter(function (x) { return x.id === v; })[0]; if (g) formGrupo(g); },
+    previaGrupo: function () { previaGrupo(); },
+    salvarGrupo: function (v, t) { salvarGrupo(t); },
+    addPesGrp: function (v, t) {
+      if (S.grpPes.length >= 500) return toast(MSG.PEOPLE_INVALID, true);
+      S.grpPes.push({ id: v, nome: t.getAttribute('data-nome') }); var q = $('atd-gpq'); if (q) { q.value = ''; q.focus(); } $('atd-gpres').innerHTML = ''; pintarGrpPes(); limparPrevGrp();
+    },
+    tirarPesGrp: function (v) { S.grpPes = S.grpPes.filter(function (x) { return x.id !== v; }); pintarGrpPes(); limparPrevGrp(); },
+    inativarGrupo: function (v) {
+      var g = ((S.grupos && S.grupos.grupos) || []).filter(function (x) { return x.id === v; })[0]; if (!g) return;
+      S.grpInat = v;
+      formMotivo('Inativar o grupo "' + g.nome + '"', 'O grupo sai da lista de públicos. Nada é apagado: os envios que já usaram o grupo continuam no histórico. ' +
+        'Se ele estiver num envio agendado ou na mensagem de um culto/evento, troque o público antes.', 'confInativarGrupo');
+    },
+    confInativarGrupo: function (v, t) {
+      var m = motivo(); if (!m) return;
+      t.disabled = true;
+      rpc('msg_group_inactivate', { p_church_id: S.igreja, p_id: S.grpInat, p_reason: m }).then(function () {
+        fecharModal(); toast('Grupo inativado ✓'); return carregarGrupos().then(pintarGrupos);
+      }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
+    pesComoGrupo: function (v, t) {
+      var nome = ($('atd-cpgn') || {}).value; nome = String(nome || '').trim();
+      if (!S.comPes.length) return toast('Escolha pelo menos uma pessoa.', true);
+      if (!nome) return toast('Dê um nome ao grupo.', true);
+      t.disabled = true;
+      rpc('msg_group_save', { p_church_id: S.igreja, p: { nome: nome, tipo: 'pessoas', pessoas: S.comPes.map(function (x) { return x.id; }) } }).then(function (g) {
+        t.disabled = false; $('atd-cpgn').value = ''; toast('Grupo "' + nome + '" salvo ✓ Ele já aparece em "Um grupo de envio".');
+        return carregarGrupos().then(function () {
+          var s = $('atd-cgrp'); if (s) s.innerHTML = opcoesGrupo(s.value);
+        });
+      }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
     tirarPesCom: function (v) { S.comPes = S.comPes.filter(function (x) { return x.id !== v; }); pintarPes(); var pv = $('atd-cprev'); if (pv) pv.innerHTML = ''; },
     limparFila: function () {
       formMotivo('Cancelar todos os envios na fila', 'Cancela os comunicados agendados ou em andamento e todas as mensagens automáticas que ainda não saíram. ' +
@@ -1151,12 +1316,16 @@
     if (t.id === 'atd-txt') S.rascunho = t.value;
     else if (t.getAttribute('data-atd-busca')) buscarPessoa(t.value);
     else if (t.getAttribute('data-atd-cbusca')) buscarPesCom(t.value);
+    else if (t.getAttribute('data-atd-gbusca')) buscarPesGrp(t.value);   // GRUPOS-1
   });
   document.addEventListener('change', function (ev) {
     var t = ev.target; if (!t) return;
     if (t.id === 'atd-int') { S.interna = t.checked; S.rascunho = ($('atd-txt') || {}).value || S.rascunho; pintarConversa(); }
     else if (t.getAttribute && t.getAttribute('data-atd-modo') != null) trocarModo(t.getAttribute('data-atd-modo'));
     else if (t.id === 'atd-cpub') trocarPublico();
+    else if (t.id === 'atd-gtipo') { $('atd-gnivw').hidden = t.value !== 'niveis'; $('atd-gpesw').hidden = t.value !== 'pessoas'; limparPrevGrp(); }   // GRUPOS-1
+    else if (t.getAttribute && (t.getAttribute('data-atd-gniv') != null || t.id === 'atd-gvis')) limparPrevGrp();
+    else if (t.id === 'atd-ginat') { S.grpInativos = t.checked; carregarGrupos().then(pintarGrupos); }
   });
 
   /* ───────── atualização com a tela aberta ───────── */
