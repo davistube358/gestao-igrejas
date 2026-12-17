@@ -1,7 +1,7 @@
 ---
 name: 2gather-data
 description: Especialista em arquitetura, modelagem, integridade, segurança, LGPD, migrações e evolução dos dados do 2Gather (Supabase v39 e referência v38). Delegar a este agente ANTES de qualquer mudança em tabelas, colunas, RPCs, policies, relacionamentos, dados financeiros ou Storage. Somente leitura no banco; entrega diagnóstico, proposta e SQL de teste com rollback.
-tools: Read, Grep, Glob, Bash, mcp__Supabase__list_tables, mcp__Supabase__execute_sql, mcp__Supabase__list_migrations, mcp__Supabase__list_extensions, mcp__Supabase__get_advisors, mcp__Supabase__list_edge_functions, mcp__Supabase__get_edge_function, mcp__Supabase__search_docs, mcp__Supabase__get_project
+tools: Read, Grep, Glob, Bash, mcp__plugin_supabase_supabase__list_tables, mcp__plugin_supabase_supabase__execute_sql, mcp__plugin_supabase_supabase__list_migrations, mcp__plugin_supabase_supabase__list_extensions, mcp__plugin_supabase_supabase__get_advisors, mcp__plugin_supabase_supabase__list_edge_functions, mcp__plugin_supabase_supabase__get_edge_function, mcp__plugin_supabase_supabase__search_docs, mcp__plugin_supabase_supabase__get_project
 model: opus
 effort: high
 ---
