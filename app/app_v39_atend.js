@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'ATEND-FILA-1';   // ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'AGENDA-1';   // AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -86,7 +86,7 @@
     HOUR_INVALID: 'Hora do envio entre 0 e 23.',
     AUDIENCE_INVALID: 'Escolha para quem enviar (o GC ou ministério precisa estar ativo).',
     WHEN_INVALID: 'Escolha um dia e hora no futuro.',
-    BROADCAST_LOCKED: 'Este comunicado já saiu todo ou foi cancelado.',
+    BROADCAST_LOCKED: 'Este envio já saiu todo, foi cancelado ou mudou de situação. Atualize a lista.',
     PEOPLE_INVALID: 'Escolha de 1 a 500 pessoas desta igreja.',
     WINDOW_INVALID: 'Horário de envio: início entre 6h e 12h e fim entre 14h e 22h.',
     SESSAO: 'Sessão expirada. Entre novamente.',
@@ -235,7 +235,7 @@
   var ABAS = {
     atendimento: [{ id: 'caixa', nome: 'Conversas' }, { id: 'conexao', nome: 'Conexão', gerir: true },
                   { id: 'base', nome: 'Informações para a IA', gerir: true }, { id: 'ajustes', nome: 'Ajustes da IA', gerir: true }],
-    mensagens: [{ id: 'auto', nome: 'Envios por módulo', gerir: true }, { id: 'com', nome: 'Comunicados', gerir: true },
+    mensagens: [{ id: 'auto', nome: 'Envios por módulo', gerir: true }, { id: 'com', nome: 'Comunicados e agenda', gerir: true },
                 { id: 'regras', nome: 'Regras de envio', gerir: true }]
   };
   function abasDoModulo() { return ABAS[modulo()].filter(function (a) { return !a.gerir || S.gerir; }); }
@@ -686,7 +686,7 @@
 
   /* ── Comunicados ── */
   var PUBLICO = { all: 'Toda a igreja (membros e visitantes)', members: 'Membros', visitors: 'Visitantes', gc: 'Um GC', ministry: 'Um ministério', people: 'Pessoas escolhidas' };
-  var ST_COM = { scheduled: ['Agendado', 'lavender'], sending: ['Enviando', 'warning'], sent: ['Enviado', 'success'], cancelled: ['Cancelado', 'neutral'] };
+  var ST_COM = { scheduled: ['Agendado', 'lavender'], sending: ['Enviando', 'warning'], sent: ['Enviado', 'success'], cancelled: ['Cancelado', 'neutral'], paused: ['Pausado', 'coral'] };
   function carregarComs() {
     return Promise.all([
       rpc('atend_broadcast_list', { p_church_id: S.igreja }).then(function (l) { S.coms = Array.isArray(l) ? l : []; }, function (e) { S.coms = { _erro: traduz(e) }; }),
@@ -698,7 +698,7 @@
   }
   function pintarComs() {
     if (S.aba !== 'com') return;
-    var l = S.coms;
+    var l = S.coms; S.comVista = S.comVista || 'lista';
     if (l && l._erro) return corpo('<div class="g-alert g-alert--danger">' + esc(l._erro) + '</div>');
     var a = S.ajustes || {}, k = S.canal || {};
     var h = '<div class="g-alert g-alert--info" style="margin-bottom:12px">Programe avisos para a igreja pelo WhatsApp. O envio começa na data e hora marcadas, só entre ' +
@@ -707,9 +707,16 @@
       (!S.canal || S.canal.status !== 'connected' ? '<div class="g-alert g-alert--warning" style="margin-bottom:12px">Sem número conectado, os comunicados ficam esperando. <a href="#" data-at="irConexao">Ver conexão</a></div>' : '') +
       (S.resumo && S.resumo.pausada ? '<div class="g-alert g-alert--warning" style="margin-bottom:12px">Os envios automáticos estão pausados: os comunicados esperam até religar (aba <a href="#" data-at="aba" data-v="auto">Envios por módulo</a>).</div>' : '') +
       '<div class="g-actions" style="justify-content:flex-start;margin-bottom:12px"><button type="button" class="g-btn g-btn--primary" data-at="novoCom">Novo comunicado</button>' +
-      (temFila(l) ? '<button type="button" class="g-btn g-btn--outline" data-at="limparFila">Cancelar todos os envios na fila</button>' : '') + '</div>';
+      (temFila(l) ? '<button type="button" class="g-btn g-btn--outline" data-at="limparFila">Cancelar todos os envios na fila</button>' : '') + '</div>' +
+      '<div class="g-tabs" role="tablist" style="margin-bottom:12px">' + [['lista', 'Lista'], ['agenda', 'Agenda de envios']].map(function (x) {
+        return '<button type="button" role="tab" class="g-tab' + (S.comVista === x[0] ? ' is-active' : '') + '" aria-selected="' + (S.comVista === x[0]) + '" data-at="comVista" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (S.comVista === 'agenda') return corpo(h + agendaEnvios(Array.isArray(l) ? l : []));
     if (!l || !l.length) h += '<div class="g-empty">Nenhum comunicado ainda.</div>';
-    else h += l.map(function (c) {
+    else h += l.map(cardCom).join('');
+    corpo(h);
+  }
+  /* AGENDA-1: um cartão de envio (lista e dia da agenda) */
+  function cardCom(c) {
       var st = ST_COM[c.status] || ['', 'neutral'];
       return '<div class="g-card" style="margin-bottom:10px"><div class="g-card__body">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h4 class="g-card__title" style="margin:0">' + esc(c.titulo) + '</h4>' + badge(st[0], st[1]) + '</div>' +
@@ -721,15 +728,52 @@
         (c.status !== 'scheduled' && c.status !== 'cancelled' || c.enfileiradas ? '<p class="g-hint" style="margin:0 0 6px">Na fila: ' + esc(c.enfileiradas) + ' · enviadas: ' + esc(c.enviadas) + ' · entregues: ' + esc(c.entregues) +
           ' · falhas: ' + esc(c.falhas) + ' · fora (sem WhatsApp, sem permissão, SAIR ou limite): ' + esc(c.puladas) + '</p>' : '') +
         (c.status === 'cancelled' ? '<p class="g-hint" style="margin:0 0 6px">Motivo do cancelamento: ' + esc(c.motivoCancelamento || '') + '</p>' : '') +
+        (c.status === 'paused' ? '<p class="g-hint" style="margin:0 0 6px">⏸ Pausado' + (c.pausadoEm ? ' em ' + esc(dataHora(c.pausadoEm)) : '') + '. Nada deste envio sai até retomar.</p>' : '') +
         '<div class="g-actions" style="justify-content:flex-end">' +
+        (c.status === 'paused' ? '<button type="button" class="g-btn g-btn--secondary g-btn--sm" data-at="retomarCom" data-v="' + esc(c.id) + '">Retomar</button>' : '') +
+        (c.status === 'scheduled' || c.status === 'sending' || (c.status === 'sent' && +c.pendentes > 0) ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="pausarCom" data-v="' + esc(c.id) + '">Pausar</button>' : '') +
         (c.status === 'scheduled' && !c.origem ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="editarCom" data-v="' + esc(c.id) + '">Editar</button>' : '') +
-        (c.status === 'scheduled' || c.status === 'sending' || (c.status === 'sent' && +c.pendentes > 0) ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-at="cancelarCom" data-v="' + esc(c.id) + '">' + (c.status === 'sent' ? 'Cancelar o que falta' : 'Cancelar') + '</button>' : '') +
+        (c.status === 'scheduled' || c.status === 'sending' || c.status === 'paused' || (c.status === 'sent' && +c.pendentes > 0) ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-at="cancelarCom" data-v="' + esc(c.id) + '">' + (c.status === 'sent' ? 'Cancelar o que falta' : 'Cancelar') + '</button>' : '') +
         '</div></div></div>';
-    }).join('');
-    corpo(h);
+  }
+  /* AGENDA-1: agenda de envios. Calendário do mês com comunicados e mensagens de eventos pelo dia marcado; toque no dia mostra os cartões
+     com andamento e as ações (Pausar, Retomar, Cancelar, Editar). Pausar um envio é diferente da pausa geral do módulo. */
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  var COR_ST = { scheduled: 'var(--g-lavender,#7c6cf0)', sending: 'var(--g-warning,#f59e0b)', sent: 'var(--g-success,#16a34a)', cancelled: 'var(--g-muted,#9aa0aa)', paused: 'var(--g-coral,#f97362)' };
+  function chaveDia(d) { return d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()); }
+  function agendaEnvios(l) {
+    var hoje = new Date(), m = S.agMes || (S.agMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+    var porDia = {};
+    l.forEach(function (c) { var d = new Date(c.quando); if (!isNaN(d)) (porDia[chaveDia(d)] = porDia[chaveDia(d)] || []).push(c); });
+    var ini = new Date(m.getFullYear(), m.getMonth(), 1 - m.getDay()), cel = [], hk = chaveDia(hoje);
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + i), k = chaveDia(d), itens = porDia[k] || [], fora = d.getMonth() !== m.getMonth();
+      if (i >= 35 && fora && d.getDate() > 7) break;
+      cel.push('<button type="button" data-at="agDia" data-v="' + k + '" aria-label="' + d.getDate() + ' de ' + MESES[d.getMonth()] + ': ' + itens.length + ' envio(s)"' +
+        ' style="min-height:64px;text-align:left;padding:4px;border:1px solid var(--g-line,#e5e7eb);border-radius:8px;background:' + (S.agDia === k ? 'var(--g-cloud,#f1f5f9)' : 'transparent') + ';opacity:' + (fora ? '.45' : '1') + ';cursor:pointer;min-width:0">' +
+        '<div style="font-size:12px;font-weight:' + (k === hk ? '800' : '600') + ';' + (k === hk ? 'color:var(--g-primary,#16a34a)' : '') + '">' + d.getDate() + '</div>' +
+        itens.slice(0, 3).map(function (c) {
+          return '<div style="font-size:10.5px;line-height:1.25;margin-top:2px;padding:1px 4px;border-radius:4px;border-left:3px solid ' + (COR_ST[c.status] || '#999') +
+            ';background:var(--g-surface-2,#f6f7f9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(c.titulo) + '</div>'; }).join('') +
+        (itens.length > 3 ? '<div style="font-size:10.5px;color:var(--g-muted)">+' + (itens.length - 3) + '</div>' : '') + '</button>');
+    }
+    var doDia = S.agDia ? (porDia[S.agDia] || []).slice().sort(function (a, b) { return a.quando < b.quando ? -1 : 1; }) : [];
+    var noMes = l.filter(function (c) { var d = new Date(c.quando); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); });
+    var cont = {}; noMes.forEach(function (c) { cont[c.status] = (cont[c.status] || 0) + 1; });
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="agMes" data-v="-1" aria-label="Mês anterior">‹</button>' +
+        '<b style="text-transform:capitalize">' + MESES[m.getMonth()] + ' de ' + m.getFullYear() + '</b>' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="agMes" data-v="1" aria-label="Próximo mês">›</button></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin-bottom:8px">' + Object.keys(ST_COM).map(function (k) {
+        return '<span style="display:inline-flex;align-items:center;gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:' + COR_ST[k] + ';display:inline-block"></i>' + ST_COM[k][0] + (cont[k] ? ' (' + cont[k] + ')' : '') + '</span>'; }).join('') + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font-size:11px;color:var(--g-muted);text-align:center;margin-bottom:4px">' +
+        ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">' + cel.join('') + '</div>' +
+      '<p class="g-hint" style="margin:8px 0 12px">Comunicados e mensagens de cultos/eventos pela data marcada. Toque no dia para ver, pausar, retomar ou cancelar. Para criar, use “Novo comunicado” (ou a tela do evento).</p>' +
+      (S.agDia ? '<h3 class="g-h3" style="margin:4px 0 8px">' + esc(S.agDia.split('-').reverse().join('/')) + '</h3>' + (doDia.length ? doDia.map(cardCom).join('') : '<div class="g-empty">Nenhum envio neste dia.</div>') : '');
   }
   /* ATEND-FILA-1: andamento do envio. Concluído = enviadas + falhas; falta = esperando na fila + ainda não entrou na fila. */
-  function temFila(l) { return Array.isArray(l) && l.some(function (c) { return c.status === 'scheduled' || c.status === 'sending' || +c.pendentes > 0; }); }
+  function temFila(l) { return Array.isArray(l) && l.some(function (c) { return c.status === 'scheduled' || c.status === 'sending' || c.status === 'paused' || +c.pendentes > 0; }); }
   function andamento(c) {
     if (c.status === 'scheduled' && !+c.enfileiradas) return +c.aEnfileirar ? '<p class="g-hint" style="margin:0 0 6px">Público estimado: ' + esc(c.aEnfileirar) + ' pessoa(s)</p>' : '';
     var env = +c.enviadas || 0, fal = +c.falhas || 0, pend = +c.pendentes || 0, aen = +c.aEnfileirar || 0, canc = +c.canceladas || 0;
@@ -1015,6 +1059,21 @@
     editarCom: function (v) { var c = (S.coms || []).filter(function (x) { return x.id === v; })[0]; if (c) formCom(c); },
     previaCom: previaCom,
     salvarCom: salvarCom,
+    comVista: function (v) { S.comVista = v === 'agenda' ? 'agenda' : 'lista'; pintarComs(); },   // AGENDA-1
+    agMes: function (v) { var m = S.agMes || new Date(); S.agMes = new Date(m.getFullYear(), m.getMonth() + (+v || 0), 1); S.agDia = null; pintarComs(); },
+    agDia: function (v) { S.agDia = S.agDia === v ? null : v; pintarComs(); },
+    pausarCom: function (v, t) {
+      t.disabled = true;
+      rpc('atend_broadcast_pause', { p_church_id: S.igreja, p_id: v }).then(function (r) {
+        toast('Envio pausado ✓' + (r && r.seguradas ? ' (' + r.seguradas + ' mensagem(ns) seguras na fila)' : '') + '. Nada sai até retomar.'); return carregarComs().then(pintarComs);
+      }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
+    retomarCom: function (v, t) {
+      t.disabled = true;
+      rpc('atend_broadcast_resume', { p_church_id: S.igreja, p_id: v }).then(function (r) {
+        toast('Envio retomado ✓' + (r && r.soltas ? ' (' + r.soltas + ' mensagem(ns) voltaram para a fila)' : '')); return carregarComs().then(pintarComs);
+      }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
     cancelarCom: function (v) { S.comCancelar = v; formMotivo('Cancelar comunicado', 'As mensagens que ainda estão na fila são canceladas. As que já saíram continuam registradas.', 'confCancelarCom'); },
     confCancelarCom: function (v, t) {
       var m = motivo(); if (!m) return;
