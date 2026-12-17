@@ -10,7 +10,7 @@
 > - **Todo SQL novo tem teste com rollback** (`do $t$ ... raise exception 'TESTE X CONCLUIDO (nada foi gravado): ...'`) antes do script de aplicar. Arquivos em `sql/`, um par `*_teste_rollback.sql` / `*_aplicar.sql` por etapa. Nenhuma migration é aplicada sem aprovação explícita do Diogo.
 > - **Segredos:** nunca escrever senha, token, chave service-role/secret ou connection string em arquivo, chat ou commit. A chave *publishable* do Supabase é pública por desenho (`app/config.js`). **O repositório é público.**
 > - **Publicação:** a cada release, trocar o `?v=` no `index.html` e a `VERSAO` no `sw.js`; confirmar a versão no Console (ex.: `[2Gather] financeiro FIN-ALL-21`).
-> - **Fluxo de agentes:** `2gather-orquestrador` → `2gather-data` (diagnóstico) → aprovação do Diogo → `2gather-dev` → `2gather-qa`. Definições em `.claude/agents/`.
+> - **Fluxo de agentes:** `2gather-orquestrador` → `2gather-data` (diagnóstico) → aprovação do Diogo → `2gather-dev` → `2gather-verificador` (conferências mecânicas) → `2gather-qa`. Definições em `.claude/agents/`.
 
 2Gather - Regras Centrais do Projeto
 1. Fonte de verdade

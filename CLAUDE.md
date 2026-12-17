@@ -10,7 +10,7 @@ Projeto: plataforma de gestão para igrejas e GCs (PWA + Supabase/PostgreSQL). D
 - `app/`: **v39** (PWA + Supabase), publicada em `https://2gather.app.br/app/` (Cloudflare Pages, saída = raiz do repositório). `app/app.js` + módulos `app/app_v39_*.js` carregados depois dele. Versões publicadas: ver os `?v=` em `app/index.html`.
 - Raiz: `index.html` + `landing.js` = página de apresentação (venda) do 2Gather em `https://2gather.app.br/`. `_headers` da raiz vale para o site todo.
 - **v38** (PWA + Apps Script + Sheets): saiu do repositório em 01/12/2026 (RAIZ-2). Referência funcional na tag **`v38-final`** (`git show v38-final:app_v38.js`).
-- `.claude/agents/`: time de agentes (orquestrador, data, dev, qa).
+- `.claude/agents/`: time de agentes (orquestrador, data, dev, verificador, qa).
 - `sql/`: scripts de banco, sempre em par `*_teste_rollback.sql` / `*_aplicar.sql`.
 - `docs/privado/`: handovers e documentos internos (ignorado pelo Git).
 
