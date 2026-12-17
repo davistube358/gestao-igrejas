@@ -731,7 +731,7 @@
       var st = ST_COM[c.status] || ['', 'neutral'];
       return '<div class="g-card" style="margin-bottom:10px"><div class="g-card__body">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h4 class="g-card__title" style="margin:0">' + esc(c.titulo) + '</h4>' + badge(st[0], st[1]) + '</div>' +
-        '<p class="g-hint" style="margin:4px 0">' + esc(dataHora(c.quando)) + ' · ' + esc(nomeCanais(c.canais)) + ' · ' + esc(c.publicoNome ? (c.publico === 'gc' ? (/^gc/i.test(c.publicoNome) ? '' : 'GC ') : c.publico === 'ministry' ? 'Ministério ' : '') + c.publicoNome : PUBLICO[c.publico] || c.publico) + '</p>' +
+        '<p class="g-hint" style="margin:4px 0">' + esc(dataHora(c.quando)) + ' · ' + esc(nomeCanais(c.canais)) + ' · ' + esc(c.publicoNome ? (c.publico === 'gc' ? (/^gc/i.test(c.publicoNome) ? '' : 'GC ') : c.publico === 'ministry' ? 'Ministério ' : '') + c.publicoNome : PUBLICO[c.publico] || c.publico) + (c.publico !== 'people' && c.pessoas && c.pessoas.length ? ' + ' + c.pessoas.length + ' pessoa(s)' : '') + '</p>' +
         (c.origem ? '<p class="g-hint" style="margin:4px 0">' + (c.origem.tipo === 'worship_service' ? 'Do culto' : 'Do evento') + ' (Cultos e eventos)' +
           (c.imagem ? ' · com imagem' : '') + ' · edite pela tela do evento</p>' : '') +
         '<p class="g-muted" style="margin:4px 0 8px;white-space:pre-wrap">' + esc(String(c.mensagem || '').slice(0, 240)) + (String(c.mensagem || '').length > 240 ? '…' : '') + '</p>' +
@@ -841,25 +841,28 @@
       [['whatsapp', 'WhatsApp'], ['app', 'Aviso no app']].map(function (x) {
         return '<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="atd-ccan-' + x[0] + '"' + (canaisDe(c).indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') +
       '</div><div class="g-hint">Aviso no app: aparece no sino de Avisos de quem tem usuário no app, na hora marcada.</div></fieldset>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px"><div>' +
       '<label class="g-label" for="atd-cpub" style="margin-top:8px">Para quem</label><select id="atd-cpub" class="g-select">' +
-      Object.keys(PUBLICO).map(function (x) { return '<option value="' + x + '"' + (pub === x ? ' selected' : '') + '>' + PUBLICO[x] + '</option>'; }).join('') + '</select>' +
+      Object.keys(PUBLICO).map(function (x) { return '<option value="' + x + '"' + (pub === x ? ' selected' : '') + '>' + PUBLICO[x] + '</option>'; }).join('') + '</select></div>' +
       '<div id="atd-cgcw"' + (pub === 'gc' ? '' : ' hidden') + '><label class="g-label" for="atd-cgc" style="margin-top:8px">GC</label><select id="atd-cgc" class="g-select"><option value="">Escolha…</option>' +
       (p.gcs || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (c && c.publicoRef === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
-      '<div id="atd-cpesw"' + (pub === 'people' ? '' : ' hidden') + '><label class="g-label" for="atd-cpq" style="margin-top:8px">Buscar pessoa pelo nome</label>' +
-      '<input id="atd-cpq" class="g-input" autocomplete="off" data-atd-cbusca="1"><div id="atd-cpres" class="g-list" style="margin-top:6px"></div>' +
-      '<div id="atd-cpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>' +
-      '<div style="display:flex;gap:6px;align-items:flex-end;margin-top:8px"><div style="flex:1"><label class="g-label" for="atd-cpgn">Guardar estas pessoas como grupo (opcional)</label>' +
-      '<input id="atd-cpgn" class="g-input" maxlength="80" placeholder="Nome do grupo"></div><button type="button" class="g-btn g-btn--ghost" data-at="pesComoGrupo">Salvar grupo</button></div></div>' +
       '<div id="atd-cgrpw"' + (pub === 'group' ? '' : ' hidden') + '><label class="g-label" for="atd-cgrp" style="margin-top:8px">Grupo de envio</label><select id="atd-cgrp" class="g-select">' +
       opcoesGrupo(c && c.publico === 'group' ? c.publicoRef : '') + '</select>' +
       '<div class="g-hint">Os grupos ficam em Mensagens › Grupos de envio. Grupo por nível é recalculado na hora do envio.</div></div>' +
       '<div id="atd-cminw"' + (pub === 'ministry' ? '' : ' hidden') + '><label class="g-label" for="atd-cmin" style="margin-top:8px">Ministério</label><select id="atd-cmin" class="g-select"><option value="">Escolha…</option>' +
       (p.ministerios || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (c && c.publicoRef === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
+      '</div>' +
+      '<div class="g-actions" style="margin-top:8px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="previaCom">Ver alcance</button>' +
+      '<button type="button" class="g-btn g-btn--outline g-btn--sm" id="atd-cmais" data-at="maisPesCom"' + (pub === 'people' ? ' hidden' : '') + '>+ Pessoa</button></div>' +
+      '<div id="atd-cprev" class="g-hint" style="margin-top:8px"></div>' +
+      '<div id="atd-cpesw"' + (pub === 'people' || S.comPes.length ? '' : ' hidden') + '><label class="g-label" for="atd-cpq" style="margin-top:8px">Buscar pessoa pelo nome</label>' +
+      '<input id="atd-cpq" class="g-input" autocomplete="off" placeholder="Digite 2 letras do nome" data-atd-cbusca="1"><div id="atd-cpres" class="g-list" style="margin-top:6px"></div>' +
+      '<div id="atd-cpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>' +
+      '<div id="atd-cpgw"' + (pub === 'people' ? '' : ' hidden') + '><div style="display:flex;gap:6px;align-items:flex-end;margin-top:8px"><div style="flex:1"><label class="g-label" for="atd-cpgn">Guardar estas pessoas como grupo (opcional)</label>' +
+      '<input id="atd-cpgn" class="g-input" maxlength="80" placeholder="Nome do grupo"></div><button type="button" class="g-btn g-btn--ghost" data-at="pesComoGrupo">Salvar grupo</button></div></div></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="g-label" for="atd-cdia">Dia</label><input id="atd-cdia" class="g-input" type="date" value="' + dia + '"></div>' +
       '<div><label class="g-label" for="atd-chora">Hora</label><input id="atd-chora" class="g-input" type="time" value="' + hora + '"></div></div>' +
-      '<div id="atd-cprev" class="g-hint" style="margin-top:8px"></div>' +
-      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="previaCom">Ver alcance</button>' +
-      '<button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="salvarCom">' + (c ? 'Salvar' : 'Agendar') + '</button></div>');
+      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="salvarCom">' + (c ? 'Salvar' : 'Agendar') + '</button></div>');
     pintarPes();
   }
   function pintarPes() {
@@ -867,7 +870,7 @@
     w.innerHTML = S.comPes.length ? S.comPes.map(function (x) {
       return '<span class="g-badge g-badge--lavender" style="display:inline-flex;gap:4px;align-items:center">' + esc(x.nome) +
         ' <button type="button" aria-label="Tirar ' + esc(x.nome) + '" data-at="tirarPesCom" data-v="' + esc(x.id) + '" style="border:0;background:none;cursor:pointer;padding:0 2px">×</button></span>';
-    }).join('') + '<span class="g-hint" style="width:100%">' + S.comPes.length + ' pessoa(s) escolhida(s)</span>' : '<span class="g-hint">Nenhuma pessoa escolhida ainda.</span>';
+    }).join('') + '<span class="g-hint" style="width:100%">' + S.comPes.length + ' pessoa(s) ' + (($('atd-cpub') || {}).value === 'people' ? 'escolhida(s)' : 'além do público') + '</span>' : '<span class="g-hint">Nenhuma pessoa escolhida ainda.</span>';
   }
   function buscarPesCom(q) {
     var res = $('atd-cpres'); if (!res) return;
@@ -882,11 +885,11 @@
   }
   function publicoForm() {
     var pub = $('atd-cpub').value, ref = pub === 'gc' ? $('atd-cgc').value : pub === 'ministry' ? $('atd-cmin').value : pub === 'group' ? $('atd-cgrp').value : null;
-    return { publico: pub, publicoRef: ref, pessoas: pub === 'people' ? S.comPes.map(function (x) { return x.id; }) : null };
+    return { publico: pub, publicoRef: ref, pessoas: pub === 'people' || S.comPes.length ? S.comPes.map(function (x) { return x.id; }) : null };
   }
   function trocarPublico() {
     var pub = $('atd-cpub').value;
-    $('atd-cgcw').hidden = pub !== 'gc'; $('atd-cminw').hidden = pub !== 'ministry'; $('atd-cpesw').hidden = pub !== 'people'; $('atd-cgrpw').hidden = pub !== 'group';
+    $('atd-cgcw').hidden = pub !== 'gc'; $('atd-cminw').hidden = pub !== 'ministry'; $('atd-cpesw').hidden = !(pub === 'people' || S.comPes.length); $('atd-cpgw').hidden = pub !== 'people'; $('atd-cmais').hidden = pub === 'people'; pintarPes(); $('atd-cgrpw').hidden = pub !== 'group';
     var pv = $('atd-cprev'); if (pv) pv.innerHTML = '';
   }
   function previaCom() {
@@ -894,7 +897,7 @@
     if ((f.publico === 'gc' || f.publico === 'ministry' || f.publico === 'group') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : f.publico === 'group' ? 'Escolha o grupo de envio.' : 'Escolha o ministério.', true);
     if (f.publico === 'people' && !f.pessoas.length) return toast('Escolha pelo menos uma pessoa.', true);
     pv.textContent = 'Calculando…';
-    var pp = { p_church_id: S.igreja, p_audience: f.publico, p_ref: f.publicoRef }; if (f.publico === 'people') pp.p_people = f.pessoas;
+    var pp = { p_church_id: S.igreja, p_audience: f.publico, p_ref: f.publicoRef }; if (f.pessoas) pp.p_people = f.pessoas;
     rpc('atend_broadcast_preview', pp).then(function (r) {
       r = r || {};
       var cn = canaisForm(), zap = cn.indexOf('whatsapp') >= 0, app = cn.indexOf('app') >= 0;
@@ -914,7 +917,7 @@
     if (!dia || isNaN(d)) return toast('Informe o dia e a hora.', true);
     if (d.getTime() < Date.now() - 60000) return toast(MSG.WHEN_INVALID, true);
     var p = { titulo: tit, mensagem: msg, publico: f.publico, publicoRef: f.publicoRef, quando: d.toISOString(), canais: cn };
-    if (f.publico === 'people') p.pessoas = f.pessoas;
+    if (f.pessoas) p.pessoas = f.pessoas;
     if (S.comEd) p.id = S.comEd;
     var b = document.querySelector('[data-at="salvarCom"]'); if (b) b.disabled = true;
     rpc('atend_broadcast_save', { p_church_id: S.igreja, p: p }).then(function () {
@@ -1229,6 +1232,7 @@
     novoCom: function () { formCom(null); },
     editarCom: function (v) { var c = (S.coms || []).filter(function (x) { return x.id === v; })[0]; if (c) formCom(c); },
     previaCom: previaCom,
+    maisPesCom: function () { $('atd-cpesw').hidden = false; pintarPes(); $('atd-cpq').focus(); },
     salvarCom: salvarCom,
     comVista: function (v) { S.comVista = v === 'agenda' ? 'agenda' : 'lista'; pintarComs(); },   // AGENDA-1
     agMes: function (v) { var m = S.agMes || new Date(); S.agMes = new Date(m.getFullYear(), m.getMonth() + (+v || 0), 1); S.agDia = null; pintarComs(); },
