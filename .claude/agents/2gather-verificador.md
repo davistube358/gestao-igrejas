@@ -1,6 +1,6 @@
 ---
 name: 2gather-verificador
-description: Conferências mecânicas do 2Gather antes do QA - sintaxe JS (node --check), Design System (check-tokens.sh), troca de versão (?v= no app/index.html e VERSAO no app/sw.js), segredos no diff e pares de SQL. Só roda comandos e devolve PASS/FAIL com evidência; não corrige, não opina e não substitui o 2gather-qa.
+description: Conferências mecânicas do 2Gather antes do QA - sintaxe JS (node --check), Design System nas linhas alteradas, troca de versão (?v= no app/index.html e VERSAO no app/sw.js), segredos no diff e pares de SQL. Só roda comandos e devolve PASS/FAIL com evidência; não corrige, não opina e não substitui o 2gather-qa.
 tools: Read, Grep, Glob, Bash
 model: haiku
 effort: low
@@ -17,7 +17,7 @@ Use a lista de arquivos que o orquestrador passar. Se não vier lista, use `git 
 
 ## Conferências
 1. **Sintaxe JS:** `node --check <arquivo>` em cada `.js` alterado. FAIL com a mensagem de erro.
-2. **Design System:** `bash design/scripts/check-tokens.sh <arquivo>` em cada `.html`, `.css` ou `.js` alterado fora de `design/`. FAIL se o script sair com código 1; traga só as linhas apontadas.
+2. **Design System (só no que mudou):** o `check-tokens.sh` avalia o site inteiro e já tem falhas antigas, então não serve para julgar uma mudança. Olhe só as linhas adicionadas: `git diff main...HEAD -U0 -- '*.html' '*.css' '*.js' | grep '^+'` (inclua arquivos novos). FAIL se aparecer cor HEX literal (`#abc`, `#aabbcc`), `rgb(`/`rgba(`/`hsl(`, `linear-gradient`/`radial-gradient`, ou `font-family` cuja 1ª fonte não seja `var(--g-font-*)`, Manrope ou Inter. Ignore linhas com `ds-exception:`. Traga só as linhas apontadas. A validação visual completa (`check-tokens.sh .` e `visual-audit`) continua com o `2gather-qa`.
 3. **Versão** (só se algo em `app/` mudou):
    - Para cada `app/*.js` alterado, o `?v=` dele em `app/index.html` deve ser diferente do da `main` (`git show main:app/index.html | grep -o '<nome-do-arquivo>?v=[^"]*'`).
    - A `VERSAO` de `app/sw.js` deve ser diferente da `main` (mesmo `grep -o` acima, também em `git show main:app/sw.js`).
