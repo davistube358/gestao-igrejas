@@ -38,6 +38,10 @@
 // SENHA-TEMP-1: "redefinirSenha" aceita enviarEmail (true): manda a senha temporaria direto pelo Resend para o e-mail de login
 //   (a senha nao passa pela fila app.outbound_messages, para nao ficar gravada no banco). Devolve usuario, email e emailEnviado.
 //   Falha no e-mail nao desfaz a troca: a senha continua na resposta para o gestor enviar por WhatsApp.
+// CONVITE_APP_1: acoes publicas "conviteVer" (token do link: primeiro nome, igreja e nivel) e "conviteAceitar" (token +
+//   usuario, e-mail, senha e aceite da politica): cria a conta de login e o banco liga a conta a pessoa JA cadastrada
+//   (app.edge_invite_accept), aprovada por quem convidou. O token so trafega aqui; o banco guarda o hash SHA-256.
+//   E-mail digitado pela pessoa: conta com e-mail NAO confirmado + e-mail de confirmacao (mesma regra do cadastro, EMAIL-1).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Json = Record<string, unknown>;
@@ -95,6 +99,7 @@ const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const RE_CODIGO = /^[a-z][a-z0-9_]{0,39}$/; // PERFIS_1: codigo de perfil (access_profiles.code)
 const RE_SLUG = /^[a-z0-9][a-z0-9-]{1,79}$/; // MULTI-1: slug da igreja (app.churches.slug)
 const RE_VERSAO = /^\S[\s\S]{0,39}$/; // mesma faixa da coluna version (1 a 40 caracteres)
+const RE_TOKEN = /^[0-9a-f]{64}$/; // CONVITE_APP_1: token do link do convite
 const BUCKET_FOTOS = "person-photos";
 const BUCKET_MEDIA = "2gather-media"; // CONFIG_1: logo, ícone e favicon da igreja em <igreja>/branding/
 const BAN_DURACAO = "876000h"; // ~100 anos: a conta Auth fica banida, nao e apagada (D10)
@@ -1140,6 +1145,66 @@ async function aGeoBairros(c: Clients, b: Json, user: { id: string; jwt: string 
   return out(200, { ok: true, pontos }, origin);
 }
 
+// ---------- CONVITE_APP_1: convite pela ficha da pessoa ----------
+const M_CONVITE: Record<string, string> = {
+  INVITE_INVALID: "Este convite não vale mais. Peça um convite novo à liderança.",
+  INVITE_USED: "Este convite já foi usado. Entre com o usuário e a senha que você criou (ou toque em “Esqueci a senha ou o usuário”).",
+  INVITE_EXPIRED: "Este convite venceu (vale 72 horas). Peça um convite novo à liderança.",
+  INVITE_BLOCKED: "Este convite não pode ser usado. Fale com a liderança.",
+};
+async function conviteHash(b: Json): Promise<string | null> {
+  const t = String(b.token ?? "").trim().toLowerCase();
+  return RE_TOKEN.test(t) ? await sha256hex(t) : null;
+}
+async function aConviteVer(c: Clients, b: Json, origin: string | null) {
+  const h = await conviteHash(b);
+  if (!h) return fail(400, M_CONVITE.INVITE_INVALID, origin, { codigo: "INVITE_INVALID" });
+  const r = await rpc(c.admin, "edge_invite_check", { p_token_hash: h });
+  if (r.code === "RPC_MISSING") return fail(503, M.config, origin);
+  if (r.code) return fail(M_CONVITE[r.code] ? 410 : 500, M_CONVITE[r.code] || M.erroGeral, origin, { codigo: r.code });
+  return out(200, { ok: true, nome: r.data?.nome ?? "", igreja: r.data?.igreja ?? "", igrejaId: r.data?.igrejaId ?? "",
+                    nivel: r.data?.nivel ?? "", expira: r.data?.expira ?? null }, origin);
+}
+async function aConviteAceitar(c: Clients, b: Json, req: Request, origin: string | null) {
+  const h = await conviteHash(b);
+  if (!h) return fail(400, M_CONVITE.INVITE_INVALID, origin, { codigo: "INVITE_INVALID" });
+  const usuario = norm(b.usuario), senha = String(b.senha ?? ""), email = norm(b.email), politicaV = String(b.politicaV ?? "").trim();
+  if (!RE_USER.test(usuario)) return fail(400, M.usuarioFormato, origin);
+  if (senha.length < 6) return fail(400, M.senhaMin, origin);
+  if (!RE_MAIL.test(email)) return fail(400, M.email, origin);
+  if (b.aceite !== true) return fail(400, M.aceite, origin);
+  if (!RE_VERSAO.test(politicaV)) return fail(409, M.politicaAtualizada, origin, { codigo: "PRIVACY_VERSION_NOT_CURRENT" });
+
+  const ck = await rpc(c.admin, "edge_invite_check", { p_token_hash: h });   // antes de criar qualquer conta
+  if (ck.code === "RPC_MISSING") return fail(503, M.config, origin);
+  if (ck.code) return fail(M_CONVITE[ck.code] ? 410 : 500, M_CONVITE[ck.code] || M.erroGeral, origin, { codigo: ck.code });
+  const av = await rpc(c.admin, "edge_username_available", { p_username: usuario });
+  if (av.code) return fail(500, M.erroGeral, origin);
+  if (av.data !== true) return fail(409, M.usuarioExiste, origin, { codigo: "USERNAME_TAKEN", sugestoes: await sugerirUsuarios(c, usuario, String(ck.data?.nome ?? "")) });
+
+  const created = await c.admin.auth.admin.createUser({ email, password: senha, email_confirm: false });
+  if (created.error && emailJaExiste(created.error)) return fail(409, M.emailJaCadastrado, origin, { codigo: "EMAIL_IN_USE" });
+  if (created.error || !created.data?.user) return fail(500, M.cadastroGenerico, origin);
+  const uid = created.data.user.id;
+
+  const r = await rpc(c.admin, "edge_invite_accept", {
+    p_token_hash: h, p_auth_user_id: uid, p_username: usuario, p_email: email, p_term_version: politicaV, p_fingerprint: await fingerprint(req),
+  });
+  if (r.code) {
+    await c.admin.auth.admin.deleteUser(uid).catch(() => {});   // nao deixa conta Auth orfa
+    if (M_CONVITE[r.code]) return fail(410, M_CONVITE[r.code], origin, { codigo: r.code });
+    if (r.code === "USERNAME_UNAVAILABLE") return fail(409, M.usuarioExiste, origin, { codigo: "USERNAME_TAKEN" });
+    if (r.code === "USERNAME_INVALID") return fail(400, M.usuarioFormato, origin);
+    if (r.code === "EMAIL_INVALID") return fail(400, M.email, origin);
+    if (r.code === "PRIVACY_VERSION_NOT_CURRENT") return fail(409, M.politicaAtualizada, origin, { codigo: r.code });
+    if (r.code === "PRIVACY_POLICY_MISSING") return fail(503, M.politicaAusente, origin, { codigo: r.code });
+    if (r.code === "RPC_MISSING") return fail(503, M.config, origin);
+    return fail(500, M.cadastroGenerico, origin);
+  }
+  const env = await c.anon().auth.resend({ type: "signup", email, options: { emailRedirectTo: appUrl() } }).catch((e: unknown) => ({ error: e }));
+  return out(200, { ok: true, usuario, confirmarEmail: true, emailEnviado: !(env as any)?.error }, origin);
+}
+
 // ---------- entrada ----------
 export async function handle(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
@@ -1167,6 +1232,8 @@ export async function handle(req: Request): Promise<Response> {
       case "usuarioDisponivel": return await aUsernameCheck(c, b, origin);
       case "reenviarConfirmacao": return await aResendConfirm(c, b, req, origin);
       case "despacharEmails": return await aDispatch(c, origin);
+      case "conviteVer": return await aConviteVer(c, b, origin);                 // CONVITE_APP_1
+      case "conviteAceitar": return await aConviteAceitar(c, b, req, origin);
     }
     if (acao === "googleEntrar" || acao === "cadastroGoogle" || acao === "googleVincular") {   // LOGIN-GOOGLE-1: com a sessao do Google
       const user = await callerOf(c.admin, req);
