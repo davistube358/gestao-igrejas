@@ -9,7 +9,7 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_LOC.versao, G2_LOC._s */
 (function () {
   'use strict';
-  var VERSAO = 'LOCAIS-1';
+  var VERSAO = 'LOCAIS-2';   // LOCAIS-2 (AGENDA-PERIODO-1): evento de varios dias nao usa a conferencia do dia; o banco confere o periodo ao salvar. Antes: LOCAIS-1
   if (window.G2_LOC) return;
   var L = window.G2_LOC = { versao: VERSAO };
   var S = L._s = { igreja: null, dados: null, prom: null, semServidor: false, aprov: null, aprovProm: null, podeAprovar: false, chk: null, chkT: null, chkSeq: 0 };
@@ -122,6 +122,8 @@
     var info = $(c.sel + '-info'); if (!info) { S.chk = null; return; }
     var loc = val(c.sel), dt = c.dataFixa || val(c.data);
     if (!loc || !dt || !uuid(loc)) { info.innerHTML = ''; return; }
+    var dtFim = c.dataFim ? val(c.dataFim) : '';   // AGENDA-PERIODO-1: período de vários dias, a conferência do dia não serve; o banco confere o período todo ao salvar
+    if (dtFim && dtFim > dt) { ++S.chkSeq; info.innerHTML = '<span class="g-muted">Evento de vários dias: o local é conferido para o período todo ao salvar.</span>'; return; }
     var ini = c.iniFixo != null ? c.iniFixo : val(c.ini), fim = c.fimFixo != null ? c.fimFixo : val(c.fim), seq = ++S.chkSeq;
     info.innerHTML = '<span class="g-muted">Conferindo o local…</span>';
     rpc('v39_local_livre', { p_local_id: loc, p_data: dt, p_ini: ini || null, p_fim: fim || null, p_evento_id: uuid(c.evento) ? c.evento : null, p_culto_id: uuid(c.culto) ? c.culto : null })
