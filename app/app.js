@@ -7820,7 +7820,10 @@ var EVMSG = { mapa: {}, canal: {}, em: 0, carregando: false, falta: false }, msg
 var PUB_V39 = { membros: 'members', todos: 'all', visitantes: 'visitors', gc: 'gc', ministerio: 'ministry', pessoas: 'people', grupo: 'group' };   // GRUPOS-1: grupo de envio salvo no Mensagens
 /* ATEND-FILA-1 (ATEND_FILA_1): na v39 a mensagem do culto/evento também vai para um ministério ou para pessoas escolhidas. */
 var EVPES = [];
-function msgPublicos() { return evMsgV39() ? MSG_PUBLICOS.concat([['ministerio', 'Um ministério'], ['pessoas', 'Pessoas escolhidas'], ['grupo', 'Um grupo de envio']]) : MSG_PUBLICOS; }
+/* AGENDA-GRUPOS-2: as mesmas opções, nomes e ordem do "Para quem" do comunicado (módulo Mensagens). */
+var PUBLICOS_COMUNICADO = [['todos', 'Toda a igreja (membros e visitantes)'], ['membros', 'Membros'], ['visitantes', 'Visitantes'], ['gc', 'Um GC'],
+  ['ministerio', 'Um ministério'], ['pessoas', 'Pessoas escolhidas'], ['grupo', 'Um grupo de envio']];
+function msgPublicos() { return evMsgV39() ? PUBLICOS_COMUNICADO : MSG_PUBLICOS; }
 /* GRUPOS-1 (GRUPOS_1): grupos de envio montados no módulo Mensagens (por nível na igreja ou pessoas escolhidas). Lista lida do banco (app.msg_groups_list). */
 var EVGRP = { lista: null, carregando: false };
 function evGrpLista() {
@@ -7836,7 +7839,7 @@ function evGrpOpcoes(sel) {
 }
 function evGrpPintar() {   // chegou a lista: preenche os selects e mostra o que é de quem administra o Mensagens
   var m = $('ev-msggrp'); if (m) m.innerHTML = evGrpOpcoes(m.value);
-  var c = $('ev-convgrp'); if (c) c.innerHTML = evGrpOpcoes(c.value);
+  if ($('ev-convpub') && $('ev-convpub').value === 'grupo') convPublicoTroca();
   Array.prototype.forEach.call(document.querySelectorAll('.ev-so-mensagens'), function (x) { x.classList.toggle('hide', !EVGRP.pode); });
 }
 function evSalvarGrupo(campo, pessoas) {   // "Salvar como grupo": fica em Mensagens › Grupos de envio
@@ -8241,25 +8244,35 @@ function evFormConvidados(e) {
     if (e && e.id) setTimeout(function () { convDoEvento(e); }, 0);
   }
   return evFormSec('Convidados', e && e.id ? 'pessoas convidadas' : 'opcional', !!(e && e.id),
-    '<label style="margin-top:4px">Incluir pessoa pelo nome</label><input id="ev-convq" autocomplete="off" placeholder="Digite 2 letras do nome">' +
-    '<div id="ev-convres" class="g-list" style="margin-top:6px"></div>' +
-    convLoteHtml() +
+    convPublicoHtml() +
     '<div id="ev-convsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + convChips() + '</div>' +
     evGrpSalvarHtml('ev-convgrpnome', 'convGrupo') +
     '<div style="font-size:11px;color:var(--g-muted);line-height:1.45;margin-top:6px">Para os convidados responderem <b>Aceitar / Recusar / Provisório</b>, ligue “Pedir confirmação de presença” (app) na seção abaixo. Cada convidado vê o convite no Início.</div>');
 }
-/* AGENDA-GRUPOS-1 (CONVITE_2): convidar de uma vez um grupo de envio criado no módulo Mensagens. Entra quem está no grupo agora. */
-function convLoteHtml() {
-  evGrpLista();
-  return '<label style="margin-top:8px">Incluir um grupo de envio</label><select id="ev-convgrp">' + evGrpOpcoes('') + '</select>' +
-    '<div style="font-size:11px;color:var(--g-muted);line-height:1.45;margin-top:4px">São os grupos criados em Mensagens › Grupos de envio.</div>' +
-    '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="convLote" style="margin-top:8px">Incluir nos convidados</button>';
+/* AGENDA-GRUPOS-2 (CONVITE_2): convidados com o mesmo "Para quem" do comunicado. "Pessoas escolhidas" busca pelo nome; as outras incluem de uma vez quem está no público agora. */
+function convPublicoHtml() {
+  calMinLista(); evGrpLista();
+  return '<label style="margin-top:4px">Para quem</label><select id="ev-convpub">' + opts(PUBLICOS_COMUNICADO, 'pessoas') + '</select>' +
+    '<div id="ev-convpeswrap"><label>Buscar pessoa pelo nome</label><input id="ev-convq" autocomplete="off" placeholder="Digite 2 letras do nome">' +
+      '<div id="ev-convres" class="g-list" style="margin-top:6px"></div></div>' +
+    '<div id="ev-convrefwrap" class="hide"><label id="ev-convrefrot">Grupo de envio</label><select id="ev-convref"></select></div>' +
+    '<button type="button" id="ev-convlote" class="g-btn g-btn--outline g-btn--sm hide" data-a="convLote" style="margin-top:8px">Incluir nos convidados</button>';
+}
+function convPublicoTroca() {
+  var pub = $('ev-convpub').value, sel = $('ev-convref'), atual = sel.value, comRef = pub === 'grupo' || pub === 'gc' || pub === 'ministerio';
+  $('ev-convpeswrap').classList.toggle('hide', pub !== 'pessoas');
+  $('ev-convrefwrap').classList.toggle('hide', !comRef); $('ev-convlote').classList.toggle('hide', pub === 'pessoas');
+  if (!comRef) return;
+  $('ev-convrefrot').textContent = pub === 'grupo' ? 'Grupo de envio' : pub === 'gc' ? 'GC' : 'Ministério';
+  if (pub === 'grupo') sel.innerHTML = evGrpOpcoes(atual);
+  else sel.innerHTML = '<option value="">Escolha…</option>' + opts((pub === 'gc' ? GCS() : (CALMIN.lista || [])).map(function (x) { return [x.id, x.nome]; }), atual);
 }
 function convLote() {
-  var ref = ($('ev-convgrp') || {}).value, form = EVCONV;
+  var pub = ($('ev-convpub') || {}).value; if (!pub || pub === 'pessoas') return;
   if (!EVCONV.carregado || EVCONV.falta) return toast('Aguarde os convidados carregarem.');
-  if (!ref) return toast('Escolha o grupo de envio.');
-  evMsgRpc('event_audience_people', { p_church_id: cfg.usuario.igrejaId, p_audience: 'group', p_ref: ref }).then(function (r) {
+  var comRef = pub === 'grupo' || pub === 'gc' || pub === 'ministerio', ref = comRef ? $('ev-convref').value : null, form = EVCONV;
+  if (comRef && !ref) return toast(pub === 'gc' ? 'Escolha o GC.' : pub === 'grupo' ? 'Escolha o grupo de envio.' : 'Escolha o ministério.');
+  evMsgRpc('event_audience_people', { p_church_id: cfg.usuario.igrejaId, p_audience: PUB_V39[pub], p_ref: ref }).then(function (r) {
     if (EVCONV !== form) return;   // o formulário foi trocado enquanto carregava
     var ja = {}; EVCONV.sel.forEach(function (x) { ja[x.id] = 1; });
     var novos = ((r && r.pessoas) || []).filter(function (p) { return !ja[p.id]; });
@@ -11600,6 +11613,7 @@ document.addEventListener('change', function (ev) {
     var grw = $('ev-msggrpwrap'); if (grw) grw.classList.toggle('hide', ev.target.value !== 'grupo');   // GRUPOS-1
   }
   if (/^ev-msg(pub|gc|min|grp)$/.test(id)) { var al = $('ev-msgalc'); if (al) al.innerHTML = ''; }
+  if (id === 'ev-convpub') convPublicoTroca();   // AGENDA-GRUPOS-2
   if (id === 'ev-rsvp') { var rw = $('ev-rsvpwrap'); if (rw) rw.classList.toggle('hide', ev.target.value !== 'sim'); }   // CONFIRMA-1
   if (id === 'ev-msgprog') {
     var qw = $('ev-msgquandowrap'); if (qw) qw.classList.toggle('hide', ev.target.value !== 'sim');
