@@ -17,7 +17,8 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
 (function () {
   'use strict';
-  var VERSAO = 'CAL-1D';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
+  var VERSAO = 'CAL-1E';   // AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
+  var VERSAO_ANT = 'CAL-1D';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
   if (window.G2_CAL) return;
   var C = window.G2_CAL = { versao: VERSAO };
   console.info('[2Gather] calendario ' + VERSAO);
@@ -54,8 +55,32 @@
     var itens = (f.itens || []).filter(function (e) {
       return e && e.data && !st.ocultos[e.camada] && (!q || (String(e.titulo) + ' ' + (e.sub || '') + ' ' + (e.tipo || '') + ' ' + (e.local || '')).toLowerCase().indexOf(q) >= 0);
     });
-    return { itens: itens, camadas: camadas };
+    return { itens: periodos(itens), camadas: camadas };
   }
+  /* AGENDA-PERIODO-1: item com dataFim (evento de vários dias) aparece em cada dia do período. 1º dia: do início até 23:59;
+     dias do meio: dia todo; último dia: de 00:00 até o término. As cópias apontam para o original (_orig): o clique abre o mesmo
+     evento e a exportação (.ics / Google) leva o período inteiro. Evento de vários dias não se arrasta (muda pelo Editar). */
+  function periodos(itens) {
+    var out = [];
+    itens.forEach(function (e) {
+      if (!e.dataFim || e.dataFim <= e.data) { out.push(e); return; }
+      var d = pd(e.data), fimD = pd(e.dataFim), n = Math.round((fimD - d) / 864e5) + 1, i = 0;
+      if (n > 62) n = 62;
+      for (; i < n; i++) {
+        var c = {}; for (var k in e) c[k] = e[k];
+        var dd = new Date(d); dd.setDate(d.getDate() + i);
+        c.data = iso(dd); c._orig = e; c.movel = false; c.dataFim = '';
+        c.sub = (e.sub ? e.sub + ' · ' : '') + 'dia ' + (i + 1) + ' de ' + n;
+        if (i === 0) { c.fim = e.ini ? '23:59' : ''; }
+        else if (i === n - 1) { c.ini = e.fim ? '00:00' : ''; c.fim = e.fim || ''; }
+        else { c.ini = ''; c.fim = ''; }
+        out.push(c);
+      }
+    });
+    return out;
+  }
+  function original(e) { return (e && e._orig) || e; }
+  function unicos(l) { var vis = [], o = []; l.forEach(function (e) { var x = original(e); if (vis.indexOf(x) < 0) { vis.push(x); o.push(x); } }); return o; }
   function doDia(D, k) { return D.itens.filter(function (e) { return e.data === k; }).sort(function (a, b) { return (a.ini || '') < (b.ini || '') ? -1 : 1; }); }
 
   /* ───────── API ───────── */
@@ -79,13 +104,18 @@
     ajustar(ctx);
   };
   C.irPara = function (ctx, dataIso, vis) { var c = CTX[ctx]; if (!c) return; c.st.ref = pd(dataIso); if (vis) { c.st.vis = vis; c.st.mvis = vis === 'agenda' ? 'agenda' : vis; } C.repintar(ctx); };
+  /* AGENDA-PERIODO-1: início e fim para exportar; com dataFim o fim cai no último dia do período */
+  function intervalo(e) {
+    e = original(e);
+    var d0 = e.data.replace(/-/g, ''), ult = e.dataFim && e.dataFim > e.data ? e.dataFim : '';
+    if (!e.ini) { var dd = pd(ult || e.data); dd.setDate(dd.getDate() + 1); return { dia: true, ini: d0, fim: iso(dd).replace(/-/g, '') }; }
+    var f = faixa(e), dFim = pd(ult || e.data);
+    if (!ult && mn(e.fim) !== null && mn(e.fim) <= mn(e.ini)) dFim.setDate(dFim.getDate() + 1);
+    var hf = mn(e.fim) !== null ? mn(e.fim) : ult ? 1439 : f[1];
+    return { dia: false, ini: d0 + 'T' + e.ini.replace(':', '') + '00', fim: iso(dFim).replace(/-/g, '') + 'T' + hm(hf).replace(':', '') + '00' };
+  }
   C.linkGoogle = function (e) {
-    var d0 = e.data.replace(/-/g, ''), dt;
-    if (!e.ini) { var dd = pd(e.data); dd.setDate(dd.getDate() + 1); dt = d0 + '/' + iso(dd).replace(/-/g, ''); }
-    else {
-      var f = faixa(e), dFim = pd(e.data); if (mn(e.fim) !== null && mn(e.fim) <= mn(e.ini)) dFim.setDate(dFim.getDate() + 1);
-      dt = d0 + 'T' + e.ini.replace(':', '') + '00/' + iso(dFim).replace(/-/g, '') + 'T' + hm(mn(e.fim) !== null ? mn(e.fim) : f[1]).replace(':', '') + '00';
-    }
+    var t = intervalo(e), dt = t.ini + '/' + t.fim; e = original(e);
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.titulo || 'Evento') + '&dates=' + dt +
       '&ctz=America/Sao_Paulo' + (e.tipo ? '&details=' + encodeURIComponent(e.tipo) : '') + (e.local ? '&location=' + encodeURIComponent(e.local) : '');
   };
@@ -93,14 +123,11 @@
     var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
     var lim = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/[,;]/g, function (x) { return '\\' + x; }).replace(/\r?\n/g, '\\n'); };
     var l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//2Gather//Calendario CAL-1A//PT-BR', 'CALSCALE:GREGORIAN', 'X-WR-TIMEZONE:America/Sao_Paulo'];
-    itens.forEach(function (e) {
+    unicos(itens).forEach(function (e) {
       l.push('BEGIN:VEVENT', 'UID:' + lim(e.id) + '@2gather.app.br', 'DTSTAMP:' + stamp);
-      if (!e.ini) { var dd = pd(e.data); dd.setDate(dd.getDate() + 1); l.push('DTSTART;VALUE=DATE:' + e.data.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + iso(dd).replace(/-/g, '')); }
-      else {
-        var f = faixa(e), dFim = pd(e.data); if (mn(e.fim) !== null && mn(e.fim) <= mn(e.ini)) dFim.setDate(dFim.getDate() + 1);
-        l.push('DTSTART;TZID=America/Sao_Paulo:' + e.data.replace(/-/g, '') + 'T' + e.ini.replace(':', '') + '00',
-          'DTEND;TZID=America/Sao_Paulo:' + iso(dFim).replace(/-/g, '') + 'T' + hm(mn(e.fim) !== null ? mn(e.fim) : f[1]).replace(':', '') + '00');
-      }
+      var t = intervalo(e);
+      if (t.dia) l.push('DTSTART;VALUE=DATE:' + t.ini, 'DTEND;VALUE=DATE:' + t.fim);
+      else l.push('DTSTART;TZID=America/Sao_Paulo:' + t.ini, 'DTEND;TZID=America/Sao_Paulo:' + t.fim);
       l.push('SUMMARY:' + lim(e.titulo));
       if (e.local) l.push('LOCATION:' + lim(e.local));
       if (e.tipo) l.push('DESCRIPTION:' + lim(e.tipo));
@@ -161,9 +188,11 @@
   function proximos(D) {
     var agora = new Date(), hj = hoje(), mAg = agora.getHours() * 60 + agora.getMinutes();
     var l = D.itens.filter(function (e) { return !e.cancelado && !e.cinza && (e.data > hj || (e.data === hj && faixa(e)[1] > mAg)); })
-      .sort(function (a, b) { return (a.data + (a.ini || '')) < (b.data + (b.ini || '')) ? -1 : 1; }).slice(0, 4);
-    return l.map(function (e) { var d = pd(e.data);
-      return '<div class="gcal-prox" role="button" tabindex="0" ' + (e.attrs || '') + '><span class="dot" style="background:' + e.cor + '"></span><div><div class="t">' + esc(e.titulo) + '</div><div class="s">' + DIAS[d.getDay()].slice(0, 3) + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()].slice(0, 3) + ' · ' + hora(e) + '</div></div></div>';
+      .sort(function (a, b) { return (a.data + (a.ini || '')) < (b.data + (b.ini || '')) ? -1 : 1; })
+      .filter(function (e, i, l) { var o = original(e); return !l.slice(0, i).some(function (x) { return original(x) === o; }); }).slice(0, 4);   // AGENDA-PERIODO-1: um período aparece uma vez
+    return l.map(function (e) { var d = pd(e.data), o = original(e), q = o.dataFim && o.dataFim > o.data ? pd(o.dataFim) : null;
+      var hr = q ? (e === o || e.data === o.data ? (o.ini || 'dia todo') : 'em andamento') + ' até ' + DIAS[q.getDay()].slice(0, 3).toLowerCase() + ', ' + pad(q.getDate()) + '/' + pad(q.getMonth() + 1) + (o.fim ? ' ' + o.fim : '') : hora(e);   // AGENDA-PERIODO-1
+      return '<div class="gcal-prox" role="button" tabindex="0" ' + (e.attrs || '') + '><span class="dot" style="background:' + e.cor + '"></span><div><div class="t">' + esc(e.titulo) + '</div><div class="s">' + DIAS[d.getDay()].slice(0, 3) + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()].slice(0, 3) + ' · ' + hr + '</div></div></div>';
     }).join('') || '<div class="gcal-nota">Nada agendado.</div>';
   }
   function dicaMover(c, D, cel) {   // CAL-1C: dica só para quem tem algum evento que pode mover
