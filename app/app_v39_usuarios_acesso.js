@@ -1409,6 +1409,11 @@
   }
 
   /* ═══════════ MEUS DADOS (cada usuário, somente os próprios dados) ═══════════ */
+  function formasDeEntrar(antesDe) {
+    if (!window.g2FormasDeEntrar || !antesDe) return;
+    var d = document.createElement('div'); d.style.marginBottom = '12px';
+    antesDe.parentNode.insertBefore(d, antesDe); window.g2FormasDeEntrar(d);
+  }
   function abrirMeusDados() {
     var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Meus dados</h2><div class="g-sm g-muted" style="margin-bottom:16px">Altere seus dados pessoais. Função, GC e jornada na igreja são mantidos pela liderança.</div><div id="g2m-form"><div class="g-empty">Carregando...</div></div>');
     var f = o.querySelector('#g2m-form'), atual = {};
@@ -1439,6 +1444,7 @@
         }).catch(function () {});
       });
       o.querySelector('#g2m-fechar').addEventListener('click', fecharJanela);
+      formasDeEntrar(o.querySelector('#g2m-fechar'));   // PASSKEY-1
       o.querySelector('#g2m-salvar').addEventListener('click', function () {
         var v = function (id) { return String(o.querySelector('#g2m-' + id).value || '').trim(); }, erro = o.querySelector('#g2m-erro');
         function falha(m) { erro.textContent = m; erro.style.display = 'block'; }
@@ -1468,6 +1474,7 @@
     }).catch(function (e) {
       var t = String((e && (e.message || e.details)) || '');
       f.innerHTML = '<div class="g-empty">' + esc(/PERSON_NOT_LINKED/.test(t) ? 'Sua conta não está ligada a um cadastro de pessoa. Procure a liderança.' : /PGRST202|find the function/i.test(t) ? 'Rode o v39_perfis_meus_dados.sql no Supabase.' : traduz(e)) + '</div><button class="g-btn g-btn--outline" style="width:100%;margin-top:8px" onclick="document.getElementById(\'g2-acessos-modal\').remove()">Fechar</button>';
+      formasDeEntrar(f.querySelector('button'));   // PASSKEY-1: mesmo sem cadastro de pessoa
     });
   }
 

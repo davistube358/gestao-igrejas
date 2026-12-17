@@ -408,6 +408,30 @@ async function aGoogleEntrar(c: Clients, user: Chamador, req: Request, origin: s
   if (st.estado === "refused") return fail(403, M.recusado, origin, { codigo: "RECUSADO" });
   return fail(403, M.bloqueado, origin, { codigo: "BLOQUEADO" });
 }
+// PASSKEY-1: depois do signInWithPasskey (Face ID / digital) no front. O JWT ja e da conta dona da chave;
+//   aqui valem as mesmas travas do login com senha (travada, pendente, recusada, bloqueada).
+async function aPasskeyEntrar(c: Clients, user: Chamador, req: Request, origin: string | null) {
+  const ua = await c.admin.from("user_accounts").select("id,username").eq("auth_user_id", user.id).maybeSingle();
+  if (ua.error) return fail(500, M.erroGeral, origin);
+  if (!ua.data) {
+    await c.admin.auth.admin.signOut(user.jwt).catch(() => {});
+    return fail(403, M.bloqueado, origin, { codigo: "BLOQUEADO" });
+  }
+  const pre = await rpc(c.admin, "edge_login_precheck", { p_username: ua.data.username });
+  if (pre.code) return fail(500, M.erroGeral, origin);
+  const st = String(pre.data?.state || "blocked");
+  if (st === "active") {
+    await rpc(c.admin, "edge_login_register_success", { p_user_account_id: ua.data.id, p_request_fingerprint: await fingerprint(req) });
+    return out(200, { ok: true, usuario: ua.data.username, must_change_password: !!pre.data?.must_change_password }, origin);
+  }
+  await c.admin.auth.admin.signOut(user.jwt).catch(() => {});
+  if (st === "locked") { await logRecusa(c, ua.data.username, "conta_travada"); return fail(429, M.bloqueio, origin); }
+  await logRecusa(c, ua.data.username, st === "pending" ? "cadastro_pendente" : st === "refused" ? "cadastro_recusado" : "conta_bloqueada");
+  if (st === "pending") return fail(403, M.pendente, origin, { codigo: "PENDENTE" });
+  if (st === "refused") return fail(403, M.recusado, origin, { codigo: "RECUSADO" });
+  return fail(403, M.bloqueado, origin, { codigo: "BLOQUEADO" });
+}
+
 async function aGoogleCadastro(c: Clients, b: Json, user: Chamador, req: Request, origin: string | null) {
   if (!ehGoogle(user)) return fail(403, "Este cadastro é só para quem entrou com o Google.", origin);
   const email = norm(user.email);   // o e-mail e o da conta Google (o do corpo e ignorado)
@@ -448,11 +472,11 @@ async function aGoogleVincular(c: Clients, b: Json, user: Chamador, req: Request
   if (st.estado !== "novo") return fail(409, "Esta conta Google já tem cadastro no 2Gather. Volte ao login e toque em “Entrar com Google”.", origin, { codigo: "JA_CADASTRADO" });
   const rq = await rpc(c.admin, "edge_google_pedido", { p_auth_user_id: user.id });
   if (rq.code) return fail(500, M.erroGeral, origin);
-  if (rq.data) return fail(409, "Esta conta Google já teve um pedido de acesso. Entre com usuário e senha e vincule o Google no menu “Conta Google”.", origin, { codigo: "GOOGLE_COM_PEDIDO" });
+  if (rq.data) return fail(409, "Esta conta Google já teve um pedido de acesso. Entre com usuário e senha e vincule o Google no menu “Meus dados”, em “Formas de entrar”.", origin, { codigo: "GOOGLE_COM_PEDIDO" });
   const bu = await c.admin.auth.admin.getUserById(user.id);
   const ids = (bu.data?.user?.identities ?? []) as Array<{ provider: string }>;
   if (bu.error || !ids.length || ids.some((x) => x.provider !== "google")) {
-    return fail(409, "Não foi possível vincular esta conta Google. Entre com usuário e senha e use o menu “Conta Google”.", origin, { codigo: "GOOGLE_NAO_SOLTA" });
+    return fail(409, "Não foi possível vincular esta conta Google. Entre com usuário e senha e use o menu “Meus dados”, em “Formas de entrar”.", origin, { codigo: "GOOGLE_NAO_SOLTA" });
   }
 
   // conta real (A): as mesmas travas do login com senha
@@ -488,7 +512,7 @@ async function aGoogleVincular(c: Clients, b: Json, user: Chamador, req: Request
   if (del.error) {
     await c.admin.auth.admin.signOut(s.access_token).catch(() => {});
     console.error("[auth] googleVincular deleteUser", del.error.message);
-    return fail(500, "Não foi possível vincular agora. Entre com usuário e senha e use o menu “Conta Google”.", origin, { codigo: "GOOGLE_VINCULO_FALHOU" });
+    return fail(500, "Não foi possível vincular agora. Entre com usuário e senha e use o menu “Meus dados”, em “Formas de entrar”.", origin, { codigo: "GOOGLE_VINCULO_FALHOU" });
   }
   await rpc(c.admin, "edge_login_register_success", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
   return out(200, {
@@ -1234,6 +1258,11 @@ export async function handle(req: Request): Promise<Response> {
       case "despacharEmails": return await aDispatch(c, origin);
       case "conviteVer": return await aConviteVer(c, b, origin);                 // CONVITE_APP_1
       case "conviteAceitar": return await aConviteAceitar(c, b, req, origin);
+    }
+    if (acao === "passkeyEntrar") {   // PASSKEY-1: com a sessao aberta pelo passkey
+      const user = await callerOf(c.admin, req);
+      if (!user) return fail(401, "Sessão expirada. Entre com Face ID / digital de novo.", origin, { sessao: false });
+      return await aPasskeyEntrar(c, user as Chamador, req, origin);
     }
     if (acao === "googleEntrar" || acao === "cadastroGoogle" || acao === "googleVincular") {   // LOGIN-GOOGLE-1: com a sessao do Google
       const user = await callerOf(c.admin, req);
