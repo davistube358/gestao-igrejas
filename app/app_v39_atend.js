@@ -866,9 +866,9 @@
       '<label class="g-label" for="atd-cmsg" style="margin-top:8px">Mensagem (pode ficar vazia se houver anexo)</label><textarea id="atd-cmsg" class="g-textarea" rows="5" maxlength="1000">' + esc(c ? c.mensagem : 'Olá, {nome}! ') + '</textarea>' +
       '<div class="g-hint">{nome} vira o primeiro nome da pessoa. Até 1.000 caracteres.</div>' +
       '<label class="g-label" for="atd-cfile" style="margin-top:8px">Anexo (imagem, vídeo MP4 ou PDF)</label>' +
-      '<input id="atd-cfile" class="g-input" type="file" accept="image/*,video/mp4,application/pdf">' +
+      '<input id="atd-cfile" class="g-input" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.mov,.heic,.heif">' +
       '<div id="atd-cmid" class="g-hint" style="margin-top:6px"></div>' +
-      '<div class="g-hint">Vai só pelo WhatsApp (o aviso no app leva só o texto). Imagem é reduzida sozinha; vídeo e PDF até 16 MB.</div>' +
+      '<div class="g-hint">Vai só pelo WhatsApp (o aviso no app leva só o texto). Imagem é reduzida sozinha; vídeo, áudio e documentos até 16 MB.</div>' +
       '<fieldset style="border:0;padding:0;margin:8px 0 0"><legend class="g-label">Enviar por</legend><div style="display:flex;gap:16px;flex-wrap:wrap">' +
       [['whatsapp', 'WhatsApp'], ['app', 'Aviso no app']].map(function (x) {
         return '<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="atd-ccan-' + x[0] + '"' + (canaisDe(c).indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') +
@@ -900,7 +900,7 @@
   }
   /* COM-REC-1: repetição do comunicado (ao criar) e anexo (imagem, vídeo, PDF) */
   var DIAS_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-  var TIPO_MID = { image: 'Imagem', video: 'Vídeo', document: 'PDF' };
+  var TIPO_MID = { image: 'Imagem', video: 'Vídeo', document: 'Arquivo' };
   function fmtData(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
   function descRep(r) {
     var t = r.freq === 'daily' ? 'todo dia' : r.freq === 'monthly' ? 'todo mês' : 'toda semana' + (Array.isArray(r.dias) && r.dias.length ? ' (' + r.dias.map(function (d) { return DIAS_SEM[d]; }).join(', ') + ')' : '');
@@ -967,19 +967,28 @@
     w.innerHTML = m ? '<span class="g-badge g-badge--lavender" style="display:inline-flex;gap:6px;align-items:center">' + esc(TIPO_MID[m.tipo] || 'Anexo') + ': ' + esc(m.nome || '') +
       ' <button type="button" aria-label="Tirar o anexo" data-at="tirarMid" style="border:0;background:none;cursor:pointer;padding:0 2px">×</button></span>' : 'Nenhum anexo.';
   }
+  // extensão -> tipo do comunicado e MIME (o iPhone entrega MIME vazio; vale a extensão). Tudo que não é imagem/vídeo vai como "document".
+  var EXT_MID = {
+    jpg: ['image', 'image/jpeg'], jpeg: ['image', 'image/jpeg'], png: ['image', 'image/png'], webp: ['image', 'image/webp'], heic: ['image', 'image/heic'], heif: ['image', 'image/heif'], gif: ['image', 'image/gif'],
+    mp4: ['video', 'video/mp4'], m4v: ['video', 'video/x-m4v'], mov: ['video', 'video/quicktime'], '3gp': ['video', 'video/3gpp'],
+    mp3: ['document', 'audio/mpeg'], m4a: ['document', 'audio/x-m4a'], aac: ['document', 'audio/aac'], ogg: ['document', 'audio/ogg'], opus: ['document', 'audio/ogg'], amr: ['document', 'audio/amr'],
+    pdf: ['document', 'application/pdf'], doc: ['document', 'application/msword'], docx: ['document', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    xls: ['document', 'application/vnd.ms-excel'], xlsx: ['document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    ppt: ['document', 'application/vnd.ms-powerpoint'], pptx: ['document', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], txt: ['document', 'text/plain'], csv: ['document', 'text/csv']
+  };
+  var MIME_EXT = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'video/quicktime': 'mov', 'video/mp4': 'mp4', 'application/pdf': 'pdf' };
   function anexarMidia(f) {
     var inp = $('atd-cfile'); if (!f) return;
-    // COM-REC-1B: iPhone manda HEIC/HEIF ou deixa o tipo vazio; a imagem é decodificada e reenviada como JPEG
-    var ext = (String(f.name || '').match(/\.([A-Za-z0-9]+)$/) || [, ''])[1].toLowerCase(), mime = String(f.type || '').toLowerCase();
-    var tipo = /^image\//.test(mime) || /^(jpe?g|png|webp|heic|heif)$/.test(ext) ? 'image'
-      : (mime === 'video/mp4' || ext === 'mp4') ? 'video' : (mime === 'application/pdf' || ext === 'pdf') ? 'document' : '';
+    var ext = (/\.([A-Za-z0-9]{2,5})$/.exec(String(f.name || '')) || [])[1]; ext = ext ? ext.toLowerCase() : '';
+    var info = EXT_MID[ext];
+    if (!info) { var mt = String(f.type || '').toLowerCase(), e2 = MIME_EXT[mt] || (/^image\//.test(mt) ? 'jpg' : ''); info = EXT_MID[e2]; if (info) ext = e2; }
     var limpa = function () { if (inp) inp.value = ''; };
-    if (!tipo && (/^video\//.test(mime) || ext === 'mov')) { limpa(); return toast('Esse vídeo não é MP4 (o iPhone grava em .MOV). Converta para MP4 e anexe de novo.', true); }
-    if (!tipo) { limpa(); return toast('Anexe imagem, vídeo MP4 ou PDF.' + (ext ? ' (arquivo .' + ext + ' não aceito)' : ''), true); }
-    if (tipo !== 'image' && f.size > 16 * 1024 * 1024) { limpa(); return toast('Vídeo ou PDF até 16 MB.', true); }
+    if (!info) { limpa(); return toast('Formato não aceito' + (ext ? ' (.' + ext + ')' : '') + '. Use imagem, vídeo (MP4, MOV), áudio, PDF, Word, Excel, PowerPoint ou TXT.', true); }
+    var tipo = info[0], mime = info[1], eGif = ext === 'gif';
+    if ((tipo !== 'image' || eGif) && f.size > 16 * 1024 * 1024) { limpa(); return toast('Esse arquivo passa de 16 MB.', true); }
     if (!igrejaId()) { limpa(); return toast(MSG.SESSAO, true); }
     S.comMidBusy = true; pintarMid();
-    var pr = tipo === 'image' ? comprimirImagem(f).then(function (b) { return { blob: b, ext: 'jpg', type: 'image/jpeg' }; }) : Promise.resolve({ blob: f, ext: tipo === 'video' ? 'mp4' : 'pdf', type: f.type });
+    var pr = tipo === 'image' && !eGif ? comprimirImagem(f).then(function (b) { return { blob: b, ext: 'jpg', type: 'image/jpeg' }; }) : Promise.resolve({ blob: f, ext: ext, type: mime });
     pr.then(function (a) {
       var caminho = igrejaId() + '/' + novoUuid() + '/' + nomeSeguro(f.name, a.ext);
       return cliente().then(function (c) { return c.storage.from('2gather-comunicados').upload(caminho, a.blob, { contentType: a.type, upsert: false }); }).then(function (r) {
