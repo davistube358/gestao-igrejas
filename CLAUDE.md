@@ -46,6 +46,14 @@ Projeto: plataforma de gestão para igrejas e GCs (PWA + Supabase/PostgreSQL). D
 - Valide antes de entregar (`node --check`, teste, consulta). Se algo não pôde ser rodado, diga.
 - Respostas objetivas; detalhe só quando o assunto for complexo.
 
+## Economia de contexto (obrigatório)
+Cada leitura fica no contexto e é reenviada em **todas** as chamadas seguintes da sessão. Ler um arquivo grande inteiro deixa a sessão cara até o fim.
+- **Arquivos grandes, nunca leia inteiros nem em blocos grandes:** `app/app.js` (1,1 MB, ~12,7 mil linhas), `app/app_v39_financeiro.js` (350 KB), `app/app_v39_usuarios_acesso.js` (208 KB), `app/app_v39_atend.js`, `app/app_v39_kids.js`, `supabase/functions/auth/index.ts` e os `sql/*_teste_rollback.sql` acima de 80 KB. `app/lib/leaflet.js` é biblioteca de terceiros: não leia.
+- **Como ler:** (1) localize com Grep (ex.: `grep -n "function chamar(" app/app.js`, que aponta a linha 341); (2) leia só o trecho com `offset`/`limit` de **até 200 linhas**; (3) amplie apenas se faltar algo.
+- **Exploração ampla** (mapear um módulo, achar todos os usos, comparar arquivos): delegue a um subagente (Explore ou `2gather-dev`) e peça de volta **só a conclusão**: arquivos, linhas e funções.
+- **Saídas de comando:** filtre (`| head`, `| grep`, `--stat`); não traga logs ou diffs enormes para a conversa.
+- **Sessão:** uma tarefa por sessão; `/clear` ao mudar de assunto; `/compact` quando o contexto passar de ~120 mil tokens ou a cada 5h.
+
 ## Publicação do front
 - **Proibido commitar ou fazer push direto no `main`** (o GitHub também bloqueia, pela regra "Proteger main"). Toda mudança (código, SQL, documentação) vai num branch novo, com pull request.
 - **Commit, push, abrir PR e merge no GitHub dependem de autorização do Diogo.** O Claude Code (orquestrador) pode fazer essas ações quando o Diogo autorizar **explicitamente no chat da sessão**. A autorização vale só para o que foi pedido, não se estende a outras mudanças e não passa de uma sessão para outra.
