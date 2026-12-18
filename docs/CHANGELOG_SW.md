@@ -6,6 +6,9 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
 
+- `membrosaz1` · MEMBROS-AZ-1 (índice A–Z na lista de Pessoas)
+- `limparequipe1` · ATEND-LIMPAR-1 (Limpar conversas com a equipe)
+- `escfix1` · ESC-FIX-1 (escH voltou ao app_v39_google.js)
 - `envioslayout1` · ENVIOS-LAYOUT-1 (Agenda de envios no mesmo calendário da agenda)
 - `publicoextra1` · PUBLICO-EXTRA-1 (um só Para quem no evento, + Pessoa no evento e no comunicado)
 - `agendahero1` · AGENDA-HERO-1 (novo layout do cartão do próximo culto na Agenda)
