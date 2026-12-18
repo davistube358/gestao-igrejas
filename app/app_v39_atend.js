@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'ENVIOS-LAYOUT-1';   // ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'ATEND-LIMPAR-1';   // ATEND-LIMPAR-1: botão Limpar conversas com a equipe (só Master e Pastor; ATEND_LIMPAR_EQUIPE_1). Antes: ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -144,7 +144,7 @@
   function reiniciarSeTrocouIgreja() {
     var ig = igrejaId();
     if (ig !== S.igreja) {
-      S.igreja = ig; S.ver = null; S.gerir = null; S.status = null; S.lista = null; S.conv = null; S.msgs = null;
+      S.igreja = ig; S.ver = null; S.gerir = null; S.status = null; S.lista = null; S.conv = null; S.msgs = null; S.limpar = undefined;
       S.canal = undefined; S.ajustes = null; S.base = null; S.autos = null; S.coms = null; S.publicos = null; S.comEd = null; S.grupos = null; S.grpEd = null; S.aba = 'caixa'; S.erro = '';
       S.resumo = undefined; S.abaMod = { atendimento: 'caixa', mensagens: 'auto' };
     }
@@ -328,6 +328,15 @@
         (f.id !== 'closed' && cont[f.id] ? ' <span class="g-chip__n">' + cont[f.id] + '</span>' : '') + '</button>';
     }).join('') + '</div>';
     if (S.erro) h += '<div class="g-alert g-alert--danger" style="margin-bottom:12px">' + esc(S.erro) + '</div>';
+    /* ATEND-LIMPAR-1: encerrar em lote as conversas "Com a equipe" (só Master e Pastor; o banco confere de novo). */
+    if (S.limpar === undefined && !S.limparCarregando) {
+      S.limparCarregando = true;
+      rpc('atend_pode_limpar_equipe', { p_church_id: S.igreja }).then(function (p) { return p === true; }, function () { return false; })
+        .then(function (p) { S.limparCarregando = false; S.limpar = p; if (p) pintarCaixa(); });
+    }
+    if (S.filtro === 'human' && S.limpar && vis.length) {
+      h += '<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="limparEquipe">Limpar conversas com a equipe</button></div>';
+    }
     if (!vis.length) h += '<div class="g-empty">' + (S.filtro === 'waiting' ? 'Ninguém esperando a equipe agora.' : 'Nenhuma conversa aqui.') + '</div>';
     else h += '<div class="g-card"><div class="g-list">' + vis.map(itemConversa).join('') + '</div></div>';
     corpo(h);
@@ -1300,6 +1309,20 @@
       }, function (e) { t.disabled = false; toast(traduz(e), true); });
     },
     tirarPesCom: function (v) { S.comPes = S.comPes.filter(function (x) { return x.id !== v; }); pintarPes(); var pv = $('atd-cprev'); if (pv) pv.innerHTML = ''; },
+    limparEquipe: function () {
+      var n = (S.lista || []).filter(function (c) { return c.status === 'human'; }).length;
+      formMotivo('Limpar conversas com a equipe', 'Encerra as ' + n + ' conversa(s) da aba "Com a equipe". Nada é apagado: elas ficam em Encerradas, com o motivo e o histórico. ' +
+        'Aguardando equipe e Com a IA não mudam. Se a pessoa escrever de novo, abre uma nova conversa.', 'confLimparEquipe');
+    },
+    confLimparEquipe: function (v, t) {
+      var m = motivo(); if (!m) return;
+      t.disabled = true;
+      rpc('atend_close_team_all', { p_church_id: S.igreja, p_reason: m }).then(function (r) {
+        r = r || {}; fecharModal();
+        toast('Conversas limpas ✓ ' + (r.encerradas || 0) + ' encerrada(s)' + (r.sensiveisMantidas ? '; ' + r.sensiveisMantidas + ' sensível(is) mantida(s)' : ''));
+        return Promise.all([carregarLista(), carregarStatus()]).then(pintarCaixa);
+      }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
     limparFila: function () {
       formMotivo('Cancelar todos os envios na fila', 'Cancela os comunicados agendados ou em andamento e todas as mensagens automáticas que ainda não saíram. ' +
         'Nada é apagado: ficam como canceladas, com o motivo. As mensagens já enviadas não voltam, e as respostas da equipe nas conversas não são afetadas.', 'confLimparFila');

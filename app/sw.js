@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-escfix1';   // ESC-FIX-1 (escH voltou ao app_v39_google.js: janela do Google sem cadastro). Antes: passkey1 · PASSKEY-1 (entrar com Face ID / digital). Antes: envioslayout1 · ENVIOS-LAYOUT-1 (Agenda de envios no calendário da agenda). Antes: publicoextra1 · PUBLICO-EXTRA-1 (um só Para quem no evento, + Pessoa no evento e no comunicado). Antes: agendahero1 · AGENDA-HERO-1
+var VERSAO = '2gather-v39-membrosaz1';   // MEMBROS-AZ-1 (índice A–Z na lista de Pessoas). Antes: limparequipe1 · ATEND-LIMPAR-1 (botão Limpar conversas com a equipe, só Master e Pastor). Antes: escfix1 · ESC-FIX-1 (escH voltou ao app_v39_google.js: janela do Google sem cadastro). Antes: passkey1 · PASSKEY-1 (entrar com Face ID / digital). Antes: envioslayout1 · ENVIOS-LAYOUT-1 (Agenda de envios no calendário da agenda). Antes: publicoextra1 · PUBLICO-EXTRA-1 (um só Para quem no evento, + Pessoa no evento e no comunicado). Antes: agendahero1 · AGENDA-HERO-1
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css'];
 
 self.addEventListener('install', function (e) {
