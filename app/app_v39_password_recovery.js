@@ -22,7 +22,24 @@
     error: H0.get('error_description') || H0.get('error') || Q0.get('error_description') || Q0.get('error') || ''
   };
   var TEM = !!(P.error || P.access_token || P.token_hash || P.code);
-  var aberto = false, K_LINK = 'g2_link_email';
+  var aberto = false, K_LINK = 'g2_link_email', K_PRE = 'g2_login_prefill';
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // SENHA-3: depois de trocar a senha, o campo de usuário do login já vem preenchido (vale 10 min, uma vez só)
+  (function preencher() {
+    var g = null;
+    try { g = JSON.parse(sessionStorage.getItem(K_PRE) || 'null'); } catch (e) { /* ok */ }
+    if (!g || !g.u || Date.now() - (+g.em || 0) > 10 * 60 * 1000) { try { sessionStorage.removeItem(K_PRE); } catch (e) { /* ok */ } return; }
+    var n = 0, t = setInterval(function () {
+      var i = document.getElementById('l-usuario'); n++;
+      if (i) {
+        clearInterval(t);
+        if (!i.value) i.value = g.u;
+        try { sessionStorage.removeItem(K_PRE); } catch (e) { /* ok */ }
+        var s = document.getElementById('l-senha') || document.querySelector('#l-usuario ~ input[type=password], input[type=password]');
+        if (s) { try { s.focus(); } catch (e) { /* ok */ } }
+      } else if (n > 60) clearInterval(t);
+    }, 250);
+  })();
   // LOGIN-GOOGLE-1: volta do "Entrar com Google" (marca gravada pelo app_v39_google.js antes de ir ao Google, vale 10 min).
   //   Não é link de e-mail: o código/tokens vão para window.G2_GOOGLE_RETORNO e o app_v39_google.js conclui o login.
   try {
@@ -100,8 +117,12 @@
       try {
         var ur = await client.auth.updateUser({ password: a });
         if (ur.error) throw ur.error;
+        // SENHA-3: guarda o e-mail para preencher o campo do login depois do logout (o login aceita usuário ou e-mail)
+        var em = (ur.data && ur.data.user && ur.data.user.email) || '';
+        try { if (em) sessionStorage.setItem(K_PRE, JSON.stringify({ u: em, em: Date.now() })); } catch (e2) { /* sem sessionStorage */ }
         await sair(client);
-        aviso('Senha alterada ✓', 'Pronto. Agora entre com o seu usuário e a senha nova.', 'var(--g-success)');
+        aviso('Senha alterada ✓', 'Pronto, a sua senha nova foi salva. Por segurança você saiu da conta: toque em “Ir para o login” e entre com ' +
+          (em ? 'o e-mail <b>' + esc(em) + '</b> (ou o seu usuário)' : 'o seu usuário') + ' e a senha nova.', 'var(--g-success)');
       } catch (err) {
         console.error('[2Gather][senha]', err);
         var t = String((err && err.message) || '');
