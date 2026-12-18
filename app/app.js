@@ -11133,7 +11133,7 @@ function pwaLinkInstalar() {
 }
 /* VERSAO-MIN-1: revisão do app (número). O banco guarda a revisão mínima (app.v39_app_versao_minima); abaixo dela o app apaga os caches
    e o service worker e recarrega. Não mexe no localStorage: cadastros pendentes e sessão ficam. Troque G2_REV só ao exigir atualização. */
-var G2_REV = 1; window.G2_REV = G2_REV;
+var G2_REV = 2; window.G2_REV = G2_REV;
 var g2MinChecado = 0;
 function pwaLimparTudo() {
   var t = [];
