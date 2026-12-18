@@ -1482,8 +1482,9 @@ function sair(confirmar) {
   if (confirmar && pendentesLocais().pessoas.length + pendentesLocais().encontros.length > 0 &&
       !confirm('Há alterações que ainda não foram enviadas. Se sair agora, elas serão perdidas. Sair mesmo assim?')) return;
   if (confirmar && !confirm(cfg.token === 'supabase-v39' ? 'Sair do app? Você sairá deste e de todos os outros aparelhos onde entrou.' : 'Sair do app neste aparelho?')) return;
+  var sairP = Promise.resolve();
   if (cfg.token === 'supabase-v39') {   // SAIR-1: sair é sempre de todos os aparelhos (global); se falhar (sem rede), ao menos sai deste
-    g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return v39SignOut('global'); })
+    sairP = g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return v39SignOut('global'); })
       .catch(function () { return v39SignOut('local'); }).catch(function () {});   // LOG_1
   }
   else if (cfg.token) chamar('logout', {}).catch(function () {});
@@ -1491,6 +1492,11 @@ function sair(confirmar) {
   limparSessao();
   mostrarTela('s-login');
   if (V39_SEM_APPS_SCRIPT) v39ConfigPublica();   // MULTI-1: ao sair, tela neutra (ou a da igreja do link)
+  /* SAIR-LIMPA-1: depois de encerrar a sessão, apaga os caches e o service worker e recarrega: quem sai e entra volta com o app atualizado.
+     Não mexe no localStorage além do que o limparSessao já faz. Sem rede ou erro: a tela de login segue como está. */
+  if (MODO_PWA && !window.G2_LINK_EMAIL_ATIVO && !window.G2_INSTALANDO) {
+    Promise.race([sairP, new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { return pwaLimparTudo(); }).then(function () { location.reload(); }).catch(function () {});
+  }
 }
 function limparSessao() {
   logHtml = '';   // LOG_1: a lista de acessos não fica na tela depois de sair
