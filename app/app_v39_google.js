@@ -143,6 +143,7 @@
      A segunda opção pede usuário e senha da conta que já existe; a Edge (googleVincular) confere, solta a conta Google
      do usuário vazio que o Google criou e devolve a sessão da conta real. Aqui o Google é ligado nela (linkIdentity) e,
      na volta, a pessoa entra normalmente: pessoa, perfis, GC e ministérios são os da conta real, sem nada manual. */
+  function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fecharEscolha() { var o = $('g2-google-esc'); if (o) o.remove(); }
   function escolher(r, jwt) {
     fecharEscolha();
