@@ -207,7 +207,13 @@
   /* botão do login: logo abaixo do Entrar */
   function instalar() {
     var be = $('b-entrar');
-    if (!ligado || !be || $('b-passkey-login')) return;
+    var linha = $('lg-face'), bf = $('b-passkey-login');
+    if (linha && bf) {   // LOGIN-IOS-1: na tela nova o Face ID é uma linha discreta da etapa do e-mail (com interruptor)
+      if (!ligado || bf._pk) return;
+      bf._pk = true; bf.addEventListener('click', function () { entrar(bf); }); linha.classList.remove('hide');
+      return;
+    }
+    if (!ligado || !be || bf) return;
     var b = document.createElement('button');
     b.type = 'button'; b.id = 'b-passkey-login'; b.className = 'g-btn g-btn--outline g-btn--lg';
     b.style.cssText = 'width:100%;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:10px';

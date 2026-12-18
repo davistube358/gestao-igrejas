@@ -123,6 +123,7 @@
         return;
       }
       if (r.estado !== 'ativo' || typeof window.g2EntrarComAuth !== 'function') throw new Error('Não foi possível entrar com o Google.');
+      try { localStorage.setItem('g2_ultimo', 'google'); } catch (e0) { /* ok */ }   // LOGIN-IOS-1: selo "Último acesso"
       if (V.runtime && V.runtime.state) { V.runtime.state.started = true; V.runtime.state.authenticated = true; }
       var ctx = typeof V.sessionContext === 'function' ? await V.sessionContext() : null;
       V.context = ctx;
@@ -274,9 +275,18 @@
     d.innerHTML = '<span style="flex:1;height:1px;background:var(--g-line)"></span>ou<span style="flex:1;height:1px;background:var(--g-line)"></span>';
     return d;
   }
+  function lsUlt() { try { return localStorage.getItem('g2_ultimo') || ''; } catch (e) { return ''; } }
   function instalar() {
     var be = $('b-entrar');
-    if (be && !$('b-google-login')) {   // login: depois do Entrar (e do aviso de erro)
+    var slot = $('lg-google-slot');
+    if (slot && !$('b-google-login')) {   // LOGIN-IOS-1: botão da etapa 1 da tela de entrada (cápsula branca, com o selo do último acesso)
+      var bg = document.createElement('button');
+      bg.type = 'button'; bg.id = 'b-google-login'; bg.className = 'lg-bt lg-bt--google';
+      bg.innerHTML = G_SVG + '<span>Continuar com o Google</span>' + (lsUlt() === 'google' ? '<span class="lg-selo">Último acesso</span>' : '');
+      bg.addEventListener('click', function () { irGoogle(bg); });
+      slot.appendChild(bg);
+    }
+    if (be && !slot && !$('b-google-login')) {   // login: depois do Entrar (e do aviso de erro)
       var ref = $('l-erro') || be, wrap = document.createElement('div');
       wrap.appendChild(separador()); wrap.appendChild(botao('b-google-login', 'Entrar com Google'));
       ref.parentNode.insertBefore(wrap, ref.nextSibling);
@@ -296,6 +306,6 @@
   document.addEventListener('click', function () { setTimeout(instalar, 0); }, true);
 
   if (window.G2_GOOGLE_RETORNO) { var P = window.G2_GOOGLE_RETORNO; window.G2_GOOGLE_RETORNO = null; setTimeout(function () { voltar(P); }, 0); }
-  window.G2_GOOGLE = { versao: 'LOGIN-GOOGLE-4', entrar: irGoogle, estado: estado, vincular: irVincular, desvincular: desvincular, icone: G_SVG, _escolher: escolher };
-  console.info('[2Gather] google LOGIN-GOOGLE-4');
+  window.G2_GOOGLE = { versao: 'LOGIN-GOOGLE-5', entrar: irGoogle, estado: estado, vincular: irVincular, desvincular: desvincular, icone: G_SVG, _escolher: escolher };
+  console.info('[2Gather] google LOGIN-GOOGLE-5');
 })();
