@@ -1418,6 +1418,7 @@ function v39EntrarComAuth(u, auth) {
   salvarCfg();
   iniciarApp();
   g2LogEvento('login');   // LOG_1
+  setTimeout(function () { g2MinChecado = 0; pwaChecarMinima(); }, 1500);   // VERSAO-MIN-1
   if (window.g2PasskeyOferecer) setTimeout(window.g2PasskeyOferecer, 2000);   // PASSKEY-1: pergunta uma vez
   return sincronizar(false);
 }
@@ -2567,10 +2568,13 @@ function blocoSobre() {
     sobreLinha('Última sincronização', esc(quando)) +
     sobreLinha('Alterações deste aparelho', np ? '<span style="color:var(--g-danger)">' + np + (np === 1 ? ' aguardando envio' : ' aguardando envio') + '</span>' : 'Tudo enviado') +
     '<button class="g-btn g-btn--outline" data-a="sincronizar" style="margin-top:12px">Sincronizar agora</button>' +
+    '<button class="g-btn g-btn--outline" data-a="pwaForcar" style="margin-top:8px">Atualizar o app (limpar cache)</button>' +
+    '<div class="g-sm g-muted" style="margin-top:4px">Apaga só o pacote guardado no aparelho e recarrega. Seus dados e cadastros aguardando envio não são apagados.</div>' +
     '<h3 class="g-h3" style="margin:20px 0 4px">Sistema</h3>' +
     sobreLinha('Igreja', esc(igrNome())) +
     sobreLinha('Versão do app', '<span id="sobre-build">2Gather v39 · ' + esc(window.G2_BUILD || '…') + '</span>') +
     sobreLinha('Pacote no aparelho', '<span id="sobre-cache">…</span>') +
+    sobreLinha('Revisão do app', String(window.G2_REV || '—')) +
     sobreLinha('Como está aberto', pwaInstalado() ? 'App instalado' : 'Navegador') +
     '<details style="margin-top:10px"><summary class="g-sm" style="cursor:pointer;font-weight:600">Versões dos módulos (<span id="sobre-mods-n">…</span>)</summary><div class="g-sm g-muted" id="sobre-mods" style="line-height:1.7;margin-top:6px"></div></details>' +
     '<h3 class="g-h3" style="margin:20px 0 4px">Últimas atualizações</h3>' +
@@ -11127,9 +11131,46 @@ function pwaLinkInstalar() {
   // o aviso do navegador costuma chegar logo depois de abrir: espera um pouco antes de decidir
   setTimeout(function () { pwaComoInstalar(true); }, pwaPrompt ? 0 : 1500);
 }
+/* VERSAO-MIN-1: revisão do app (número). O banco guarda a revisão mínima (app.v39_app_versao_minima); abaixo dela o app apaga os caches
+   e o service worker e recarrega. Não mexe no localStorage: cadastros pendentes e sessão ficam. Troque G2_REV só ao exigir atualização. */
+var G2_REV = 1; window.G2_REV = G2_REV;
+var g2MinChecado = 0;
+function pwaLimparTudo() {
+  var t = [];
+  try { if (window.caches) t.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) { /* segue */ }
+  try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) t.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e2) { /* segue */ }
+  return Promise.race([Promise.all(t), new Promise(function (ok) { setTimeout(ok, 4000); })]).catch(function () {});
+}
+function pwaForcarAtualizacao() {
+  var el = $('pwa-update'); if (el) el.classList.add('hide');
+  toast('Atualizando o app…', 3000);
+  return pwaLimparTudo().then(function () { location.reload(); });
+}
+function pwaChecarMinima() {
+  try {
+    if (cfg.token !== 'supabase-v39' || !navigator.onLine) return;
+    if (Date.now() - g2MinChecado < 60000) return;
+    g2MinChecado = Date.now();
+    v39RpcApp('v39_app_versao_minima', {}).then(function (min) {
+      min = +min || 0;
+      if (G2_REV >= min) { try { sessionStorage.removeItem('g2_forcado'); } catch (e) {} return; }
+      /* não repete em laço: se já tentou nesta sessão para este mínimo e continua abaixo, só avisa */
+      var ja = null; try { ja = sessionStorage.getItem('g2_forcado'); } catch (e) {}
+      if (ja === String(min)) {
+        var el0 = $('pwa-update'); if (el0) { el0.classList.remove('hide'); return; }
+        pwaAvisoNovaVersao(null); return;
+      }
+      if (window.G2_LINK_EMAIL_ATIVO || window.G2_INSTALANDO) return;
+      var ae = document.activeElement, md = $('modal');
+      if ((md && md.classList.contains('on')) || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) { g2MinChecado = 0; pwaAvisoNovaVersao(null); return; }
+      try { sessionStorage.setItem('g2_forcado', String(min)); } catch (e) {}
+      pwaForcarAtualizacao();
+    }).catch(function () { /* função ainda não existe ou sem rede: segue normal */ });
+  } catch (e) { /* nunca trava a tela */ }
+}
 function pwaAtualizar() {
   /* PWA-ATUALIZAR-1: o sw.js espera SKIP_WAITING (antes ia ATUALIZAR e o botão não fazia nada); se a troca não recarregar a página, recarrega aqui */
-  if (pwaNovoSW) { pwaNovoSW.postMessage({ tipo: 'SKIP_WAITING' }); setTimeout(function () { location.reload(); }, 1500); } else location.reload();
+  if (pwaNovoSW) { pwaNovoSW.postMessage({ tipo: 'SKIP_WAITING' }); setTimeout(function () { location.reload(); }, 1500); } else pwaForcarAtualizacao();   // VERSAO-MIN-1: sem service worker novo à espera, limpa o cache e recarrega
 }
 function pwaAvisoNovaVersao(sw) {
   pwaNovoSW = sw;
@@ -11170,7 +11211,9 @@ function pwaIniciar() {
       if (document.visibilityState === 'hidden' || Date.now() - ultimaBusca < 60000) return;
       ultimaBusca = Date.now(); reg.update().catch(function () {});
     };
-    document.addEventListener('visibilitychange', buscarVersao);
+    document.addEventListener('visibilitychange', function () { buscarVersao(); if (document.visibilityState === 'visible') pwaChecarMinima(); });   // VERSAO-MIN-1
+    window.addEventListener('online', function () { g2MinChecado = 0; pwaChecarMinima(); });
+    setTimeout(pwaChecarMinima, 4000);
     window.addEventListener('pageshow', function (e) { if (e.persisted) buscarVersao(); });
     window.addEventListener('focus', buscarVersao);
   }).catch(function () {});
@@ -11501,6 +11544,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'waFeito') { t.textContent = 'Enviado ✓'; t.style.background = 'var(--g-success)'; return; }
   if (a === 'pwaInstalar') { ev.preventDefault(); pwaInstalar(); return; }
   if (a === 'pwaAtualizar') { ev.preventDefault(); pwaAtualizar(); return; }
+  if (a === 'pwaForcar') { ev.preventDefault(); pwaForcarAtualizacao(); return; }   // VERSAO-MIN-1
   if (ACOES[a]) { ev.preventDefault(); ACOES[a](t.getAttribute('data-v'), t); }
 });
 document.addEventListener('input', function (ev) {
