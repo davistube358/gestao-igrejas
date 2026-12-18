@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-loginios1';   // LOGIN-IOS-1 (tela de entrada com fotos, e-mail em 2ª etapa, Face ID com interruptor e pop-up de instalar). Antes: sairlimpa1 · SAIR-LIMPA-1 (Sair apaga o cache e o service worker e recarrega).
+var VERSAO = '2gather-v39-confirma2';   // CONFIRMA-2 (equipe só confirma presença, com registro de quem). Antes: loginios1 · LOGIN-IOS-1.
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css'];
 
 self.addEventListener('install', function (e) {

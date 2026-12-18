@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup CONFIRMA-2 · Confirmações do evento (visão da equipe)</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../design/tokens.css">
+<style>
+  body{margin:0;background:var(--g-line);font-family:var(--g-font-body, Inter, sans-serif);color:var(--g-ink)}
+  .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;padding:24px;align-items:flex-start}
+  .tela{background:var(--g-surface, #fff);border-radius:20px;width:440px;max-width:100%;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.12);box-sizing:border-box} /* ds-exception: moldura do mockup */
+  .nota{width:300px;font-size:13px;line-height:1.5}
+  .nota h4{margin:0 0 6px;font-family:var(--g-font-head, Manrope, sans-serif)}
+  .nota li{margin-bottom:6px}
+  h3{font-family:var(--g-font-head, Manrope, sans-serif);margin:4px 0 2px;font-size:20px}
+  .sm{font-size:13px;color:var(--g-muted)}
+  .tot{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0;text-align:center}
+  .tot div{border:1px solid var(--g-line);border-radius:12px;padding:8px 2px}
+  .tot b{display:block;font-size:22px;font-weight:800}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .tab{border:1px solid var(--g-line);border-radius:999px;padding:5px 12px;font-size:13px;background:#fff;cursor:pointer} /* ds-exception: mockup */
+  .tab.on{background:var(--g-ink);color:#fff;border-color:var(--g-ink)} /* ds-exception: mockup */
+  .busca{width:100%;box-sizing:border-box;border:1px solid var(--g-line);border-radius:12px;padding:10px 12px;font:inherit;margin-bottom:8px}
+  .lin{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--g-line)}
+  .lin .corpo{flex:1;min-width:0}
+  .lin .nome{font-weight:600}
+  .lin .sub{font-size:12px;color:var(--g-muted)}
+  .st{font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap}
+  .st.yes{background:var(--g-success-bg, #e6f4ea);color:var(--g-success)}
+  .st.no{background:var(--g-danger-bg, #fdecea);color:var(--g-danger)}
+  .st.maybe{background:var(--g-warning-bg, #fff4d6);color:var(--g-warning-ink)}
+  .st.sem{background:var(--g-line);color:var(--g-muted)}
+  .btn{border:1px solid var(--g-line);background:#fff;border-radius:999px;padding:6px 12px;font:600 13px inherit;cursor:pointer;white-space:nowrap} /* ds-exception: mockup */
+  .btn.p{background:var(--g-coral, #ff6b57);border-color:var(--g-coral, #ff6b57);color:var(--g-ink)}
+  .modal{position:relative}
+  .fund{background:rgba(0,0,0,.45);border-radius:20px;padding:14px;margin:-20px;margin-top:0;height:100%} /* ds-exception: mockup */
+  .conf{background:#fff;border-radius:16px;padding:16px} /* ds-exception: mockup */
+  .conf textarea{width:100%;box-sizing:border-box;border:1px solid var(--g-line);border-radius:10px;padding:8px;font:inherit;min-height:56px}
+  .rod{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- TELA 1 -->
+<div>
+  <div class="tela">
+    <div class="sm" style="letter-spacing:.08em;font-weight:600">CONFIRMAÇÕES</div>
+    <h3>FESTA DOS VOLUNTARIOS- COSPLAY</h3>
+    <div class="sm">19/12/2026 · 19:00 · por app e WhatsApp</div>
+
+    <div class="tot">
+      <div><b style="color:var(--g-success)">11</b><span class="sm">Aceitaram</span></div>
+      <div><b style="color:var(--g-danger)">1</b><span class="sm">Recusaram</span></div>
+      <div><b style="color:var(--g-warning-ink)">0</b><span class="sm">Provisório</span></div>
+      <div><b style="color:var(--g-muted)">43</b><span class="sm">Sem resposta</span></div>
+    </div>
+
+    <input class="busca" placeholder="Buscar convidado pelo nome">
+    <div class="tabs">
+      <span class="tab on">Todos 55</span><span class="tab">Aceitaram 11</span><span class="tab">Recusaram 1</span><span class="tab">Provisório 0</span><span class="tab">Sem resposta 43</span>
+    </div>
+
+    <!-- uma lista só, ordenada por situação; sem botões de Aceito/Recusado/Provisório -->
+    <div class="lin"><div class="corpo"><div class="nome">Ana</div><div class="sub">Respondeu pelo app · 17/12 20:14</div></div><span class="st yes">Aceito</span></div>
+    <div class="lin"><div class="corpo"><div class="nome">Carlos</div><div class="sub">Respondeu pelo WhatsApp · 18/12 09:02</div></div><span class="st yes">Aceito</span></div>
+    <div class="lin"><div class="corpo"><div class="nome">Isa</div><div class="sub">Confirmado manualmente por <b>Diogo</b> · 18/12 10:31</div></div><span class="st yes">Aceito</span></div>
+    <div class="lin"><div class="corpo"><div class="nome">Felipe</div><div class="sub">Respondeu pelo app · 17/12 22:40</div></div><span class="st no">Recusado</span></div>
+    <div class="lin"><div class="corpo"><div class="nome">Larissa</div><div class="sub">Sem resposta</div></div><button class="btn p">Confirmar presença</button></div>
+    <div class="lin"><div class="corpo"><div class="nome">Adryan Marques</div><div class="sub">Sem resposta</div></div><button class="btn p">Confirmar presença</button></div>
+    <div class="lin"><div class="corpo"><div class="nome">Alexsei Gregório Dantas</div><div class="sub">Sem resposta</div></div><button class="btn p">Confirmar presença</button></div>
+    <div class="sm" style="margin-top:10px;line-height:1.45">Quem está vendo esta tela não responde pelo convidado. O botão serve só para registrar a presença de quem confirmou por outro meio (telefone, pessoalmente). Fica gravado quem confirmou.</div>
+    <div style="margin-top:12px"><button class="btn">Fechar</button></div>
+  </div>
+  <p class="sm" style="text-align:center">1 · Lista nova</p>
+</div>
+
+<!-- TELA 2 -->
+<div>
+  <div class="tela" style="background:rgba(0,0,0,.45)"> <!-- ds-exception: mockup -->
+    <div class="conf">
+      <div class="sm" style="letter-spacing:.08em;font-weight:600">CONFIRMAR PRESENÇA MANUALMENTE</div>
+      <h3 style="font-size:18px">Larissa</h3>
+      <div class="sm">FESTA DOS VOLUNTARIOS- COSPLAY · 19/12/2026 · 19:00</div>
+      <p style="font-size:14px;line-height:1.45">Você vai registrar que a <b>Larissa vai ao evento</b>. Fica gravado no histórico que a confirmação foi feita por <b>você (Diogo)</b>, com data e hora.</p>
+      <div class="sm" style="margin-bottom:4px">Como ela avisou? (opcional)</div>
+      <textarea placeholder="Ex.: ligou para mim, falou pessoalmente no culto"></textarea>
+      <div class="rod"><button class="btn">Cancelar</button><button class="btn p">Confirmar presença</button></div>
+    </div>
+  </div>
+  <p class="sm" style="text-align:center">2 · Ao tocar em Confirmar presença</p>
+</div>
+
+<div class="nota">
+  <h4>O que muda</h4>
+  <ul>
+    <li><b>Some:</b> os botões Aceito / Recusado / Provisório ao lado de cada nome (também a lista “Convidados” repetida no topo).</li>
+    <li><b>Novo:</b> um só botão <b>Confirmar presença</b>, só para quem ainda <b>não aceitou</b> (sem resposta, recusado ou provisório).</li>
+    <li><b>Log:</b> a linha de quem foi confirmado à mão mostra “Confirmado manualmente por Fulano · data/hora”. O banco já guarda o histórico; falta a lista devolver o nome de quem registrou.</li>
+    <li><b>Melhor leitura:</b> uma lista só, com situação em etiqueta colorida, busca por nome e filtro pelos totais.</li>
+    <li><b>Mantido:</b> totais, canais, “confirmação desligada”, permissão da equipe e o botão Fechar.</li>
+    <li><b>Banco:</b> só ajusta <code>event_rsvp_list</code> (devolver quem registrou e o motivo). Teste com rollback antes de aplicar.</li>
+  </ul>
+</div>
+
+</div>
+</body>
+</html>
