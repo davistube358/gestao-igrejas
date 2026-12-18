@@ -100,7 +100,9 @@ async function processarFila(limiteMs = 22_000): Promise<{ enviadas: number; fal
   const midiaUrl = async (ref: string | null): Promise<string | null> => {
     if (!ref) return null;
     if (/^https:\/\//.test(ref)) return ref;
-    const m = /^sto:(2gather-media)\/([0-9a-f-]{36}\/eventos\/[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,80})$/.exec(ref); // só a pasta de imagens dos eventos
+    // só a pasta de imagens dos eventos (2gather-media) e a pasta dos comunicados (COM_REC_1: imagem, vídeo, PDF)
+    const m = /^sto:(2gather-media)\/([0-9a-f-]{36}\/eventos\/[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,80})$/.exec(ref)
+      ?? /^sto:(2gather-comunicados)\/([0-9a-f-]{36}\/[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,80})$/.exec(ref);
     if (!m) return null;
     const { data, error } = await admin.storage.from(m[1]).createSignedUrl(m[2], 3600);
     if (error || !data?.signedUrl) throw new ErroZapster("midia_indisponivel", 400);
