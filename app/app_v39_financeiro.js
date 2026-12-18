@@ -2430,7 +2430,8 @@ function itensAbertos(f) {
     var cs = g.compromissos || [], abre = ['draft', 'planned', 'active'].indexOf(g.status) >= 0;
     var h = '<div class="g-card"><div class="row g2f-mv" style="border:none;padding:0 0 8px"><span class="g2f-ri pri">' + ic('flag') + '</span><div class="info"><div class="nm">' + esc(g.nome) + ' ' + pill(ROT.campTipo[g.tipo] || g.tipo, 'dour') + ' ' + pill((ROT.camp[g.status] || g.status).toLowerCase(), g.status === 'active' ? 'verde' : 'cinza') + '</div>' +
       '<div class="sb">' + esc([g.objetivo, g.responsavel ? 'Responsável: ' + g.responsavel : '', dataBR(g.inicio) + (g.fim ? ' a ' + dataBR(g.fim) : '')].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<div class="g2f-acts g2f-noprint">' + (pode('financial.campaigns.manage') && abre ? bt('editCamp', gi, 'Editar', 'sec') : '') + (pode('financial.campaigns.manage') && temInstituto() ? bt('moverCamp', gi, 'Mover para outro CNPJ', 'sec') : '') + (pode('financial.commitments.create') && abre ? bt('novoCompCamp', gi, 'Participante') : '') + '</div></div>' +
+      '<div class="g2f-acts g2f-noprint">' + (pode('financial.campaigns.manage') && abre ? bt('editCamp', gi, 'Editar', 'sec') : '') + (pode('financial.campaigns.manage') && temInstituto() ? bt('moverCamp', gi, 'Mover para outro CNPJ', 'sec') : '') + (pode('financial.commitments.create') && abre ? bt('novoCompCamp', gi, 'Participante') : '') +
+        (pode('financial.campaigns.manage') && abre ? bt('fimCamp', gi, 'Finalizar', 'sec') + bt('excCamp', gi, 'Excluir', 'sec') : '') + '</div></div>' +
       blocoMeta(g) +
       '<div class="g2f-note" style="margin:2px 2px 6px">Os valores desta área são internos: o participante recebe só o resumo do próprio compromisso.</div>';
     h += cs.length ? '<div>' + cs.map(function (c, ci) { return linhaPart(g, gi, c, ci); }).join('') + '</div>' : '<div class="g-empty">Nenhum participante ainda. Use "Participante" para incluir quem vai contribuir.</div>';
@@ -2909,6 +2910,7 @@ function itensAbertos(f) {
     var val = num(g.valor), gasto = num(g.gasto), rec = num(g.recebido), pc = val > 0 ? Math.min(100, Math.round(gasto / val * 100)) : 0, acts = [];
     if (pode('financial.reports.view')) acts.push(bt('relConv', i, 'Prestação de contas'));
     if (pode('financial.accounts.manage')) acts.push(bt('editConv', i, 'Editar', 'sec'));
+    if (pode('financial.accounts.manage') && ['closed', 'cancelled'].indexOf(g.status || 'active') < 0) acts.push(bt('fimConv', i, 'Finalizar', 'sec'), bt('excConv', i, 'Excluir', 'sec'));
     var vig = (g.inicio ? dataBR(String(g.inicio).slice(0, 10)) : '—') + ' a ' + (convFim(g) ? dataBR(convFim(g)) : '—');
     var al = convAlertas(g);
     return '<div class="g-card"><div class="row g2f-mv" style="border:none;padding:0 0 8px"><span class="g2f-ri pri">' + ic('bank') + '</span><div class="info"><div class="nm">' + esc(g.concedente) + ' ' + convStPill(g) + '</div>' +
@@ -3227,6 +3229,28 @@ function itensAbertos(f) {
         }
         case 'novaCamp': return formCamp(null);
       case 'editCamp': return formCamp(CAMPS[+v]);
+      case 'fimCamp': case 'excCamp': {
+        var gc = CAMPS[+v]; if (!gc) return;
+        var cancela = a === 'excCamp';
+        var salvaCamp = function (m) {
+          return rpc('v39_fin_campaign_save', C({ p_id: gc.id, p: { nome: gc.nome, tipo: gc.tipo, objetivo: gc.objetivo, responsavelId: gc.responsavelId || null, inicio: gc.inicio ? String(gc.inicio).slice(0, 10) : null, fim: gc.fim ? String(gc.fim).slice(0, 10) : null, meta: gc.meta, status: cancela ? 'cancelled' : 'completed', motivo: m || null, obs: gc.obs || null } }))
+            .then(function () { return cancela ? 'Campanha excluída (cancelada). O histórico e os recebimentos continuam registrados.' : 'Campanha finalizada.'; });
+        };
+        if (cancela) return motivo('Excluir campanha ou voto · ' + gc.nome, salvaCamp, 'Excluir');
+        return form('Finalizar campanha ou voto · ' + gc.nome, [{ t: 'info', l: 'A campanha passa para <b>Concluída</b>: não recebe novos participantes nem pode mais ser editada. Os compromissos, recebimentos e o histórico continuam registrados.' }], 'Finalizar', function () { return salvaCamp(null); });
+      }
+      case 'fimConv': case 'excConv': {
+        var gv = GRANTS[+v]; if (!gv) return;
+        var cancV = a === 'excConv';
+        var salvaConv = function (m) {
+          var obs = gv.obs || '';
+          if (cancV) obs = (obs ? obs + '\n' : '') + 'Cancelado em ' + dataBR(hoje()) + '. Motivo: ' + m;
+          return rpc('v39_fin_grant_save', C({ p: { id: gv.id, origem: gv.origem, instrumento: gv.instrumento, status: cancV ? 'cancelled' : 'closed', concedente: gv.concedente, documento: gv.documento || '', numero: gv.numero || '', objeto: gv.objeto, inicio: gv.inicio ? String(gv.inicio).slice(0, 10) : '', fim: convFim(gv), valor: gv.valor, contrapartida: gv.contrapartida, contaId: gv.contaId || '', obs: obs } }))
+            .then(function () { return cancV ? 'Convênio excluído (cancelado). Lançamentos e prestação de contas continuam registrados.' : 'Convênio finalizado.'; });
+        };
+        if (cancV) return motivo('Excluir convênio · ' + gv.concedente, salvaConv, 'Excluir');
+        return form('Finalizar convênio · ' + gv.concedente, [{ t: 'info', l: 'O convênio passa para <b>Encerrado</b> e sai da lista principal. A conta bancária fica livre para outro convênio. Lançamentos e prestação de contas continuam disponíveis.' }], 'Finalizar', function () { return salvaConv(null); });
+      }
       case 'novoComp': return novoComp(null);
       case 'novoCompCamp': return novoComp(+v);
       case 'editParc': return editParc(v);
