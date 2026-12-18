@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `senha3` · SENHA-3 (depois de trocar a senha pelo link, o aviso diz o e-mail para entrar e o login já vem preenchido)
 
 - `finencerrar1` · FIN-ENCERRAR-1 (botões Finalizar e Excluir em campanhas, votos e convênios; exclusão = cancelar com motivo)
 - `confirma2` · CONFIRMA-2 (equipe só confirma presença, com registro de quem)
