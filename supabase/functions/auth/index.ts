@@ -79,6 +79,7 @@ const M = {
   loginCorrecao: "Usuário de acesso: 3 a 30 caracteres, sem espaços ou acentos.",
   emailEmUso: "Este e-mail já está em uso por outra conta.",
   emailJaCadastrado: "Este e-mail já tem um cadastro no 2Gather. Use outro e-mail ou, se o cadastro for seu, entre com seu usuário ou toque em “Esqueci a senha ou o usuário”.",
+  emailGoogleSemPedido: "Este e-mail já entrou com o Google, mas o pedido de acesso não foi concluído. Volte ao login, toque em “Entrar com Google” e preencha o “Solicitar acesso”.",
   senhaAtual: "Senha atual incorreta.",
   senhaNova: "Nova senha inválida. Use pelo menos 6 caracteres.",
   esqueci: "Se houver cadastro com esse e-mail ou usuário, enviamos um link para o e-mail cadastrado criar uma senha nova (confira também o spam). O pedido também foi registrado para a liderança.",
@@ -282,7 +283,7 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
     // CAD_RECUSA_1: conta de login de pedido recusado/cancelado (sem conta no app) e reaproveitada: senha nova e o
     //   e-mail volta a "nao confirmado" (o banco faz). Qualquer outro caso: CAD-EMAIL-1, mensagem clara.
     const re = await rpc(c.admin, "edge_signup_reuse_auth", { p_email: email });
-    if (re.code || !RE_UUID.test(String(re.data ?? ""))) return fail(409, M.emailJaCadastrado, origin, { codigo: "EMAIL_IN_USE" });
+    if (re.code || !RE_UUID.test(String(re.data ?? ""))) return await emailJaExisteResp(c, email, origin);
     const up = await c.admin.auth.admin.updateUserById(String(re.data), { password: senha });
     if (up.error) return fail(500, M.cadastroGenerico, origin);
     uid = String(re.data); reaproveitada = true;
@@ -295,6 +296,14 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
   if (erro) return erro;
   const env = await c.anon().auth.resend({ type: "signup", email, options: { emailRedirectTo: appUrl() } }).catch((e: unknown) => ({ error: e }));
   return out(200, { ok: true, confirmarEmail: true, emailEnviado: !(env as any)?.error }, origin);
+}
+
+// GOOGLE_ORFAO_1: e-mail ja tem conta de login. Se for conta so-Google, sem usuario e sem pedido (a pessoa abandonou o
+//   "Solicitar acesso"), a resposta manda de volta ao Google; senao, a mensagem de sempre. Sem a funcao no banco: a de sempre.
+async function emailJaExisteResp(c: Clients, email: string, origin: string | null) {
+  const og = await rpc(c.admin, "edge_email_google_orfao", { p_email: email });
+  if (!og.code && og.data === true) return fail(409, M.emailGoogleSemPedido, origin, { codigo: "EMAIL_GOOGLE_SEM_PEDIDO" });
+  return fail(409, M.emailJaCadastrado, origin, { codigo: "EMAIL_IN_USE" });
 }
 
 // LOGIN-GOOGLE-1: pedido de acesso + aceite (o mesmo do cadastro com senha). null = gravado; senao, a resposta de erro.
@@ -1207,7 +1216,7 @@ async function aConviteAceitar(c: Clients, b: Json, req: Request, origin: string
   if (av.data !== true) return fail(409, M.usuarioExiste, origin, { codigo: "USERNAME_TAKEN", sugestoes: await sugerirUsuarios(c, usuario, String(ck.data?.nome ?? "")) });
 
   const created = await c.admin.auth.admin.createUser({ email, password: senha, email_confirm: false });
-  if (created.error && emailJaExiste(created.error)) return fail(409, M.emailJaCadastrado, origin, { codigo: "EMAIL_IN_USE" });
+  if (created.error && emailJaExiste(created.error)) return await emailJaExisteResp(c, email, origin);
   if (created.error || !created.data?.user) return fail(500, M.cadastroGenerico, origin);
   const uid = created.data.user.id;
 
