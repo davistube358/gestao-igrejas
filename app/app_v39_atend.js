@@ -90,6 +90,10 @@
     CHANNELS_INVALID: 'Escolha por onde enviar: WhatsApp, app ou os dois.',
     GROUP_IN_USE: 'Este grupo está num envio agendado/em andamento ou na mensagem de um culto/evento. Troque o público ou cancele o envio antes.',
     WHEN_INVALID: 'Escolha um dia e hora no futuro.',
+    MEDIA_INVALID: 'O anexo não é válido. Tire e anexe de novo.',
+    RECUR_INVALID: 'Confira a repetição: a data final precisa ser depois do primeiro envio (até 2 anos) e a quantidade fica entre 2 e 200.',
+    RECUR_END_REQUIRED: 'Diga até quando o comunicado repete: uma data final ou a quantidade de envios.',
+    NOT_SERIES: 'Este comunicado não é recorrente.',
     BROADCAST_LOCKED: 'Este envio já saiu todo, foi cancelado ou mudou de situação. Atualize a lista.',
     PEOPLE_INVALID: 'Escolha de 1 a 500 pessoas desta igreja.',
     WINDOW_INVALID: 'Horário de envio: início entre 6h e 12h e fim entre 14h e 22h.',
@@ -752,6 +756,8 @@
       return '<div class="g-card" style="margin-bottom:10px"><div class="g-card__body">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h4 class="g-card__title" style="margin:0">' + esc(c.titulo) + '</h4>' + badge(st[0], st[1]) + '</div>' +
         '<p class="g-hint" style="margin:4px 0">' + esc(dataHora(c.quando)) + ' · ' + esc(nomeCanais(c.canais)) + ' · ' + esc(c.publicoNome ? (c.publico === 'gc' ? (/^gc/i.test(c.publicoNome) ? '' : 'GC ') : c.publico === 'ministry' ? 'Ministério ' : '') + c.publicoNome : PUBLICO[c.publico] || c.publico) + (c.publico !== 'people' && c.pessoas && c.pessoas.length ? ' + ' + c.pessoas.length + ' pessoa(s)' : '') + '</p>' +
+        (c.midia ? '<p class="g-hint" style="margin:4px 0">Anexo: ' + esc(TIPO_MID[c.midia.tipo] || '') + (c.midia.nome ? ' · ' + esc(c.midia.nome) : '') + '</p>' : '') +
+        (c.serie ? '<p class="g-hint" style="margin:4px 0">Repete ' + esc(descRep(c.serie)) + ' · envio ' + esc((+c.serie.indice || 0) + 1) + (c.serie.qtd ? ' de ' + esc(c.serie.qtd) : '') + (c.serie.parada ? ' · série encerrada' : '') + '</p>' : '') +
         (c.origem ? '<p class="g-hint" style="margin:4px 0">' + (c.origem.tipo === 'worship_service' ? 'Do culto' : 'Do evento') + ' (Cultos e eventos)' +
           (c.imagem ? ' · com imagem' : '') + ' · edite pela tela do evento</p>' : '') +
         '<p class="g-muted" style="margin:4px 0 8px;white-space:pre-wrap">' + esc(String(c.mensagem || '').slice(0, 240)) + (String(c.mensagem || '').length > 240 ? '…' : '') + '</p>' +
@@ -764,6 +770,7 @@
         '<div class="g-actions" style="justify-content:flex-end">' +
         (c.status === 'paused' ? '<button type="button" class="g-btn g-btn--secondary g-btn--sm" data-at="retomarCom" data-v="' + esc(c.id) + '">Retomar</button>' : '') +
         (c.status === 'scheduled' || c.status === 'sending' || (c.status === 'sent' && +c.pendentes > 0) ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="pausarCom" data-v="' + esc(c.id) + '">Pausar</button>' : '') +
+        (c.serie && !c.serie.parada && (c.status === 'scheduled' || c.status === 'paused') ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-at="cancelarSerie" data-v="' + esc(c.id) + '">Cancelar a série</button>' : '') +
         (c.status === 'scheduled' && !c.origem ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="editarCom" data-v="' + esc(c.id) + '">Editar</button>' : '') +
         (c.status === 'scheduled' || c.status === 'sending' || c.status === 'paused' || (c.status === 'sent' && +c.pendentes > 0) ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-at="cancelarCom" data-v="' + esc(c.id) + '">' + (c.status === 'sent' ? 'Cancelar o que falta' : 'Cancelar') + '</button>' :
           c.status === 'sent' && c.appEm && +c.appQtd > 0 ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-at="cancelarCom" data-v="' + esc(c.id) + '">Recolher aviso do app</button>' : '') +
@@ -852,11 +859,16 @@
     var dia = d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()), hora = dois(d.getHours()) + ':' + dois(d.getMinutes());
     var p = S.publicos || { gcs: [], ministerios: [] }, pub = c ? c.publico : 'members';
     S.comEd = c ? c.id : null;
+    S.comMid = c && c.midia ? { tipo: c.midia.tipo, nome: c.midia.nome || '', mantem: true } : null; S.comMidOrig = !!(c && c.midia); S.comMidBusy = false;
     S.comPes = c && Array.isArray(c.pessoas) ? c.pessoas.map(function (x) { return { id: x.id, nome: x.nome }; }) : [];
     modal('<h2 class="g-h2">' + (c ? 'Editar comunicado' : 'Novo comunicado') + '</h2>' +
       '<label class="g-label" for="atd-ctit" style="margin-top:8px">Título (só para a equipe)</label><input id="atd-ctit" class="g-input" maxlength="120" value="' + esc(c ? c.titulo : '') + '">' +
-      '<label class="g-label" for="atd-cmsg" style="margin-top:8px">Mensagem</label><textarea id="atd-cmsg" class="g-textarea" rows="5" maxlength="1000">' + esc(c ? c.mensagem : 'Olá, {nome}! ') + '</textarea>' +
+      '<label class="g-label" for="atd-cmsg" style="margin-top:8px">Mensagem (pode ficar vazia se houver anexo)</label><textarea id="atd-cmsg" class="g-textarea" rows="5" maxlength="1000">' + esc(c ? c.mensagem : 'Olá, {nome}! ') + '</textarea>' +
       '<div class="g-hint">{nome} vira o primeiro nome da pessoa. Até 1.000 caracteres.</div>' +
+      '<label class="g-label" for="atd-cfile" style="margin-top:8px">Anexo (imagem, vídeo MP4 ou PDF)</label>' +
+      '<input id="atd-cfile" class="g-input" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf">' +
+      '<div id="atd-cmid" class="g-hint" style="margin-top:6px"></div>' +
+      '<div class="g-hint">Vai só pelo WhatsApp (o aviso no app leva só o texto). Imagem é reduzida sozinha; vídeo e PDF até 16 MB.</div>' +
       '<fieldset style="border:0;padding:0;margin:8px 0 0"><legend class="g-label">Enviar por</legend><div style="display:flex;gap:16px;flex-wrap:wrap">' +
       [['whatsapp', 'WhatsApp'], ['app', 'Aviso no app']].map(function (x) {
         return '<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="atd-ccan-' + x[0] + '"' + (canaisDe(c).indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') +
@@ -882,8 +894,98 @@
       '<input id="atd-cpgn" class="g-input" maxlength="80" placeholder="Nome do grupo"></div><button type="button" class="g-btn g-btn--ghost" data-at="pesComoGrupo">Salvar grupo</button></div></div></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="g-label" for="atd-cdia">Dia</label><input id="atd-cdia" class="g-input" type="date" value="' + dia + '"></div>' +
       '<div><label class="g-label" for="atd-chora">Hora</label><input id="atd-chora" class="g-input" type="time" value="' + hora + '"></div></div>' +
+      (c ? (c.serie ? '<div class="g-hint" style="margin-top:8px">Este envio faz parte de uma repetição (' + esc(descRep(c.serie)) + '). Editar muda só este envio; para parar a série, use “Cancelar a série” no cartão.</div>' : '') : formRecorrencia(dia)) +
       '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="salvarCom">' + (c ? 'Salvar' : 'Agendar') + '</button></div>');
-    pintarPes();
+    pintarPes(); pintarMid();
+  }
+  /* COM-REC-1: repetição do comunicado (ao criar) e anexo (imagem, vídeo, PDF) */
+  var DIAS_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  var TIPO_MID = { image: 'Imagem', video: 'Vídeo', document: 'PDF' };
+  function fmtData(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function descRep(r) {
+    var t = r.freq === 'daily' ? 'todo dia' : r.freq === 'monthly' ? 'todo mês' : 'toda semana' + (Array.isArray(r.dias) && r.dias.length ? ' (' + r.dias.map(function (d) { return DIAS_SEM[d]; }).join(', ') + ')' : '');
+    return t + (r.ate ? ' até ' + fmtData(r.ate) : '') + (r.qtd ? ' · ' + r.qtd + ' envios' : '');
+  }
+  function formRecorrencia(dia) {
+    var f = new Date(dia + 'T12:00:00'); f.setDate(f.getDate() + 30);
+    var fim = f.getFullYear() + '-' + dois(f.getMonth() + 1) + '-' + dois(f.getDate());
+    return '<div style="margin-top:8px"><label class="g-label" for="atd-crep">Repetir</label><select id="atd-crep" class="g-select">' +
+      '<option value="">Não repete</option><option value="daily">Todo dia</option><option value="weekly">Toda semana</option><option value="monthly">Todo mês</option></select></div>' +
+      '<div id="atd-crepw" hidden>' +
+      '<fieldset id="atd-cdiasw" style="border:0;padding:0;margin:8px 0 0" hidden><legend class="g-label">Nos dias</legend><div style="display:flex;gap:10px;flex-wrap:wrap">' +
+      DIAS_SEM.map(function (n, i) { return '<label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="atd-cdsem-' + i + '"> ' + n + '</label>'; }).join('') + '</div></fieldset>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px"><div><label class="g-label" for="atd-cfim" style="margin-top:8px">Até quando</label><select id="atd-cfim" class="g-select">' +
+      '<option value="data">Até uma data</option><option value="qtd">Depois de quantos envios</option></select></div>' +
+      '<div id="atd-cfimdw"><label class="g-label" for="atd-cate" style="margin-top:8px">Data final</label><input id="atd-cate" class="g-input" type="date" value="' + fim + '"></div>' +
+      '<div id="atd-cfimqw" hidden><label class="g-label" for="atd-cqtd" style="margin-top:8px">Quantos envios (2 a 200)</label><input id="atd-cqtd" class="g-input" type="number" min="2" max="200" value="4"></div></div>' +
+      '<div class="g-hint">Cada repetição vira um envio próprio na Agenda de envios (dá para pausar ou cancelar um só). Os próximos aparecem até 60 dias à frente; os demais são criados sozinhos.</div></div>';
+  }
+  function trocarRep() {
+    var v = ($('atd-crep') || {}).value;
+    $('atd-crepw').hidden = !v; $('atd-cdiasw').hidden = v !== 'weekly';
+    if (v === 'weekly') {
+      var algum = false; for (var i = 0; i < 7; i++) { var c = $('atd-cdsem-' + i); if (c && c.checked) algum = true; }
+      if (!algum) { var d = new Date(($('atd-cdia').value || '') + 'T12:00:00'); var k = $('atd-cdsem-' + (isNaN(d) ? 0 : d.getDay())); if (k) k.checked = true; }
+    }
+  }
+  function recorrenciaForm() {
+    var v = ($('atd-crep') || {}).value; if (!v) return null;
+    var r = { freq: v };
+    if (v === 'weekly') { r.dias = []; for (var i = 0; i < 7; i++) { var c = $('atd-cdsem-' + i); if (c && c.checked) r.dias.push(i); } }
+    if ($('atd-cfim').value === 'qtd') r.qtd = parseInt($('atd-cqtd').value, 10); else r.ate = $('atd-cate').value;
+    return r;
+  }
+  function cliente() {
+    var V = window.G2_V39 || {}, pr = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
+    return pr.then(function () { if (!V.client) throw new Error('SEM_SERVIDOR'); return V.client; });
+  }
+  function novoUuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  }
+  function nomeSeguro(nome, ext) {
+    var b = String(nome || 'anexo').replace(/\.[^.]*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
+    return (b || 'anexo') + '.' + ext;
+  }
+  function comprimirImagem(f) {
+    return new Promise(function (ok, er) {
+      var url = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        var m = 1600, k = Math.min(1, m / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+        var cx = cv.getContext('2d'); cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);   // ds-exception: fundo do JPEG (imagem enviada), não é interface
+        cv.toBlob(function (b) { URL.revokeObjectURL(url); b ? ok(b) : er(new Error('IMG')); }, 'image/jpeg', 0.85);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); er(new Error('IMG')); };
+      im.src = url;
+    });
+  }
+  function pintarMid() {
+    var w = $('atd-cmid'); if (!w) return;
+    if (S.comMidBusy) { w.textContent = 'Enviando o anexo…'; return; }
+    var m = S.comMid;
+    w.innerHTML = m ? '<span class="g-badge g-badge--lavender" style="display:inline-flex;gap:6px;align-items:center">' + esc(TIPO_MID[m.tipo] || 'Anexo') + ': ' + esc(m.nome || '') +
+      ' <button type="button" aria-label="Tirar o anexo" data-at="tirarMid" style="border:0;background:none;cursor:pointer;padding:0 2px">×</button></span>' : 'Nenhum anexo.';
+  }
+  function anexarMidia(f) {
+    var inp = $('atd-cfile'); if (!f) return;
+    var tipo = { 'image/jpeg': 'image', 'image/png': 'image', 'image/webp': 'image', 'video/mp4': 'video', 'application/pdf': 'document' }[f.type];
+    var limpa = function () { if (inp) inp.value = ''; };
+    if (!tipo) { limpa(); return toast('Anexe imagem (JPG, PNG, WEBP), vídeo MP4 ou PDF.', true); }
+    if (tipo !== 'image' && f.size > 16 * 1024 * 1024) { limpa(); return toast('Vídeo ou PDF até 16 MB.', true); }
+    if (!igrejaId()) { limpa(); return toast(MSG.SESSAO, true); }
+    S.comMidBusy = true; pintarMid();
+    var pr = tipo === 'image' ? comprimirImagem(f).then(function (b) { return { blob: b, ext: 'jpg', type: 'image/jpeg' }; }) : Promise.resolve({ blob: f, ext: tipo === 'video' ? 'mp4' : 'pdf', type: f.type });
+    pr.then(function (a) {
+      var caminho = igrejaId() + '/' + novoUuid() + '/' + nomeSeguro(f.name, a.ext);
+      return cliente().then(function (c) { return c.storage.from('2gather-comunicados').upload(caminho, a.blob, { contentType: a.type, upsert: false }); }).then(function (r) {
+        if (r && r.error) throw r.error;
+        S.comMid = { caminho: caminho, tipo: tipo, nome: String(f.name || '').slice(0, 120), novo: true };
+      });
+    }).catch(function (e) {
+      S.comMid = S.comMidOrig && S.comMid && S.comMid.mantem ? S.comMid : null;
+      toast('Não foi possível enviar o anexo. ' + (/size|too large|exceed/i.test(String(e && e.message)) ? 'Arquivo grande demais.' : 'Tente de novo.'), true);
+    }).then(function () { S.comMidBusy = false; limpa(); pintarMid(); });
   }
   function pintarPes() {
     var w = $('atd-cpsel'); if (!w) return;
@@ -929,8 +1031,10 @@
   }
   function salvarCom() {
     var f = publicoForm(), tit = $('atd-ctit').value.trim(), msg = $('atd-cmsg').value.trim(), dia = $('atd-cdia').value, hora = $('atd-chora').value;
-    if (!tit || !msg) return toast('Preencha o título e a mensagem.', true);
+    if (S.comMidBusy) return toast('Aguarde o anexo terminar de enviar.', true);
+    if (!tit || (!msg && !S.comMid)) return toast('Preencha o título e a mensagem (ou anexe uma mídia).', true);
     var cn = canaisForm(); if (!cn.length) return toast(MSG.CHANNELS_INVALID, true);
+    if (!msg && cn.indexOf('app') >= 0) return toast('O aviso no app precisa de texto. Escreva a mensagem ou desmarque o aviso no app.', true);
     if ((f.publico === 'gc' || f.publico === 'ministry' || f.publico === 'group') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : f.publico === 'group' ? 'Escolha o grupo de envio.' : 'Escolha o ministério.', true);
     if (f.publico === 'people' && !f.pessoas.length) return toast('Escolha pelo menos uma pessoa.', true);
     var d = new Date(dia + 'T' + (hora || '00:00'));
@@ -939,13 +1043,24 @@
     var p = { titulo: tit, mensagem: msg, publico: f.publico, publicoRef: f.publicoRef, quando: d.toISOString(), canais: cn };
     if (f.pessoas) p.pessoas = f.pessoas;
     if (S.comEd) p.id = S.comEd;
+    if (S.comMid && S.comMid.novo) p.midia = { caminho: S.comMid.caminho, tipo: S.comMid.tipo, nome: S.comMid.nome };
+    else if (!S.comMid && S.comMidOrig) p.midia = null;   // tirou o anexo que já existia (ausente = mantém)
+    if (!S.comEd) {
+      var rc = recorrenciaForm();
+      if (rc) {
+        if (rc.qtd != null && !(rc.qtd >= 2 && rc.qtd <= 200)) return toast('A quantidade de envios vai de 2 a 200.', true);
+        if (rc.ate != null && (!rc.ate || rc.ate < dia)) return toast('A data final precisa ser depois do primeiro envio.', true);
+        if (rc.freq === 'weekly' && !rc.dias.length) return toast('Marque pelo menos um dia da semana.', true);
+        p.recorrencia = rc;
+      }
+    }
     var b = document.querySelector('[data-at="salvarCom"]'); if (b) b.disabled = true;
     rpc('atend_broadcast_save', { p_church_id: S.igreja, p: p }).then(function () {
-      fecharModal(); toast(S.comEd ? 'Comunicado salvo ✓' : 'Comunicado agendado ✓'); return carregarComs().then(pintarComs);
+      fecharModal(); toast(S.comEd ? 'Comunicado salvo ✓' : (p.recorrencia ? 'Comunicado agendado com repetição ✓' : 'Comunicado agendado ✓')); return carregarComs().then(pintarComs);
     }, function (e) {
       if (b) b.disabled = false;
       var t = String((e && (e.message || e.code)) || '');
-      toast(/REQUIRED_FIELD/.test(t) ? 'Preencha o título e a mensagem.' : /TEXT_INVALID/.test(t) ? 'Mensagem até 1.000 caracteres e título até 120.' : traduz(e), true);
+      toast(/REQUIRED_FIELD/.test(t) ? 'Preencha o título e a mensagem (ou anexe uma mídia).' : /TEXT_INVALID/.test(t) ? 'Mensagem até 1.000 caracteres e título até 120.' : traduz(e), true);
     });
   }
 
@@ -1272,6 +1387,15 @@
       }, function (e) { t.disabled = false; toast(traduz(e), true); });
     },
     cancelarCom: function (v) { S.comCancelar = v; formMotivo('Cancelar comunicado', 'As mensagens de WhatsApp que ainda estão na fila são canceladas e os avisos do app saem do sino. O que já saiu pelo WhatsApp continua registrado.', 'confCancelarCom'); },
+    tirarMid: function () { S.comMid = null; pintarMid(); },
+    cancelarSerie: function (v) { S.comCancelar = v; formMotivo('Cancelar a série', 'Cancela este envio e todas as repetições que ainda não saíram, e nenhuma nova é criada. O que já saiu fica registrado.', 'confCancelarSerie'); },
+    confCancelarSerie: function (v, t) {
+      var m = motivo(); if (!m) return;
+      t.disabled = true;
+      rpc('atend_broadcast_cancel_series', { p_church_id: S.igreja, p_id: S.comCancelar, p_reason: m }).then(function (r) {
+        fecharModal(); toast('Série cancelada ✓' + (r && r.canceladas ? ' (' + r.canceladas + ' envio(s))' : '')); return carregarComs().then(pintarComs);
+      }, function (e) { t.disabled = false; toast(semFuncao(e) ? 'Repetição precisa da atualização COM_REC_1 no servidor.' : traduz(e), true); });
+    },
     confCancelarCom: function (v, t) {
       var m = motivo(); if (!m) return;
       t.disabled = true;
@@ -1428,6 +1552,9 @@
     if (t.id === 'atd-int') { S.interna = t.checked; S.rascunho = ($('atd-txt') || {}).value || S.rascunho; pintarConversa(); }
     else if (t.getAttribute && t.getAttribute('data-atd-modo') != null) trocarModo(t.getAttribute('data-atd-modo'));
     else if (t.id === 'atd-cpub') trocarPublico();
+    else if (t.id === 'atd-cfile') anexarMidia(t.files && t.files[0]);   // COM-REC-1
+    else if (t.id === 'atd-crep') trocarRep();
+    else if (t.id === 'atd-cfim') { $('atd-cfimdw').hidden = t.value !== 'data'; $('atd-cfimqw').hidden = t.value !== 'qtd'; }
     else if (t.id === 'atd-gtipo') { $('atd-gnivw').hidden = t.value !== 'niveis'; $('atd-gpesw').hidden = t.value !== 'pessoas'; limparPrevGrp(); }   // GRUPOS-1
     else if (t.getAttribute && (t.getAttribute('data-atd-gniv') != null || t.id === 'atd-gvis')) limparPrevGrp();
     else if (t.id === 'atd-ginat') { S.grpInativos = t.checked; carregarGrupos().then(pintarGrupos); }
