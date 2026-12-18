@@ -1265,6 +1265,7 @@ function pintarStatus(txt) {
 function mostrarTela(id) {
   ['s-login', 's-cadastro', 's-app'].forEach(function (x) { $(x).classList.toggle('hide', x !== id); });
   window.scrollTo(0, 0);
+  if (id === 's-login' && typeof pwaPopup === 'function') setTimeout(pwaPopup, 1500);   // LOGIN-IOS-1
 }
 function erroEm(id, msg) { var el = $(id); el.textContent = msg; el.classList.toggle('hide', !msg); }
 
@@ -11128,6 +11129,42 @@ function pwaBotaoLogin() {
     var ref = $('b-politica'); if (ref && ref.parentNode) ref.parentNode.insertBefore(b, ref); else sec.appendChild(b);
   }
 }
+/* LOGIN-IOS-1: pop-up "Instalar o 2Gather" ao abrir o app na tela de entrada (no lugar do link do rodapé).
+   Android e computador (Chrome/Edge): o botão Instalar abre a janela do navegador com um toque. iPhone/iPad: a Apple não deixa o site
+   instalar; o pop-up guia os 2 toques do Safari (Compartilhar → Adicionar à Tela de Início); fora do Safari manda abrir no Safari.
+   Aparece toda vez que o app abre na tela de entrada até a pessoa instalar; "Agora não" / "Entendi" só escondem até fechar e abrir o app de novo
+   (sessionStorage). Instalado (abrindo pelo ícone), o pop-up não aparece mais. */
+var K_INST = 'g2_inst_ate';
+function pwaPopupFechar(dias) {
+  var p = $('lg-inst'); if (p) { p.classList.add('hide'); p.innerHTML = ''; }
+  if (dias) { try { sessionStorage.setItem(K_INST, '1'); } catch (e) { /* ok */ } }
+}
+function pwaPopup() {
+  var p = $('lg-inst'), s = $('s-login');
+  if (!p || !s || s.classList.contains('hide') || !p.classList.contains('hide')) return;
+  if (pwaInstalado() || !pwaOrigemOk()) return;
+  try { if (sessionStorage.getItem(K_INST)) return; } catch (e) { /* ok */ }
+  var plat = pwaPlataforma(), ios = plat === 'ios' || plat === 'ios-outro';
+  if (!ios && !pwaPrompt) return;   // sem o aviso do navegador não há instalação com um toque: o passo a passo fica em Conta
+  var marca = s.querySelector('.g-logo__mark'), ico = '<div class="lg-inst__ico">' + (marca ? marca.outerHTML.replace('class="g-logo__mark"', '') : '') + '</div>';
+  var share = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+  var corpo;
+  if (plat === 'ios') corpo = '<h2 id="lg-inst-t">Instalar o 2Gather</h2><p>No iPhone a instalação é feita pelo Safari, em dois toques:</p>' +
+    '<ol class="lg-passos"><li><b>1</b><span>Toque em ' + share + ' <strong>Compartilhar</strong>, na barra de baixo</span></li><li><b>2</b><span>Escolha <strong>Adicionar à Tela de Início</strong></span></li></ol>' +
+    '<button type="button" class="lg-bt lg-bt--coral" id="lg-inst-ok">Entendi</button>';
+  else if (plat === 'ios-outro') corpo = '<h2 id="lg-inst-t">Instalar o 2Gather</h2><p>No iPhone a instalação só funciona pelo Safari. Abra <strong>2gather.app.br/app</strong> no Safari, toque em Compartilhar e escolha <strong>Adicionar à Tela de Início</strong>.</p>' +
+    '<button type="button" class="lg-bt lg-bt--coral" id="lg-inst-ok">Entendi</button>';
+  else corpo = '<h2 id="lg-inst-t">Instalar o 2Gather</h2><p>Abra mais rápido, direto da tela inicial, sem entrar no navegador.</p>' +
+    '<button type="button" class="lg-bt lg-bt--coral" id="lg-inst-ok">Instalar</button><button type="button" class="lg-inst__nao" id="lg-inst-nao">Agora não</button>';
+  p.className = 'lg-inst' + (ios ? ' lg-inst--ios' : '');
+  p.innerHTML = '<div class="lg-inst__folha">' + ico + corpo + '</div>' + (plat === 'ios' ? '<div class="lg-seta" aria-hidden="true"></div>' : '');
+  $('lg-inst-ok').addEventListener('click', function () {
+    if (ios) return pwaPopupFechar(1);
+    pwaPopupFechar(1); pwaInstalar();
+  });
+  var nao = $('lg-inst-nao'); if (nao) nao.addEventListener('click', function () { pwaPopupFechar(1); });
+  p.addEventListener('click', function (e) { if (e.target === p) pwaPopupFechar(1); });
+}
 function pwaLinkInstalar() {
   var q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
   if (!q.has('instalar')) return;
@@ -11187,8 +11224,8 @@ function pwaAvisoNovaVersao(sw) {
   document.body.appendChild(el);
 }
 function pwaIniciar() {
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pwaPrompt = e; pwaBotaoLogin(); if (cfg.aba === 'conta' || cfg.aba === 'mais') render(); });
-  window.addEventListener('appinstalled', function () { pwaPrompt = null; var b = $('b-instalar'); if (b) b.remove(); toast('2Gather instalado ✓', 3000); });   // INSTALAR-1
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pwaPrompt = e; pwaBotaoLogin(); setTimeout(pwaPopup, 1200); if (cfg.aba === 'conta' || cfg.aba === 'mais') render(); });
+  window.addEventListener('appinstalled', function () { pwaPrompt = null; pwaPopupFechar(0); var b = $('b-instalar'); if (b) b.remove(); toast('2Gather instalado ✓', 3000); });   // INSTALAR-1
   if (!MODO_PWA || !('serviceWorker' in navigator)) return;
   var recarregando = false, tinhaControle = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -12378,7 +12415,7 @@ function estExportar(modo) {
    via "Cannot read properties of undefined (reading 'mercado')" e o app parava. */
 /* ───────── início ───────── */
 pwaIniciar();
-pwaBotaoLogin(); pwaLinkInstalar();   // INSTALAR-1
+pwaBotaoLogin(); pwaLinkInstalar(); setTimeout(pwaPopup, 1800);   // INSTALAR-1 · LOGIN-IOS-1 (pop-up ao abrir)
 if (EXIGE_HOSPEDADO && !MODO_SCRIPT && !pwaOrigemOk()) {
   // aberto como arquivo ou por outro endereço: não acessa dados
   limparSessao(); mostrarTela('s-login');

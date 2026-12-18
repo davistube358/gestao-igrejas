@@ -1,0 +1,91 @@
+/* LOGIN-IOS-1 · tela de entrada com fotos, padrão iOS (mockup docs/mockups/login-referencia.html, aprovado pelo Diogo).
+   Só tokens do Design Kit (--g-*). Os ids da tela (l-usuario, l-senha, b-entrar, l-erro, b-esqueci, b-ir-cadastro, b-politica) não mudaram. */
+.lg-ios { position: relative; min-height: 100vh; min-height: 100dvh; padding: 0; overflow: hidden; background: var(--g-ink); color: var(--g-on-ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.lg-ios.hide { display: none; }
+
+/* fotos que se alternam (a cada 6 s, feito pelo app_v39_login.js) */
+.lg-fotos, .lg-veu { position: absolute; inset: 0; }
+.lg-f { position: absolute; inset: 0; background-size: cover; background-position: 50% 55%; opacity: 0; transition: opacity 1.6s ease, transform 8s linear; }
+.lg-f.on { opacity: 1; transform: scale(1.07); }
+.lg-veu { background: linear-gradient(180deg, color-mix(in srgb, var(--g-ink) 70%, transparent) 0, transparent 26%, transparent 44%, color-mix(in srgb, var(--g-ink) 78%, transparent) 66%, var(--g-ink) 90%); transition: background .3s ease; }   /* ds-exception: véu em degradê pedido na referência, para o texto ficar legível sobre a foto */
+.lg-ios[data-passo="email"] .lg-veu { background: linear-gradient(180deg, color-mix(in srgb, var(--g-ink) 78%, transparent) 0, color-mix(in srgb, var(--g-ink) 55%, transparent) 40%, color-mix(in srgb, var(--g-ink) 85%, transparent) 70%, var(--g-ink) 95%); }   /* ds-exception: véu extra na etapa do e-mail (a mão clara da foto 3 atrapalhava o título) */
+
+/* marca */
+.lg-marca { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 64px); margin: 0; text-align: center; align-items: center; gap: 0; text-shadow: 0 1px 8px var(--g-ink); }
+.lg-marca .g-logo { font-size: 32px; }
+.lg-marca .g-auth__church { max-height: 56px; margin-top: 14px; }
+.lg-marca .sub-lg { color: var(--g-on-ink); margin-top: 6px; letter-spacing: .08em; }
+.lg-slogan { margin: 10px 0 0; font-size: 14px; line-height: 20px; color: var(--g-on-ink); }
+
+/* bloco de acesso (parte de baixo) */
+.lg-acesso { position: relative; width: 100%; max-width: 380px; padding: 0 24px calc(env(safe-area-inset-bottom) + 24px); background: none; border: 0; box-shadow: none; text-align: center; color: var(--g-on-ink); }
+.lg-passo { position: relative; }
+.lg-passo.hide { display: none; }
+.lg-h { margin: 0 0 6px; color: var(--g-on-ink); font: 800 28px/32px var(--g-font-display); }
+.lg-dica { margin: 0 auto 18px; max-width: 280px; font-size: 14px; line-height: 19px; color: var(--g-on-ink); }
+
+/* botões e campos (cápsulas, como no iOS) */
+.lg-bt { width: 100%; min-height: 48px; margin: 0 0 10px; border: 0; border-radius: var(--g-r-full); display: flex; align-items: center; justify-content: center; gap: 10px;
+  font: 600 16px var(--g-font-ui); white-space: nowrap; cursor: pointer; transition: transform var(--g-dur) var(--g-ease), opacity var(--g-dur) var(--g-ease); }
+.lg-bt:active { transform: scale(.98); }
+.lg-bt:disabled { opacity: .6; cursor: default; }
+.lg-bt--coral { background: var(--g-coral); color: var(--g-on-coral); }
+.lg-bt--google { background: var(--g-surface); color: var(--g-ink); justify-content: flex-start; padding: 0 12px 0 16px; }
+.lg-bt--google svg { width: 20px; height: 20px; flex-shrink: 0; }
+.lg-bt--google > span:first-of-type { flex: 1; text-align: center; padding-right: 20px; }
+.lg-selo { margin-left: auto; padding: 4px 9px; border-radius: var(--g-r-full); background: var(--g-coral-soft); color: var(--g-coral-deep); font-size: 11px; font-weight: 600; }
+.lg-bt--google:has(.lg-selo) > span:first-of-type { padding-right: 0; text-align: left; flex: 0 1 auto; }
+.lg-campo { display: block; width: 100%; box-sizing: border-box; min-height: 48px; margin: 0 0 10px; padding: 0 20px; border: 0; border-radius: var(--g-r-full); background: var(--g-surface); color: var(--g-ink); font: 400 16px var(--g-font-ui); text-align: left; }
+.lg-campo::placeholder { color: var(--g-muted); }
+.lg-campo:focus-visible, .lg-bt:focus-visible, .lg-volta:focus-visible, .lg-face__bt:focus-visible, .lg-sw:focus-visible, .lg-ios a:focus-visible { outline: 2px solid var(--g-focus); outline-offset: 2px; }
+.lg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lg-erro { margin: 0 0 10px; padding: 10px 14px; border-radius: var(--g-r-lg); background: var(--g-surface); color: var(--g-danger); font-size: 14px; line-height: 19px; text-align: left; }
+.lg-erro.hide { display: none; }
+.lg-volta { position: absolute; left: -8px; top: -4px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--g-on-ink); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.lg-volta svg { width: 22px; height: 22px; }
+.lg-esq { display: inline-block; margin: 4px 0 0; padding: 6px; font-size: 14px; font-weight: 600; color: var(--g-on-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Face ID: linha discreta com interruptor */
+.lg-face { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; color: var(--g-lavender); text-align: left; }
+.lg-face.hide { display: none; }
+.lg-face__bt { flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 0; border: 0; background: none; color: inherit; font: 500 13px var(--g-font-ui); text-align: left; cursor: pointer; }
+.lg-face__bt svg { width: 18px; height: 18px; flex-shrink: 0; }
+.lg-sw { position: relative; width: 38px; height: 22px; padding: 0; border: 0; border-radius: var(--g-r-full); background: var(--g-ink-700); flex-shrink: 0; cursor: pointer; transition: background var(--g-dur) var(--g-ease); }
+.lg-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--g-on-ink); transition: left var(--g-dur) var(--g-ease); }
+.lg-sw[aria-checked="true"] { background: var(--g-coral); }
+.lg-sw[aria-checked="true"]::after { left: 19px; }
+
+/* rodapé: criar conta e termos */
+.lg-conta { margin: 18px 0 0; font-size: 14px; }
+.lg-conta a, .lg-termos a { color: var(--g-on-ink); font-weight: 700; cursor: pointer; }
+.lg-termos { margin: 18px auto 0; max-width: 300px; font-size: 12px; line-height: 16px; opacity: .8; }
+.lg-termos a { text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
+/* o botão "Instalar o app" do rodapé antigo vira o pop-up desta tela */
+.lg-ios #b-instalar { display: none; }
+
+/* pop-up de instalar */
+.lg-inst { position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center; padding: 8px; background: color-mix(in srgb, var(--g-ink) 55%, transparent); }   /* ds-exception: fundo escurecido atrás do pop-up */
+.lg-inst.hide { display: none; }
+.lg-inst__folha { width: 100%; max-width: 420px; margin-bottom: calc(env(safe-area-inset-bottom) + 4px); padding: 20px 20px 16px; border-radius: var(--g-r-xl); background: var(--g-surface); color: var(--g-graphite); text-align: center; box-shadow: var(--g-shadow-lg); }
+.lg-inst--ios .lg-inst__folha { margin-bottom: calc(env(safe-area-inset-bottom) + 56px); }
+.lg-inst__ico { width: 52px; height: 52px; margin: 0 auto 10px; border-radius: var(--g-r-lg); background: var(--g-ink); display: flex; align-items: center; justify-content: center; }
+.lg-inst__ico svg { width: 26px; height: 29px; fill: var(--g-coral); }
+.lg-inst__folha h2 { margin: 0 0 4px; font: 800 19px/24px var(--g-font-display); color: var(--g-ink); }
+.lg-inst__folha p { margin: 0 0 14px; font-size: 14px; line-height: 19px; color: var(--g-muted); }
+.lg-inst__folha .lg-bt { margin-bottom: 6px; }
+.lg-inst__nao { display: block; width: 100%; padding: 10px 0 2px; border: 0; background: none; color: var(--g-muted); font: 600 14px var(--g-font-ui); cursor: pointer; }
+.lg-passos { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; text-align: left; }
+.lg-passos li { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 19px; color: var(--g-graphite); }
+.lg-passos b { width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: var(--g-coral-soft); color: var(--g-coral-deep); font-size: 13px; display: flex; align-items: center; justify-content: center; }
+.lg-passos svg { width: 16px; height: 16px; vertical-align: -3px; color: var(--g-info); }
+.lg-seta { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 50px); left: 50%; margin-left: -9px; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 10px solid var(--g-surface); }
+.lg-inst:not(.lg-inst--ios) .lg-seta { display: none; }
+
+/* computador: marca no canto, acesso numa coluna central */
+@media (min-width: 900px) {
+  .lg-marca { left: 56px; right: auto; top: 48px; text-align: left; align-items: flex-start; }
+  .lg-marca .g-logo { font-size: 28px; }
+  .lg-acesso { padding-bottom: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .lg-f { transition: none; } .lg-f.on { transform: none; } .lg-veu, .lg-bt, .lg-sw, .lg-sw::after { transition: none; } }
