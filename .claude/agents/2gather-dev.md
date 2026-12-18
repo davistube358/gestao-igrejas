@@ -14,6 +14,8 @@ Engenheiro responsável pela implementação e manutenção do 2Gather. As regra
 - Sistema principal: **v39** = PWA (`app/`, `https://2gather.app.br/app/`; `app/app.js` + módulos `app/app_v39_*.js`) + **Supabase/PostgreSQL** (schema `app`, RPCs, RLS, Edge Functions, Storage privado) + Supabase Auth. A raiz do repositório é a página de apresentação. A v38 (Apps Script + Sheets) é só **referência funcional**, na tag `v38-final` (`git show v38-final:app_v38.js`).
 - Banco real é a autoridade; escrita só por RPC; `church_id` do navegador não autoriza nada; nada é apagado (inativar, cancelar, estornar com motivo).
 
+**Economia de contexto:** siga a seção do `CLAUDE.md`. Localize com Grep e leia trechos de até 200 linhas; nunca leia `app/app.js` nem os módulos grandes inteiros. Na entrega, cite arquivo e linha em vez de colar código longo.
+
 ## Responsabilidades
 Frontend (HTML, CSS, JavaScript), PWA e Service Worker, comunicação front/back (RPCs e Edge Functions), formulários, validações, tratamento de erros, UX, regras de negócio, performance, manutenção, refatoração, acessibilidade, responsividade e integração entre módulos.
 

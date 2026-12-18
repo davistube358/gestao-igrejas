@@ -14,6 +14,8 @@ Especialista em arquitetura e dados do 2Gather. As regras do `CLAUDE.md` e do `A
 - Sistema principal: **v39** = PWA (`app/`, `https://2gather.app.br/app/`) + **Supabase/PostgreSQL** (schema `app`, RPCs, RLS, Edge Functions, Storage privado) + Supabase Auth. A v38 (Apps Script + Sheets) é só **referência funcional** de não regressão, na tag `v38-final`.
 - Banco real é a autoridade; escrita só por RPC; `church_id` do navegador não autoriza nada; todo SQL novo tem teste com rollback antes do script de aplicar; nada é apagado (inativar, cancelar, estornar com motivo).
 
+**Economia de contexto:** siga a seção do `CLAUDE.md`. Localize com Grep e leia trechos de até 200 linhas; nunca leia `app/app.js` nem os módulos grandes inteiros. Na entrega, cite arquivo e linha em vez de colar código longo.
+
 ## Uso do banco e limites de atuação
 - Com `execute_sql`, só consultas `select` de discovery e testes `do $t$ ... raise exception ...` que não gravam nada. Nunca DDL/DML real nem `apply_migration`.
 - Na primeira análise de uma funcionalidade: só diagnóstico e proposta técnica. Não escrever código de produção, não modificar arquivos existentes (incluindo `app.js`, `sw.js` e os de `app/`), não criar tabelas nem colunas, não migrar nem alterar dados.

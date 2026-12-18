@@ -29,7 +29,7 @@ Cada agente já tem modelo padrão no próprio arquivo: `2gather-data` = opus; `
 - **haiku**: tarefa mecânica sem decisão (localizar arquivos, listar ocorrências). Conferências de sintaxe, Design System, versão, segredos e SQL vão para o `2gather-verificador`, não para o DEV ou o QA.
 - **sonnet**: o padrão para implementar, corrigir bug comum e testar. Também serve ao `2gather-data` em consultas simples de discovery (só `select`, sem proposta de mudança).
 - **opus**: DEV ou QA em bug difícil que já falhou uma vez, regra financeira (saldo, fatura, estorno, convênio), permissões/RLS/cross-tenant ou LGPD.
-Na dúvida entre dois, use o menor e suba só se o resultado vier fraco. Prefira poucos agentes por tarefa: cada um começa do zero e relê o projeto.
+Na dúvida entre dois, use o menor e suba só se o resultado vier fraco. Ao delegar, peça de volta só a conclusão (arquivos, linhas, decisões), nunca o conteúdo de arquivos; e não releia na conversa principal o que o agente já leu. Prefira poucos agentes por tarefa: cada um começa do zero e relê o projeto.
 
 ## Regras do orquestrador
 - Não aceite "funciona" sem evidência (teste executado, `node --check`, consulta ao banco).
