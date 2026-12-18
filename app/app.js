@@ -8201,34 +8201,70 @@ function rsvpResp(v) {
     if ($('modal').classList.contains('on') && $('rsvp-quadro')) rsvpVer(e.id);
   }).catch(function (x) { toast(rsvpErro(x.message)); });
 }
+/* CONFIRMA-2: quadro único. A equipe NÃO responde pelo convidado (sem Aceito/Recusado/Provisório): só confirma a presença de
+   quem avisou por outro meio (event_rsvp_confirm). O banco guarda quem confirmou, quando e a nota; a linha mostra isso. */
+var RSVPV = { ev: null, rows: [], f: 'todos', q: '' };
+function semAcento(s) { s = String(s || ''); try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {} return s; }
+function rsvpLinhas(r) {
+  var m = {}, put = function (x, resp) {
+    var o = m[x.pessoaId] || (m[x.pessoaId] = { id: x.pessoaId, nome: x.nome });
+    if (resp) { o.resp = x.resposta; o.canal = x.canal; o.quando = x.quando; o.porNome = x.porNome; o.nota = x.nota; }
+  };
+  (r.respostas || []).forEach(function (x) { put(x, true); });
+  (r.convidados || []).forEach(function (x) { put(x, !!x.resposta); });
+  (r.semResposta || []).forEach(function (x) { put(x, false); });
+  var ord = { yes: 0, maybe: 1, no: 2 };
+  return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) {
+    var oa = a.resp ? ord[a.resp] : 3, ob = b.resp ? ord[b.resp] : 3;
+    return oa - ob || String(a.nome).localeCompare(String(b.nome), 'pt-BR');
+  });
+}
+function rsvpListaHtml() {
+  var q = semAcento(RSVPV.q || '').toLowerCase(), f = RSVPV.f;
+  var l = RSVPV.rows.filter(function (x) {
+    var k = x.resp || 'sem';
+    return (f === 'todos' || f === k) && (!q || semAcento(x.nome).toLowerCase().indexOf(q) >= 0);
+  });
+  if (!l.length) return '<div class="g-sm g-muted" style="padding:10px 0">Ninguém nesta lista.</div>';
+  return l.map(function (x) {
+    var cls = x.resp === 'yes' ? 'g-badge--success' : x.resp === 'no' ? 'g-badge--danger' : x.resp === 'maybe' ? 'g-badge--warning' : 'g-badge--neutral';
+    var sub = !x.resp ? 'Sem resposta'
+      : x.canal === 'team' ? 'Confirmado manualmente por <b>' + esc(x.porNome || 'equipe') + '</b> · ' + esc(dataHoraLocal(x.quando)) + (x.nota ? ' · ' + esc(x.nota) : '')
+      : 'Respondeu pelo ' + esc(RSVP_CANAL[x.canal] || x.canal) + ' · ' + esc(dataHoraLocal(x.quando));
+    return '<div class="g-list__item"><span class="g-list__body"><span class="g-list__title">' + esc(x.nome) + '</span><span class="g-list__sub">' + sub + '</span></span>' +
+      (x.resp === 'yes' ? '' : '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="rsvpMarcar" data-v="' + esc(RSVPV.ev + '|' + x.id) + '">Confirmar presença</button>') +
+      '<span class="g-badge ' + cls + '">' + (x.resp ? RSVP_TXT[x.resp] : 'Sem resposta') + '</span></div>';
+  }).join('');
+}
+function rsvpPintar() {
+  var l = $('rsvp-lista'); if (l) l.innerHTML = rsvpListaHtml();
+  var n = { todos: RSVPV.rows.length, yes: 0, maybe: 0, no: 0, sem: 0 };
+  RSVPV.rows.forEach(function (x) { n[x.resp || 'sem']++; });
+  [['todos', 'Todos'], ['yes', 'Aceitaram'], ['no', 'Recusaram'], ['maybe', 'Provisório'], ['sem', 'Sem resposta']].forEach(function (c) {
+    var b = document.querySelector('#rsvp-quadro [data-v="' + c[0] + '"]');
+    if (b) { b.className = 'g-chip' + (RSVPV.f === c[0] ? ' is-active' : ''); b.setAttribute('aria-pressed', RSVPV.f === c[0]); b.innerHTML = c[1] + ' <span class="g-chip__n">' + n[c[0]] + '</span>'; }
+  });
+}
+function rsvpFiltro(v) { RSVPV.f = v; rsvpPintar(); }
 function rsvpVer(id) {
   var e = eventoPor(id); if (!e) return;
   carregando(true, 'Carregando confirmações...');
   evMsgRpc('event_rsvp_list', { p_church_id: cfg.usuario.igrejaId, p_origem: evMsgOrigem(e), p_id: e.id }).then(function (r) {
-    r = r || {}; var resp = r.respostas || [], sem = r.semResposta || [], conv = r.convidados || [];   // CONVITE-1: convidados (com a resposta)
-    var grupo = function (a) { return resp.filter(function (x) { return x.resposta === a; }); };
-    var lista = function (arr, botoes) {
-      return arr.length ? '<div class="g-list">' + arr.map(function (x) {
-        return '<div class="g-list__item"><span class="g-list__body"><span class="g-list__title">' + esc(x.nome) + '</span>' +
-          (x.canal ? '<span class="g-list__sub">' + esc(RSVP_CANAL[x.canal] || x.canal) + (x.quando ? ' · ' + esc(dataHoraLocal(x.quando)) : '') + '</span>' : '') + '</span>' +
-          '<span style="display:flex;gap:4px;flex-wrap:wrap">' + botoes.filter(function (b) { return b !== x.resposta; }).map(function (b) {
-            return '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="rsvpMarcar" data-v="' + esc(e.id + '|' + x.pessoaId + '|' + b) + '">' + RSVP_TXT[b] + '</button>'; }).join('') + '</span></div>';
-      }).join('') + '</div>' : '<div class="g-sm g-muted">Ninguém.</div>';
-    };
-    var sim = grupo('yes'), nao = grupo('no'), talvez = grupo('maybe');
+    r = r || {}; RSVPV = { ev: e.id, rows: rsvpLinhas(r), f: 'todos', q: '' };
+    var n = { yes: 0, no: 0, maybe: 0, sem: 0 };
+    RSVPV.rows.forEach(function (x) { n[x.resp || 'sem']++; });
     abrirModal('<div id="rsvp-quadro"><div class="g-eyebrow">CONFIRMAÇÕES</div><h3 class="g-h3" style="margin:4px 0 2px">' + esc(e.titulo) + '</h3>' +
       '<div class="g-sm g-muted" style="margin-bottom:10px">' + brCompleto(e.data) + (e.inicio ? ' · ' + esc(e.inicio) : '') + ' · por ' +
         ((r.canais || []).map(function (c) { return RSVP_CANAL[c] || c; }).join(' e ') || '—') + (r.ativo ? '' : ' · <b>confirmação desligada</b>') + '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;text-align:center">' +
-        [['Aceitaram', sim.length, 'var(--g-success)'], ['Recusaram', nao.length, 'var(--g-danger)'], ['Provisório', talvez.length, 'var(--g-warning-ink)'], ['Sem resposta', sem.length, 'var(--g-muted)']].map(function (c) {
+        [['Aceitaram', n.yes, 'var(--g-success)'], ['Recusaram', n.no, 'var(--g-danger)'], ['Provisório', n.maybe, 'var(--g-warning-ink)'], ['Sem resposta', n.sem, 'var(--g-muted)']].map(function (c) {
           return '<div class="g-card" style="padding:8px;box-shadow:none;border:1px solid var(--g-line)"><div style="font-size:22px;font-weight:800;color:' + c[2] + '">' + c[1] + '</div><div class="g-sm g-muted">' + c[0] + '</div></div>'; }).join('') + '</div>' +
-      (conv.length ? '<b>✉️ Convidados (' + conv.length + ')</b><div class="g-sm g-muted" style="margin:2px 0 4px">' + conv.map(function (x) { return esc(x.nome) + ' · ' + (x.resposta ? RSVP_TXT[x.resposta] : 'sem resposta'); }).join('<br>') + '</div><div class="gap"></div>' : '') +   // CONVITE-1
-      '<b>Aceitaram (' + sim.length + ')</b>' + lista(sim, ['no', 'maybe']) +
-      '<div class="gap"></div><b>Recusaram (' + nao.length + ')</b>' + lista(nao, ['yes', 'maybe']) +
-      '<div class="gap"></div><b>Provisório (' + talvez.length + ')</b>' + lista(talvez, ['yes', 'no']) +
-      '<div class="gap"></div><b>Sem resposta: convidados e quem recebeu a mensagem (' + sem.length + ')</b>' + lista(sem, ['yes', 'no', 'maybe']) +
-      '<div class="g-sm g-muted" style="margin-top:10px;line-height:1.45">Os botões registram a resposta que a pessoa deu por outro meio (telefone, pessoalmente). Toda mudança fica no histórico.</div>' +
+      '<input id="rsvp-busca" class="g-input" type="search" placeholder="Buscar convidado pelo nome" autocomplete="off" style="margin-bottom:8px">' +
+      '<div class="g-chips" style="margin:0 0 6px">' + ['todos', 'yes', 'no', 'maybe', 'sem'].map(function (k) { return '<button type="button" class="g-chip" data-a="rsvpFiltro" data-v="' + k + '"></button>'; }).join('') + '</div>' +
+      '<div class="g-list" id="rsvp-lista"></div>' +
+      '<div class="g-sm g-muted" style="margin-top:10px;line-height:1.45">Quem vê esta tela não responde pelo convidado. O botão Confirmar presença serve só para registrar quem avisou por outro meio (telefone, pessoalmente). Fica gravado quem confirmou, quando e a observação.</div>' +
       '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button></div>');
+    rsvpPintar();
   }).catch(function (x) { toast(rsvpErro(x.message)); }).then(function () { carregando(false); });
 }
 /* CONVITE-1 (CONVITE_1 no banco): convidados do culto/evento. Quem cria o evento inclui pessoas da base única (busca pelo nome);
@@ -8329,10 +8365,14 @@ function convSalvar(salvo, mud, motivo) {
     .then(function (r) { CONV.em = 0; return null; })
     .catch(function (e) { return 'Evento salvo, mas os convidados não foram gravados: ' + rsvpErro(e.message); });
 }
-function rsvpMarcar(v) {
+function rsvpMarcar(v) {   // CONFIRMA-2: só confirma (yes), com observação opcional; o banco registra quem fez
   var p = String(v || '').split('|'), e = eventoPor(p[0]); if (!e) return;
-  evMsgRpc('event_rsvp_set', { p_church_id: cfg.usuario.igrejaId, p_origem: evMsgOrigem(e), p_id: e.id, p_person_id: p[1], p_resposta: p[2] }).then(function () {
-    toast('Resposta registrada ✓'); RSVP.em = 0; rsvpCarregar(true); rsvpVer(e.id);
+  var x = RSVPV.rows.filter(function (y) { return y.id === p[1]; })[0];
+  gPedirTexto({ titulo: 'Confirmar presença manualmente', texto: 'Registrar que ' + (x ? x.nome : 'a pessoa') + ' vai ao evento? Fica gravado que você confirmou por ela, com data e hora.\n\nComo ela avisou? (opcional)', ok: 'Confirmar presença' }).then(function (nota) {
+    if (nota === null) return;
+    return evMsgRpc('event_rsvp_confirm', { p_church_id: cfg.usuario.igrejaId, p_origem: evMsgOrigem(e), p_id: e.id, p_person_id: p[1], p_nota: nota || null }).then(function () {
+      toast('Presença confirmada ✓'); RSVP.em = 0; rsvpCarregar(true); rsvpVer(e.id);
+    });
   }).catch(function (x) { toast(rsvpErro(x.message)); });
 }
 function linhaMensagem(e) {
@@ -11477,7 +11517,7 @@ var ACOES = {
       if (EVPES.length >= 500) return toast('Até 500 pessoas por mensagem.');
       EVPES.push({ id: p.id, nome: p.nome }); var q = $('ev-msgpq'); if (q) { q.value = ''; q.focus(); } $('ev-msgpres').innerHTML = ''; evPesPintar();
     },
-    rsvpVer: function (v) { rsvpVer(v); }, rsvpResp: function (v) { rsvpResp(v); }, rsvpMarcar: function (v) { rsvpMarcar(v); },   // CONFIRMA-1
+    rsvpVer: function (v) { rsvpVer(v); }, rsvpResp: function (v) { rsvpResp(v); }, rsvpMarcar: function (v) { rsvpMarcar(v); }, rsvpFiltro: function (v) { rsvpFiltro(v); },   // CONFIRMA-1
     convTirar: function (v) { convTirar(v); }, convResp: function (v) { convResp(v); },   // CONVITE-1
     evPesTirar: function (v) { EVPES = EVPES.filter(function (x) { return x.id !== v; }); evPesPintar(); },
     evMensagem: evMensagem, msgApi: msgApi, msgCompartilhar: msgCompartilhar, msgIndividual: msgIndividual, msgFeito: msgFeito, excluirPessoa: excluirPessoa,
@@ -11595,6 +11635,7 @@ document.addEventListener('input', function (ev) {
   if ((ev.target.id === 'v-nome' || ev.target.id === 'v-fone') && $('v-dupbox')) cadDupAgendar('v');   // CAD-UNICO-1
   if ((ev.target.id === 'f-nome' || ev.target.id === 'f-fone') && $('f-dupbox')) cadDupAgendar('f');
   if (ev.target.id === 'busca-m' && false) {}
+  if (ev.target.id === 'rsvp-busca') { RSVPV.q = ev.target.value; rsvpPintar(); }   // CONFIRMA-2
   if (ev.target.id === 'ev-msgpq') evPesBuscar(ev.target.value);   // ATEND-FILA-1
   if (ev.target.id === 'busca-p') { buscaP = ev.target.value; var pos = ev.target.selectionStart; render(); var el = $('busca-p'); el.focus(); el.setSelectionRange(pos, pos); }
   if (ev.target.id === 'cf-cnpj' || ev.target.id === 'ii-cnpj' || ev.target.id === 'fl-cnpj') ev.target.value = mascaraCnpj(ev.target.value);

@@ -6,6 +6,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
 
+- `loginios1` · LOGIN-IOS-1 (tela de entrada com fotos, e-mail em 2ª etapa, Face ID)
 - `sairlimpa1` · SAIR-LIMPA-1 (Sair apaga o cache e o service worker e recarrega)
 - `rev2` · REV-2 (G2_REV 2, para poder exigir a atualização pelo banco)
 - `versaomin1` · VERSAO-MIN-1 (revisão mínima do app guardada no banco: abaixo dela o app apaga cache e service worker e recarrega; botão Atualizar o app em Configurações › Sobre)
