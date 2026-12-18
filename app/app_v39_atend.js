@@ -866,7 +866,7 @@
       '<label class="g-label" for="atd-cmsg" style="margin-top:8px">Mensagem (pode ficar vazia se houver anexo)</label><textarea id="atd-cmsg" class="g-textarea" rows="5" maxlength="1000">' + esc(c ? c.mensagem : 'Olá, {nome}! ') + '</textarea>' +
       '<div class="g-hint">{nome} vira o primeiro nome da pessoa. Até 1.000 caracteres.</div>' +
       '<label class="g-label" for="atd-cfile" style="margin-top:8px">Anexo (imagem, vídeo MP4 ou PDF)</label>' +
-      '<input id="atd-cfile" class="g-input" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf">' +
+      '<input id="atd-cfile" class="g-input" type="file" accept="image/*,video/mp4,application/pdf">' +
       '<div id="atd-cmid" class="g-hint" style="margin-top:6px"></div>' +
       '<div class="g-hint">Vai só pelo WhatsApp (o aviso no app leva só o texto). Imagem é reduzida sozinha; vídeo e PDF até 16 MB.</div>' +
       '<fieldset style="border:0;padding:0;margin:8px 0 0"><legend class="g-label">Enviar por</legend><div style="display:flex;gap:16px;flex-wrap:wrap">' +
@@ -969,9 +969,13 @@
   }
   function anexarMidia(f) {
     var inp = $('atd-cfile'); if (!f) return;
-    var tipo = { 'image/jpeg': 'image', 'image/png': 'image', 'image/webp': 'image', 'video/mp4': 'video', 'application/pdf': 'document' }[f.type];
+    // COM-REC-1B: iPhone manda HEIC/HEIF ou deixa o tipo vazio; a imagem é decodificada e reenviada como JPEG
+    var ext = (String(f.name || '').match(/\.([A-Za-z0-9]+)$/) || [, ''])[1].toLowerCase(), mime = String(f.type || '').toLowerCase();
+    var tipo = /^image\//.test(mime) || /^(jpe?g|png|webp|heic|heif)$/.test(ext) ? 'image'
+      : (mime === 'video/mp4' || ext === 'mp4') ? 'video' : (mime === 'application/pdf' || ext === 'pdf') ? 'document' : '';
     var limpa = function () { if (inp) inp.value = ''; };
-    if (!tipo) { limpa(); return toast('Anexe imagem (JPG, PNG, WEBP), vídeo MP4 ou PDF.', true); }
+    if (!tipo && (/^video\//.test(mime) || ext === 'mov')) { limpa(); return toast('Esse vídeo não é MP4 (o iPhone grava em .MOV). Converta para MP4 e anexe de novo.', true); }
+    if (!tipo) { limpa(); return toast('Anexe imagem, vídeo MP4 ou PDF.' + (ext ? ' (arquivo .' + ext + ' não aceito)' : ''), true); }
     if (tipo !== 'image' && f.size > 16 * 1024 * 1024) { limpa(); return toast('Vídeo ou PDF até 16 MB.', true); }
     if (!igrejaId()) { limpa(); return toast(MSG.SESSAO, true); }
     S.comMidBusy = true; pintarMid();
@@ -984,7 +988,7 @@
       });
     }).catch(function (e) {
       S.comMid = S.comMidOrig && S.comMid && S.comMid.mantem ? S.comMid : null;
-      toast('Não foi possível enviar o anexo. ' + (/size|too large|exceed/i.test(String(e && e.message)) ? 'Arquivo grande demais.' : 'Tente de novo.'), true);
+      toast('Não foi possível enviar o anexo. ' + (/size|too large|exceed/i.test(String(e && e.message)) ? 'Arquivo grande demais.' : (e && e.message === 'IMG' ? 'Não consegui abrir essa imagem; tente outra foto.' : 'Tente de novo.')), true);
     }).then(function () { S.comMidBusy = false; limpa(); pintarMid(); });
   }
   function pintarPes() {
