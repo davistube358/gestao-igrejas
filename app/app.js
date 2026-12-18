@@ -7222,11 +7222,16 @@ function rConsulta() {
     return '<button data-a="filtroM" data-v="' + x[0] + '" class="' + (filtroM === x[0] ? 'on' : '') + '">' + x[1] + ' <span>' + cnt[x[0]] + '</span></button>'; }).join('') + '</div>';
   h += blocoFiltrosM();
   if (filtroM === 'visitantes' || filtroM === 'semgc') h += svAtalho();   // VISITA-SEMVISITA-1
-  h += '<h2 class="g-section-title" style="margin-top:6px">' + l.length + ' resultado(s)' + (l.length > 150 ? ' — mostrando 150' : '') + '</h2><div class="g-card lp">';
-  h += l.length ? l.slice(0, 150).map(function (p) {
+  /* MEMBROS-AZ-1: ordenado por nome, a lista vem separada por letra e ganha o índice A–Z na lateral (como a agenda do iPhone).
+     Nesse modo mostra todos (o índice precisa chegar em qualquer letra); nas outras ordens continua o limite de 150. */
+  var az = fM.ordem === 'nome' && l.length > 0, lim = az ? l.length : 150, letraAnt = '', letras = {};
+  h += '<h2 class="g-section-title" style="margin-top:6px">' + l.length + ' resultado(s)' + (l.length > lim ? ' — mostrando ' + lim : '') + '</h2>' + (az ? '<div class="az-wrap">' : '') + '<div class="g-card lp' + (az ? ' az-lista' : '') + '">';
+  h += l.length ? l.slice(0, lim).map(function (p) {
+    var cab = '';
+    if (az) { var lt = normalizar(p.nome).charAt(0).toUpperCase(); if (!/[A-Z]/.test(lt)) lt = '#'; if (lt !== letraAnt) { letraAnt = lt; letras[lt] = 1; cab = '<div class="letra az-sec" id="az-' + (lt === '#' ? 'num' : lt) + '">' + lt + '</div>'; } }
     var end = separarBairroCidade(p.bairro, p.cidade), idade = idadeDe(p), st = p.gcId ? statsDe(p) : null, ult = p.gcId ? ultimaPresenca(p) : '';
     var aniv = fM.ordem === 'aniversario' && p.nasc ? ' · aniv. ' + p.nasc.slice(8, 10) + '/' + p.nasc.slice(5, 7) : '';
-    return '<div class="row cl" data-a="fichaPessoa" data-v="' + esc(p.id) + '">' + avatarP(p, fotoP(p.id) ? ' data-a="verFotoPessoa" data-v="' + esc(p.id) + '" title="Ver foto" style="cursor:zoom-in"' : '') + '<div class="info">' +
+    return cab + '<div class="row cl" data-a="fichaPessoa" data-v="' + esc(p.id) + '">' + avatarP(p, fotoP(p.id) ? ' data-a="verFotoPessoa" data-v="' + esc(p.id) + '" title="Ver foto" style="cursor:zoom-in"' : '') + '<div class="info">' +
       '<div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
       '<div class="sb">' + esc(p.fone || 'sem telefone') + ' · ' + esc(end.bairro || 'sem bairro') + ' · ' + esc(gcDaPessoaTexto(p)) + '</div>' +
       '<div class="sb">' + (idade !== null ? idade + ' anos' : 'idade —') + aniv +
@@ -7234,9 +7239,27 @@ function rConsulta() {
       (contaDaPessoa(p) ? '<div class="sb" style="color:var(--pri)">🔑 ' + textoConta(contaDaPessoa(p)) + '</div>' : nivelDaPessoa(p) ? '<div class="sb" style="color:var(--pri)">nível ' + esc(nomeNivelApp(nivelDaPessoa(p))) + '</div>' : '') + '</div>' +   // PESSOAS-USU-1 + NIVEL-PESSOA-1
       '<span class="pill ' + (p.status === 'Ativo' ? 'p-verde' : p.status === 'Em visita' ? 'p-dour' : 'p-cinza') + '">' + esc(p.status === 'Ativo' ? 'membro' : p.status === 'Em visita' ? 'visitante' : p.status) + '</span></div>';
   }).join('') : '<div class="g-empty">Ninguém encontrado com esses filtros.</div>';
-  h += '</div><button class="g-btn g-btn--outline" data-a="csvConsulta">Exportar resultado (.csv)</button>';
+  h += '</div>';
+  if (az) h += '<nav class="az-idx" aria-label="Ir para a letra">' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(function (c) {
+    return '<button type="button" data-a="irLetra" data-v="' + c + '" class="' + (letras[c] ? '' : 'off') + '" aria-label="Letra ' + c + '"' + (letras[c] ? '' : ' disabled') + '>' + c + '</button>'; }).join('') + '</nav></div>';   // az-wrap fecha aqui: o índice é uma coluna ao lado da lista, nunca por cima de campo
+  h += '<button class="g-btn g-btn--outline" data-a="csvConsulta">Exportar resultado (.csv)</button>';
   return h;
 }
+/* MEMBROS-AZ-1: toque (ou arrastar o dedo) no índice A–Z leva à letra */
+function azIr(c) { var el = document.getElementById('az-' + (c === '#' ? 'num' : c)); if (el) el.scrollIntoView({ block: 'start' }); }
+var azBolha = null;
+function azMostrar(c) { if (!azBolha) { azBolha = document.createElement('div'); azBolha.className = 'az-bolha'; document.body.appendChild(azBolha); } azBolha.textContent = c; azBolha.style.display = 'flex'; }
+function azEsconder() { if (azBolha) azBolha.style.display = 'none'; }
+(function () {
+  var arr = false;
+  function sob(t) { var e = document.elementFromPoint(t.clientX, t.clientY); return e && e.closest ? e.closest('.az-idx button') : null; }
+  document.addEventListener('touchstart', function (ev) { arr = !!(ev.target.closest && ev.target.closest('.az-idx')); }, { passive: true });
+  document.addEventListener('touchmove', function (ev) {
+    if (!arr) return; var b = sob(ev.touches[0]); if (b && !b.disabled) { azIr(b.getAttribute('data-v')); azMostrar(b.getAttribute('data-v')); } ev.preventDefault();
+  }, { passive: false });
+  document.addEventListener('touchend', function () { arr = false; azEsconder(); }, { passive: true });
+  document.addEventListener('touchcancel', function () { arr = false; azEsconder(); }, { passive: true });
+})();
 function fichaPessoa(id) {
   var p = pessoaPor(id); if (!p) return;
   var end = separarBairroCidade(p.bairro, p.cidade), f = fone(p.fone), idade = idadeDe(p), g = gcPor(p.gcId);
@@ -11421,7 +11444,7 @@ var ACOES = {
       if (mud) return toast('Salve as configurações antes de corrigir os cadastros.');
       if (confirm('Ajustar a grafia do bairro nos cadastros para os nomes da lista?')) corrigirGrafiaBairros();
     },
-    filtroM: function (v) { filtroM = v; render(); }, fichaPessoa: fichaPessoa,
+    filtroM: function (v) { filtroM = v; render(); }, irLetra: azIr, fichaPessoa: fichaPessoa,
     perfilEditar: function (v) { var p = pessoaPor(v); if (!p) return; if (p.gcId && cfg.modo === 'gc' && p.gcId === gcA()) abrirPessoa(v); else if (p.gcId) abrirPessoa(v); else lvEditar(v); }, csvConsulta: csvConsulta,
     cfRemCulto: function (v) { cfgDraft = lerCfgForm(); cfgDraft.cultos.splice(+v, 1); render(); }, cfSalvar: cfSalvar,
     cfJorAdd: function () { jorLer(); cfgDraft = lerCfgForm(); jorDraft.etapas.push({ nome: '', orig: '' }); render(); },

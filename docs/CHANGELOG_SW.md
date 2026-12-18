@@ -6,6 +6,8 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
 
+- `membrosaz2` · MEMBROS-AZ-2 (índice A–Z como coluna ao lado da lista, sem cobrir campos, com bolha da letra)
+- `limparequipe2` · ATEND-LIMPAR-2 (escolher quais conversas com a equipe encerrar)
 - `membrosaz1` · MEMBROS-AZ-1 (índice A–Z na lista de Pessoas)
 - `limparequipe1` · ATEND-LIMPAR-1 (Limpar conversas com a equipe)
 - `escfix1` · ESC-FIX-1 (escH voltou ao app_v39_google.js)
