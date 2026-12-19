@@ -1,0 +1,2 @@
+-- ATEND_LIMITE_TESTE_1_reverter. Volta a função pelo script CONFIRMA_1 (ou o último que a definiu) e só então solta a coluna.
+-- alter table app.atend_settings drop column auto_limit_livre;
