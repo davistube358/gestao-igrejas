@@ -90,6 +90,7 @@
     CHANNELS_INVALID: 'Escolha por onde enviar: WhatsApp, app ou os dois.',
     GROUP_IN_USE: 'Este grupo está num envio agendado/em andamento ou na mensagem de um culto/evento. Troque o público ou cancele o envio antes.',
     WHEN_INVALID: 'Escolha um dia e hora no futuro.',
+    MEDIA_TOO_BIG: 'O anexo passa do limite definido em Regras de envio. Escolha um arquivo menor.',
     MEDIA_INVALID: 'O anexo não é válido. Tire e anexe de novo.',
     RECUR_INVALID: 'Confira a repetição: a data final precisa ser depois do primeiro envio (até 2 anos) e a quantidade fica entre 2 e 200.',
     RECUR_END_REQUIRED: 'Diga até quando o comunicado repete: uma data final ou a quantidade de envios.',
@@ -909,10 +910,10 @@
       '<label class="g-label" for="atd-ctit" style="margin-top:8px">Título (só para a equipe)</label><input id="atd-ctit" class="g-input" maxlength="120" value="' + esc(c ? c.titulo : '') + '">' +
       '<label class="g-label" for="atd-cmsg" style="margin-top:8px">Mensagem (pode ficar vazia se houver anexo)</label><textarea id="atd-cmsg" class="g-textarea" rows="5" maxlength="1000">' + esc(c ? c.mensagem : 'Olá, {nome}! ') + '</textarea>' +
       '<div class="g-hint">{nome} vira o primeiro nome da pessoa. Até 1.000 caracteres.</div>' +
-      '<label class="g-label" for="atd-cfile" style="margin-top:8px">Anexo (imagem, vídeo MP4 ou PDF)</label>' +
-      '<input id="atd-cfile" class="g-input" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.mov,.heic,.heif">' +
+      '<label class="g-label" for="atd-cfile" style="margin-top:8px">Anexo (imagem, vídeo, áudio ou documento)</label>' +
+      '<input id="atd-cfile" class="g-input" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.mp4,.mov,.m4v,.3gp,.3g2,.avi,.mkv,.webm,.mpg,.mpeg,.wmv,.m4a,.wav,.caf,.flac,.amr,.opus,.heic,.heif">' +
       '<div id="atd-cmid" class="g-hint" style="margin-top:6px"></div>' +
-      '<div class="g-hint">Vai só pelo WhatsApp (o aviso no app leva só o texto). Imagem é reduzida sozinha; vídeo, áudio e documentos até 16 MB.</div>' +
+      '<div class="g-hint"><b>Limite: ' + limiteMb() + ' MB por arquivo</b> (ajuste em Regras de envio). Foto é reduzida sozinha. O anexo vai só pelo WhatsApp; o aviso no app leva só o texto.</div>' +
       '<fieldset style="border:0;padding:0;margin:8px 0 0"><legend class="g-label">Enviar por</legend><div style="display:flex;gap:16px;flex-wrap:wrap">' +
       [['whatsapp', 'WhatsApp'], ['app', 'Aviso no app']].map(function (x) {
         return '<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="atd-ccan-' + x[0] + '"' + (canaisDe(c).indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') +
@@ -993,13 +994,17 @@
   }
   function comprimirImagem(f) {
     return new Promise(function (ok, er) {
-      var url = URL.createObjectURL(f), im = new Image();
-      im.onload = function () {
-        var m = 1600, k = Math.min(1, m / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+      var url = URL.createObjectURL(f), im = new Image(), passos = [[1600, 0.85], [1280, 0.8], [1024, 0.75], [800, 0.7]];
+      function tentar(i) {
+        var m = passos[i][0], k = Math.min(1, m / Math.max(im.width, im.height)), cv = document.createElement('canvas');
         cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
         var cx = cv.getContext('2d'); cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);   // ds-exception: fundo do JPEG (imagem enviada), não é interface
-        cv.toBlob(function (b) { URL.revokeObjectURL(url); b ? ok(b) : er(new Error('IMG')); }, 'image/jpeg', 0.85);
-      };
+        cv.toBlob(function (b) {
+          if (b && passaDoLimite(b.size) && i < passos.length - 1) return tentar(i + 1);
+          URL.revokeObjectURL(url); b ? ok(b) : er(new Error('IMG'));
+        }, 'image/jpeg', passos[i][1]);
+      }
+      im.onload = function () { tentar(0); };
       im.onerror = function () { URL.revokeObjectURL(url); er(new Error('IMG')); };
       im.src = url;
     });
@@ -1014,26 +1019,34 @@
   // extensão -> tipo do comunicado e MIME (o iPhone entrega MIME vazio; vale a extensão). Tudo que não é imagem/vídeo vai como "document".
   var EXT_MID = {
     jpg: ['image', 'image/jpeg'], jpeg: ['image', 'image/jpeg'], png: ['image', 'image/png'], webp: ['image', 'image/webp'], heic: ['image', 'image/heic'], heif: ['image', 'image/heif'], gif: ['image', 'image/gif'],
-    mp4: ['video', 'video/mp4'], m4v: ['video', 'video/x-m4v'], mov: ['video', 'video/quicktime'], '3gp': ['video', 'video/3gpp'],
+    mp4: ['video', 'video/mp4'], m4v: ['video', 'video/x-m4v'], mov: ['video', 'video/quicktime'], '3gp': ['video', 'video/3gpp'], '3g2': ['video', 'video/3gpp2'],
+    avi: ['video', 'video/x-msvideo'], mkv: ['video', 'video/x-matroska'], webm: ['video', 'video/webm'], mpg: ['video', 'video/mpeg'], mpeg: ['video', 'video/mpeg'], wmv: ['video', 'video/x-ms-wmv'],
+    wav: ['document', 'audio/wav'], caf: ['document', 'audio/x-caf'], flac: ['document', 'audio/flac'],
+    bmp: ['image', 'image/bmp'], avif: ['image', 'image/avif'],
     mp3: ['document', 'audio/mpeg'], m4a: ['document', 'audio/x-m4a'], aac: ['document', 'audio/aac'], ogg: ['document', 'audio/ogg'], opus: ['document', 'audio/ogg'], amr: ['document', 'audio/amr'],
     pdf: ['document', 'application/pdf'], doc: ['document', 'application/msword'], docx: ['document', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
     xls: ['document', 'application/vnd.ms-excel'], xlsx: ['document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
     ppt: ['document', 'application/vnd.ms-powerpoint'], pptx: ['document', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], txt: ['document', 'text/plain'], csv: ['document', 'text/csv']
   };
-  var MIME_EXT = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'video/quicktime': 'mov', 'video/mp4': 'mp4', 'application/pdf': 'pdf' };
+  var MIME_EXT = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'video/quicktime': 'mov', 'video/mp4': 'mp4', 'video/3gpp': '3gp', 'video/webm': 'webm', 'audio/wav': 'wav', 'audio/ogg': 'ogg', 'application/pdf': 'pdf' };
+  // COM-REC-1D: limite por arquivo vem das Regras de envio (padrão 1 MB, o do plano da Zapster)
+  function limiteMb() { return Number((S.ajustes || {}).midiaMaxMb) || 1; }
+  function passaDoLimite(n) { return n > limiteMb() * 1000000; }
+  function msgLimite(n) { return 'Esse arquivo tem ' + (Math.ceil(n / 100000) / 10).toString().replace('.', ',') + ' MB e o limite é ' + limiteMb() + ' MB.'; }
   function anexarMidia(f) {
     var inp = $('atd-cfile'); if (!f) return;
     var ext = (/\.([A-Za-z0-9]{2,5})$/.exec(String(f.name || '')) || [])[1]; ext = ext ? ext.toLowerCase() : '';
     var info = EXT_MID[ext];
     if (!info) { var mt = String(f.type || '').toLowerCase(), e2 = MIME_EXT[mt] || (/^image\//.test(mt) ? 'jpg' : ''); info = EXT_MID[e2]; if (info) ext = e2; }
     var limpa = function () { if (inp) inp.value = ''; };
-    if (!info) { limpa(); return toast('Formato não aceito' + (ext ? ' (.' + ext + ')' : '') + '. Use imagem, vídeo (MP4, MOV), áudio, PDF, Word, Excel, PowerPoint ou TXT.', true); }
+    if (!info) { limpa(); return toast('Formato não aceito' + (ext ? ' (.' + ext + ')' : '') + '. Use imagem, vídeo, áudio, PDF, Word, Excel, PowerPoint ou TXT.', true); }
     var tipo = info[0], mime = info[1], eGif = ext === 'gif';
-    if ((tipo !== 'image' || eGif) && f.size > 16 * 1024 * 1024) { limpa(); return toast('Esse arquivo passa de 16 MB.', true); }
+    if ((tipo !== 'image' || eGif) && passaDoLimite(f.size)) { limpa(); return toast(msgLimite(f.size), true); }
     if (!igrejaId()) { limpa(); return toast(MSG.SESSAO, true); }
     S.comMidBusy = true; pintarMid();
     var pr = tipo === 'image' && !eGif ? comprimirImagem(f).then(function (b) { return { blob: b, ext: 'jpg', type: 'image/jpeg' }; }) : Promise.resolve({ blob: f, ext: ext, type: mime });
     pr.then(function (a) {
+      if (passaDoLimite(a.blob.size)) throw new Error('LIM' + a.blob.size);
       var caminho = igrejaId() + '/' + novoUuid() + '/' + nomeSeguro(f.name, a.ext);
       return cliente().then(function (c) { return c.storage.from('2gather-comunicados').upload(caminho, a.blob, { contentType: a.type, upsert: false }); }).then(function (r) {
         if (r && r.error) throw r.error;
@@ -1041,7 +1054,8 @@
       });
     }).catch(function (e) {
       S.comMid = S.comMidOrig && S.comMid && S.comMid.mantem ? S.comMid : null;
-      toast('Não foi possível enviar o anexo. ' + (/size|too large|exceed/i.test(String(e && e.message)) ? 'Arquivo grande demais.' : (e && e.message === 'IMG' ? 'Não consegui abrir essa imagem; tente outra foto.' : 'Tente de novo.')), true);
+      var lim = /^LIM(\d+)$/.exec(String(e && e.message));
+      toast(lim ? msgLimite(Number(lim[1])) : 'Não foi possível enviar o anexo. ' + (/size|too large|exceed/i.test(String(e && e.message)) ? 'Arquivo grande demais.' : (e && e.message === 'IMG' ? 'Não consegui abrir essa imagem; tente outra foto.' : 'Tente de novo.')), true);
     }).then(function () { S.comMidBusy = false; limpa(); pintarMid(); });
   }
   function pintarPes() {
@@ -1359,7 +1373,10 @@
       campo('atd-slim', 'Mensagens automáticas por dia (número)', k.limiteDiario || '', 'number', ' min="1" max="1000"') +
       campo('atd-smax', 'Automáticas por pessoa por dia', a.maxAutoPessoaDia, 'number', ' min="1"') +
       campo('atd-sjini', 'Enviar automáticas a partir de (h)', a.janelaInicio, 'number', ' min="6" max="12"', 'entre 6 e 12 h') +
-      campo('atd-sjfim', 'Até (h)', a.janelaFim, 'number', ' min="14" max="22"', 'entre 14 e 22 h') + '</div>' +
+      campo('atd-sjfim', 'Até (h)', a.janelaFim, 'number', ' min="14" max="22"', 'entre 14 e 22 h') +
+      '<div><label class="g-label" for="atd-smid">Tamanho máximo do anexo</label><select id="atd-smid" class="g-input">' +
+      [1, 2, 5, 10, 16].map(function (n) { return '<option value="' + n + '"' + (n === limiteMb() ? ' selected' : '') + '>' + n + ' MB</option>'; }).join('') +
+      '</select><div class="g-hint">use o do seu plano na Zapster</div></div></div>' +
       (S.canal ? '' : '<p class="g-hint" style="margin-top:8px">Intervalo e limite do número ficam disponíveis depois de conectar o WhatsApp (Atendimento › Conexão).</p>') +
       '<p class="g-hint" style="margin-top:8px">Sempre: intervalo mínimo por ponto, uma vez só por fato, quem responder SAIR não recebe mais e só recebe quem permitiu contato no cadastro.</p></div></div>' +
       '<div class="g-actions"><button type="button" class="g-btn g-btn--primary" data-at="salvarRegras">Salvar regras</button></div>');
@@ -1369,7 +1386,7 @@
     if (ritmo < 3) return toast(MSG.RHYTHM_TOO_FAST, true);
     var ji = num('atd-sjini', 8), jf = num('atd-sjfim', 21);
     if (!(ji >= 6 && ji <= 12 && jf >= 14 && jf <= 22)) return toast(MSG.WINDOW_INVALID, true);
-    var p = { maxAutoPessoaDia: num('atd-smax', null), janelaInicio: ji, janelaFim: jf };
+    var p = { maxAutoPessoaDia: num('atd-smax', null), janelaInicio: ji, janelaFim: jf, midiaMaxMb: num('atd-smid', null) };
     if (S.canal) { p.ritmoMs = Math.round(ritmo * 1000); var lim = num('atd-slim', null); if (lim != null) p.limiteDiario = lim; }
     Object.keys(p).forEach(function (x) { if (p[x] === null) delete p[x]; });
     var b = document.querySelector('[data-at="salvarRegras"]'); if (b) b.disabled = true;
