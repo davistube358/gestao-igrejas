@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'ENVIO-VOL-1';   // ENVIO-VOL-1: volume por dia na Agenda de envios, limite alterado só para um dia e aviso ao programar acima dele (ENVIO_VOL_1). Antes: WA-GRUPOS-1: aba Grupos do WhatsApp (buscar os grupos do número pela Zapster, liberar só para envio, inativar e reativar com motivo; WA_GRUPOS_1). Antes: ATEND-LIMPAR-2: escolher quais conversas com a equipe encerrar ou todas (ATEND_LIMPAR_EQUIPE_2). Antes: ATEND-LIMPAR-1: botão Limpar conversas com a equipe (só Master e Pastor; ATEND_LIMPAR_EQUIPE_1). Antes: ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'WA-GRUPOS-2';   // WA-GRUPOS-2: comunicado para grupos do WhatsApp (WA_GRUPOS_2). Antes: ENVIO-24H-1: fim da janela de envio até 24h (ENVIO_24H_1). Antes: ENVIO-VOL-1: volume por dia na Agenda de envios, limite alterado só para um dia e aviso ao programar acima dele (ENVIO_VOL_1). Antes: WA-GRUPOS-1: aba Grupos do WhatsApp (buscar os grupos do número pela Zapster, liberar só para envio, inativar e reativar com motivo; WA_GRUPOS_1). Antes: ATEND-LIMPAR-2: escolher quais conversas com a equipe encerrar ou todas (ATEND_LIMPAR_EQUIPE_2). Antes: ATEND-LIMPAR-1: botão Limpar conversas com a equipe (só Master e Pastor; ATEND_LIMPAR_EQUIPE_1). Antes: ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -97,7 +97,8 @@
     NOT_SERIES: 'Este comunicado não é recorrente.',
     BROADCAST_LOCKED: 'Este envio já saiu todo, foi cancelado ou mudou de situação. Atualize a lista.',
     PEOPLE_INVALID: 'Escolha de 1 a 500 pessoas desta igreja.',
-    WINDOW_INVALID: 'Horário de envio: início entre 6h e 12h e fim entre 14h e 22h.',
+    WA_GROUP_INVALID: 'Grupo do WhatsApp: escolha de 1 a 20 grupos liberados, só pelo WhatsApp e sem {nome} na mensagem.',
+    WINDOW_INVALID: 'Horário de envio: início entre 6h e 12h e fim entre 14h e 24h.',
     SESSAO: 'Sessão expirada. Entre novamente.',
     SEM_SERVIDOR: 'Sem conexão com o servidor.',
     SEM_CANAL: 'Ainda não há número conectado.',
@@ -153,7 +154,7 @@
     var ig = igrejaId();
     if (ig !== S.igreja) {
       S.igreja = ig; S.ver = null; S.gerir = null; S.status = null; S.lista = null; S.conv = null; S.msgs = null; S.limpar = undefined; S.selModo = false; S.sel = {};
-      S.canal = undefined; S.ajustes = null; S.base = null; S.autos = null; S.coms = null; S.publicos = null; S.comEd = null; S.grupos = null; S.grpEd = null; S.aba = 'caixa'; S.erro = '';
+      S.canal = undefined; S.ajustes = null; S.base = null; S.autos = null; S.coms = null; S.publicos = null; S.comEd = null; S.grupos = null; S.waGrupos = null; S.grpEd = null; S.aba = 'caixa'; S.erro = '';
       S.resumo = undefined; S.abaMod = { atendimento: 'caixa', mensagens: 'auto' };
     }
   }
@@ -737,7 +738,7 @@
   }
 
   /* ── Comunicados ── */
-  var PUBLICO = { all: 'Toda a igreja (membros e visitantes)', members: 'Membros', visitors: 'Visitantes', gc: 'Um GC', ministry: 'Um ministério', people: 'Pessoas escolhidas', group: 'Um grupo de envio' };
+  var PUBLICO = { all: 'Toda a igreja (membros e visitantes)', members: 'Membros', visitors: 'Visitantes', gc: 'Um GC', ministry: 'Um ministério', people: 'Pessoas escolhidas', wa_group: 'Grupo do WhatsApp', group: 'Um grupo de envio' };
   var ST_COM = { scheduled: ['Agendado', 'lavender'], sending: ['Enviando', 'warning'], sent: ['Enviado', 'success'], cancelled: ['Cancelado', 'neutral'], paused: ['Pausado', 'coral'] };
   function carregarComs() {
     return Promise.all([
@@ -746,7 +747,8 @@
       S.ajustes ? null : carregarAjustes(),
       S.canal === undefined ? carregarCanal() : null,
       S.resumo === undefined ? carregarResumo() : null,
-      S.grupos && !S.grupos._erro ? null : carregarGrupos()
+      S.grupos && !S.grupos._erro ? null : carregarGrupos(),
+      S.waGrupos && !S.waGrupos._erro ? null : carregarWaGrupos()   // WA_GRUPOS_2
     ]).then(carregarVolume);
   }
   function pintarComs() {
@@ -808,7 +810,8 @@
         '<p class="g-muted" style="margin:4px 0 8px;white-space:pre-wrap">' + esc(String(c.mensagem || '').slice(0, 240)) + (String(c.mensagem || '').length > 240 ? '…' : '') + '</p>' +
         (c.appEm ? '<p class="g-hint" style="margin:0 0 6px">🔔 Aviso no app: ' + esc(c.appQtd || 0) + ' pessoa(s) em ' + esc(dataHora(c.appEm)) + (c.status === 'cancelled' ? ' (recolhido ao cancelar)' : '') + '</p>' : '') +
         (temZap(c) ? andamento(c) : '') +
-        (temZap(c) && (c.status !== 'scheduled' && c.status !== 'cancelled' || c.enfileiradas) ? '<p class="g-hint" style="margin:0 0 6px">Na fila: ' + esc(c.enfileiradas) + ' · enviadas: ' + esc(c.enviadas) + ' · entregues: ' + esc(c.entregues) +
+        (c.publico === 'wa_group' && (c.enfileiradas || c.status === 'sent') ? '<p class="g-hint" style="margin:0 0 6px">Grupos na fila: ' + esc(c.enfileiradas) + ' · enviadas: ' + esc(c.enviadas) + ' · falhas: ' + esc(c.falhas) + ' · canceladas: ' + esc(c.canceladas) + '</p>' : '') +
+        (c.publico !== 'wa_group' && temZap(c) && (c.status !== 'scheduled' && c.status !== 'cancelled' || c.enfileiradas) ? '<p class="g-hint" style="margin:0 0 6px">Na fila: ' + esc(c.enfileiradas) + ' · enviadas: ' + esc(c.enviadas) + ' · entregues: ' + esc(c.entregues) +
           ' · falhas: ' + esc(c.falhas) + ' · fora (sem WhatsApp, sem permissão, SAIR ou limite): ' + esc(c.puladas) + '</p>' : '') +
         (c.status === 'cancelled' ? '<p class="g-hint" style="margin:0 0 6px">Motivo do cancelamento: ' + esc(c.motivoCancelamento || '') + '</p>' : '') +
         (c.status === 'paused' ? '<p class="g-hint" style="margin:0 0 6px">⏸ Pausado' + (c.pausadoEm ? ' em ' + esc(dataHora(c.pausadoEm)) : '') + '. Nada deste envio sai até retomar.</p>' : '') +
@@ -896,7 +899,7 @@
   /* Antes de gravar um comunicado por WhatsApp: soma o dia e, se passar do limite, mostra o aviso no próprio formulário. */
   function conferirVolume(p, dia, seguir) {
     var marca = JSON.stringify([dia, p.publico, p.publicoRef, p.pessoas, p.canais]);
-    if (p.canais.indexOf('whatsapp') < 0 || S.volOk === marca) { S.volOk = null; return seguir(); }
+    if (p.publico === 'wa_group' || p.canais.indexOf('whatsapp') < 0 || S.volOk === marca) { S.volOk = null; return seguir(); }
     var bt = document.querySelector('[data-at="salvarCom"]'); if (bt) bt.disabled = true;
     var pp = { p_church_id: S.igreja, p_audience: p.publico, p_ref: p.publicoRef }; if (p.pessoas) pp.p_people = p.pessoas;
     var pv = { p_church_id: S.igreja }; if (p.id) pv.p_ignore = p.id;
@@ -998,10 +1001,11 @@
       '<div id="atd-cgrpw"' + (pub === 'group' ? '' : ' hidden') + '><label class="g-label" for="atd-cgrp" style="margin-top:8px">Grupo de envio</label><select id="atd-cgrp" class="g-select">' +
       opcoesGrupo(c && c.publico === 'group' ? c.publicoRef : '') + '</select>' +
       '<div class="g-hint">Os grupos ficam em Mensagens › Grupos de envio. Grupo por nível é recalculado na hora do envio.</div></div>' +
+      '<div id="atd-cwaw"' + (pub === 'wa_group' ? '' : ' hidden') + '>' + opcoesWaGrupos(c) + '</div>' +
       '<div id="atd-cminw"' + (pub === 'ministry' ? '' : ' hidden') + '><label class="g-label" for="atd-cmin" style="margin-top:8px">Ministério</label><select id="atd-cmin" class="g-select"><option value="">Escolha…</option>' +
       (p.ministerios || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (c && c.publicoRef === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('') + '</select></div>' +
       '</div>' +
-      '<div class="g-actions" style="margin-top:8px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="previaCom">Ver alcance</button>' +
+      '<div class="g-actions" style="margin-top:8px"><button type="button" class="g-btn g-btn--outline g-btn--sm" id="atd-calc" data-at="previaCom">Ver alcance</button>' +
       '<button type="button" class="g-btn g-btn--outline g-btn--sm" id="atd-cmais" data-at="maisPesCom"' + (pub === 'people' ? ' hidden' : '') + '>+ Pessoa</button></div>' +
       '<div id="atd-cprev" class="g-hint" style="margin-top:8px"></div>' +
       '<div id="atd-cpesw"' + (pub === 'people' || S.comPes.length ? '' : ' hidden') + '><label class="g-label" for="atd-cpq" style="margin-top:8px">Buscar pessoa pelo nome</label>' +
@@ -1015,6 +1019,7 @@
       '<div id="atd-caviso" aria-live="polite"></div>' +
       '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="salvarCom">' + (c ? 'Salvar' : 'Agendar') + '</button></div>');
     pintarPes(); pintarMid();
+    if (pub === 'wa_group') trocarPublico();   // WA_GRUPOS_2
   }
   /* COM-REC-1: repetição do comunicado (ao criar) e anexo (imagem, vídeo, PDF) */
   var DIAS_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -1149,13 +1154,32 @@
         '<span class="g-list__body"><span class="g-list__title">' + esc(p.nome) + '</span></span></button>';
     }).join('') : '<div class="g-hint">Ninguém com esse nome na lista carregada.</div>';
   }
+  /* WA_GRUPOS_2: comunicado a grupos do WhatsApp (só envio). Lista os grupos liberados. */
+  function opcoesWaGrupos(c) {
+    var l = ((S.waGrupos && S.waGrupos.grupos) || []).filter(function (g) { return g.status === 'active'; }), ja = {};
+    ((c && c.gruposWa) || []).forEach(function (g) { ja[g.id] = 1; });
+    return '<fieldset style="border:0;padding:0;margin:8px 0 0"><legend class="g-label">Grupos liberados (até 20)</legend>' +
+      (l.length ? l.map(function (g) {
+        return '<label class="g-check" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" name="atd-cwa" value="' + esc(g.id) + '"' + (ja[g.id] ? ' checked' : '') + '> ' +
+          esc(g.nome || 'Grupo sem nome') + (g.total != null ? ' · ' + esc(g.total) + ' participantes' : '') + (g.avisos ? ' · só admins enviam' : '') + '</label>';
+      }).join('') : '<div class="g-hint">Nenhum grupo liberado. Libere em Mensagens › Grupos do WhatsApp.</div>') +
+      '<div class="g-hint" style="margin-top:6px">Vai só pelo WhatsApp: a mensagem e o anexo, sem nome e sem “responda SAIR”. Se só admins enviam, o número da igreja precisa ser admin do grupo.</div></fieldset>';
+  }
   function publicoForm() {
-    var pub = $('atd-cpub').value, ref = pub === 'gc' ? $('atd-cgc').value : pub === 'ministry' ? $('atd-cmin').value : pub === 'group' ? $('atd-cgrp').value : null;
+    var pub = $('atd-cpub').value;
+    if (pub === 'wa_group') return { publico: pub, publicoRef: null, pessoas: null,
+      gruposWa: Array.prototype.map.call(document.querySelectorAll('input[name="atd-cwa"]:checked'), function (x) { return x.value; }) };
+    var ref = pub === 'gc' ? $('atd-cgc').value : pub === 'ministry' ? $('atd-cmin').value : pub === 'group' ? $('atd-cgrp').value : null;
     return { publico: pub, publicoRef: ref, pessoas: pub === 'people' || S.comPes.length ? S.comPes.map(function (x) { return x.id; }) : null };
   }
   function trocarPublico() {
     var pub = $('atd-cpub').value;
     $('atd-cgcw').hidden = pub !== 'gc'; $('atd-cminw').hidden = pub !== 'ministry'; $('atd-cpesw').hidden = !(pub === 'people' || S.comPes.length); $('atd-cpgw').hidden = pub !== 'people'; $('atd-cmais').hidden = pub === 'people'; pintarPes(); $('atd-cgrpw').hidden = pub !== 'group';
+    var wa = pub === 'wa_group', app = $('atd-ccan-app'), zap = $('atd-ccan-whatsapp'), msg = $('atd-cmsg');
+    $('atd-cwaw').hidden = !wa; $('atd-calc').hidden = wa;
+    if (app) { app.disabled = wa; if (wa) app.checked = false; }
+    if (zap) { zap.disabled = wa; if (wa) zap.checked = true; }
+    if (wa) { $('atd-cpesw').hidden = true; $('atd-cmais').hidden = true; if (msg && msg.value === 'Olá, {nome}! ') msg.value = ''; }
     var pv = $('atd-cprev'); if (pv) pv.innerHTML = '';
   }
   function previaCom() {
@@ -1181,11 +1205,16 @@
     if (!msg && cn.indexOf('app') >= 0) return toast('O aviso no app precisa de texto. Escreva a mensagem ou desmarque o aviso no app.', true);
     if ((f.publico === 'gc' || f.publico === 'ministry' || f.publico === 'group') && !uuid(f.publicoRef)) return toast(f.publico === 'gc' ? 'Escolha o GC.' : f.publico === 'group' ? 'Escolha o grupo de envio.' : 'Escolha o ministério.', true);
     if (f.publico === 'people' && !f.pessoas.length) return toast('Escolha pelo menos uma pessoa.', true);
+    if (f.publico === 'wa_group') {
+      if (!f.gruposWa.length || f.gruposWa.length > 20) return toast('Escolha de 1 a 20 grupos.', true);
+      if (/\{nome\}/i.test(msg)) return toast('Mensagem para grupo não aceita {nome}.', true);
+    }
     var d = new Date(dia + 'T' + (hora || '00:00'));
     if (!dia || isNaN(d)) return toast('Informe o dia e a hora.', true);
     if (d.getTime() < Date.now() - 60000) return toast(MSG.WHEN_INVALID, true);
     var p = { titulo: tit, mensagem: msg, publico: f.publico, publicoRef: f.publicoRef, quando: d.toISOString(), canais: cn };
     if (f.pessoas) p.pessoas = f.pessoas;
+    if (f.gruposWa) p.gruposWa = f.gruposWa;
     if (S.comEd) p.id = S.comEd;
     if (S.comMid && S.comMid.novo) p.midia = { caminho: S.comMid.caminho, tipo: S.comMid.tipo, nome: S.comMid.nome };
     else if (!S.comMid && S.comMidOrig) p.midia = null;   // tirou o anexo que já existia (ausente = mantém)
@@ -1448,7 +1477,7 @@
       campo('atd-slim', 'Mensagens automáticas por dia (número)', k.limiteDiario || '', 'number', ' min="1" max="1000"') +
       campo('atd-smax', 'Automáticas por pessoa por dia', a.maxAutoPessoaDia, 'number', ' min="1"') +
       campo('atd-sjini', 'Enviar automáticas a partir de (h)', a.janelaInicio, 'number', ' min="6" max="12"', 'entre 6 e 12 h') +
-      campo('atd-sjfim', 'Até (h)', a.janelaFim, 'number', ' min="14" max="22"', 'entre 14 e 22 h') +
+      campo('atd-sjfim', 'Até (h)', a.janelaFim, 'number', ' min="14" max="24"', 'entre 14 e 24 h (24 = até meia-noite)') +
       '<div><label class="g-label" for="atd-smid">Tamanho máximo do anexo</label><select id="atd-smid" class="g-input">' +
       [1, 2, 5, 10, 16].map(function (n) { return '<option value="' + n + '"' + (n === limiteMb() ? ' selected' : '') + '>' + n + ' MB</option>'; }).join('') +
       '</select><div class="g-hint">use o do seu plano na Zapster</div></div></div>' +
@@ -1460,7 +1489,7 @@
     var ritmo = num('atd-sritmo', 3);
     if (ritmo < 3) return toast(MSG.RHYTHM_TOO_FAST, true);
     var ji = num('atd-sjini', 8), jf = num('atd-sjfim', 21);
-    if (!(ji >= 6 && ji <= 12 && jf >= 14 && jf <= 22)) return toast(MSG.WINDOW_INVALID, true);
+    if (!(ji >= 6 && ji <= 12 && jf >= 14 && jf <= 24)) return toast(MSG.WINDOW_INVALID, true);
     var p = { maxAutoPessoaDia: num('atd-smax', null), janelaInicio: ji, janelaFim: jf, midiaMaxMb: num('atd-smid', null) };
     if (S.canal) { p.ritmoMs = Math.round(ritmo * 1000); var lim = num('atd-slim', null); if (lim != null) p.limiteDiario = lim; }
     Object.keys(p).forEach(function (x) { if (p[x] === null) delete p[x]; });

@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `enviovol1` · ENVIO-VOL-1 (volume de mensagens por dia na Agenda de envios e limite do dia)
 - `comrec1d` · COM-REC-1D (limite do anexo nas Regras de envio; mais formatos)
 - `minapp2` · MIN-APP-2 (desktop de Ministérios: abas sublinhadas, pílulas compactas, Evento em coral; VERSAO_ANT2 duplicado corrigido)
 - `minapp1` · MIN-APP-1 (Ministérios no formato app: cards, abas em pílula, agenda por dia, equipe com avatar)
