@@ -7989,6 +7989,16 @@ function evMsgSubirImg(ig, id, dataUrl) {
     return c.storage.from('2gather-media').upload(caminho, v39DataUrlBlob(dataUrl), { contentType: 'image/jpeg', upsert: false });
   }).then(function (u) { if (u && u.error) throw new Error('A imagem não subiu: ' + (u.error.message || 'erro')); return caminho; });
 }
+/* ENVIO-VOL-1: se o dia programado passa do limite, avisa junto do "Salvo". Sem permissão ou sem a RPC, não diz nada. */
+function evMsgVolume(ig, quando) {
+  var d = new Date(quando); if (isNaN(d)) return Promise.resolve('');
+  return evMsgRpc('atend_volume', { p_church_id: ig }).then(function (v) {
+    var k = isoData(d); if (v && k < v.hoje) k = v.hoje;
+    var x = ((v || {}).dias || {})[k]; if (!x || !x.limite) return '';
+    var t = (+x.enviadas || 0) + (+x.programadas || 0);
+    return t <= +x.limite ? '' : ' Atenção: nesse dia ficam ' + t + ' mensagens e o limite é ' + x.limite + '. O excedente sai depois; enviar muito no mesmo dia pode fazer o WhatsApp bloquear o número. Para mudar o limite do dia: Mensagens > Comunicados > Agenda de envios.';
+  }, function () { return ''; });
+}
 /** Grava a mensagem depois que o culto/evento foi salvo (precisa do id). Devolve o aviso para o toast, ou null. */
 function evMsgSalvar(salvo, md, imgNova) {
   if (!evMsgV39() || !salvo || !salvo.id) return Promise.resolve(null);
@@ -8012,8 +8022,10 @@ function evMsgSalvar(salvo, md, imgNova) {
     var soApp = r.mensagem && Array.isArray(r.mensagem.canais) && r.mensagem.canais.indexOf('whatsapp') < 0;   // CANAIS-1
     if ((a === 'programado' || a === 'reprogramado') && soApp) return 'Salvo ✓ Mensagem programada: no horário, vira aviso no app (sino de Avisos) para quem tem usuário.';
     if (a === 'programado' || a === 'reprogramado')
-      return r.numeroConectado ? 'Salvo ✓ Mensagem programada: sai pelo número da igreja no horário, nas regras do módulo Mensagens.'
-                               : 'Salvo ✓ Mensagem programada. Nenhum número de WhatsApp conectado: no horário, use o botão “Mensagem WhatsApp”.';
+      return evMsgVolume(ig, md.quando).then(function (risco) {
+        return (r.numeroConectado ? 'Salvo ✓ Mensagem programada: sai pelo número da igreja no horário, nas regras do módulo Mensagens.'
+                                  : 'Salvo ✓ Mensagem programada. Nenhum número de WhatsApp conectado: no horário, use o botão “Mensagem WhatsApp”.') + risco;
+      });
     if (a === 'enviando') return 'Salvo ✓ O envio desta mensagem já começou: as mudanças não valem para ele.';
     if (a === 'cancelado') return 'Salvo ✓ Envio programado da mensagem cancelado.';
     return null;
