@@ -111,9 +111,14 @@ async function processarFila(limiteMs = 22_000): Promise<{ enviadas: number; fal
   try {
     const z = Zapster.doAmbiente(env);
     while (Date.now() - t0 < limiteMs) {
+      // WA_GRUPOS_2: os grupos são pegos antes, senão a fila 1:1 ocupa o ritmo do canal e eles não saem
+      const g = await rpc("edge_atend_claim_group_outbound", { p_limit: 10 });
+      if (g.code) console.error("atend fila: claim grupos", g.code);
       const r = await rpc("edge_atend_claim_outbound", { p_limit: 10 });
-      if (r.code) { console.error("atend fila: claim", r.code); break; }
-      const itens = (r.data ?? []) as { id: string; instancia: string | null; telefone: string; texto: string | null; midia: string | null }[];
+      if (r.code) console.error("atend fila: claim", r.code);
+      type Item = { id: string; instancia: string | null; telefone?: string; grupo?: string; texto: string | null; midia: string | null };
+      const itens = [...(g.code ? [] : (g.data ?? []) as Item[]), ...(r.code ? [] : (r.data ?? []) as Item[])];
+      if (r.code && !itens.length) break;
       if (!itens.length) {
         if (++vazias >= 4) break;      // ~6 s sem nada liberado: o proximo minuto do cron continua
         await pausa(1_500);
@@ -121,17 +126,20 @@ async function processarFila(limiteMs = 22_000): Promise<{ enviadas: number; fal
       }
       vazias = 0;
       for (const m of itens) {
+        const destino = m.grupo ? `group:${m.grupo}` : m.telefone ?? "";
+        const marcar = (res: Record<string, unknown>) =>
+          rpc(m.grupo ? "edge_atend_mark_group_outbound" : "edge_atend_mark_outbound", { [m.grupo ? "p_send_id" : "p_message_id"]: m.id, ...res });
         try {
           if (!m.instancia) throw new ErroZapster("sem_instancia", 400);
           const url = await midiaUrl(m.midia);
           const id = url
-            ? await z.enviarImagem(m.instancia, m.telefone, url, m.texto ?? undefined)
-            : await z.enviarTexto(m.instancia, m.telefone, m.texto ?? "");
-          await rpc("edge_atend_mark_outbound", { p_message_id: m.id, p_ok: true, p_external_id: id });
+            ? await z.enviarImagem(m.instancia, destino, url, m.texto ?? undefined)
+            : await z.enviarTexto(m.instancia, destino, m.texto ?? "");
+          await marcar({ p_ok: true, p_external_id: id });
           enviadas++;
         } catch (e) {
           const codigo = e instanceof ErroZapster ? e.codigo : "falha_envio";
-          await rpc("edge_atend_mark_outbound", { p_message_id: m.id, p_ok: false, p_error: codigo });
+          await marcar({ p_ok: false, p_error: codigo });
           falhas++;
         }
       }
