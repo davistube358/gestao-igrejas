@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-16';   // KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-17';   // KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -914,6 +914,7 @@
     if (!SALA.ev) { var e = eventoPadrao(m); SALA.ev = e ? e.id : null; }
     if (!SALA.ev || SALA.carregando || (SALA.board && SALA.board.evento && SALA.board.evento.id === SALA.ev && !forcar)) return Promise.resolve();
     SALA.carregando = true;
+    if (window.G2_AUTO) G2_AUTO.recarregar();   // KIDS-17: saber antes da entrada se o envio é automático
     if (S.min !== m.id || S.lista === null) carregar(m, false);
     return rpc('v39_kids_board', { p_ministry_id: m.id, p_event_id: SALA.ev })
       .then(function (b) { SALA.board = b; SALA.erro = ''; return carregarSalasEvento(); })
@@ -1013,16 +1014,18 @@
     return 'Olá! ' + r.crianca + ' deu entrada no Kids às ' + hora(r.entrada) + ' — ' + (r.culto || r.evento) + (r.igreja ? ' (' + r.igreja + ')' : '') + '.\n' +
       'Código de retirada: *' + r.codigo + '*\nApresente este código para retirar a criança.';
   }
+  function sozinho(code) { return !!(window.G2_AUTO && G2_AUTO.sozinho && G2_AUTO.sozinho(code)); }   // KIDS-17
   function mostrarCodigo(r) {
     S.ultimaEntrada = r;
     var tel = String(r.whatsapp || '').replace(/\D/g, ''), link = tel ? 'https://wa.me/55' + tel + '?text=' + encodeURIComponent(textoWhats(r)) : '';
     modal('<h2 class="g-h2">Entrada registrada</h2><div class="nm" style="font-size:16px">' + esc(r.crianca) + '</div>' +
       '<div style="font-size:15px;margin-top:4px">' + (r.sala ? 'Levar para a sala <b>' + esc(r.sala) + '</b>' : '<b style="color:var(--g-warning-ink)">Nenhuma sala compatível aberta: escolha uma em "Trocar sala".</b>') + '</div>' +
       '<div style="font-size:48px;font-weight:900;letter-spacing:8px;text-align:center;margin:10px 0">' + esc(r.codigo) + '</div>' +
-      '<div class="sb" style="text-align:center">Este código só aparece agora: imprima as etiquetas e envie pelo WhatsApp.</div>' + (window.G2_AUTO ? G2_AUTO.marca('kids_lembrete') : '') +
+      (sozinho('kids_lembrete') && link ? '<div class="sb" style="text-align:center">Este código só aparece agora: imprima as etiquetas.</div><div class="g-alert g-alert--success">A mensagem com o código é enviada automaticamente a quem trouxe a criança.</div>'
+        : '<div class="sb" style="text-align:center">Este código só aparece agora: imprima as etiquetas e envie pelo WhatsApp.</div>' + (window.G2_AUTO ? G2_AUTO.marca('kids_lembrete') : '')) +
       (r.temAlergia || r.temRestricao ? '<div class="g-alert g-alert--danger">⚠ ' + (r.temAlergia ? 'Alergia' : 'Restrição') + ' na ficha.</div>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="imprimir">Imprimir etiquetas</button>' +
-      (link ? '<div class="gap"></div><a class="g-btn g-btn--secondary" href="' + esc(link) + '" target="_blank" rel="noopener">Enviar WhatsApp ao responsável (' + esc(fone(tel)) + ')</a>' : '') +
+      (link && !sozinho('kids_lembrete') ? '<div class="gap"></div><a class="g-btn g-btn--secondary" href="' + esc(link) + '" target="_blank" rel="noopener">Enviar WhatsApp ao responsável (' + esc(fone(tel)) + ')</a>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   /* etiqueta térmica 62x29 mm: 1ª da criança, 2ª do responsável (retirada) */
@@ -1099,6 +1102,7 @@
   function avisoRetirada(r) {
     var tel = String((r && r.whatsapp) || '').replace(/\D/g, '');
     if (!tel) return '';
+    if (sozinho('kids_retirada')) return '<div class="g-alert g-alert--success">' + esc(r.crianca) + ': o aviso de saída é enviado automaticamente.</div>';
     var txt = 'Olá! ' + r.crianca + ' foi retirada do Kids às ' + hora(r.retirada) + ' por ' + r.retiradoPor + (r.igreja ? ' (' + r.igreja + ')' : '') + '.';
     return (window.G2_AUTO ? G2_AUTO.marca('kids_retirada') : '') +
       '<a class="g-btn g-btn--secondary" href="' + esc('https://wa.me/55' + tel + '?text=' + encodeURIComponent(txt)) + '" target="_blank" rel="noopener">Avisar pelo WhatsApp que ' + esc(r.crianca) + ' saiu</a>';
