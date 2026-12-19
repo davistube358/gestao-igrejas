@@ -1,0 +1,281 @@
+/* 2Gather v39 · Ministérios · MIN-ESC-1
+   Todo ministério ganha:
+   1) aba "Indisponibilidade": o MEMBRO marca no calendário os dias em que não pode servir; só o LÍDER (e master/pastor) vê a equipe toda;
+   2) escala por evento (como o Kids, sem salas): o líder informa quem participa e a função no Editar/Ajustar evento; a pessoa confirma ou
+      avisa que não pode (com motivo); cards da Agenda mostram quem está escalado e quem confirmou.
+   O Kids mantém salas e escala pelo app_v39_kids.js; aqui o Kids só ganha a aba de indisponibilidade.
+   Carregar DEPOIS do app_v39_ministerios.js. Requer no Supabase: sql/MIN_ESC_1_aplicar.sql.
+   Sem o SQL aplicado, tudo some em silêncio (as telas antigas seguem iguais). */
+(function () {
+  'use strict';
+  var VERSAO = 'MIN-ESC-1';
+  var M = window.G2_MIN;
+  if (!M || !M._u) return;
+  function U() { return M._u; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function rpc(n, a) { return U().rpc(n, a); }
+  function toast(t, e) { U().toast(t, e); }
+  var MSG = {
+    MIN_NOT_MEMBER: 'Só quem está na equipe do ministério marca indisponibilidade.', MIN_UNAVAIL_DATE_INVALID: 'Dia inválido: use de hoje até 400 dias.',
+    MIN_STAFF_NOT_MEMBER: 'A pessoa precisa estar na equipe ativa do ministério.', MIN_STAFF_NO_LOGIN: 'Só quem tem acesso ao app pode ser escalado.',
+    MIN_STAFF_DUPLICATE: 'Pessoa repetida na escala.', MIN_FUNCTION_INVALID: 'Função inválida ou inativa.', MIN_EVENT_CLOSED: 'Evento encerrado ou cancelado.',
+    MIN_USE_KIDS_ROOMS: 'No Kids a escala é montada pelas salas.', MIN_STAFF_NOT_FOUND: 'Escala não encontrada.', REASON_REQUIRED: 'Informe o motivo.',
+    PERMISSION_DENIED: 'Sem permissão neste ministério.', MIN_INACTIVE: 'Este ministério não está ativo.'
+  };
+  function msg(e) { var t = String((e && (e.message || e.code)) || e || ''); for (var k in MSG) if (t.indexOf(k) === 0) return MSG[k]; return U().traduz(e); }
+  function semFuncao(e) { return /PGRST202|find the function/i.test(String((e && (e.message || e.code)) || '')); }
+  function pill(txt, cor) { return '<span class="g-badge ' + gBadgeCls(cor) + '">' + esc(txt) + '</span>'; }   // DS-1
+  var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  var DSEM = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  function p2(n) { return ('0' + n).slice(-2); }
+  function ymd(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function diaDe(iso) { var d = new Date(iso); return isNaN(d) ? '' : ymd(d); }
+  function dm(s) { var a = String(s || '').split('-'); return a.length === 3 ? a[2] + '/' + a[1] : s; }
+  function diaHora(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  var RESP = { pending: ['aguardando', 'var(--g-warning-ink)'], confirmed: ['confirmado', 'var(--g-success)'], declined: ['não pode', 'var(--g-danger)'] };
+
+  var S = { off: false, un: {}, team: {}, mes: null, sel: null, res: {}, resCarr: {}, minhas: null, minhasEm: 0, ed: null, tabMode: 'equipe' };
+
+  /* ───────── indisponibilidade ───────── */
+  function mesAtual() { if (!S.mes) { var h = new Date(); S.mes = { a: h.getFullYear(), m: h.getMonth() }; } return S.mes; }
+  function carregarUn(m, forcar) {
+    var o = S.un[m.id]; if (S.off || (o && !forcar) ) return;
+    S.un[m.id] = o || { carregando: true };
+    rpc('v39_min_unavail_my', { p_ministry_id: m.id }).then(function (r) { S.un[m.id] = { podeMarcar: !!(r && r.podeMarcar), dias: (r && r.dias) || [] }; })
+      .catch(function (e) { if (semFuncao(e)) S.off = true; S.un[m.id] = { erro: msg(e) }; }).then(function () { U().pintar(); });
+    if (isLid(m) && (forcar || !S.team[m.id])) carregarTeam(m);
+  }
+  function carregarTeam(m) {
+    rpc('v39_min_unavail_team', { p_ministry_id: m.id }).then(function (r) { S.team[m.id] = r || []; }).catch(function () { S.team[m.id] = S.team[m.id] || []; }).then(function () { U().pintar(); });
+  }
+  function isLid(m) { return m && (m.meuPapel === 'admin' || m.meuPapel === 'leader'); }
+  function calendario(m, marcados, contagem, onAttr) {
+    var c = mesAtual(), hoje = ymd(new Date()), limite = new Date(); limite.setDate(limite.getDate() + 400);
+    var prim = new Date(c.a, c.m, 1), dias = new Date(c.a, c.m + 1, 0).getDate(), lim = ymd(limite);
+    var h = '<div class="g-card" style="padding:12px 12px 14px;margin:0 0 8px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">' +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-x="mes" data-v="-1" aria-label="Mês anterior">‹</button>' +
+      '<div style="font-weight:800">' + MESES[c.m] + ' ' + c.a + '</div>' +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-x="mes" data-v="1" aria-label="Próximo mês">›</button></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">' +
+      DSEM.map(function (d) { return '<div class="sb" style="font-weight:700">' + d + '</div>'; }).join('');
+    for (var i = 0; i < prim.getDay(); i++) h += '<div></div>';
+    for (var d = 1; d <= dias; d++) {
+      var k = c.a + '-' + p2(c.m + 1) + '-' + p2(d), passado = k < hoje || k > lim, marc = marcados && marcados[k], n = contagem && contagem[k] || 0, sel = S.sel === k;
+      var estilo = 'min-height:42px;border-radius:10px;font-weight:700;font-size:14px;position:relative;cursor:' + (passado ? 'default' : 'pointer') + ';' +
+        'border:' + (marc ? '2px solid var(--g-danger)' : sel ? '2px solid var(--pri)' : '1px solid var(--ln)') + ';' +
+        'background:' + (marc ? 'var(--g-cloud)' : 'var(--g-surface)') + ';color:' + (passado ? 'var(--g-muted)' : 'var(--g-ink)') + ';' + (k === hoje ? 'text-decoration:underline;' : '');
+      h += '<button type="button" ' + (passado ? 'disabled ' : 'data-x="' + onAttr + '" data-v="' + k + '" ') + 'style="' + estilo + '"' +
+        (marc ? ' title="Indisponível' + (marc.motivo ? ': ' + esc(marc.motivo) : '') + '"' : '') + '>' + d +
+        (n ? '<span style="position:absolute;top:2px;right:4px;font-size:10px;font-weight:800;color:var(--g-danger)">' + n + '</span>' : '') +
+        (marc ? '<span style="position:absolute;bottom:1px;left:0;right:0;font-size:9px;color:var(--g-danger);font-weight:800">não posso</span>' : '') + '</button>';
+    }
+    return h + '</div></div>';
+  }
+  function painelMeus(m) {
+    var o = S.un[m.id];
+    if (!o || o.carregando) return '<div class="g-empty">Carregando…</div>';
+    if (o.erro) return '<div class="g-alert g-alert--danger">' + esc(o.erro) + '</div>';
+    if (!o.podeMarcar) return '<div class="g-card"><div class="g-empty">Só quem está na equipe deste ministério marca indisponibilidade.</div></div>';
+    var mp = {}; o.dias.forEach(function (d) { mp[d.dia] = d; });
+    var h = '<div class="ini-sub" style="margin:0 0 8px">Toque nos dias em que você <b>não consegue participar</b>. Toque de novo para desmarcar. Só o líder do ministério vê.</div>' +
+      '<label>Motivo (opcional, vale para o próximo dia que você marcar)</label><input id="mx-motivo" maxlength="300" placeholder="Ex.: viagem, trabalho, prova">' +
+      '<div class="gap"></div>' + calendario(m, mp, null, 'dia');
+    var l = o.dias.slice(); h += '<div class="nm" style="margin:10px 2px 6px">Meus dias marcados (' + l.length + ')</div>';
+    h += l.length ? '<div class="g-card" style="padding:2px 14px">' + l.map(function (d) {
+      return '<div class="row" style="padding:8px 0"><div class="info"><div class="nm">' + esc(dm(d.dia)) + '</div>' + (d.motivo ? '<div class="sb">' + esc(d.motivo) + '</div>' : '') + '</div>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" data-x="dia" data-v="' + esc(d.dia) + '">Desmarcar</button></div>';
+    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Nenhum dia marcado.</div></div>';
+    return h;
+  }
+  function painelEquipe(m) {
+    var t = S.team[m.id];
+    if (!t) return '<div class="g-empty">Carregando…</div>';
+    var por = {}, cont = {}; t.forEach(function (x) { (por[x.dia] = por[x.dia] || []).push(x); cont[x.dia] = (cont[x.dia] || 0) + 1; });
+    var h = '<div class="ini-sub" style="margin:0 0 8px">Dias em que alguém da equipe avisou que <b>não pode</b> (só você e a administração veem). O número no dia é a quantidade de pessoas.</div>' + calendario(m, null, cont, 'diaEq');
+    var dias = Object.keys(por).sort(), foco = S.sel && por[S.sel] ? [S.sel] : dias;
+    h += '<div class="nm" style="margin:10px 2px 6px">' + (S.sel && por[S.sel] ? 'Dia ' + esc(dm(S.sel)) : 'Próximos dias com indisponibilidade') + '</div>';
+    h += foco.length ? '<div class="g-card" style="padding:2px 14px">' + foco.map(function (k) {
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><div class="nm">' + esc(dm(k)) + '</div>' + por[k].map(function (x) {
+        return '<div class="sb">' + esc(x.nome) + (x.motivo ? ' · ' + esc(x.motivo) : '') + '</div>'; }).join('') + '</div>';
+    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Ninguém marcou indisponibilidade.</div></div>';
+    return h;
+  }
+  function telaIndisp(m, lid) {
+    if (S.off) return '<div class="g-card"><div class="g-empty">Este recurso ainda não está disponível no servidor.</div></div>';
+    carregarUn(m, false);
+    var h = '';
+    if (lid) h += '<div class="chips" style="margin:6px 0 10px"><button data-x="modo" data-v="equipe" class="' + (S.tabMode !== 'meus' ? 'on' : '') + '">Equipe</button>' +
+      '<button data-x="modo" data-v="meus" class="' + (S.tabMode === 'meus' ? 'on' : '') + '">Meus dias</button></div>';
+    return h + (lid && S.tabMode !== 'meus' ? painelEquipe(m) : painelMeus(m));
+  }
+  function marcarDia(v) {
+    var m = U().minAtual(); if (!m) return;
+    var o = S.un[m.id]; if (!o || !o.dias) return;
+    var ja = o.dias.filter(function (d) { return d.dia === v; })[0], campo = $('mx-motivo'), p = { ministerioId: m.id };
+    if (ja) p.desmarcar = [v]; else p.marcar = [{ dia: v, motivo: campo && campo.value.trim() || null }];
+    if (campo && !ja) campo.value = '';
+    rpc('v39_min_unavail_set', { p: p }).then(function (r) {
+      S.un[m.id] = { podeMarcar: !!(r && r.podeMarcar), dias: (r && r.dias) || [] };
+      if (r && r.conflitos && r.conflitos.length) toast('Você já está escalado(a) em ' + r.conflitos.map(function (c) { return c.evento; }).join(', ') + '. O líder foi avisado.', true);
+      else toast(ja ? 'Dia desmarcado.' : 'Dia marcado: ' + dm(v) + '.');
+      if (isLid(m)) carregarTeam(m); U().pintar();
+    }).catch(function (e) { toast(msg(e), true); });
+  }
+
+  /* ───────── escala por evento: resumo nos cards ───────── */
+  function carregarResumo(m) {
+    if (S.off || S.resCarr[m.id] || S.res[m.id] !== undefined) return;
+    S.resCarr[m.id] = true;
+    rpc('v39_min_schedule_summary', { p_ministry_id: m.id }).then(function (l) {
+      var mp = {}; (Array.isArray(l) ? l : []).forEach(function (x) { mp[x.eventoId] = x; }); S.res[m.id] = mp;
+    }).catch(function (e) { if (semFuncao(e)) S.off = true; S.res[m.id] = {}; }).then(function () { S.resCarr[m.id] = false; U().pintar(); });
+  }
+  function ini(nome) { return String(nome || '?').trim().split(/\s+/).map(function (s) { return s[0]; }).slice(0, 2).join('').toUpperCase(); }
+  function linha(m, e) {
+    if (S.off || m.tipo === 'kids' || e.status === 'cancelled') return '';
+    carregarResumo(m);
+    var mp = S.res[m.id]; if (!mp) return '';
+    var x = mp[e.id];
+    if (!x) return '<div class="sb" style="margin-top:8px;color:var(--g-muted)">Equipe ainda não escalada</div>';
+    var es = x.escalados || [], mostra = es.slice(0, 6), mais = es.length - mostra.length;
+    return '<div style="display:flex;align-items:center;margin-top:8px;padding-left:6px;min-height:30px">' + mostra.map(function (p) {
+      var cor = (RESP[p.resposta] || RESP.pending)[1];
+      return '<span title="' + esc(p.nome + ' · ' + p.funcao + ' · ' + (RESP[p.resposta] || RESP.pending)[0]) + '" style="width:30px;height:30px;flex:0 0 30px;border-radius:50%;margin-left:-6px;border:2px solid ' + cor +
+        ';box-shadow:0 0 0 2px var(--g-surface);display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:var(--g-muted);background:var(--g-cloud)">' + esc(ini(p.nome)) + '</span>';
+    }).join('') + (mais > 0 ? '<span style="margin-left:4px;font-size:11.5px;font-weight:800;color:var(--g-muted);background:var(--g-cloud);border-radius:99px;padding:3px 7px">+' + mais + '</span>' : '') + '</div>' +
+      '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;align-items:center"><span class="sb" style="font-weight:700;color:' + (x.semResposta24h ? 'var(--g-danger)' : x.total && x.confirmados === x.total ? 'var(--g-success)' : 'var(--g-muted)') + '" title="Confirmados / escalados">' +
+      x.confirmados + '/' + x.total + ' confirmados</span>' + (x.recusados ? '<span class="sb" style="font-weight:700;color:var(--g-danger)">' + x.recusados + ' não pode(m)</span>' : '') +
+      (x.euEscalado ? '<span class="g-badge g-badge--coral">você está escalado</span>' : '') + '</div>';
+  }
+
+  /* ───────── minhas escalas (neste ministério) ───────── */
+  function carregarMinhas(forcar) {
+    if (S.off || (!forcar && S.minhas && Date.now() - S.minhasEm < 120000)) return;
+    S.minhasEm = Date.now();
+    rpc('v39_min_my_schedule', {}).then(function (r) { S.minhas = (r && r.escalas) || []; }).catch(function (e) { if (semFuncao(e)) S.off = true; S.minhas = []; }).then(function () { U().pintar(); });
+  }
+  function minhas(m) {
+    if (S.off) return '';
+    carregarMinhas(false);
+    var l = (S.minhas || []).filter(function (x) { return x.ministerioId === m.id; });
+    if (!l.length) return '';
+    return '<div class="nm" style="margin:6px 2px 6px">Minhas escalas neste ministério</div><div class="g-card" style="padding:2px 14px;margin-bottom:12px">' + l.map(function (x) {
+      var st = RESP[x.resposta] || RESP.pending;
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(x.evento) + '</b>' + pill(st[0], st[1]) + '</div>' +
+        '<div class="sb">' + esc(diaHora(x.inicio)) + ' · função: ' + esc(x.funcao) + (x.local ? ' · ' + esc(x.local) : '') + '</div>' +
+        (x.resposta === 'declined' && x.motivoRecusa ? '<div class="sb">Seu motivo: ' + esc(x.motivoRecusa) + '</div>' : '') +
+        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' +
+        (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary g-btn--sm" data-x="confirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
+        (x.resposta !== 'declined' ? '<button class="g-btn g-btn--outline g-btn--sm" data-x="naoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function responder(staffId, resposta, motivo) {
+    return rpc('v39_min_schedule_respond', { p: { staffId: staffId, resposta: resposta, motivo: motivo || null } }).then(function () {
+      toast(resposta === 'confirmed' ? 'Presença confirmada.' : 'Aviso enviado ao líder.');
+      S.res = {}; S.minhas = null; carregarMinhas(true); U().pintar();
+    }).catch(function (e) { toast(msg(e), true); });
+  }
+  function pedirMotivo(staffId) {
+    var f = function (t) { t = String(t || '').trim(); if (!t) return toast('Informe o motivo.', true); return responder(staffId, 'declined', t); };
+    if (typeof window.gPedirTexto === 'function') { window.gPedirTexto({ texto: 'Motivo de não poder nesta escala (o líder será avisado):', valor: '' }).then(function (t) { if (t != null) f(t); }); return; }
+    var t = window.prompt('Motivo de não poder:'); if (t) f(t);
+  }
+
+  /* ───────── escala dentro do Editar/Ajustar evento (líder) ───────── */
+  function blocoEvento(e) {
+    var m = U().minAtual();
+    if (S.off || !m || m.tipo === 'kids' || m.status !== 'active') return '';
+    if (!isLid(m)) return '';
+    if (!e || !e.id) return '<div class="sb" style="margin-top:12px">Depois de salvar, o evento reabre para você montar a escala (quem participa e a função).</div>';
+    if (e.status === 'cancelled' || e.status === 'completed') return '';
+    S.ed = { ev: e, mid: m.id, equipe: null, sujo: false };
+    setTimeout(function () { carregarEd(); }, 30);
+    return '<div id="mx-ed" style="margin-top:14px"><div class="sb">Carregando escala…</div></div>';
+  }
+  function carregarEd() {
+    var ed = S.ed; if (!ed) return;
+    Promise.all([rpc('v39_min_event_staff', { p_ministry_id: ed.mid, p_event_id: ed.ev.id }), rpc('v39_min_unavail_team', { p_ministry_id: ed.mid })]).then(function (r) {
+      ed.equipe = ((r[0] && r[0].equipe) || []).map(function (x) { return { pessoaId: x.pessoaId, nome: x.nome, funcaoId: x.funcaoId || '', funcao: x.funcao, resposta: x.resposta, motivo: x.motivoRecusa, whatsapp: x.whatsapp, staffId: x.staffId }; });
+      S.team[ed.mid] = r[1] || []; pintarEd();
+    }).catch(function (e) { var el = $('mx-ed'); if (el) el.innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(e)) + '</div>'; });
+  }
+  function indisponivel(ed, pessoaId) {
+    var k = diaDe(ed.ev.inicio); return (S.team[ed.mid] || []).filter(function (x) { return x.pessoaId === pessoaId && x.dia === k; })[0] || null;
+  }
+  function pintarEd() {
+    var ed = S.ed, el = $('mx-ed'); if (!ed || !el || !ed.equipe) return;
+    var m = U().minAtual(), mb = U().membros(ed.mid); mb = Array.isArray(mb) ? mb : [];
+    var funs = (m.funcoes || []).filter(function (f) { return f.ativo; });
+    var usados = {}; ed.equipe.forEach(function (x) { usados[x.pessoaId] = true; });
+    var livres = mb.filter(function (p) { return p.status !== 'paused' && p.temLogin && !usados[p.pessoaId]; });
+    var h = '<div class="nm" style="margin-bottom:4px">Escala do evento</div><div class="sb" style="margin-bottom:6px">Escolha quem participa e a função. Cada pessoa recebe o aviso e confirma pelo app.</div>';
+    h += ed.equipe.length ? '<div class="g-card" style="padding:2px 12px;margin:0 0 8px">' + ed.equipe.map(function (x, i) {
+      var st = RESP[x.resposta || 'pending'] || RESP.pending, ind = indisponivel(ed, x.pessoaId);
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(x.nome) + '</b>' + (x.staffId ? pill(st[0], st[1]) : pill('novo', 'var(--pri)')) + '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><select data-x-fun="' + i + '" style="flex:1">' +
+        '<option value=""' + (!x.funcaoId && x.funcao === 'Voluntário' ? ' selected' : '') + '>Voluntário</option>' + funs.map(function (f) { return '<option value="' + esc(f.id) + '"' + (x.funcaoId === f.id ? ' selected' : '') + '>' + esc(f.nome) + '</option>'; }).join('') + '</select>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" style="color:var(--g-danger)" data-x="edTirar" data-v="' + i + '">Tirar</button></div>' +
+        (ind ? '<div class="sb" style="color:var(--g-danger);margin-top:4px">Atenção: marcou que não pode neste dia' + (ind.motivo ? ': ' + esc(ind.motivo) : '') + '</div>' : '') +
+        (x.resposta === 'declined' && x.motivo ? '<div class="sb">Motivo: ' + esc(x.motivo) + '</div>' : '') +
+        (x.staffId && x.whatsapp ? '<div style="margin-top:4px"><button class="g-btn g-btn--outline g-btn--sm" data-x="edWhats" data-v="' + i + '">Avisar pelo WhatsApp</button></div>' : '') + '</div>';
+    }).join('') + '</div>' : '<div class="g-card" style="margin:0 0 8px"><div class="g-empty">Ninguém escalado ainda.</div></div>';
+    h += livres.length ? '<div style="display:flex;gap:6px;align-items:center"><select id="mx-add" style="flex:1"><option value="">+ Escolher pessoa da equipe…</option>' +
+      livres.map(function (p) { var ind = indisponivel(ed, p.pessoaId); return '<option value="' + esc(p.pessoaId) + '">' + esc(p.nome) + (ind ? ' (indisponível neste dia)' : '') + '</option>'; }).join('') + '</select>' +
+      '<button class="g-btn g-btn--outline g-btn--sm" data-x="edAdd">Adicionar</button></div>' : '<div class="sb">Todos da equipe com acesso ao app já estão na escala (quem não tem acesso ao app não pode ser escalado).</div>';
+    h += '<div class="gap"></div><button class="g-btn g-btn--primary" data-x="edSalvar">Salvar escala</button>' + (ed.sujo ? '<div class="sb" style="margin-top:4px;color:var(--g-warning-ink)">Alterações ainda não salvas.</div>' : '');
+    el.innerHTML = h;
+  }
+  function salvarEd() {
+    var ed = S.ed; if (!ed || !ed.equipe) return;
+    var p = { ministerioId: ed.mid, eventoId: ed.ev.id, equipe: ed.equipe.map(function (x) { return { pessoaId: x.pessoaId, funcaoId: x.funcaoId || null, funcao: x.funcaoId ? null : 'Voluntário' }; }) };
+    rpc('v39_min_event_staff_set', { p: p }).then(function (r) {
+      ed.equipe = (r.equipe || []).map(function (x) { return { pessoaId: x.pessoaId, nome: x.nome, funcaoId: x.funcaoId || '', funcao: x.funcao, resposta: x.resposta, motivo: x.motivoRecusa, whatsapp: x.whatsapp, staffId: x.staffId }; });
+      ed.sujo = false; S.res = {};
+      toast('Escala salva.' + (r.indisponiveis && r.indisponiveis.length ? ' Atenção: ' + r.indisponiveis.length + ' pessoa(s) marcaram que não podem neste dia.' : ''), !!(r.indisponiveis && r.indisponiveis.length));
+      pintarEd(); U().pintar();
+    }).catch(function (e) { toast(msg(e), true); });
+  }
+  function wa(x) {
+    var ed = S.ed, m = U().minAtual(); if (!x.whatsapp) return;
+    var n = String(x.whatsapp).replace(/\D/g, ''); if (n.length <= 11) n = '55' + n;
+    var t = 'Olá, ' + String(x.nome).split(' ')[0] + '! Você está escalado(a) no ' + (m ? m.nome : 'ministério') + ' em ' + diaHora(ed.ev.inicio) + ' (' + x.funcao + '). Confirme pelo app 2Gather em "Minhas escalas". Obrigado!';
+    window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+    rpc('v39_min_schedule_whatsapp_sent', { p: { staffId: x.staffId } }).catch(function () { /* só registro */ });
+  }
+
+  /* ───────── cliques (data-x) ───────── */
+  var ACOES = {
+    mes: function (v) { var c = mesAtual(); var d = new Date(c.a, c.m + Number(v), 1); S.mes = { a: d.getFullYear(), m: d.getMonth() }; U().pintar(); },
+    modo: function (v) { S.tabMode = v === 'meus' ? 'meus' : 'equipe'; S.sel = null; U().pintar(); },
+    dia: marcarDia,
+    diaEq: function (v) { S.sel = S.sel === v ? null : v; U().pintar(); },
+    confirmar: function (v) { responder(v, 'confirmed'); },
+    naoPosso: pedirMotivo,
+    edAdd: function () {
+      var s = $('mx-add'), ed = S.ed; if (!s || !s.value || !ed) return toast('Escolha a pessoa.', true);
+      var mb = (U().membros(ed.mid) || []).filter(function (p) { return p.pessoaId === s.value; })[0]; if (!mb) return;
+      ed.equipe.push({ pessoaId: mb.pessoaId, nome: mb.nome, funcaoId: '', funcao: 'Voluntário', resposta: null, staffId: null }); ed.sujo = true; pintarEd();
+    },
+    edTirar: function (v) { var ed = S.ed; if (!ed) return; ed.equipe.splice(Number(v), 1); ed.sujo = true; pintarEd(); },
+    edSalvar: salvarEd,
+    edWhats: function (v) { var ed = S.ed; if (ed && ed.equipe[Number(v)]) wa(ed.equipe[Number(v)]); }
+  };
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-x]'); if (!t) return;
+    if (!t.closest('#g2min') && !t.closest('#modal')) return;
+    var a = t.getAttribute('data-x'); if (!ACOES[a]) return;
+    ev.preventDefault(); ev.stopPropagation();
+    try { ACOES[a](t.getAttribute('data-v'), t); } catch (e) { console.warn('[2Gather] min-escala', e); toast('Não foi possível concluir.', true); }
+  });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; var i = t && t.getAttribute && t.getAttribute('data-x-fun'); if (i == null || !S.ed || !S.ed.equipe) return;
+    var x = S.ed.equipe[Number(i)]; if (!x) return;
+    x.funcaoId = t.value; x.funcao = t.value ? t.options[t.selectedIndex].textContent : 'Voluntário'; S.ed.sujo = true; pintarEd();
+  });
+
+  window.G2_MINESC = { versao: VERSAO, ativo: function () { return !S.off; }, tela: telaIndisp, linha: linha, minhas: minhas, blocoEvento: blocoEvento,
+    limpar: function () { S.un = {}; S.team = {}; S.res = {}; S.resCarr = {}; S.minhas = null; S.ed = null; } };
+  console.info('[2Gather] ministérios ' + VERSAO);
+})();

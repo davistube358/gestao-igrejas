@@ -44,7 +44,8 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
+  var VERSAO = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
+  var VERSAO_ANT1 = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
   var VERSAO_ANT = 'MIN-15';   // MIN-15 (PERFIS_FIM_B): sai o quadro Perfis padrão do ministério (a equipe dá o acesso; adicional vai na ficha)
   var VERSAO_ANT2 = 'MIN-14';   // MIN-14 (MIN_PERM_2): líder edita os detalhes do ministério
@@ -324,6 +325,7 @@
       if (window.G2_KIDS.telaSalas) abas.push(['salas', 'Salas']);   // KIDS-5
     }
     abas.push(['equipe', 'Equipe']); if (lid) abas.push(['funcoes', 'Funções']);
+    if (m.status === 'active' && window.G2_MINESC && G2_MINESC.ativo()) abas.push(['indisp', 'Indisponibilidade']);   // MIN-21 (MIN_ESC_1): calendário de indisponibilidade em todo ministério
     if (abas.map(function (a) { return a[0]; }).indexOf(S.aba) < 0) S.aba = 'agenda';
     h += '<div class="chips" style="margin-top:12px">' + abas.map(function (a) {
       return '<button data-m="abaMin" data-v="' + a[0] + '" class="' + (S.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>';
@@ -332,6 +334,7 @@
     else if (S.aba === 'sala') h += window.G2_KIDS.telaSala(m);
     else if (S.aba === 'salas') h += window.G2_KIDS.telaSalas(m);
     else if (S.aba === 'equipe') h += telaEquipe(m, lid);
+    else if (S.aba === 'indisp') h += G2_MINESC.tela(m, lid);   // MIN-21
     else h += telaFuncoes(m);
     return h;
   }
@@ -413,13 +416,15 @@
         '<div style="font-weight:800;color:var(--pri);text-transform:uppercase;letter-spacing:.2px;font-size:14.5px">' + (e.travado ? '🔒 ' : '') + esc(e.nome) + '</div>' +
         '<div class="sb" style="margin-top:2px">' + esc(horaBr(e.inicio)) + (e.fim ? '–' + esc(horaBr(e.fim)) : '') + (e.local ? ' · ' + esc(e.local) : '') +
           (e.cultoId ? ' · acompanha: ' + esc(e.cultoNome || 'culto') : ' · evento próprio') + '</div>' + (window.G2_LOC ? G2_LOC.seloAprovacao(e) : '') + '</div>' + pill(s[0], s[1]) + '</div>' +   // CAL-1B: Quem vê / aprovação
-      (e.status === 'cancelled' && e.motivoCancelamento ? '<div class="sb">Motivo: ' + esc(e.motivoCancelamento) + '</div>' : '') + res + linhaEscala(m, e) +
+      (e.status === 'cancelled' && e.motivoCancelamento ? '<div class="sb">Motivo: ' + esc(e.motivoCancelamento) + '</div>' : '') + res + linhaEscala(m, e) + (m.tipo !== 'kids' && window.G2_MINESC ? G2_MINESC.linha(m, e) : '') +   // MIN-21: escala dos outros ministérios
+      
       (acao ? '<div style="margin-top:8px;text-align:right"><span class="sb" style="font-weight:700;color:var(--pri)">' +
-        (acao === 'ajustarEv' ? (e.cultoId ? 'Ajustar' : 'Editar') + (m.tipo === 'kids' ? ' · salas e escala' : '') : 'Salas e escala') + ' ›</span></div>' : '') +
+        (acao === 'ajustarEv' ? (e.cultoId ? 'Ajustar' : 'Editar') + (m.tipo === 'kids' ? ' · salas e escala' : ' · escala') : 'Salas e escala') + ' ›</span></div>' : '') +
       '</div>';
   }
   function telaAgenda(m, lid) {
     var ev = S.eventos[m.id], h = '';
+    if (m.tipo !== 'kids' && window.G2_MINESC) h += G2_MINESC.minhas(m);   // MIN-21: minhas escalas neste ministério (Confirmo / Não posso)
     if (lid && m.status === 'active') h += '<button class="g-btn g-btn--outline" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
     if (!ev) return h + '<div class="g-empty">Carregando agenda…</div>';
     if (ev.erro) return h + '<div class="g-alert g-alert--danger">' + esc(ev.erro) + '</div>';
@@ -822,7 +827,8 @@
   }
   /* MIN-7: salas e escala do Kids dentro do evento (só eventos já salvos) */
   function blocoKids(e) {
-    var m = minAtual(); if (!m || m.tipo !== 'kids' || !window.G2_KIDS || !G2_KIDS.blocoEvento) return '';
+    var m = minAtual(); if (m && m.tipo !== 'kids') return window.G2_MINESC ? G2_MINESC.blocoEvento(e) : '';   // MIN-21: escala (pessoas e funções) dos outros ministérios
+    if (!m || m.tipo !== 'kids' || !window.G2_KIDS || !G2_KIDS.blocoEvento) return '';
     if (!e || !e.id) return '<div class="sb" style="margin-top:12px">Depois de salvar, o evento reabre para você montar as salas e a escala dos professores.</div>';
     if (e.status === 'cancelled') return '';
     return G2_KIDS.blocoEvento(e.id, m.id, function () { delete AG.resumo[m.id]; pintar(); M.ajustarEvento(e.id); });
@@ -882,9 +888,9 @@
     }
     if (p.status === 'cancelled' && !p.motivo) return toast('Informe o motivo do cancelamento.', true);
     if (window.G2_LOC) { var lid = G2_LOC.valor('me-locid'); if (lid !== undefined) p.localId = lid || null; if ($('me-vis')) p.visibilidade = $('me-vis').value; }   // CAL-1B: sem o campo, o banco mantém local e Quem vê
-    var mAt = minAtual(), reabrir = !id && mAt && mAt.tipo === 'kids' && window.G2_KIDS && G2_KIDS.blocoEvento;
+    var mAt = minAtual(), reabrir = !id && mAt && ((mAt.tipo === 'kids' && window.G2_KIDS && G2_KIDS.blocoEvento) || (mAt.tipo !== 'kids' && window.G2_MINESC && G2_MINESC.ativo() && ehLider(mAt)));   // MIN-21
     rpc('v39_min_event_save', { p: p }).then(function (r) {
-      fecharModal(); toast('Evento salvo.' + (reabrir ? ' Agora monte as salas e a escala.' : '')); carregarDetalhe(S.atual, true);
+      fecharModal(); toast('Evento salvo.' + (reabrir ? ' Agora monte ' + (mAt.tipo === 'kids' ? 'as salas e ' : '') + 'a escala.' : '')); carregarDetalhe(S.atual, true);
       if (reabrir && r && r.id) { var tent = 0, ab = function () { var l = S.eventos[S.atual], e = Array.isArray(l) && l.filter(function (x) { return x.id === r.id; })[0];
         if (e) formEvento(e); else if (++tent < 20) setTimeout(ab, 250); }; setTimeout(ab, 300); }
     })
@@ -961,7 +967,7 @@
 
   M.html = html;
   M.montar = montar;
-  M.recarregar = function () { S.lista = null; S.eventos = {}; S.membros = {}; S.perfisEq = {}; return carregarLista(true); };
+  M.recarregar = function () { if (window.G2_MINESC) G2_MINESC.limpar(); S.lista = null; S.eventos = {}; S.membros = {}; S.perfisEq = {}; return carregarLista(true); };
   M._t = { traduz: traduz, corpo: corpo, telaLista: telaLista, telaMinisterio: telaMinisterio };
   // KIDS-2: utilitários para o módulo app_v39_kids.js (mesma conexão, modal e toast)
   M._u = { rpc: rpc, cliente: cliente, toast: toast, modal: modal, fecharModal: fecharModal, traduz: traduz, pintar: pintar,
