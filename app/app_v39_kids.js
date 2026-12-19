@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-14';   // KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-15';   // KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -1094,6 +1094,14 @@
       '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
     fotosDe(pes.map(function (p) { return p.pessoaId; }).concat([x.criancaId])).then(function () { var r = $('kr-res'); if (r) r.innerHTML = blocoRetirada(item, 'photo'); });
   }
+  /* KIDS-15: aviso da retirada a quem trouxe a criança */
+  function avisoRetirada(r) {
+    var tel = String((r && r.whatsapp) || '').replace(/\D/g, '');
+    if (!tel) return '';
+    var txt = 'Olá! ' + r.crianca + ' foi retirada do Kids às ' + hora(r.retirada) + ' por ' + r.retiradoPor + (r.igreja ? ' (' + r.igreja + ')' : '') + '.';
+    return (window.G2_AUTO ? G2_AUTO.marca('kids_retirada') : '') +
+      '<a class="g-btn g-btn--secondary" href="' + esc('https://wa.me/55' + tel + '?text=' + encodeURIComponent(txt)) + '" target="_blank" rel="noopener">Avisar pelo WhatsApp que ' + esc(r.crianca) + ' saiu</a>';
+  }
   function confirmarRetirada(checkinId, t) {
     var metodo = t.getAttribute('data-metodo'), sel = document.querySelector('input[name="kr-por-' + checkinId + '"]:checked');
     if (!sel) return toast('Escolha quem está retirando.', true);
@@ -1103,7 +1111,9 @@
     rpc('v39_kids_checkout', { p: p }).then(function (r) {
       toast((r && r.crianca ? r.crianca + ' retirada' : 'Retirada') + ' por ' + (r && r.retiradoPor || '') + '.');
       var rest = ((SALA.achados || {}).lista || []).filter(function (x) { return x.id !== checkinId; });
-      if (rest.length) { SALA.achados.lista = rest; var el = $('kr-res'); if (el) el.innerHTML = rest.map(function (x) { return blocoRetirada(x, metodo); }).join(''); }
+      var aviso = avisoRetirada(r);
+      if (rest.length) { SALA.achados.lista = rest; var el = $('kr-res'); if (el) el.innerHTML = aviso + rest.map(function (x) { return blocoRetirada(x, metodo); }).join(''); }
+      else if (aviso) modal('<h2 class="g-h2">Retirada registrada</h2><div class="nm">' + esc(r.crianca) + '</div><div class="sb">por ' + esc(r.retiradoPor) + '</div>' + aviso + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
       else fechar();
       carregarSala({ id: S.min }, true);
     }).catch(function (e) { toast(traduz(e), true); });
