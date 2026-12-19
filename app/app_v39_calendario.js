@@ -18,8 +18,8 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
 (function () {
   'use strict';
-  var VERSAO = 'CAL-1F';   // ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
-  var VERSAO_ANT = 'CAL-1D';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
+  var VERSAO = 'CAL-1G';   // CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
+  var VERSAO_ANT = 'CAL-1F';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
   if (window.G2_CAL) return;
   var C = window.G2_CAL = { versao: VERSAO };
   console.info('[2Gather] calendario ' + VERSAO);
@@ -165,6 +165,7 @@
       '<div class="gcal-seg" role="tablist">' + [['mes', 'Mês'], ['semana', 'Semana'], ['dia', 'Dia'], ['agenda', 'Agenda']].map(function (v) {
         return '<button type="button" role="tab" aria-selected="' + (st.vis === v[0]) + '" class="' + (st.vis === v[0] ? 'on' : '') + '"' + cal('vis', v[0], ctx) + '>' + v[1] + '</button>'; }).join('') + '</div>' +
       (o.exportar !== false ? '<button type="button" class="g-btn g-btn--outline g-btn--sm"' + cal('ics', null, ctx) + ' title="Baixar os eventos visíveis deste período (.ics) para o Google Agenda, Outlook ou iPhone">Exportar .ics</button>' : '') + '</div>';
+    if (st.vis === 'dia' && o.topoDia) h += o.topoDia(iso(st.ref));
     h += st.vis === 'mes' ? mes(st, D, ctx) : st.vis === 'agenda' ? agenda(st, D) : timeline(st, D, ctx, st.vis === 'dia' ? [new Date(st.ref)] : diasSemana(st.ref), false);
     h += '<div class="gcal-leg">' + dicaMover(c, D, false) + (o.legenda || '') + '</div></div></div>';
     return h;
@@ -206,13 +207,15 @@
     return '<div class="gcal-chip' + (e.cancelado ? ' cancel' : '') + (e.listrado ? ' lis' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '" title="' + esc(e.titulo + ' · ' + hora(e) + (e.sub ? ' · ' + e.sub : '') + dica(e)) + '">' +
       (e.ini ? '<span class="h">' + esc(e.ini) + '</span>' : '') + '<span class="tt">' + esc(e.titulo) + '</span>' + icoSt(e) + '</div>';
   }
+  // ENVIO-VOL-1: a tela pode pôr um resumo dentro do dia do mês (diaExtra) e acima da visão Dia (topoDia)
+  function extraDia(ctx, k) { var o = CTX[ctx] && CTX[ctx].opts; return o && o.diaExtra ? o.diaExtra(k) : ''; }
   function mes(st, D, ctx) {
     var r = st.ref, s = inicioSemana(new Date(r.getFullYear(), r.getMonth(), 1)), hj = hoje(), h = '<div class="gcal-mes">';
     DC.forEach(function (d) { h += '<div class="wd">' + d + '</div>'; });
     for (var i = 0; i < 42; i++) {
       var d = new Date(s); d.setDate(s.getDate() + i); var k = iso(d), l = doDia(D, k);
       if (i === 35 && d.getMonth() !== r.getMonth()) break;
-      h += '<div class="cel' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + '" data-k="' + k + '"><button type="button" class="n"' + cal('dia', k, ctx) + ' aria-label="Abrir o dia ' + d.getDate() + '">' + d.getDate() + '</button>' +
+      h += '<div class="cel' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + '" data-k="' + k + '"><button type="button" class="n"' + cal('dia', k, ctx) + ' aria-label="Abrir o dia ' + d.getDate() + '">' + d.getDate() + '</button>' + extraDia(ctx, k) +
         l.slice(0, 3).map(chip).join('') + (l.length > 3 ? '<button type="button" class="mais"' + cal('dia', k, ctx) + '>+' + (l.length - 3) + ' mais</button>' : '') + '</div>';
     }
     return h + '</div>';
@@ -294,6 +297,7 @@
       h += '<button type="button" class="handle"' + cal('mexp', null, ctx) + ' aria-label="' + (st.mExp ? 'Recolher o mês' : 'Abrir o mês') + '"></button>';
     }
     h += '</div>';
+    if (v === 'dia' && o.topoDia) h += o.topoDia(iso(r));
     if (v === 'dia') h += timeline(st, D, ctx, [new Date(r)], true);
     else if (v === 'semana') h += timeline(st, D, ctx, diasSemana(r), true);
     else if (v === 'mes') h += mesCel(st, D, ctx);
@@ -325,7 +329,7 @@
       var dn = i - off + 1;
       if (dn < 1 || dn > nd) { h += '<div class="mcel vazio"></div>'; continue; }
       var d = new Date(r.getFullYear(), r.getMonth(), dn), k = iso(d), l = doDia(D, k);
-      h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + '"' + cal('mabrir', k, ctx) + '><div class="n">' + (dn === 1 ? '1 de ' + MESES[r.getMonth()].slice(0, 3) : dn) + '</div>' +
+      h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + '"' + cal('mabrir', k, ctx) + '><div class="n">' + (dn === 1 ? '1 de ' + MESES[r.getMonth()].slice(0, 3) : dn) + '</div>' + extraDia(ctx, k) +
         l.slice(0, 3).map(function (e) { return '<div class="mchip' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + '" style="' + soft(e.cor) + 'border-left:3px solid ' + e.cor + '">' + esc(e.titulo) + '</div>'; }).join('') +
         (l.length > 3 ? '<div class="mmais">+' + (l.length - 3) + ' ⌄</div>' : '') + '</button>';
     }

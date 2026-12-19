@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-comrec1d';   // COM-REC-1D (limite do anexo nas Regras de envio; mais formatos). Antes: minapp2 · MIN-APP-2.
+var VERSAO = '2gather-v39-enviovol1';   // ENVIO-VOL-1 (volume de mensagens por dia na Agenda de envios e limite do dia). Antes: comrec1d · COM-REC-1D.
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css'];
 
 self.addEventListener('install', function (e) {

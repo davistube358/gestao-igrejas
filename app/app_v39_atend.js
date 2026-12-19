@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'WA-GRUPOS-1';   // WA-GRUPOS-1: aba Grupos do WhatsApp (buscar os grupos do número pela Zapster, liberar só para envio, inativar e reativar com motivo; WA_GRUPOS_1). Antes: ATEND-LIMPAR-2: escolher quais conversas com a equipe encerrar ou todas (ATEND_LIMPAR_EQUIPE_2). Antes: ATEND-LIMPAR-1: botão Limpar conversas com a equipe (só Master e Pastor; ATEND_LIMPAR_EQUIPE_1). Antes: ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'ENVIO-VOL-1';   // ENVIO-VOL-1: volume por dia na Agenda de envios, limite alterado só para um dia e aviso ao programar acima dele (ENVIO_VOL_1). Antes: WA-GRUPOS-1: aba Grupos do WhatsApp (buscar os grupos do número pela Zapster, liberar só para envio, inativar e reativar com motivo; WA_GRUPOS_1). Antes: ATEND-LIMPAR-2: escolher quais conversas com a equipe encerrar ou todas (ATEND_LIMPAR_EQUIPE_2). Antes: ATEND-LIMPAR-1: botão Limpar conversas com a equipe (só Master e Pastor; ATEND_LIMPAR_EQUIPE_1). Antes: ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -747,7 +747,7 @@
       S.canal === undefined ? carregarCanal() : null,
       S.resumo === undefined ? carregarResumo() : null,
       S.grupos && !S.grupos._erro ? null : carregarGrupos()
-    ]);
+    ]).then(carregarVolume);
   }
   function pintarComs() {
     if (S.aba !== 'com') return;
@@ -842,8 +842,80 @@
           attrs: 'data-at="agItem" data-v="' + esc(c.id) + '"' };
       }).filter(Boolean);
       return { itens: itens, camadas: Object.keys(ST_COM).map(function (k) { return { id: k, nome: ST_COM[k][0] + (cont[k] ? ' (' + cont[k] + ')' : ''), cor: COR_CAL[k] }; }) };
-    }, { exportar: false, tituloCamadas: 'Mostrar',
+    }, { exportar: false, tituloCamadas: 'Mostrar', diaExtra: barraDia, topoDia: painelDia,
       legenda: '<span>Toque no envio para ver, pausar, retomar ou cancelar. Para criar, use “Novo comunicado” (ou a tela do evento).</span>' });
+  }
+  /* ENVIO-VOL-1: volume de mensagens por dia na agenda, contra o limite do dia (ENVIO_VOL_1). Sem a RPC no servidor,
+     a agenda fica como antes. */
+  function carregarVolume() {
+    return rpc('atend_volume', { p_church_id: S.igreja }).then(function (v) { S.vol = v || null; }, function () { S.vol = null; });
+  }
+  function volDia(k) {
+    var v = S.vol; if (!v || !v.limite) return null;
+    var d = (v.dias || {})[k] || {}, env = +d.enviadas || 0, prog = +d.programadas || 0, lim = +d.limite || +v.limite;
+    return { env: env, prog: prog, total: env + prog, lim: lim, ajustado: !!d.ajustado, hoje: v.hoje };
+  }
+  function corVol(t, l) { return t > l ? 'var(--g-danger)' : t > l * 0.8 ? 'var(--g-warning)' : 'var(--g-success)'; }
+  function trilho(x, alt) {
+    var pct = Math.min(100, Math.round(x.total * 100 / x.lim));
+    return '<div role="progressbar" aria-valuemin="0" aria-valuemax="' + x.lim + '" aria-valuenow="' + x.total + '" aria-label="' + x.total + ' de ' + x.lim + ' mensagens no dia" style="height:' + alt + 'px;border-radius:999px;background:var(--g-cloud);overflow:hidden">' +
+      '<div style="height:100%;width:' + pct + '%;background:' + corVol(x.total, x.lim) + '"></div></div>';
+  }
+  function barraDia(k) {
+    var x = volDia(k); if (!x || (!x.total && !x.ajustado)) return '';
+    return '<div title="' + x.env + ' enviada(s) e ' + x.prog + ' programada(s); limite ' + x.lim + '" style="margin:1px 0 3px;font-size:10px;line-height:1.3;color:var(--g-muted)">' +
+      trilho(x, 5) + '<span' + (x.total > x.lim ? ' style="color:var(--g-danger-ink);font-weight:800"' : '') + '>' + x.total + '/' + x.lim + '</span></div>';
+  }
+  function painelDia(k) {
+    var x = volDia(k); if (!x) return '';
+    var acima = x.total - x.lim, futuro = k >= x.hoje;
+    return '<div class="g-card" style="padding:10px 12px;margin:0 0 8px">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:6px"><b>' + x.total + ' de ' + x.lim + ' mensagens no dia' + (x.ajustado ? ' (limite alterado)' : '') + '</b>' +
+      '<span class="g-muted">' + x.env + ' enviada(s) · ' + x.prog + ' programada(s)</span></div>' + trilho(x, 8) +
+      (acima > 0 ? '<p class="g-hint" style="margin:6px 0 0;color:var(--g-danger-ink)">' + acima + ' acima do limite: o excedente sai nos dias seguintes.</p>' : '') +
+      (futuro ? '<div style="margin-top:8px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="limDia" data-v="' + k + '">Mudar o limite deste dia</button></div>' : '') + '</div>';
+  }
+  var RISCO_VOL = 'O número está ligado por QR Code: muitas mensagens no mesmo dia podem fazer o WhatsApp restringir ou bloquear o número.';
+  function formLimiteDia(k) {
+    var x = volDia(k); if (!x) return;
+    modal('<h3 class="g-h3">Limite de ' + esc(k.split('-').reverse().join('/')) + '</h3><p class="g-hint">Vale só para este dia; o padrão do número continua ' + esc(S.vol.limite) + '. ' + RISCO_VOL + '</p>' +
+      campo('atd-ldia', 'Mensagens neste dia (1 a 1000)', Math.min(1000, Math.max(x.lim, x.total)), 'number', ' min="1" max="1000"') +
+      campo('atd-lmot', 'Motivo', '', 'text', ' maxlength="200"') +
+      '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button>' +
+      (x.ajustado ? '<button type="button" class="g-btn g-btn--outline" data-at="limDiaPadrao" data-v="' + k + '">Voltar ao padrão</button>' : '') +
+      '<button type="button" class="g-btn g-btn--primary" data-at="limDiaSalvar" data-v="' + k + '">Salvar</button></div>');
+  }
+  function salvarLimiteDia(k, padrao) {
+    var n = padrao ? null : parseInt(($('atd-ldia') || {}).value, 10), m = (($('atd-lmot') || {}).value || '').trim();
+    if (!padrao && !(n >= 1 && n <= 1000)) return toast('O limite vai de 1 a 1000.', true);
+    if (m.length < 3) return toast('Informe o motivo.', true);
+    rpc('atend_day_limit_set', { p_church_id: S.igreja, p_day: k, p_limit: n, p_reason: m }).then(function () {
+      fecharModal(); toast(padrao ? 'Dia voltou ao limite padrão ✓' : 'Limite do dia salvo ✓'); return carregarVolume().then(pintarComs);
+    }, function (e) { toast(traduz(e), true); });
+  }
+  /* Antes de gravar um comunicado por WhatsApp: soma o dia e, se passar do limite, mostra o aviso no próprio formulário. */
+  function conferirVolume(p, dia, seguir) {
+    var marca = JSON.stringify([dia, p.publico, p.publicoRef, p.pessoas, p.canais]);
+    if (p.canais.indexOf('whatsapp') < 0 || S.volOk === marca) { S.volOk = null; return seguir(); }
+    var bt = document.querySelector('[data-at="salvarCom"]'); if (bt) bt.disabled = true;
+    var pp = { p_church_id: S.igreja, p_audience: p.publico, p_ref: p.publicoRef }; if (p.pessoas) pp.p_people = p.pessoas;
+    var pv = { p_church_id: S.igreja }; if (p.id) pv.p_ignore = p.id;
+    Promise.all([rpc('atend_broadcast_preview', pp), rpc('atend_volume', pv)]).then(function (r) {
+      var novo = +(r[0] || {}).alcancaveis || 0, v = r[1] || {}, k = dia < v.hoje ? v.hoje : dia, d = (v.dias || {})[k] || {};
+      var ja = (+d.enviadas || 0) + (+d.programadas || 0), lim = +d.limite || +v.limite, total = ja + novo, w = $('atd-caviso');
+      if (!lim || total <= lim || !w) return seguir();
+      var alvo = Math.min(1000, total);
+      S.comSeguir = { dia: k, limite: alvo, titulo: p.titulo, marca: marca };
+      if (bt) bt.disabled = false;
+      w.innerHTML = '<div class="g-alert g-alert--warning" style="display:block;margin-top:8px"><b>Passa do limite do dia ' + esc(k.split('-').reverse().join('/')) + '.</b><br>Já há ' + ja + ' mensagem(ns) nesse dia; com este comunicado são ' + total + ' e o limite é ' + lim + '. ' + RISCO_VOL +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="comForcar">Agendar sem aumentar (o excedente sai depois)</button>' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-at="comAumentar">Aumentar o limite do dia para ' + alvo + ' e agendar</button></div></div>';
+      if (w.scrollIntoView) w.scrollIntoView({ block: 'nearest' });
+    }, function () { seguir(); });
+  }
+  function aumentarESeguir() {
+    var x = S.comSeguir; if (!x) return;
+    rpc('atend_day_limit_set', { p_church_id: S.igreja, p_day: x.dia, p_limit: x.limite, p_reason: 'Aumentado ao programar: ' + x.titulo }).then(function () { S.comSeguir = null; salvarCom(); }, function (e) { toast(traduz(e), true); });
   }
   function agendaCartao(v) {
     var c = (S.agLista || S.coms || []).filter(function (x) { return x.id === v; })[0];
@@ -940,6 +1012,7 @@
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="g-label" for="atd-cdia">Dia</label><input id="atd-cdia" class="g-input" type="date" value="' + dia + '"></div>' +
       '<div><label class="g-label" for="atd-chora">Hora</label><input id="atd-chora" class="g-input" type="time" value="' + hora + '"></div></div>' +
       (c ? (c.serie ? '<div class="g-hint" style="margin-top:8px">Este envio faz parte de uma repetição (' + esc(descRep(c.serie)) + '). Editar muda só este envio; para parar a série, use “Cancelar a série” no cartão.</div>' : '') : formRecorrencia(dia)) +
+      '<div id="atd-caviso" aria-live="polite"></div>' +
       '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="salvarCom">' + (c ? 'Salvar' : 'Agendar') + '</button></div>');
     pintarPes(); pintarMid();
   }
@@ -1125,13 +1198,15 @@
         p.recorrencia = rc;
       }
     }
-    var b = document.querySelector('[data-at="salvarCom"]'); if (b) b.disabled = true;
-    rpc('atend_broadcast_save', { p_church_id: S.igreja, p: p }).then(function () {
-      fecharModal(); toast(S.comEd ? 'Comunicado salvo ✓' : (p.recorrencia ? 'Comunicado agendado com repetição ✓' : 'Comunicado agendado ✓')); return carregarComs().then(pintarComs);
-    }, function (e) {
-      if (b) b.disabled = false;
-      var t = String((e && (e.message || e.code)) || '');
-      toast(/REQUIRED_FIELD/.test(t) ? 'Preencha o título e a mensagem (ou anexe uma mídia).' : /TEXT_INVALID/.test(t) ? 'Mensagem até 1.000 caracteres e título até 120.' : traduz(e), true);
+    conferirVolume(p, dia, function () {
+      var b = document.querySelector('[data-at="salvarCom"]'); if (b) b.disabled = true;
+      rpc('atend_broadcast_save', { p_church_id: S.igreja, p: p }).then(function () {
+        fecharModal(); toast(S.comEd ? 'Comunicado salvo ✓' : (p.recorrencia ? 'Comunicado agendado com repetição ✓' : 'Comunicado agendado ✓')); return carregarComs().then(pintarComs);
+      }, function (e) {
+        if (b) b.disabled = false;
+        var t = String((e && (e.message || e.code)) || '');
+        toast(/REQUIRED_FIELD/.test(t) ? 'Preencha o título e a mensagem (ou anexe uma mídia).' : /TEXT_INVALID/.test(t) ? 'Mensagem até 1.000 caracteres e título até 120.' : traduz(e), true);
+      });
     });
   }
 
@@ -1481,6 +1556,11 @@
     previaCom: previaCom,
     maisPesCom: function () { $('atd-cpesw').hidden = false; pintarPes(); $('atd-cpq').focus(); },
     salvarCom: salvarCom,
+    comForcar: function () { var x = S.comSeguir; S.comSeguir = null; if (x) { S.volOk = x.marca; salvarCom(); } },   // ENVIO-VOL-1
+    comAumentar: aumentarESeguir,
+    limDia: function (v) { formLimiteDia(v); },
+    limDiaSalvar: function (v) { salvarLimiteDia(v, false); },
+    limDiaPadrao: function (v) { salvarLimiteDia(v, true); },
     comSub: function (v) { S.comSub = v === 'env' || v === 'canc' ? v : 'prog'; pintarComs(); },   // ENVIOS-ABAS-1
     comVista: function (v) { S.comVista = v === 'agenda' ? 'agenda' : 'lista'; pintarComs(); },   // AGENDA-1
     agMes: function (v) { var m = S.agMes || new Date(); S.agMes = new Date(m.getFullYear(), m.getMonth() + (+v || 0), 1); S.agDia = null; pintarComs(); },
