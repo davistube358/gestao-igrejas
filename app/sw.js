@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-nomerep1';   // NOME-REP-1 (avisa nome repetido no Kids, ficha de membro e GC; KIDS-19). Antes: comrec1e · COM-REC-1E.
+var VERSAO = '2gather-v39-nomerep1';   // NOME-REP-1 (avisa nome repetido no Kids, ficha de membro e GC; KIDS-19). Antes: kidstag1 · KIDS-TAG-1.
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css'];
 
 self.addEventListener('install', function (e) {
