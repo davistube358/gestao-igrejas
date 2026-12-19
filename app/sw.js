@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-kids15';   // KIDS-15 (aviso de retirada do Kids). Antes: wagrupos2 · WA-GRUPOS-2 (comunicado para grupos do WhatsApp) e ENVIO-24H-1 (janela até 24h).
+var VERSAO = '2gather-v39-kids16';   // KIDS-16 (mensagem aos responsáveis). Antes: kids15 · KIDS-15 (aviso de retirada do Kids).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css'];
 
 self.addEventListener('install', function (e) {
