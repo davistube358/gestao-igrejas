@@ -165,4 +165,21 @@ export class Zapster {
     if (!r?.message_id) throw new ErroZapster("resposta_vazia");
     return r.message_id;
   }
+  /**
+   * WA_GRUPOS_1: grupos da instancia (GET /wa/instances/{id}/groups, conferido na OpenAPI em 2026-12-18).
+   * So id, nome e total sobem; descricao, dono e convite ficam de fora. 403 not_allowed = plano sem API de grupos.
+   * So serve para ENVIAR: o webhook continua ignorando tudo que vem de grupo.
+   */
+  async listarGrupos(instancia: string): Promise<{ id: string; nome: string; total: number; avisos: boolean }[]> {
+    const r = await this.chamar<unknown>("GET", `/wa/instances/${encodeURIComponent(instancia)}/groups`);
+    if (!Array.isArray(r)) return [];
+    const lista: { id: string; nome: string; total: number; avisos: boolean }[] = [];
+    for (const item of r) {
+      const g = obj(item);
+      const id = txt(g.id);
+      if (!id) continue;
+      lista.push({ id, nome: (txt(g.name) ?? "").slice(0, 120), total: Number(g.total_participants) || 0, avisos: g.is_announcement === true });
+    }
+    return lista;
+  }
 }

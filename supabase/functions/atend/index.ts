@@ -234,6 +234,35 @@ async function acaoApp(req: Request, b: Json, origin: string | null): Promise<Re
       return out(200, { ok: true }, origin);
     }
 
+    // WA_GRUPOS_1: lista os grupos do numero para a tela escolher; so leitura na Zapster, nada e gravado aqui.
+    if (acao === "gruposListar") {
+      const g = await comoUsuario("atend_channel_manage", { p_church_id: igrejaId }); // confere conta, igreja e permissao
+      if (g.code) return fail(403, g.code, origin);
+      const canal = g.data as { instancia: string | null; status: string } | null;
+      if (!canal) return fail(404, "SEM_CANAL", origin);
+      if (!canal.instancia) return fail(409, "CANAL_SEM_INSTANCIA", origin);
+      const grupos = await Zapster.doAmbiente(env).listarGrupos(canal.instancia);
+      return out(200, { ok: true, grupos }, origin);
+    }
+
+    // WA_GRUPOS_1: libera os grupos escolhidos. A lista e buscada de novo na Zapster (o navegador so manda os ids),
+    // e a RPC confere que quem chama e Master/Pastor da igreja.
+    if (acao === "gruposLiberar") {
+      const ids = (Array.isArray(b.ids) ? b.ids : []).map((x) => String(x).replace(/^group:/, "")).filter((x) => x.length > 0).slice(0, 50);
+      if (ids.length === 0) return fail(400, "GRUPOS_VAZIO", origin);
+      const g = await comoUsuario("atend_channel_manage", { p_church_id: igrejaId });
+      if (g.code) return fail(403, g.code, origin);
+      const canal = g.data as { instancia: string | null } | null;
+      if (!canal) return fail(404, "SEM_CANAL", origin);
+      if (!canal.instancia) return fail(409, "CANAL_SEM_INSTANCIA", origin);
+      const todos = await Zapster.doAmbiente(env).listarGrupos(canal.instancia);
+      const escolhidos = todos.filter((x) => ids.includes(x.id.replace(/^group:/, "")));
+      if (escolhidos.length === 0) return fail(404, "GRUPO_NAO_ENCONTRADO", origin);
+      const r = await comoUsuario("atend_wa_group_release", { p_church_id: igrejaId, p: { grupos: escolhidos } });
+      if (r.code) return fail(r.code === "PERMISSION_DENIED" ? 403 : 400, r.code, origin);
+      return out(200, { ok: true, ...(r.data as Record<string, unknown>) }, origin);
+    }
+
     if (acao === "canalEncerrar") {
       const r = await comoUsuario("atend_channel_deactivate", { p_church_id: igrejaId, p_reason: String(b.motivo ?? "") });
       if (r.code) return fail(400, r.code, origin);

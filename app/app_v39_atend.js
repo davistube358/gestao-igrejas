@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'ATEND-LIMPAR-2';   // ATEND-LIMPAR-2: escolher quais conversas com a equipe encerrar ou todas (ATEND_LIMPAR_EQUIPE_2). Antes: ATEND-LIMPAR-1: botão Limpar conversas com a equipe (só Master e Pastor; ATEND_LIMPAR_EQUIPE_1). Antes: ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'WA-GRUPOS-1';   // WA-GRUPOS-1: aba Grupos do WhatsApp (buscar os grupos do número pela Zapster, liberar só para envio, inativar e reativar com motivo; WA_GRUPOS_1). Antes: ATEND-LIMPAR-2: escolher quais conversas com a equipe encerrar ou todas (ATEND_LIMPAR_EQUIPE_2). Antes: ATEND-LIMPAR-1: botão Limpar conversas com a equipe (só Master e Pastor; ATEND_LIMPAR_EQUIPE_1). Antes: ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -103,7 +103,10 @@
     CANAL_SEM_INSTANCIA: 'O número ainda não foi preparado. Toque em Conectar WhatsApp.',
     NUMERO_INVALIDO: 'Digite o número com DDD (ex.: 11 91234-5678).',
     ZAPSTER_token_ausente: 'O serviço do WhatsApp não está configurado no servidor (falta o token da Zapster).',
-    ZAPSTER_instance_disconnected: 'O número está desconectado. Gere um QR novo.'
+    ZAPSTER_instance_disconnected: 'O número está desconectado. Gere um QR novo.',
+    ZAPSTER_not_allowed: 'O plano da Zapster não libera a API de grupos.',   // WA-GRUPOS-1
+    GRUPOS_VAZIO: 'Escolha pelo menos um grupo.',
+    GRUPO_NAO_ENCONTRADO: 'Grupo não encontrado no WhatsApp. Busque de novo.'
   };
   function traduz(e) {
     var t = String((e && (e.message || e.code || e.details)) || e || '');
@@ -244,7 +247,8 @@
     atendimento: [{ id: 'caixa', nome: 'Conversas' }, { id: 'conexao', nome: 'Conexão', gerir: true },
                   { id: 'base', nome: 'Informações para a IA', gerir: true }, { id: 'ajustes', nome: 'Ajustes da IA', gerir: true }],
     mensagens: [{ id: 'auto', nome: 'Envios por módulo', gerir: true }, { id: 'com', nome: 'Comunicados e agenda', gerir: true },
-                { id: 'grupos', nome: 'Grupos de envio', gerir: true }, { id: 'regras', nome: 'Regras de envio', gerir: true }]
+                { id: 'grupos', nome: 'Grupos de envio', gerir: true }, { id: 'wagrupos', nome: 'Grupos do WhatsApp', gerir: true },
+                { id: 'regras', nome: 'Regras de envio', gerir: true }]
   };
   function abasDoModulo() { return ABAS[modulo()].filter(function (a) { return !a.gerir || S.gerir; }); }
   function html() { return '<div id="g2atd"><div class="g-empty">Carregando atendimento…</div></div>'; }
@@ -276,6 +280,7 @@
     else if (id === 'auto') { corpo('<div class="g-empty">Carregando…</div>'); carregarAutos().then(pintarAutos); }
     else if (id === 'com') { corpo('<div class="g-empty">Carregando…</div>'); carregarComs().then(pintarComs); }
     else if (id === 'grupos') { corpo('<div class="g-empty">Carregando…</div>'); carregarGrupos().then(pintarGrupos); }
+    else if (id === 'wagrupos') { corpo('<div class="g-empty">Carregando…</div>'); carregarWaGrupos().then(pintarWaGrupos); }
     else if (id === 'ajustes') { corpo('<div class="g-empty">Carregando…</div>'); Promise.all([carregarAjustes(), S.canal === undefined ? carregarCanal() : null]).then(pintarAjustes); }
     else if (id === 'regras') { corpo('<div class="g-empty">Carregando…</div>'); Promise.all([carregarAjustes(), carregarCanal(), carregarResumo()]).then(pintarRegras); }
   }
@@ -1122,6 +1127,44 @@
           '</div></div>';
       }).join('') + '</div>' : '<div class="g-empty" style="margin-top:12px">Nenhum grupo de envio' + (S.grpInativos ? '' : ' ativo') + ' ainda.</div>'));
   }
+
+  /* ── Grupos do WhatsApp (WA_GRUPOS_1): grupos reais do número da igreja, só para enviar comunicados. Liberar passa pela Edge
+     (lê a lista na Zapster); inativar/reativar são RPCs com motivo. Só Master/Pastor agem (podeLiberar vem do banco). ── */
+  function carregarWaGrupos() {
+    return rpc('atend_wa_groups_list', { p_church_id: S.igreja, p_inativos: !!S.waInativos }).then(function (r) {
+      S.waGrupos = r && Array.isArray(r.grupos) ? r : { grupos: [], podeLiberar: false };
+    }, function (e) { S.waGrupos = { _erro: semFuncao(e) ? 'Os grupos do WhatsApp precisam da atualização WA_GRUPOS_1 no servidor.' : traduz(e), grupos: [], podeLiberar: false }; });
+  }
+  function pintarWaGrupos() {
+    if (S.aba !== 'wagrupos') return;
+    var W = S.waGrupos || { grupos: [] };
+    if (W._erro) return corpo('<div class="g-empty">' + esc(W._erro) + '</div>');
+    var l = W.grupos || [], pode = !!W.podeLiberar;
+    corpo('<div class="g-card"><div class="g-card__body"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+      '<div><h2 class="g-h2" style="margin:0">Grupos do WhatsApp</h2>' +
+      '<p class="g-hint" style="margin:4px 0 0">Os grupos servem só para enviar comunicados. O 2Gather não lê as mensagens dos grupos.</p></div>' +
+      (pode ? '<button type="button" class="g-btn g-btn--primary" data-at="waBuscar">Buscar grupos do WhatsApp</button>' : '') + '</div>' +
+      (pode ? '' : '<p class="g-hint" style="margin:8px 0 0">Só o Master e o Pastor liberam, inativam ou reativam grupos.</p>') +
+      '<label class="g-check" style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="atd-wginat"' + (S.waInativos ? ' checked' : '') + '> Mostrar inativos</label></div></div>' +
+      (l.length ? '<div class="g-list" style="margin-top:12px">' + l.map(function (g) {
+        var ativo = g.status === 'active';
+        return '<div class="g-card" style="margin-top:8px' + (ativo ? '' : ';opacity:.7') + '"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start">' +
+          '<div><b>' + esc(g.nome || 'Grupo sem nome') + '</b> ' + badge(ativo ? 'Ativo' : 'Inativo', ativo ? 'success' : 'neutral') +
+          (g.avisos ? ' ' + badge('Só admins enviam', 'warning') : '') +
+          '<p style="margin:4px 0 0"><b>' + esc(g.total == null ? '—' : g.total) + '</b> participante' + (+g.total === 1 ? '' : 's') + '</p>' +
+          (ativo ? '' : '<p class="g-hint" style="margin:4px 0 0">Inativado' + (g.motivo ? ': ' + esc(g.motivo) : '') + '</p>') + '</div>' +
+          (pode ? '<div class="g-actions"><button type="button" class="g-btn g-btn--ghost" data-at="' + (ativo ? 'waInativar' : 'waReativar') + '" data-v="' + esc(g.id) + '">' + (ativo ? 'Inativar' : 'Reativar') + '</button></div>' : '') +
+          '</div></div>';
+      }).join('') + '</div>' : '<div class="g-empty" style="margin-top:12px">Nenhum grupo do WhatsApp ' + (S.waInativos ? '' : 'liberado ') + 'ainda.' + (pode ? ' Toque em "Buscar grupos do WhatsApp".' : '') + '</div>'));
+  }
+  function waGrupoPorId(v) { return ((S.waGrupos && S.waGrupos.grupos) || []).filter(function (x) { return x.id === v; })[0]; }
+  function waMudar(acao, t) {
+    var m = motivo(); if (!m) return;
+    t.disabled = true;
+    rpc(acao === 'in' ? 'atend_wa_group_inactivate' : 'atend_wa_group_reactivate', { p_church_id: S.igreja, p_id: S.waAlvo, p_reason: m }).then(function () {
+      fecharModal(); toast(acao === 'in' ? 'Grupo inativado ✓' : 'Grupo reativado ✓'); return carregarWaGrupos().then(pintarWaGrupos);
+    }, function (e) { t.disabled = false; toast(traduz(e), true); });
+  }
   function formGrupo(g) {
     var niv = (S.grupos && S.grupos.niveis) || [], tipo = g ? g.tipo : 'niveis', marc = {};
     (g && g.niveis || []).forEach(function (c) { marc[c] = 1; });
@@ -1444,6 +1487,43 @@
         fecharModal(); toast('Grupo inativado ✓'); return carregarGrupos().then(pintarGrupos);
       }, function (e) { t.disabled = false; toast(traduz(e), true); });
     },
+    /* WA_GRUPOS_1 */
+    waInativar: function (v) {
+      var g = waGrupoPorId(v); if (!g) return; S.waAlvo = v;
+      formMotivo('Inativar o grupo "' + g.nome + '"', 'O grupo deixa de poder receber comunicados. Nada é apagado: fica no histórico com o motivo.', 'confWaInativar');
+    },
+    confWaInativar: function (v, t) { waMudar('in', t); },
+    waReativar: function (v) {
+      var g = waGrupoPorId(v); if (!g) return; S.waAlvo = v;
+      formMotivo('Reativar o grupo "' + g.nome + '"', 'O grupo volta a poder receber comunicados.', 'confWaReativar');
+    },
+    confWaReativar: function (v, t) { waMudar('re', t); },
+    waBuscar: function (v, t) {
+      t.disabled = true;
+      edge('gruposListar').then(function (r) {
+        t.disabled = false;
+        var nomesLib = {}; ((S.waGrupos && S.waGrupos.grupos) || []).forEach(function (g) { if (g.status === 'active' && g.idExterno) nomesLib[String(g.idExterno).replace(/^group:/, '')] = true; });
+        var l = (r && r.grupos) || []; S.waBusca = l;
+        modal('<h2 class="g-h2">Grupos do WhatsApp</h2><p class="g-muted" style="margin:6px 0 12px">Os grupos servem só para enviar comunicados. O 2Gather não lê as mensagens dos grupos.</p>' +
+          (l.length ? '<div class="g-list" style="max-height:50vh;overflow:auto">' + l.map(function (g, i) {
+            var ja = !!nomesLib[String(g.id).replace(/^group:/, '')];
+            return '<label class="g-check" style="display:flex;gap:8px;align-items:center;padding:8px 0"><input type="checkbox" data-atd-wgsel="' + i + '"' + (ja ? ' checked' : '') + '> ' +
+              '<span><b>' + esc(g.nome || 'Grupo sem nome') + '</b> <span class="g-hint">' + esc(g.total == null ? '—' : g.total) + ' participante(s)</span>' + (ja ? ' ' + badge('Já liberado', 'success') : '') + '</span></label>';
+          }).join('') + '</div>' : '<div class="g-empty">Nenhum grupo encontrado neste WhatsApp.</div>') +
+          '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button>' +
+          (l.length ? '<button type="button" class="g-btn g-btn--primary" data-at="waLiberar">Liberar selecionados</button>' : '') + '</div>');
+      }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
+    waLiberar: function (v, t) {
+      var ids = [].slice.call(document.querySelectorAll('#g2atd-m [data-atd-wgsel]:checked')).map(function (c) { var g = (S.waBusca || [])[+c.getAttribute('data-atd-wgsel')]; return g && g.id; }).filter(Boolean);
+      if (!ids.length) return toast(MSG.GRUPOS_VAZIO, true);
+      t.disabled = true;
+      edge('gruposLiberar', { ids: ids }).then(function (r) {
+        r = r || {}; fecharModal(); S.waBusca = null;
+        toast('Grupos liberados ✓ ' + (r.novos || 0) + ' novo(s), ' + (r.atualizados || 0) + ' atualizado(s)' + (r.inativos ? ', ' + r.inativos + ' inativo(s)' : ''));
+        return carregarWaGrupos().then(pintarWaGrupos);
+      }, function (e) { t.disabled = false; toast(traduz(e), true); });
+    },
     pesComoGrupo: function (v, t) {
       var nome = ($('atd-cpgn') || {}).value; nome = String(nome || '').trim();
       if (!S.comPes.length) return toast('Escolha pelo menos uma pessoa.', true);
@@ -1570,6 +1650,7 @@
     else if (t.id === 'atd-cfim') { $('atd-cfimdw').hidden = t.value !== 'data'; $('atd-cfimqw').hidden = t.value !== 'qtd'; }
     else if (t.id === 'atd-gtipo') { $('atd-gnivw').hidden = t.value !== 'niveis'; $('atd-gpesw').hidden = t.value !== 'pessoas'; limparPrevGrp(); }   // GRUPOS-1
     else if (t.getAttribute && (t.getAttribute('data-atd-gniv') != null || t.id === 'atd-gvis')) limparPrevGrp();
+    else if (t.id === 'atd-wginat') { S.waInativos = t.checked; carregarWaGrupos().then(pintarWaGrupos); }
     else if (t.id === 'atd-ginat') { S.grpInativos = t.checked; carregarGrupos().then(pintarGrupos); }
   });
 

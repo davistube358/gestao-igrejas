@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-comrec1c';   // COM-REC-1C (anexo aceita MOV, áudio e documentos). Antes: comrec1b · COM-REC-1B.
+var VERSAO = '2gather-v39-wagrupos1';   // WA-GRUPOS-1 (aba Grupos do WhatsApp no Mensagens). Antes: comrec1c · COM-REC-1C.
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css'];
 
 self.addEventListener('install', function (e) {
