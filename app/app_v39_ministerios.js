@@ -44,8 +44,8 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-22';   // MIN-22 (MIN-APP-1): visual de app (cards, abas em pílula, agenda por dia, detalhe do evento em abas, seletor de ministério, folha de ações, formulário em passos); sem mudança de regra.
-  var VERSAO_ANT2 = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
+  var VERSAO = 'MIN-23';   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
+  var VERSAO_ANT3 = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
   var VERSAO_ANT1 = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
   var VERSAO_ANT = 'MIN-15';   // MIN-15 (PERFIS_FIM_B): sai o quadro Perfis padrão do ministério (a equipe dá o acesso; adicional vai na ficha)
@@ -288,6 +288,10 @@
     '.mn-av{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:var(--g-lavender);color:var(--g-lavender-ink);display:grid;place-items:center;font:800 13px var(--g-font-display)}' +
     '.mn-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}' +
     '.mn-sel{height:44px;padding:0 14px;border-radius:var(--g-r-full);border:1px solid var(--g-line);background:var(--g-cloud);font:600 14px var(--g-font-ui);color:var(--g-ink);max-width:60%}' +
+    '@media (min-width:769px){.mn-seg--sm{display:inline-flex;max-width:460px}.mn-seg--sm button{padding:0 22px}' +
+    '.mn-tabs{background:none;border-radius:0;border-bottom:1px solid var(--g-line);padding:0;gap:6px;margin:12px 0 16px}.mn-tabs button{flex:0 0 auto;border-radius:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0 14px;font-weight:500}' +
+    '.mn-tabs button.on{background:none;box-shadow:none;border-bottom-color:var(--g-coral);color:var(--g-ink);font-weight:600}}' +
+    '.mn-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.mn-head__t{min-width:0;flex:1 1 260px}.mn-head__a{flex:0 0 auto;margin-top:4px}' +
     '.mn-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}' +
     '.mn-hub{display:grid;gap:16px}.mn-hub__side:empty{display:none}' +
     '@media (min-width:1101px){.mn-hub{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}.mn-hub__main{grid-column:1;grid-row:1}.mn-hub__side{grid-column:2;grid-row:1}}' +
@@ -344,16 +348,14 @@
         '<div style="position:absolute;left:16px;bottom:-28px;border:3px solid var(--g-surface);border-radius:20px;background:var(--g-surface)">' + logoHtml(m, 64) + '</div></div>';
       else h += '<div style="margin:4px 0 8px">' + logoHtml(m, 56) + '</div>';
     }
-    h += '<div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink);letter-spacing:-.02em">' + esc(m.nome) + ' ' + pill(st[0], st[1]) + '</div>' +
-      '<div class="ini-sub">' + (m.tipo === 'kids' ? 'Kids · até ' + esc(m.idadeMax || 12) + ' anos · ' : '') + st[0] +
-      (m.acompanhaCultos ? ' · acompanha os cultos' : '') + (m.liderNome ? ' · líder: ' + esc(m.liderNome) : '') + (m.auxiliarNome ? ' · auxiliar: ' + esc(m.auxiliarNome) : '') + '</div>';
-    if (m.descricao) h += '<div class="ini-sub" style="margin-top:4px">' + esc(m.descricao) + '</div>';   // MIN-14
-    if (m.proposito) h += '<div class="ini-sub" style="margin-top:2px"><b>Propósito:</b> ' + esc(m.proposito) + '</div>';
-    if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="g-alert g-alert--danger">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
     var bts = '';
     // MIN-3: pastor/master editam tudo; líder/auxiliar abre o mesmo cadastro só para logo e faixa
     if (ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed')) bts += '<button class="g-btn g-btn--outline g-btn--sm" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>';
-    if (bts) h += '<div class="gap"></div>' + bts;
+    h += '<div class="mn-head"><div class="mn-head__t"><div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink);letter-spacing:-.02em">' + esc(m.nome) + ' ' + pill(st[0], st[1]) + '</div>' +
+      '<div class="ini-sub">' + [m.tipo === 'kids' ? 'Kids · até ' + esc(m.idadeMax || 12) + ' anos' : '', m.acompanhaCultos ? 'acompanha os cultos' : '', m.liderNome ? 'líder: ' + esc(m.liderNome) : '', m.auxiliarNome ? 'auxiliar: ' + esc(m.auxiliarNome) : ''].filter(Boolean).join(' · ') + '</div></div>' + (bts ? '<div class="mn-head__a">' + bts + '</div>' : '') + '</div>';
+    if (m.descricao) h += '<div class="ini-sub" style="margin-top:4px">' + esc(m.descricao) + '</div>';   // MIN-14
+    if (m.proposito) h += '<div class="ini-sub" style="margin-top:2px"><b>Propósito:</b> ' + esc(m.proposito) + '</div>';
+    if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="g-alert g-alert--danger">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
     var abas = [['agenda', 'Agenda']];
     if (m.tipo === 'kids' && m.status === 'active' && window.G2_KIDS) {
       if (window.G2_KIDS.telaSala) abas.push(['sala', 'Entrada e saída']);   // KIDS-3
@@ -363,7 +365,7 @@
     abas.push(['equipe', 'Equipe']); if (lid) abas.push(['funcoes', 'Funções']);
     if (m.status === 'active' && window.G2_MINESC && G2_MINESC.ativo()) abas.push(['indisp', 'Indisponibilidade']);   // MIN-21 (MIN_ESC_1): calendário de indisponibilidade em todo ministério
     if (abas.map(function (a) { return a[0]; }).indexOf(S.aba) < 0) S.aba = 'agenda';
-    h += '<div class="mn-seg">' + abas.map(function (a) {
+    h += '<div class="mn-seg mn-tabs">' + abas.map(function (a) {
       return '<button data-m="abaMin" data-v="' + a[0] + '" class="' + (S.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>';
     if (S.aba === 'agenda') h += '<div class="mn-hub"><div class="mn-hub__side">' + hubLado(m) + '</div><div class="mn-hub__main">' + telaAgenda(m, lid) + '</div></div>';
     else if (S.aba === 'criancas') h += window.G2_KIDS.tela(m);
@@ -461,17 +463,17 @@
   function telaAgenda(m, lid) {
     var ev = S.eventos[m.id], h = '';
     if (m.tipo !== 'kids' && window.G2_MINESC) h += G2_MINESC.minhas(m);   // MIN-21: minhas escalas neste ministério (Confirmo / Não posso)
-    if (lid && m.status === 'active') h += '<button class="g-btn g-btn--outline" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
+    if (lid && m.status === 'active') h += '<button class="g-btn g-btn--primary" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
     if (!ev) return h + '<div class="g-empty">Carregando agenda…</div>';
     if (ev.erro) return h + '<div class="g-alert g-alert--danger">' + esc(ev.erro) + '</div>';
     carregarResumo(m);
-    if (window.G2_CAL) h += '<div class="mn-seg"><button data-m="agModo" data-v="lista" class="' + (AG.modo !== 'cal' ? 'on' : '') + '">Lista</button>' +
+    if (window.G2_CAL) h += '<div class="mn-seg mn-seg--sm"><button data-m="agModo" data-v="lista" class="' + (AG.modo !== 'cal' ? 'on' : '') + '">Lista</button>' +
       '<button data-m="agModo" data-v="cal" class="' + (AG.modo === 'cal' ? 'on' : '') + '">Calendário</button></div>';   // MIN-17
     if (AG.modo === 'cal' && window.G2_CAL) return h + calMinisterio(m, lid, ev);
     var hj = dia(new Date().toISOString());
     var prox = ev.filter(function (e) { return dia(e.inicio) >= hj; }), pass = ev.filter(function (e) { return dia(e.inicio) < hj; }).reverse();
     if (m.acompanhaCultos) h += '<div class="ini-sub" style="margin:0 0 8px">Cada culto da igreja gera automaticamente um evento deste ministério (mesma data e horário).</div>';
-    h += '<div class="mn-seg"><button data-m="agAba" data-v="prox" class="' + (AG.aba !== 'ant' ? 'on' : '') + '">Próximas (' + prox.length + ')</button>' +
+    h += '<div class="mn-seg mn-seg--sm"><button data-m="agAba" data-v="prox" class="' + (AG.aba !== 'ant' ? 'on' : '') + '">Próximas (' + prox.length + ')</button>' +
       '<button data-m="agAba" data-v="ant" class="' + (AG.aba === 'ant' ? 'on' : '') + '">Anteriores (' + pass.length + ')</button></div>';
     var arr = AG.aba === 'ant' ? pass : prox;
     if (!arr.length) return h + '<div class="g-card"><div class="g-empty">Nenhum evento.</div></div>';

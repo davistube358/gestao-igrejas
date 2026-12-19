@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-minapp1';   // MIN-APP-1 (Ministérios no formato app). Antes: minesc1 · MIN-ESC-1.
+var VERSAO = '2gather-v39-minapp2';   // MIN-APP-2 (desktop de Ministérios igual ao mockup). Antes: minapp1 · MIN-APP-1.
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css'];
 
 self.addEventListener('install', function (e) {
