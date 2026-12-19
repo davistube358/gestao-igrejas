@@ -6,7 +6,7 @@
      controlando esta página e o /app/. Aqui ele é removido; o service worker do app (escopo /app/) não é tocado. */
 (function () {
   'use strict';
-  var CONTATO = { whatsapp: '', email: '' };   // [CONFIRMAR] canal de contato comercial do 2Gather
+  var CONTATO = { whatsapp: '', email: 'contato@2gather.app.br' };   // canal de contato comercial do 2Gather
 
   var ano = document.getElementById('ano');
   if (ano) ano.textContent = String(new Date().getFullYear());
