@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-15';   // KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-16';   // KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -949,6 +949,7 @@
           (x.temAlergia ? pill('⚠ alergia', 'var(--g-danger)') : '') + (x.temRestricao ? ' ' + pill('restrição', 'var(--g-danger)') : '') + (x.situacao === 'visiting' ? ' ' + pill('visitante', 'var(--pri)') : '') + '</div>' +
           '<div class="sb">' + (x.sala ? '<b>' + esc(x.sala) + '</b>' : '<b style="color:var(--g-warning-ink)">sem sala</b>') + ' · trouxe: ' + esc(x.trazidoPor) + ' · entrou ' + hora(x.entrada) + '</div>' +
           (fechado && b.evento.travado ? '' : '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="g-btn g-btn--outline g-btn--sm" data-k="retirarFoto" data-v="' + esc(x.id) + '">Retirar sem código</button>' +
+            '<button class="g-btn g-btn--secondary g-btn--sm" data-k="mensagem" data-v="' + esc(x.id) + '">Enviar mensagem</button>' +
             '<button class="g-btn g-btn--outline g-btn--sm" data-k="trocarSala" data-v="' + esc(x.id) + '">Trocar sala</button><button class="g-btn g-btn--outline g-btn--sm" data-k="cancelarEntrada" data-v="' + esc(x.id) + '">Cancelar entrada</button></div>') + '</div>';
       }).join('') : '<div class="sb" style="padding:8px 0">Nenhuma criança na sala.</div>') + '</div>';
     if (sai.length) h += '<div class="g-card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Já retiradas (' + sai.length + ')</div>' + sai.map(function (x) {
@@ -1118,6 +1119,56 @@
       carregarSala({ id: S.min }, true);
     }).catch(function (e) { toast(traduz(e), true); });
   }
+  /* KIDS-16: mensagem aos pais/responsáveis durante o culto (sai pelo número da igreja) */
+  var MSG = null;
+  var PRONTAS = [['Venha até o Kids', 'Por favor, venha até a sala do Kids.'], ['Está chamando você', '{crianca} está chamando por você.'],
+                 ['Banheiro / troca', '{crianca} precisa de você para ir ao banheiro ou trocar de roupa.'], ['Está tudo bem', 'Só para avisar: {crianca} está bem e participando.']];
+  var MSG_FALHA = { sem_telefone: 'sem WhatsApp no cadastro', sem_canal: 'número da igreja desconectado', recusou: 'pediu para não receber (SAIR)', repetida: 'mesma mensagem enviada há menos de 1 minuto' };
+  function formMensagem(checkinId) {
+    rpc('v39_kids_message', { p: { ministerioId: S.min, checkinId: checkinId } }).then(function (r) {
+      MSG = { id: checkinId, crianca: r.crianca, canal: r.canal, pessoas: r.pessoas || [] };
+      modal('<h2 class="g-h2">Mensagem · ' + esc(r.crianca) + '</h2>' +
+        (r.canal ? '' : '<div class="g-alert g-alert--warning">O número da igreja não está conectado: envie pelo seu WhatsApp, nos botões abaixo.</div>') +
+        '<label>Para quem</label>' + (MSG.pessoas.length ? MSG.pessoas.map(function (p) {
+          return '<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-kmsg="' + esc(p.pessoaId) + '"' + (p.fone && (p.papel === 'responsavel' || p.trouxe) ? ' checked' : '') + (p.fone ? '' : ' disabled') + ' style="width:auto">' +
+            '<span><b>' + esc(p.nome) + '</b> <span class="sb">' + (p.papel === 'responsavel' ? 'responsável' : 'autorizado') + (p.trouxe ? ' · trouxe hoje' : '') + (p.fone ? ' · ' + esc(fone(p.fone)) : ' · sem WhatsApp') + '</span></span></label>';
+        }).join('') : '<div class="g-alert g-alert--danger">Nenhum responsável cadastrado nesta família.</div>') +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">' + PRONTAS.map(function (x, i) { return '<button class="g-btn g-btn--outline g-btn--sm" data-k="msgPronta" data-v="' + i + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>' +
+        '<textarea id="km-msg" rows="4" maxlength="1000" placeholder="Escreva o que precisa pedir ou informar"></textarea><div id="km-res"></div>' +
+        '<div class="gap"></div>' + (r.canal ? '<button class="g-btn g-btn--primary" data-k="enviarMensagem">Enviar mensagem</button>' : '<button class="g-btn g-btn--primary" data-k="mensagemManual">Preparar no meu WhatsApp</button>') +
+        '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+    }).catch(function (e) { toast(traduz(e), true); });
+  }
+  function msgPronta(i) { var t = $('km-msg'); if (t && PRONTAS[i]) t.value = PRONTAS[i][1].replace('{crianca}', MSG.crianca); }
+  function msgEscolha() {
+    var txt = (($('km-msg') || {}).value || '').trim();
+    var ids = [].slice.call(document.querySelectorAll('[data-kmsg]:checked')).map(function (c) { return c.getAttribute('data-kmsg'); });
+    if (!ids.length) return toast('Escolha quem vai receber.', true);
+    if (!txt) return toast('Escreva a mensagem.', true);
+    return { ids: ids, txt: txt };
+  }
+  function linksMensagem(lista, txt) {
+    return lista.filter(function (p) { return p.fone; }).map(function (p) {
+      var tel = String(p.fone).replace(/\D/g, ''); if (tel.length <= 11) tel = '55' + tel;
+      return '<div class="gap"></div><a class="g-btn g-btn--secondary" href="' + esc('https://wa.me/' + tel + '?text=' + encodeURIComponent('Kids · sobre ' + MSG.crianca + ':\n' + txt)) + '" target="_blank" rel="noopener">WhatsApp de ' + esc(p.nome) + '</a>';
+    }).join('');
+  }
+  function mensagemManual() {
+    var e = msgEscolha(); if (!e) return;
+    var el = $('km-res'); if (el) el.innerHTML = linksMensagem(MSG.pessoas.filter(function (p) { return e.ids.indexOf(p.pessoaId) >= 0; }), e.txt);
+  }
+  function enviarMensagem() {
+    var e = msgEscolha(); if (!e) return;
+    var bt = document.querySelector('[data-k="enviarMensagem"]'); if (bt) bt.disabled = true;
+    rpc('v39_kids_message', { p: { ministerioId: S.min, checkinId: MSG.id, para: e.ids, texto: e.txt } }).then(function (r) {
+      var falhas = (r.pessoas || []).filter(function (p) { return p.resultado && p.resultado !== 'enviada'; });
+      if (!falhas.length) { fechar(); return toast('Mensagem na fila: chega em até 1 minuto.'); }
+      if (bt) bt.disabled = false;
+      var el = $('km-res'); if (el) el.innerHTML = '<div class="g-alert g-alert--warning" style="margin-top:8px">' + (r.enviadas ? r.enviadas + ' enviada(s). ' : '') + 'Não enviada para: ' +
+        falhas.map(function (p) { return esc(p.nome) + ' (' + esc(MSG_FALHA[p.resultado] || p.resultado) + ')'; }).join('; ') + '.</div>' +
+        linksMensagem(falhas.filter(function (p) { return p.resultado === 'sem_canal'; }), e.txt);
+    }).catch(function (er) { if (bt) bt.disabled = false; toast(traduz(er), true); });
+  }
   function cancelarEntrada(checkinId) {
     var x = ((SALA.board || {}).entradas || []).filter(function (e) { return e.id === checkinId; })[0]; if (!x) return;
     window.gPedirTexto({ texto: 'Motivo para cancelar a entrada de ' + x.crianca + ':', erro: semMotivo }).then(function (motivo) {   // PROMPT-1
@@ -1180,6 +1231,7 @@
     retirarFoto: formRetirarFoto,
     confirmarRetirada: confirmarRetirada,
     cancelarEntrada: cancelarEntrada,
+    mensagem: formMensagem, msgPronta: msgPronta, enviarMensagem: enviarMensagem, mensagemManual: mensagemManual,
     atualizarSala: function () { carregarSala({ id: S.min }, true); },
     novaCrianca: function () { if (S.lista === null) carregar({ id: S.min }, false); formNovaCrianca(null); },
     abrirCrianca: function (v) { S.crianca = v; pintar(); window.scrollTo(0, 0); },
