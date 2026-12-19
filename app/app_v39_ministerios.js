@@ -291,6 +291,7 @@
     '@media (min-width:769px){.mn-seg--sm{display:inline-flex;max-width:460px}.mn-seg--sm button{padding:0 22px}' +
     '.mn-tabs{background:none;border-radius:0;border-bottom:1px solid var(--g-line);padding:0;gap:6px;margin:12px 0 16px}.mn-tabs button{flex:0 0 auto;border-radius:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0 14px;font-weight:500}' +
     '.mn-tabs button.on{background:none;box-shadow:none;border-bottom-color:var(--g-coral);color:var(--g-ink);font-weight:600}}' +
+    '.mn-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.mn-head__t{min-width:0;flex:1 1 260px}.mn-head__a{flex:0 0 auto;margin-top:4px}' +
     '.mn-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}' +
     '.mn-hub{display:grid;gap:16px}.mn-hub__side:empty{display:none}' +
     '@media (min-width:1101px){.mn-hub{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}.mn-hub__main{grid-column:1;grid-row:1}.mn-hub__side{grid-column:2;grid-row:1}}' +
@@ -347,15 +348,14 @@
         '<div style="position:absolute;left:16px;bottom:-28px;border:3px solid var(--g-surface);border-radius:20px;background:var(--g-surface)">' + logoHtml(m, 64) + '</div></div>';
       else h += '<div style="margin:4px 0 8px">' + logoHtml(m, 56) + '</div>';
     }
-    h += '<div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink);letter-spacing:-.02em">' + esc(m.nome) + ' ' + pill(st[0], st[1]) + '</div>' +
-      '<div class="ini-sub">' + [m.tipo === 'kids' ? 'Kids · até ' + esc(m.idadeMax || 12) + ' anos' : '', m.acompanhaCultos ? 'acompanha os cultos' : '', m.liderNome ? 'líder: ' + esc(m.liderNome) : '', m.auxiliarNome ? 'auxiliar: ' + esc(m.auxiliarNome) : ''].filter(Boolean).join(' · ') + '</div>';
-    if (m.descricao) h += '<div class="ini-sub" style="margin-top:4px">' + esc(m.descricao) + '</div>';   // MIN-14
-    if (m.proposito) h += '<div class="ini-sub" style="margin-top:2px"><b>Propósito:</b> ' + esc(m.proposito) + '</div>';
-    if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="g-alert g-alert--danger">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
     var bts = '';
     // MIN-3: pastor/master editam tudo; líder/auxiliar abre o mesmo cadastro só para logo e faixa
     if (ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed')) bts += '<button class="g-btn g-btn--outline g-btn--sm" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>';
-    if (bts) h += '<div class="gap"></div>' + bts;
+    h += '<div class="mn-head"><div class="mn-head__t"><div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink);letter-spacing:-.02em">' + esc(m.nome) + ' ' + pill(st[0], st[1]) + '</div>' +
+      '<div class="ini-sub">' + [m.tipo === 'kids' ? 'Kids · até ' + esc(m.idadeMax || 12) + ' anos' : '', m.acompanhaCultos ? 'acompanha os cultos' : '', m.liderNome ? 'líder: ' + esc(m.liderNome) : '', m.auxiliarNome ? 'auxiliar: ' + esc(m.auxiliarNome) : ''].filter(Boolean).join(' · ') + '</div></div>' + (bts ? '<div class="mn-head__a">' + bts + '</div>' : '') + '</div>';
+    if (m.descricao) h += '<div class="ini-sub" style="margin-top:4px">' + esc(m.descricao) + '</div>';   // MIN-14
+    if (m.proposito) h += '<div class="ini-sub" style="margin-top:2px"><b>Propósito:</b> ' + esc(m.proposito) + '</div>';
+    if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="g-alert g-alert--danger">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
     var abas = [['agenda', 'Agenda']];
     if (m.tipo === 'kids' && m.status === 'active' && window.G2_KIDS) {
       if (window.G2_KIDS.telaSala) abas.push(['sala', 'Entrada e saída']);   // KIDS-3
