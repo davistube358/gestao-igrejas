@@ -979,7 +979,7 @@
     var dia = d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()), hora = dois(d.getHours()) + ':' + dois(d.getMinutes());
     var p = S.publicos || { gcs: [], ministerios: [] }, pub = c ? c.publico : 'members';
     S.comEd = c ? c.id : null;
-    S.comMid = c && c.midia ? { tipo: c.midia.tipo, nome: c.midia.nome || '', mantem: true } : null; S.comMidOrig = !!(c && c.midia); S.comMidBusy = false;
+    S.comMid = c && c.midia ? { tipo: c.midia.tipo, nome: c.midia.nome || '', mantem: true } : null; S.comMidOrig = !!(c && c.midia); descartarVid(); S.comMidBusy = false;
     S.comPes = c && Array.isArray(c.pessoas) ? c.pessoas.map(function (x) { return { id: x.id, nome: x.nome }; }) : [];
     modal('<h2 class="g-h2">' + (c ? 'Editar comunicado' : 'Novo comunicado') + '</h2>' +
       '<label class="g-label" for="atd-ctit" style="margin-top:8px">Título (só para a equipe)</label><input id="atd-ctit" class="g-input" maxlength="120" value="' + esc(c ? c.titulo : '') + '">' +
@@ -988,7 +988,7 @@
       '<label class="g-label" for="atd-cfile" style="margin-top:8px">Anexo (imagem, vídeo, áudio ou documento)</label>' +
       '<input id="atd-cfile" class="g-input" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.mp4,.mov,.m4v,.3gp,.3g2,.avi,.mkv,.webm,.mpg,.mpeg,.wmv,.m4a,.wav,.caf,.flac,.amr,.opus,.heic,.heif">' +
       '<div id="atd-cmid" class="g-hint" style="margin-top:6px"></div>' +
-      '<div class="g-hint"><b>Limite: ' + limiteMb() + ' MB por arquivo</b> (ajuste em Regras de envio). Foto é reduzida sozinha. O anexo vai só pelo WhatsApp; o aviso no app leva só o texto.</div>' +
+      '<div class="g-hint"><b>Limite: ' + limiteMb() + ' MB por arquivo</b> (ajuste em Regras de envio). Foto é reduzida sozinha; vídeo de até ' + segundosMax(limiteMb()) + ' s pode ser compactado. O anexo vai só pelo WhatsApp; o aviso no app leva só o texto.</div>' +
       '<fieldset style="border:0;padding:0;margin:8px 0 0"><legend class="g-label">Enviar por</legend><div style="display:flex;gap:16px;flex-wrap:wrap">' +
       [['whatsapp', 'WhatsApp'], ['app', 'Aviso no app']].map(function (x) {
         return '<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="atd-ccan-' + x[0] + '"' + (canaisDe(c).indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') +
@@ -1089,7 +1089,14 @@
   }
   function pintarMid() {
     var w = $('atd-cmid'); if (!w) return;
-    if (S.comMidBusy) { w.textContent = 'Enviando o anexo…'; return; }
+    if (S.comMidBusy && !S.comVid) { w.textContent = 'Enviando o anexo…'; return; }
+    var x = S.comVid;
+    if (x) {
+      var tam = (Math.ceil(x.f.size / 100000) / 10).toString().replace('.', ',');
+      w.innerHTML = x.rodando ? 'Compactando o vídeo… <b id="atd-vprog">0%</b> (deixe esta tela aberta) <button type="button" class="g-btn g-btn--ghost" data-at="tirarMid">Cancelar</button>'
+        : esc(x.f.name || 'Vídeo') + ': ' + tam + ' MB, ' + Math.round(x.v.dur) + ' s. Passa do limite de ' + limiteMb() + ' MB.<br><button type="button" class="g-btn g-btn--primary" data-at="compactarVid">Compactar e anexar</button> <button type="button" class="g-btn g-btn--ghost" data-at="tirarMid">Tirar</button>';
+      return;
+    }
     var m = S.comMid;
     w.innerHTML = m ? '<span class="g-badge g-badge--lavender" style="display:inline-flex;gap:6px;align-items:center">' + esc(TIPO_MID[m.tipo] || 'Anexo') + ': ' + esc(m.nome || '') +
       ' <button type="button" aria-label="Tirar o anexo" data-at="tirarMid" style="border:0;background:none;cursor:pointer;padding:0 2px">×</button></span>' : 'Nenhum anexo.';
@@ -1119,22 +1126,116 @@
     var limpa = function () { if (inp) inp.value = ''; };
     if (!info) { limpa(); return toast('Formato não aceito' + (ext ? ' (.' + ext + ')' : '') + '. Use imagem, vídeo, áudio, PDF, Word, Excel, PowerPoint ou TXT.', true); }
     var tipo = info[0], mime = info[1], eGif = ext === 'gif';
+    if (tipo === 'video' && passaDoLimite(f.size)) { descartarVid(); return prepararVideo(f); }
+    descartarVid();
     if ((tipo !== 'image' || eGif) && passaDoLimite(f.size)) { limpa(); return toast(msgLimite(f.size), true); }
     if (!igrejaId()) { limpa(); return toast(MSG.SESSAO, true); }
-    S.comMidBusy = true; pintarMid();
     var pr = tipo === 'image' && !eGif ? comprimirImagem(f).then(function (b) { return { blob: b, ext: 'jpg', type: 'image/jpeg' }; }) : Promise.resolve({ blob: f, ext: ext, type: mime });
+    enviarMid(pr, f.name, tipo);
+  }
+  function enviarMid(pr, nomeOrig, tipo) {
+    S.comMidBusy = true; pintarMid();
     pr.then(function (a) {
       if (passaDoLimite(a.blob.size)) throw new Error('LIM' + a.blob.size);
-      var caminho = igrejaId() + '/' + novoUuid() + '/' + nomeSeguro(f.name, a.ext);
+      var caminho = igrejaId() + '/' + novoUuid() + '/' + nomeSeguro(nomeOrig, a.ext);
       return cliente().then(function (c) { return c.storage.from('2gather-comunicados').upload(caminho, a.blob, { contentType: a.type, upsert: false }); }).then(function (r) {
         if (r && r.error) throw r.error;
-        S.comMid = { caminho: caminho, tipo: tipo, nome: String(f.name || '').slice(0, 120), novo: true };
+        S.comMid = { caminho: caminho, tipo: tipo, nome: String(nomeOrig || '').slice(0, 120), novo: true };
       });
     }).catch(function (e) {
       S.comMid = S.comMidOrig && S.comMid && S.comMid.mantem ? S.comMid : null;
       var lim = /^LIM(\d+)$/.exec(String(e && e.message));
       toast(lim ? msgLimite(Number(lim[1])) : 'Não foi possível enviar o anexo. ' + (/size|too large|exceed/i.test(String(e && e.message)) ? 'Arquivo grande demais.' : (e && e.message === 'IMG' ? 'Não consegui abrir essa imagem; tente outra foto.' : 'Tente de novo.')), true);
-    }).then(function () { S.comMidBusy = false; limpa(); pintarMid(); });
+    }).then(function () { S.comMidBusy = false; var i = $('atd-cfile'); if (i) i.value = ''; pintarMid(); });
+  }
+  // COM-REC-1E:início — vídeo acima do limite é compactado no próprio aparelho (MP4), antes de enviar
+  function segundosMax(mb) { return Math.min(180, mb * 20); }
+  function tipoGravacao() {
+    if (!window.MediaRecorder || !window.HTMLCanvasElement || !HTMLCanvasElement.prototype.captureStream || !(window.AudioContext || window.webkitAudioContext)) return '';
+    return ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || '';
+  }
+  function abrirVideo(f) {
+    return new Promise(function (ok, er) {
+      var el = document.createElement('video'), url = URL.createObjectURL(f), t = setTimeout(falha, 15000);
+      function falha() { clearTimeout(t); URL.revokeObjectURL(url); er(new Error('VID')); }
+      el.preload = 'auto'; el.playsInline = true; el.setAttribute('playsinline', '');
+      el.onloadedmetadata = function () {
+        if (!el.videoWidth || !isFinite(el.duration) || el.duration <= 0) return falha();
+        clearTimeout(t); ok({ el: el, url: url, dur: el.duration });
+      };
+      el.onerror = falha; el.src = url;
+    });
+  }
+  // Precisa ser chamada dentro do toque no botão (o iPhone só toca vídeo com som a partir de um toque).
+  function gravarVideo(v, limite, fator, cancelado, progresso) {
+    var el = v.el;
+    if (!v.ctx) { v.ctx = new (window.AudioContext || window.webkitAudioContext)(); v.dest = v.ctx.createMediaStreamDestination(); v.ctx.createMediaElementSource(el).connect(v.dest); }
+    if (v.ctx.state !== 'running') v.ctx.resume();
+    var audio = 48000, video = Math.max(80000, Math.min(2500000, (limite * 8 * 0.85 * fator) / v.dur - audio));
+    var lado = video < 500000 ? 640 : (video < 1000000 ? 854 : 1280), k = Math.min(1, lado / Math.max(el.videoWidth, el.videoHeight));
+    var cv = document.createElement('canvas'); cv.width = Math.max(2, Math.round(el.videoWidth * k / 2) * 2); cv.height = Math.max(2, Math.round(el.videoHeight * k / 2) * 2);
+    var cx = cv.getContext('2d'), fluxo = cv.captureStream(24);
+    v.dest.stream.getAudioTracks().forEach(function (a) { fluxo.addTrack(a); });
+    var rec = new MediaRecorder(fluxo, { mimeType: tipoGravacao(), videoBitsPerSecond: Math.round(video), audioBitsPerSecond: audio });
+    return new Promise(function (ok, er) {
+      var partes = [], quadro = null, guarda = null, fim = false;
+      function encerrar(erro) {
+        if (fim) return; fim = true; clearInterval(quadro); clearTimeout(guarda); document.removeEventListener('visibilitychange', escondeu); el.onended = null; el.pause();
+        rec.onstop = function () { fluxo.getVideoTracks().forEach(function (t) { t.stop(); }); erro ? er(new Error(erro)) : ok(new Blob(partes, { type: 'video/mp4' })); };
+        if (rec.state === 'inactive') rec.onstop(); else rec.stop();
+      }
+      function escondeu() { if (document.hidden) encerrar('OCULTO'); }
+      function desenhar() {
+        if (cancelado()) return encerrar('CANCELADO');
+        cx.drawImage(el, 0, 0, cv.width, cv.height); progresso(Math.min(99, Math.round(el.currentTime / v.dur * 100)));
+      }
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) partes.push(e.data); };
+      rec.onerror = function () { encerrar('VID'); };
+      document.addEventListener('visibilitychange', escondeu);
+      el.onended = function () { encerrar(); };
+      guarda = setTimeout(function () { encerrar('VID'); }, (v.dur * 2 + 15) * 1000);
+      el.currentTime = 0;
+      el.play().then(function () { if (fim) return; desenhar(); rec.start(1000); quadro = setInterval(desenhar, 1000 / 24); }, function () { encerrar('TOQUE'); });
+    });
+  }
+  // COM-REC-1E:fim
+  function descartarVid() {
+    var x = S.comVid; S.comVid = null;
+    if (!x) return;
+    if (x.rodando) S.comMidBusy = false;
+    x.v.el.pause(); URL.revokeObjectURL(x.v.url); if (x.v.ctx) x.v.ctx.close();
+  }
+  function prepararVideo(f) {
+    var limpa = function () { var i = $('atd-cfile'); if (i) i.value = ''; };
+    if (!tipoGravacao()) { limpa(); return toast(msgLimite(f.size) + ' Este aparelho não consegue compactar o vídeo.', true); }
+    S.comMidBusy = true; pintarMid();
+    var campo = $('atd-cmid');
+    abrirVideo(f).then(function (v) {
+      S.comMidBusy = false; limpa();
+      if ($('atd-cmid') !== campo) return URL.revokeObjectURL(v.url);
+      var max = segundosMax(limiteMb());
+      if (v.dur > max + 0.5) { URL.revokeObjectURL(v.url); pintarMid(); return toast('Vídeo de ' + Math.round(v.dur) + ' s é longo demais para ' + limiteMb() + ' MB. Corte para até ' + max + ' s.', true); }
+      S.comVid = { v: v, f: f, fator: 1, rodando: false }; pintarMid();
+    }, function () { S.comMidBusy = false; limpa(); pintarMid(); toast(msgLimite(f.size) + ' Não consegui abrir este vídeo para compactar.', true); });
+  }
+  function compactarVid() {
+    var x = S.comVid; if (!x || x.rodando) return;
+    var campo = $('atd-cmid'), limite = limiteMb() * 1000000;
+    x.rodando = true; S.comMidBusy = true; pintarMid();
+    var cancelado = function () { return S.comVid !== x || $('atd-cmid') !== campo; };
+    var p;
+    try { p = gravarVideo(x.v, limite, x.fator, cancelado, function (n) { var t = $('atd-vprog'); if (t) t.textContent = n + '%'; }); }
+    catch (e) { p = Promise.reject(e); }
+    p.then(function (b) {
+      if (cancelado()) return;
+      if (b.size < 10000) throw new Error('VID');
+      if (b.size > limite) { x.fator *= 0.7; x.rodando = false; S.comMidBusy = false; pintarMid(); return toast('Ainda ficou grande. Toque em Compactar de novo para reduzir mais.', true); }
+      var nome = x.f.name; descartarVid(); enviarMid(Promise.resolve({ blob: b, ext: 'mp4', type: 'video/mp4' }), nome, 'video');
+    }).catch(function (e) {
+      if (S.comVid !== x) return;
+      x.rodando = false; S.comMidBusy = false; pintarMid();
+      toast(e && e.message === 'OCULTO' ? 'A compactação parou porque a tela saiu da frente. Deixe aberta e toque de novo.' : (e && e.message === 'TOQUE' ? 'Toque em Compactar novamente.' : 'Não consegui compactar este vídeo. Envie um menor.'), true);
+    });
   }
   function pintarPes() {
     var w = $('atd-cpsel'); if (!w) return;
@@ -1199,6 +1300,7 @@
   }
   function salvarCom() {
     var f = publicoForm(), tit = $('atd-ctit').value.trim(), msg = $('atd-cmsg').value.trim(), dia = $('atd-cdia').value, hora = $('atd-chora').value;
+    if (S.comVid) return toast(S.comVid.rodando ? 'Aguarde a compactação terminar.' : 'Toque em Compactar e anexar, ou tire o vídeo.', true);
     if (S.comMidBusy) return toast('Aguarde o anexo terminar de enviar.', true);
     if (!tit || (!msg && !S.comMid)) return toast('Preencha o título e a mensagem (ou anexe uma mídia).', true);
     var cn = canaisForm(); if (!cn.length) return toast(MSG.CHANNELS_INVALID, true);
@@ -1609,7 +1711,8 @@
       }, function (e) { t.disabled = false; toast(traduz(e), true); });
     },
     cancelarCom: function (v) { S.comCancelar = v; formMotivo('Cancelar comunicado', 'As mensagens de WhatsApp que ainda estão na fila são canceladas e os avisos do app saem do sino. O que já saiu pelo WhatsApp continua registrado.', 'confCancelarCom'); },
-    tirarMid: function () { S.comMid = null; pintarMid(); },
+    tirarMid: function () { descartarVid(); S.comMid = null; pintarMid(); },
+    compactarVid: function () { compactarVid(); },
     cancelarSerie: function (v) { S.comCancelar = v; formMotivo('Cancelar a série', 'Cancela este envio e todas as repetições que ainda não saíram, e nenhuma nova é criada. O que já saiu fica registrado.', 'confCancelarSerie'); },
     confCancelarSerie: function (v, t) {
       var m = motivo(); if (!m) return;
