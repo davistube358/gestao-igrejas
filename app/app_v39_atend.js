@@ -251,8 +251,17 @@
                 { id: 'regras', nome: 'Regras de envio', gerir: true }]
   };
   function abasDoModulo() { return ABAS[modulo()].filter(function (a) { return !a.gerir || S.gerir; }); }
-  function html() { return '<div id="g2atd"><div class="g-empty">Carregando atendimento…</div></div>'; }
-  function htmlMsgs() { return '<div id="g2atd"><div class="g-empty">Carregando mensagens…</div></div>'; }
+  /* ATEND-PISCA-1: o app redesenha a tela inteira a cada sincronização (2 min, ao voltar à aba, ao reconectar). Antes o módulo
+     voltava a "Carregando…" e buscava tudo de novo (a piscada). Agora o último desenho fica guardado (S.snap) e é devolvido na hora;
+     os dados são renovados em silêncio por cima. */
+  function snapHtml(txt) {
+    var sn = S.snap;
+    if (sn && sn.mod === modulo() && sn.ig === S.igreja && S.ver) return '<div id="g2atd" data-snap="1">' + sn.html + '</div>';
+    return '<div id="g2atd"><div class="g-empty">' + txt + '</div></div>';
+  }
+  function html() { return snapHtml('Carregando atendimento…'); }
+  function htmlMsgs() { return snapHtml('Carregando mensagens…'); }
+  function carreg() { if (!S.silencioso) corpo('<div class="g-empty">Carregando…</div>'); }
   function montar() {
     reiniciarSeTrocouIgreja();
     if (S.ver === null) { conferirAcesso().then(function () { if (naAba()) montar(); }); return; }
@@ -260,7 +269,10 @@
     if (modulo() === 'mensagens' && !S.gerir) { if (r) r.innerHTML = '<div class="g-empty">As Mensagens ficam com quem configura o WhatsApp da igreja (permissão Atendimento › Configurar).</div>'; return; }
     if (!S.ver) { if (r) r.innerHTML = '<div class="g-empty">Você não tem acesso ao Atendimento desta igreja.</div>'; return; }
     S.aba = S.abaMod[modulo()];
-    pintar(); abrirAba(S.aba, true);
+    var quieto = !!(r && r.getAttribute('data-snap') === '1' && S.snap && S.snap.aba === S.aba && $('atd-corpo'));
+    if (r) r.removeAttribute('data-snap');
+    if (quieto) S.silencioso = true; else pintar();
+    try { abrirAba(S.aba, true); } finally { S.silencioso = false; }
   }
   function pintar() {
     var r = $('g2atd'); if (!r) return;
@@ -269,20 +281,25 @@
       return '<button type="button" role="tab" class="g-tab' + (S.aba === a.id ? ' is-active' : '') + '" aria-selected="' + (S.aba === a.id) + '" data-at="aba" data-v="' + a.id + '">' + esc(a.nome) + '</button>';
     }).join('') + '</div>' : '') + '<div id="atd-corpo"></div>';
   }
-  function corpo(h) { var c = $('atd-corpo'); if (c) c.innerHTML = h; }
+  function corpo(h) {
+    var c = $('atd-corpo'); if (!c) return;
+    c.innerHTML = h;
+    var g = $('g2atd');
+    if (g && String(h).indexOf('>Carregando') < 0) S.snap = { mod: modulo(), ig: S.igreja, aba: S.aba, html: g.innerHTML };
+  }
   function abrirAba(id, inicio) {
     var abas = abasDoModulo();
     if (!abas.some(function (a) { return a.id === id; })) id = abas.length ? abas[0].id : 'caixa';
     S.aba = id; S.abaMod[modulo()] = id; if (!inicio) pintar();
     if (id === 'caixa') { pintarCaixa(); carregarStatus(); carregarLista(); if (S.conv) carregarMsgs(); }
     else if (id === 'conexao') { pintarConexao(); carregarCanal(); }
-    else if (id === 'base') { corpo('<div class="g-empty">Carregando…</div>'); carregarBase().then(pintarBase); }
-    else if (id === 'auto') { corpo('<div class="g-empty">Carregando…</div>'); carregarAutos().then(pintarAutos); }
-    else if (id === 'com') { corpo('<div class="g-empty">Carregando…</div>'); carregarComs().then(pintarComs); }
-    else if (id === 'grupos') { corpo('<div class="g-empty">Carregando…</div>'); carregarGrupos().then(pintarGrupos); }
-    else if (id === 'wagrupos') { corpo('<div class="g-empty">Carregando…</div>'); carregarWaGrupos().then(pintarWaGrupos); }
-    else if (id === 'ajustes') { corpo('<div class="g-empty">Carregando…</div>'); Promise.all([carregarAjustes(), S.canal === undefined ? carregarCanal() : null]).then(pintarAjustes); }
-    else if (id === 'regras') { corpo('<div class="g-empty">Carregando…</div>'); Promise.all([carregarAjustes(), carregarCanal(), carregarResumo()]).then(pintarRegras); }
+    else if (id === 'base') { carreg(); carregarBase().then(pintarBase); }
+    else if (id === 'auto') { carreg(); carregarAutos().then(pintarAutos); }
+    else if (id === 'com') { carreg(); carregarComs().then(pintarComs); }
+    else if (id === 'grupos') { carreg(); carregarGrupos().then(pintarGrupos); }
+    else if (id === 'wagrupos') { carreg(); carregarWaGrupos().then(pintarWaGrupos); }
+    else if (id === 'ajustes') { carreg(); Promise.all([carregarAjustes(), S.canal === undefined ? carregarCanal() : null]).then(pintarAjustes); }
+    else if (id === 'regras') { carreg(); Promise.all([carregarAjustes(), carregarCanal(), carregarResumo()]).then(pintarRegras); }
   }
 
   /* ── Conversas ── */
@@ -747,9 +764,31 @@
         return '<button type="button" role="tab" class="g-tab' + (S.comVista === x[0] ? ' is-active' : '') + '" aria-selected="' + (S.comVista === x[0]) + '" data-at="comVista" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
     if (S.comVista === 'agenda') return corpo(h + agendaEnvios(Array.isArray(l) ? l : []));
     if (!l || !l.length) h += '<div class="g-empty">Nenhum comunicado ainda.</div>';
-    else h += l.map(cardCom).join('');
+    else h += listaSeparada(l);
     corpo(h);
   }
+  /* ENVIOS-ABAS-1: Lista separada em Programadas (em destaque, do envio mais próximo ao mais distante), Enviadas e Canceladas.
+     Programadas = agendado, enviando, pausado ou enviado com fila pendente (ainda têm ação). */
+  function quandoMs(c) { var t = new Date(c.quando).getTime(); return isNaN(t) ? Infinity : t; }
+  function ehProg(c) { return c.status === 'scheduled' || c.status === 'sending' || c.status === 'paused' || (c.status === 'sent' && +c.pendentes > 0); }
+  function listaSeparada(l) {
+    var prog = l.filter(ehProg).sort(function (a, b) { return quandoMs(a) - quandoMs(b); }),
+      env = l.filter(function (c) { return c.status === 'sent' && !ehProg(c); }).sort(function (a, b) { return quandoMs(b) - quandoMs(a); }),
+      canc = l.filter(function (c) { return c.status === 'cancelled'; }).sort(function (a, b) { return quandoMs(b) - quandoMs(a); }),
+      sub = S.comSub || 'prog', grupos = { prog: prog, env: env, canc: canc };
+    if (!grupos[sub]) sub = 'prog';
+    var abas = [['prog', 'Programadas', prog.length], ['env', 'Enviadas', env.length], ['canc', 'Canceladas', canc.length]];
+    var h = '<div class="g-tabs" role="tablist" style="margin-bottom:12px">' + abas.map(function (x) {
+      return '<button type="button" role="tab" class="g-tab' + (sub === x[0] ? ' is-active' : '') + '" aria-selected="' + (sub === x[0]) + '" data-at="comSub" data-v="' + x[0] + '">' + x[1] + ' (' + x[2] + ')</button>'; }).join('') + '</div>';
+    var it = grupos[sub];
+    if (!it.length) return h + '<div class="g-empty">' + (sub === 'prog' ? 'Nenhum envio programado.' : sub === 'env' ? 'Nenhum envio concluído ainda.' : 'Nenhum envio cancelado.') + '</div>';
+    if (sub !== 'prog') return h + it.map(cardCom).join('');
+    return h + '<p class="g-hint" style="margin:0 0 8px">Do envio mais próximo ao mais distante.</p>' + it.map(function (c, i) {
+      return '<div style="border-left:4px solid var(--g-lavender);border-radius:var(--g-radius-md,12px);margin-bottom:2px">' +
+        (i === 0 ? '<div style="margin:0 0 4px 10px">' + badge('Próximo envio', 'lavender') + '</div>' : '') + cardCom(c) + '</div>';
+    }).join('');
+  }
+
   /* CANAIS-1: por onde o envio vai (sem a informação = WhatsApp, como antes do CANAIS_1) */
   function canaisDe(c) { return c && Array.isArray(c.canais) && c.canais.length ? c.canais : ['whatsapp']; }
   function temZap(c) { return canaisDe(c).indexOf('whatsapp') >= 0; }
@@ -1425,6 +1464,7 @@
     previaCom: previaCom,
     maisPesCom: function () { $('atd-cpesw').hidden = false; pintarPes(); $('atd-cpq').focus(); },
     salvarCom: salvarCom,
+    comSub: function (v) { S.comSub = v === 'env' || v === 'canc' ? v : 'prog'; pintarComs(); },   // ENVIOS-ABAS-1
     comVista: function (v) { S.comVista = v === 'agenda' ? 'agenda' : 'lista'; pintarComs(); },   // AGENDA-1
     agMes: function (v) { var m = S.agMes || new Date(); S.agMes = new Date(m.getFullYear(), m.getMonth() + (+v || 0), 1); S.agDia = null; pintarComs(); },
     agDia: function (v) { S.agDia = S.agDia === v ? null : v; pintarComs(); },
