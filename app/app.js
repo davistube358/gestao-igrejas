@@ -3675,9 +3675,9 @@ function v39BaixarFotos(ids) {
 }
 /* Envia ao Supabase tudo que ficou marcado como pendente no aparelho. */
 async function v39EnviarPendentes() {
-  var res = { enviados: 0, falhas: [], pessoasSemContrato: 0, duplicados: [], dupVisitas: 0, recusados: [], travadosLgpd: [], foraJanela: [] };
+  var res = { enviados: 0, falhas: [], pessoasSemContrato: 0, duplicados: [], dupVisitas: 0, recusados: [], travadosLgpd: [], foraJanela: [], nomeRepetido: [] };
   var H = window.G2_V39 && G2_V39.p1;
-  var pessoas = (db.pessoas || []).filter(function (p) { return p._pend && !p._foraJanela; });   // CAD-VIS-1: recusado pela janela fica guardado, sem reenviar sozinho
+  var pessoas = (db.pessoas || []).filter(function (p) { return p._pend && !p._foraJanela && !p._nomeRepetido; });   // NOME-REP-1: aguardando decisão também fica · CAD-VIS-1: recusado pela janela fica guardado, sem reenviar sozinho
   for (var i = 0; i < pessoas.length; i++) {
     var pe = pessoas[i];
     try {
@@ -3685,7 +3685,11 @@ async function v39EnviarPendentes() {
       if (!v39Uuid(igrejaId)) throw new Error('Igreja ativa não identificada.');
       var envioP = limpo(pe); if (!v39Uuid(envioP.gcId)) envioP.gcId = '';
       var nova;
-      try { nova = await v39RpcApp('v39_save_person', { p_church_id: igrejaId, p_person: envioP }); }
+      try {
+        // NOME-REP-1: "é esta pessoa" segue o mesmo caminho do duplicado (chamada, visita e autorização vão para o cadastro existente)
+        if (pe._eEsta) throw { message: 'PERSON_DUPLICATE', details: JSON.stringify({ code: 'PERSON_DUPLICATE', detail: { person_id: pe._eEsta } }) };
+        nova = await v39RpcApp('v39_save_person', { p_church_id: igrejaId, p_person: envioP });
+      }
       catch (eDup) {
         var dupId = v39DuplicadoId(eDup);
         if (!dupId || v39Uuid(pe.id)) throw eDup;
@@ -3767,6 +3771,8 @@ async function v39EnviarPendentes() {
         res.travadosLgpd.push({ nome: pe.nome || 'Pessoa', codigo: travaSrv[0] });
         continue;
       }
+      var cands = v39NomeRepetido(err);
+      if (cands && !v39Uuid(pe.id)) { pe._nomeRepetido = cands; res.nomeRepetido.push(pe.nome || 'Pessoa'); continue; }   // NOME-REP-1
       if (/VISITOR_REGISTRATION_CLOSED/.test(tx) && !v39Uuid(pe.id)) {
         // VISITA-JANELA-1 / CAD-VIS-1: o banco recusou o visitante do culto (sem culto liberado ou fora da janela, inclusive envio sem sinal
         // depois de 72 h). Antes o cadastro era apagado do aparelho; agora fica guardado em Meus cadastros, sem reenviar sozinho,
@@ -3805,6 +3811,7 @@ async function v39EnviarPendentes() {
   if (res.travadosLgpd.length) toast(res.travadosLgpd.map(function (x) { return x.nome + ': ' + msgTravaLgpd(x.codigo); }).join(' ') + ' A alteração foi descartada.', 8000);
   if (res.duplicados.length) toast(res.duplicados.join(', ') + ' já estava(m) cadastrado(s) na igreja. O cadastro existente foi usado e nenhuma pessoa foi duplicada.' +
     (res.dupVisitas ? ' A visita ao culto foi registrada nele.' : '') + (res.dupGC && res.dupGC.length ? ' ' + res.dupGC.join('. ') + '.' : '') + ' Telefone, endereço e foto digitados agora não mudam o cadastro existente: se mudaram, avise a secretaria.', 9000);   // CAD-VIS-1
+  setTimeout(function () { nomeRepetidoPerguntar(); }, 300);   // NOME-REP-1
   return res;
 }
 async function salvarChamada() {
@@ -5243,12 +5250,41 @@ var h = '<h2 class="g-section-title">Meus cadastros (' + l.length + ')</h2><div 
 h += l.length ? l.map(function (p) {
   var s = p.origem === 'membro igreja' && p.gcId ? ['p-verde', 'membro · ' + gcNome(p.gcId)] : !p.gcId && p.gcLiderId ? ['p-cinza', 'líder · ' + gcNome(p.gcLiderId)] : lvSituacaoTexto(p), edita = !p.gcId && !p.gcLiderId;   // MEUS-CAD-2
   if (p._foraJanela) s = ['p-vermelho', 'não gravado · fora do horário'];   // CAD-VIS-1
-  return '<div class="row' + (p._foraJanela ? ' cl" data-a="lvForaJanela" data-v="' + esc(p.id) : edita ? ' cl" data-a="lvEditar" data-v="' + esc(p.id) : '') + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
+  if (p._nomeRepetido) s = ['p-vermelho', 'não gravado · confirme o nome'];   // NOME-REP-1
+  return '<div class="row' + (p._nomeRepetido ? ' cl" data-a="nomeRepetidoPerguntar" data-v="' + esc(p.id) : p._foraJanela ? ' cl" data-a="lvForaJanela" data-v="' + esc(p.id) : edita ? ' cl" data-a="lvEditar" data-v="' + esc(p.id) : '') + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
     '<div class="sb">' + br(p.prim) + (p.eventoId && eventoPor(p.eventoId) ? ' · ' + esc(eventoPor(p.eventoId).titulo) : '') + ' · ' + esc(separarBairroCidade(p.bairro, p.cidade).bairro) + ' · ' + (p.aceitaVisita === 'Sim' ? 'aceita visita' : 'sem visita') + '</div>' +
     '<span class="pill ' + s[0] + '" style="margin-top:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis">' + esc(s[1]) + '</span></div></div>';   // LV-MEUS-1: situação embaixo dos dados (no celular o selo ao lado espremia o nome)
 }).join('') : '<div class="g-empty">Você ainda não cadastrou visitantes.</div>';
 return h + '</div><div class="meta">Dá para editar enquanto o cadastro aguarda direcionamento. Depois, o GC assume o acompanhamento.</div>';
 }
+/* NOME-REP-1: o banco parou o cadastro porque já existe alguém com o mesmo nome. Fica guardado no aparelho até a pessoa decidir. */
+function v39NomeRepetido(e) {
+  if (String((e && e.message) || '').indexOf('PERSON_NAME_MATCH') !== 0) return null;
+  try { var l = JSON.parse(e.details).detail.candidatos; return l && l.length ? l : null; } catch (x) { return null; }
+}
+var nomeRepetidoDepois = {};   // "Decidir depois" vale até fechar o app
+function nomeRepetidoPerguntar(pid) {
+  var p = pid ? pessoaPor(pid) : (db.pessoas || []).filter(function (x) { return x._pend && x._nomeRepetido && !nomeRepetidoDepois[x.id]; })[0];
+  if (!p || !p._nomeRepetido) return;
+  if (!pid && $('modal').classList.contains('on')) return toast(p.nome + ': já existe alguém com este nome. O cadastro fica guardado até você confirmar.', 7000);   // não fecha o que está aberto
+  abrirModal('<h2 class="g-h2">Já existe alguém com este nome</h2>' +
+    '<div class="g-alert g-alert--warning">O cadastro de <b>' + esc(p.nome) + '</b> ainda não foi gravado. É a mesma pessoa?</div>' +
+    p._nomeRepetido.map(function (c) {
+      return '<div class="row"><div class="info"><div class="nm">' + esc(c.nome) + '</div><div class="sb">' + (c.situacao === 'visiting' ? 'visitante' : 'da igreja') +
+        (c.finalFone ? ' · tel. final ' + esc(c.finalFone) : '') + (c.cadastradoEm ? ' · cadastro de ' + br(c.cadastradoEm) : '') + '</div></div>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" data-a="nomeRepetidoEsta" data-v="' + esc(p.id + '|' + c.pessoaId) + '">É esta pessoa</button></div>';
+    }).join('') +
+    '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="nomeRepetidoOutra" data-v="' + esc(p.id) + '">É outra pessoa: cadastrar mesmo assim</button><div class="gap"></div>' +
+    '<button class="g-btn g-btn--outline" data-a="nomeRepetidoAdiar" data-v="' + esc(p.id) + '">Decidir depois</button>');
+}
+function nomeRepetidoDecidir(pid, marca) {
+  var p = pessoaPor(pid); if (!p) return;
+  delete p._nomeRepetido; Object.assign(p, marca); p._pend = true; salvarDB(); fechar(); render(); sincronizar(true);
+}
+function nomeRepetidoEsta(v) { var x = String(v).split('|'); nomeRepetidoDecidir(x[0], { _eEsta: x[1] }); }
+function nomeRepetidoOutra(pid) { nomeRepetidoDecidir(pid, { confirmaNovaPessoa: true }); }
+function nomeRepetidoAdiar(pid) { nomeRepetidoDepois[pid] = true; fechar(); setTimeout(function () { nomeRepetidoPerguntar(); }, 300); }
+
 /* CAD-VIS-1: cadastro recusado pela janela do culto (ex.: enviado sem sinal depois de 3 dias) fica no aparelho até quem cadastrou decidir. */
 function lvForaJanela(pid) {
   var p = pessoaPor(pid); if (!p || !p._foraJanela) return;
@@ -11541,7 +11577,7 @@ var ACOES = {
     lvSalvarNovo: function () { lvSalvarForm(null); },
     cadGCInf: function (v) { if (!$('v-gcinfsim')) return; $('v-gcinfsim').value = v; if (v !== 'sim') $('v-gcinf').value = ''; cadGCInfBuscar(); },   // CAD-UNICO-2
     cadGCInfEsc: function (v) { if (!$('v-gcinf')) return; $('v-gcinf').value = v; cadGCInfPintar(); },
-    gcInfDecidir: gcInfDecidir, lvEditar: function (v) { lvAbrirForm(v); }, lvForaJanela: lvForaJanela, lvForaJanelaReenviar: lvForaJanelaReenviar, lvForaJanelaDescartar: lvForaJanelaDescartar, lvSalvarEd: function (v) { lvSalvarForm(v); },
+    gcInfDecidir: gcInfDecidir, lvEditar: function (v) { lvAbrirForm(v); }, lvForaJanela: lvForaJanela, nomeRepetidoPerguntar: nomeRepetidoPerguntar, nomeRepetidoEsta: nomeRepetidoEsta, nomeRepetidoOutra: nomeRepetidoOutra, nomeRepetidoAdiar: nomeRepetidoAdiar, lvForaJanelaReenviar: lvForaJanelaReenviar, lvForaJanelaDescartar: lvForaJanelaDescartar, lvSalvarEd: function (v) { lvSalvarForm(v); },
     lvNovoModal: function () { lvAbrirForm(null); }, lvDirecionar: lvDirecionar,
     lerAlerta: lerAlerta, lvVincular: function (v) { lvVincular(v, ''); }, cadContato: function (v) { cadContato(v); }, cadFamiliar: cadFamiliar, cadVai: function (v) { cadVai(v); },
     cadNovoGC: function () { var gq = cadGCDoCadastro(); if (gq) abrirPessoa(null, { tipo: 'Membro', gcId: gq.id }); },   // CAD-UNICO-3: fora da chamada, só quem já participa   // CAD-UNICO-1 v2

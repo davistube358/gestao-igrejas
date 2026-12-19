@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-18';   // KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-19';   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -53,6 +53,7 @@
     KIDS_PHONE_REQUIRED: 'Informe o WhatsApp do responsável.', KIDS_PHONE_INVALID: 'WhatsApp inválido: use DDD + número.',
     KIDS_BIRTH_REQUIRED: 'Informe a data de nascimento.', KIDS_BIRTH_INVALID: 'A data de nascimento está no futuro.',
     KIDS_AGE_OVER: 'A criança já passou da idade do Kids.', KIDS_AGE_UNDER: 'A criança ainda não completou a idade de saída do Kids.',
+    KIDS_PERSON_DUPLICATE: 'Já existe alguém com este nome na igreja. Atualize o aplicativo e busque a pessoa antes de cadastrar.',
     KIDS_PICKUP_AGE: 'Quem retira (ou é responsável) precisa ter mais de 12 anos.', KIDS_KINSHIP_INVALID: 'Grau de parentesco inválido.', KIDS_CHILD_AGE: 'Criança do Kids: menos de 12 anos e com data de nascimento.',
     KIDS_ROOM_AGE_INVALID: 'Faixa de idade inválida (anos até 18; meses até 48).', KIDS_ROOM_DUPLICATE: 'Já existe sala com este nome.', KIDS_ROOM_NOT_FOUND: 'Sala não encontrada ou fechada.',
     KIDS_ROOM_HAS_CHILDREN: 'Há crianças nesta sala: troque-as de sala antes de fechar.', KIDS_STAFF_NOT_MEMBER: 'O professor precisa estar na equipe ativa do Kids.', KIDS_STAFF_NO_LOGIN: 'Só quem tem acesso ao app pode ser escalado.',
@@ -241,9 +242,33 @@
       (ehCr ? '' : '<label><input type="checkbox" id="km-retira"' + (!p || p.podeRetirar ? ' checked' : '') + ' style="width:auto;margin-right:6px">Pode retirar a criança (mais de 12 anos, com foto)</label>' +
         '<label><input type="checkbox" id="km-princ"' + (p && p.contatoPrincipal ? ' checked' : '') + ' style="width:auto;margin-right:6px">Contato principal (recebe o WhatsApp da entrada)</label>') +
       (!podeEditarDados ? '<div class="sb">Cadastro geral da igreja: aqui só se completa o que falta (nascimento, WhatsApp).</div>' : '') +
+      '<div id="k-dup"></div>' +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarMembro">Salvar</button>' +
       '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
     if (f && !novo) S.form.familia = f.id;
+  }
+  /* KIDS-19: o banco parou o cadastro porque o nome já existe; a pessoa decide dentro da mesma janela (o que foi digitado fica) */
+  function mostrarDuplicados(e, salvar) {
+    var d = null, box = $('k-dup');
+    if (String((e && e.message) || '').indexOf('KIDS_PERSON_DUPLICATE') !== 0 || !box) return false;
+    try { d = JSON.parse(e.details).detail.candidatos; } catch (x) { return false; }
+    if (!d || !d.length) return false;
+    S.form.salvar = salvar; S.form.escolha = null;
+    box.innerHTML = '<div class="g-card" style="margin-top:12px;padding:10px 16px;border-left:4px solid var(--g-warning)"><b>Já existe alguém com este nome na igreja</b>' +
+      '<div class="sb">Confira antes de criar outro cadastro.</div>' + d.map(function (c) {
+        var quando = c.cadastradoEm ? String(c.cadastradoEm).split('-').reverse().join('/') : '';
+        return '<div class="row" style="padding:8px 0"><div class="info"><div class="nm">' + esc(c.nome) + '</div><div class="sb">' +
+          (c.nascimento ? 'nasc. ' + String(c.nascimento).split('-').reverse().join('/') : 'sem data de nascimento') +
+          (c.finalFone ? ' · tel. final ' + esc(c.finalFone) : '') + (c.situacao === 'visiting' ? ' · visitante' : ' · da igreja') +
+          (c.emFamilia ? ' · já em família do Kids' : '') + (quando ? ' · cadastro de ' + quando : '') + '</div></div>' +
+          '<button class="g-btn g-btn--outline g-btn--sm" data-k="dupEsta" data-v="' + esc(c.pessoaId) + '">É esta pessoa</button></div>';
+      }).join('') + '<button class="g-btn g-btn--outline g-btn--sm" data-k="dupOutra">É outra pessoa: cadastrar mesmo assim</button></div>';
+    if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  function decidirDuplicado(escolha) {
+    if (!S.form || !S.form.salvar) return;
+    S.form.escolha = escolha; S.form.salvar();
   }
   function buscarPessoa(q) {
     clearTimeout(S.form && S.form.t);
@@ -273,8 +298,11 @@
     if (!p.pessoaId && !pes.nome) return toast('Informe o nome ou escolha alguém na busca.', true);
     if (F.papel !== 'crianca') { p.podeRetirar = !!($('km-retira') && $('km-retira').checked); p.contatoPrincipal = !!($('km-princ') && $('km-princ').checked); }
     else if ($('km-sit') && $('km-sit').value) p.situacao = $('km-sit').value;
+    var escM = F.escolha || {}; F.escolha = null;   // KIDS-19
+    if (escM.id) p.pessoaId = escM.id;
+    if (escM.nova) p.confirmaNovaPessoa = true;
     rpc('v39_kids_member_save', { p: p }).then(function () { fechar(); toast('Salvo.'); return recarregar(); })
-      .catch(function (e) { toast(traduz(e), true); });
+      .catch(function (e) { if (!mostrarDuplicados(e, salvarMembro)) toast(traduz(e), true); });
   }
   function semMotivo(v) { return v.trim() ? '' : 'Informe o motivo.'; }   // PROMPT-1: validação das janelas de motivo do Kids
   function encerrarMembro(fmId) {
@@ -516,6 +544,7 @@
       '<label style="margin-top:8px">O responsável é (da criança)</label>' + selectParentesco('kc-parresp', 'responsavel') +
       '<div class="sb">O parentesco da criança é deduzido (ex.: Pai → Filho/Filha, conforme o sexo).</div></div>' +
       '<div class="sb" style="margin-top:6px">Depois de salvar: foto, autorização, ficha e outras pessoas que podem retirar.</div>' +
+      '<div id="k-dup"></div>' +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarNovaCrianca">Salvar criança</button>' +
       '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
     if (retorno && retorno.respId) marcarEscolhido('kc-resp', retorno.respId, retorno.respNome);
@@ -536,9 +565,12 @@
     if (!c.sexo) return toast('Informe o sexo (define a sala).', true);
     if (!S.form.respId) return toast('Escolha o responsável na busca ou cadastre pela tela de visitante.', true);
     var p = { ministerioId: S.min, responsavelId: S.form.respId, parentescoResponsavel: $('kc-parresp').value || null, crianca: c, situacao: $('kc-sit').value || null };
+    var escC = S.form.escolha || {}; S.form.escolha = null;   // KIDS-19
+    if (escC.id) p.criancaId = escC.id;
+    if (escC.nova) p.confirmaNovaPessoa = true;
     rpc('v39_kids_child_register', { p: p }).then(function (r) {
-      fechar(); toast('Criança cadastrada. Agora a foto e a autorização.'); S.crianca = r && r.criancaId; return recarregar();
-    }).catch(function (e) { toast(traduz(e), true); });
+      fechar(); toast((escC.id ? 'Cadastro existente ligado ao Kids.' : 'Criança cadastrada.') + ' Agora a foto e a autorização.'); S.crianca = r && r.criancaId; return recarregar();
+    }).catch(function (e) { if (!mostrarDuplicados(e, salvarNovaCrianca)) toast(traduz(e), true); });
   }
   function formVinculoKids(papel) {
     S.form = { papel: papel, vinId: null };
@@ -1217,6 +1249,8 @@
       var n = $('km-nome'); if (n) { n.value = t.getAttribute('data-nome'); n.disabled = true; }
     },
     salvarMembro: salvarMembro,
+    dupEsta: function (v) { decidirDuplicado({ id: v }); },
+    dupOutra: function () { decidirDuplicado({ nova: true }); },
     encerrarMembro: encerrarMembro,
     autorizacao: formAutorizacao,
     autorizar: function () { gravarAutorizacao('granted'); },
