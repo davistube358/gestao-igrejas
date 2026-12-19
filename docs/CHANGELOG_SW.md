@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `wagrupos1` · WA-GRUPOS-1 (aba Grupos do WhatsApp no Mensagens)
 - `comrec1c` · COM-REC-1C (anexo aceita MOV, áudio e documentos)
 - `comrec1` · COM-REC-1 (comunicado com repetição e anexo de imagem, vídeo MP4 ou PDF)
 - `senha3` · SENHA-3 (depois de trocar a senha pelo link, o aviso diz o e-mail para entrar e o login já vem preenchido)
