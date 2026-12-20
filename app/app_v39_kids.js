@@ -974,7 +974,7 @@
     h += '<div class="sb" style="margin:0 0 10px">Salas e professores deste culto: Agenda → Ajustar · salas e escala.</div>';   // KIDS-10: botão Salas deste culto saiu (fica na Agenda)
     if (b.evento.travado) h += '<div class="g-alert g-alert--warning">🔒 Evento travado (encerrado há mais de 24h).</div>';
     else h += '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (b.evento.status === 'completed' ? '' : '<button class="g-btn g-btn--primary" data-k="entrada">+ Dar entrada</button>') +
-      '<button class="g-btn g-btn--secondary" data-k="retirarCodigo">Retirar com código</button><button class="g-btn g-btn--outline" data-k="atualizarSala">Atualizar</button></div>';
+      '<button class="g-btn g-btn--secondary" data-k="retirarCodigo">Retirar com código</button><button class="g-btn g-btn--outline" data-k="atualizarSala">Atualizar</button>' + (b.evento.status === 'completed' ? '' : '<button class="g-btn g-btn--outline" data-k="excluirEvento" style="color:var(--g-danger)">Excluir evento</button>') + '</div>';
     var pres = (b.entradas || []).filter(function (x) { return x.status === 'present'; }), sai = (b.entradas || []).filter(function (x) { return x.status === 'picked_up'; });
     h += '<div class="g-card" style="padding:4px 16px;margin-top:12px"><div style="font-weight:700;margin:8px 0 2px">Na sala (' + pres.length + ')</div>' +
       (pres.length ? pres.map(function (x) {
@@ -1271,6 +1271,7 @@
     cancelarEntrada: cancelarEntrada,
     mensagem: formMensagem, msgPronta: msgPronta, enviarMensagem: enviarMensagem, mensagemManual: mensagemManual,
     atualizarSala: function () { carregarSala({ id: S.min }, true); },
+    excluirEvento: function () { if (!SALA.ev || !U() || !window.G2_MIN || !G2_MIN.excluirEventoDireto) return; G2_MIN.excluirEventoDireto(S.min, SALA.ev, function () { SALA.ev = null; SALA.board = null; pintar(); }); },
     novaCrianca: function () { if (S.lista === null) carregar({ id: S.min }, false); formNovaCrianca(null); },
     abrirCrianca: function (v) { S.crianca = v; pintar(); window.scrollTo(0, 0); },
     voltarCriancas: function () { S.crianca = null; S.aberta = null; pintar(); },
