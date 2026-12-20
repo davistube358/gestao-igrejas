@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-23';   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
+  var VERSAO = 'MIN-24';   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
   var VERSAO_ANT3 = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
   var VERSAO_ANT1 = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
@@ -919,6 +919,21 @@
     if (e.status === 'cancelled') return '';
     return G2_KIDS.blocoEvento(e.id, m.id, function () { delete AG.resumo[m.id]; pintar(); M.ajustarEvento(e.id); });
   }
+  /* MIN-21: Excluir evento = cancelar com motivo (nada é apagado do banco; o evento sai das salas e fica como Cancelado no histórico) */
+  function btnExcluirEv(e) {
+    return e && e.id && e.status !== 'cancelled' ? '<button class="g-btn g-btn--outline" data-m="excluirEv" data-v="' + esc(e.id) + '" style="color:var(--g-danger)">Excluir evento</button><div class="gap"></div>' : '';
+  }
+  function excluirEv(id) {
+    var sel = $('me-status'); if (!sel) return;
+    window.gPedirTexto({ texto: 'Excluir este evento? Ele deixa de aparecer nas salas e escalas e fica no histórico como Cancelado.\nInforme o motivo (mín. 3 letras):', valor: '' }).then(function (mot) {
+      mot = String(mot || '').trim();
+      if (mot === '') return;
+      if (mot.length < 3) return toast('Informe o motivo (mín. 3 letras).', true);
+      sel.value = 'cancelled';
+      var mo = $('me-motivo'); if (mo) mo.value = mot;
+      salvarEv(id);
+    });
+  }
   function formEvento(e) {
     var filho = e && e.cultoId;
     if (filho) {
@@ -929,7 +944,7 @@
         '<label>Situação</label><select id="me-status">' + [['planned', 'Planejado'], ['open', 'Aberto'], ['cancelled', 'Cancelar (não haverá neste culto)']].map(function (o) {
           return '<option value="' + o[0] + '"' + (e.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<label>Motivo (obrigatório para cancelar)</label><input id="me-motivo">' +
-        '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarEv" data-v="' + esc(e.id) + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>' + blocoKids(e));
+        '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarEv" data-v="' + esc(e.id) + '">Salvar</button><div class="gap"></div>' + btnExcluirEv(e) + '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>' + blocoKids(e));
       if (window.G2_LOC) G2_LOC.vigiar({ sel: 'me-locid', dataFixa: dia(e.inicio), iniFixo: hhmm(e.inicio), fimFixo: hhmm(e.fim), evento: e.id, culto: e.cultoId, texto: 'me-local' });   // CAL-1B
       return;
     }
@@ -944,7 +959,7 @@
       '<label>Situação</label><select id="me-status">' + [['planned', 'Planejado'], ['open', 'Aberto']].concat(e.id ? [['cancelled', 'Cancelar evento']] : []).map(function (o) {
         return '<option value="' + o[0] + '"' + (e.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       (e.id ? '<label>Motivo (obrigatório para cancelar)</label><input id="me-motivo">' : '') +
-      '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarEv" data-v="' + esc(e.id || '') + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>' + blocoKids(e));
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarEv" data-v="' + esc(e.id || '') + '">Salvar</button><div class="gap"></div>' + btnExcluirEv(e) + '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>' + blocoKids(e));
     if (window.G2_LOC) G2_LOC.vigiar({ sel: 'me-locid', data: 'me-data', ini: 'me-ini', fim: 'me-fim', evento: e.id, texto: 'me-local' });   // CAL-1B
   }
   /* MIN-7: visualizar salas e escala (equipe sem edição, ou evento encerrado) */
@@ -1038,6 +1053,7 @@
     novoEv: function () { formEvento(null); },
     ajustarEv: function (v) { var l = S.eventos[S.atual]; var e = Array.isArray(l) && l.filter(function (x) { return x.id === v; })[0]; if (e) formEvento(e); },
     salvarEv: salvarEv,
+    excluirEv: excluirEv,
     agAba: function (v) { AG.aba = v === 'ant' ? 'ant' : 'prox'; pintar(); },
     agModo: function (v) { AG.modo = v === 'cal' ? 'cal' : 'lista'; pintar(); },   // MIN-17
     calCulto: calCulto, calInfoEv: calInfoEv,
@@ -1074,6 +1090,21 @@
   M._u = { rpc: rpc, cliente: cliente, toast: toast, modal: modal, fecharModal: fecharModal, traduz: traduz, pintar: pintar,
            igrejaId: function () { return S.igreja; }, minAtual: minAtual, eventos: function (id) { return S.eventos[id]; }, membros: function (id) { return S.membros[id]; }, fotoUrl: function (id) { return AG.fotos[id]; } };
   // KIDS-5: abrir um ministério numa aba (volta da tela de visitante)
+  /* MIN-21: Excluir evento direto da tela da sala do Kids (cancela com motivo; nada é apagado do banco) */
+  M.excluirEventoDireto = function (minId, evId, depois) {
+    var l = S.eventos[minId], e = Array.isArray(l) && l.filter(function (x) { return x.id === evId; })[0];
+    if (!e) { toast('Evento não encontrado. Atualize a tela.', true); return; }
+    window.gPedirTexto({ texto: 'Excluir o evento "' + e.nome + '"? Ele deixa de aparecer nas salas e escalas e fica no histórico como Cancelado.\nInforme o motivo (mín. 3 letras):', valor: '' }).then(function (mot) {
+      mot = String(mot || '').trim(); if (mot === '') return;
+      if (mot.length < 3) return toast('Informe o motivo (mín. 3 letras).', true);
+      var p = { id: e.id, ministerioId: minId, local: e.local || null, obs: e.obs || null, status: 'cancelled', motivo: mot };
+      if (!e.cultoId) { p.nome = e.nome; p.data = dia(e.inicio); p.inicio = hhmm(e.inicio) || null; p.fim = e.fim ? hhmm(e.fim) : null; }
+      return rpc('v39_min_event_save', { p: p }).then(function () {
+        toast('Evento excluído.'); delete AG.resumo[minId];
+        return rpc('v39_min_events', { p_ministry_id: minId, p_de: null, p_ate: null }).then(function (r) { S.eventos[minId] = r || []; });
+      }).then(function () { if (depois) depois(); pintar(); }).catch(function (x) { toast(traduz(x), true); });
+    });
+  };
   M.ajustarEvento = function (id) { ACOES.ajustarEv(id); };   // MIN-7: volta da sala/professores para o evento
   M.abrir = function (id, aba) { var g = G(); if (g.irAba) g.irAba('ministerios'); S.atual = id; S.aba = aba || 'agenda'; setTimeout(function () { pintar(); carregarDetalhe(id, true); }, 50); };
 })();
