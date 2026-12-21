@@ -18,7 +18,7 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
 (function () {
   'use strict';
-  var VERSAO = 'CAL-1G';   // CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
+  var VERSAO = 'CAL-1H';   // CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
   var VERSAO_ANT = 'CAL-1F';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
   if (window.G2_CAL) return;
   var C = window.G2_CAL = { versao: VERSAO };
@@ -62,15 +62,16 @@
      dias do meio: dia todo; último dia: de 00:00 até o término. As cópias apontam para o original (_orig): o clique abre o mesmo
      evento e a exportação (.ics / Google) leva o período inteiro. Evento de vários dias não se arrasta (muda pelo Editar). */
   function periodos(itens) {
-    var out = [];
-    itens.forEach(function (e) {
+    var out = [], linhas = [];   // AGENDA-DATAS-1: cada período ocupa a mesma linha em todos os seus dias, para a barra ficar contínua
+    itens.slice().sort(function (a, b) { return (a.data + a.titulo) < (b.data + b.titulo) ? -1 : 1; }).forEach(function (e) {
       if (!e.dataFim || e.dataFim <= e.data) { out.push(e); return; }
       var d = pd(e.data), fimD = pd(e.dataFim), n = Math.round((fimD - d) / 864e5) + 1, i = 0;
       if (n > 62) n = 62;
+      var lane = 0; while (linhas[lane] && linhas[lane] >= e.data) lane++; linhas[lane] = e.dataFim;
       for (; i < n; i++) {
         var c = {}; for (var k in e) c[k] = e[k];
         var dd = new Date(d); dd.setDate(d.getDate() + i);
-        c.data = iso(dd); c._orig = e; c.movel = false; c.dataFim = '';
+        c.data = iso(dd); c._orig = e; c.movel = false; c.dataFim = ''; c.lane = lane; c.pos = i === 0 ? 'ini' : i === n - 1 ? 'fim' : 'meio';
         c.sub = (e.sub ? e.sub + ' · ' : '') + 'dia ' + (i + 1) + ' de ' + n;
         if (i === 0) { c.fim = e.ini ? '23:59' : ''; }
         else if (i === n - 1) { c.ini = e.fim ? '00:00' : ''; c.fim = e.fim || ''; }
@@ -81,6 +82,15 @@
     return out;
   }
   function original(e) { return (e && e._orig) || e; }
+  /* AGENDA-DATAS-1: no dia, os períodos vêm primeiro, cada um na sua linha (vaga = espaço vazio); depois os demais */
+  function empilhar(l) {
+    var per = [], resto = [];
+    l.forEach(function (e) { if (e._orig) { per[e.lane] = e; } else resto.push(e); });
+    for (var i = 0; i < per.length; i++) if (!per[i]) per[i] = null;
+    return per.concat(resto);
+  }
+  function barra(e, col) { return e._orig ? ' gcal-per gcal-per-' + e.pos + (col === 0 ? ' gcal-per-sem' : '') : ''; }
+  function rotuloPer(e, col) { return !e._orig || e.pos === 'ini' || col === 0 ? esc(e.titulo) : '&nbsp;'; }
   function unicos(l) { var vis = [], o = []; l.forEach(function (e) { var x = original(e); if (vis.indexOf(x) < 0) { vis.push(x); o.push(x); } }); return o; }
   function doDia(D, k) { return D.itens.filter(function (e) { return e.data === k; }).sort(function (a, b) { return (a.ini || '') < (b.ini || '') ? -1 : 1; }); }
 
@@ -203,9 +213,10 @@
   }
   function mov(e) { return e.movel ? ' data-mov="' + esc(e.id) + '"' : ''; }   // CAL-1C
   function dica(e) { return e.movel ? ' · arraste para mudar a data' : ''; }
-  function chip(e) {
-    return '<div class="gcal-chip' + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + (e.listrado ? ' lis' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '" title="' + esc(e.titulo + ' · ' + hora(e) + (e.sub ? ' · ' + e.sub : '') + dica(e)) + '">' +
-      (e.ini ? '<span class="h">' + esc(e.ini) + '</span>' : '') + '<span class="tt">' + esc(e.titulo) + '</span>' + icoSt(e) + '</div>';
+  function chip(e, col) {
+    if (!e) return '<div class="gcal-chip gcal-vago" aria-hidden="true">&nbsp;</div>';
+    return '<div class="gcal-chip' + barra(e, col) + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + (e.listrado ? ' lis' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '" title="' + esc(e.titulo + ' · ' + hora(e) + (e.sub ? ' · ' + e.sub : '') + dica(e)) + '">' +
+      (e.ini && (!e._orig || e.pos === 'ini') ? '<span class="h">' + esc(e.ini) + '</span>' : '') + '<span class="tt">' + rotuloPer(e, col) + '</span>' + (!e._orig || e.pos === 'ini' ? icoSt(e) : '') + '</div>';
   }
   // ENVIO-VOL-1: a tela pode pôr um resumo dentro do dia do mês (diaExtra) e acima da visão Dia (topoDia)
   function extraDia(ctx, k) { var o = CTX[ctx] && CTX[ctx].opts; return o && o.diaExtra ? o.diaExtra(k) : ''; }
@@ -213,21 +224,23 @@
     var r = st.ref, s = inicioSemana(new Date(r.getFullYear(), r.getMonth(), 1)), hj = hoje(), h = '<div class="gcal-mes">';
     DC.forEach(function (d) { h += '<div class="wd">' + d + '</div>'; });
     for (var i = 0; i < 42; i++) {
-      var d = new Date(s); d.setDate(s.getDate() + i); var k = iso(d), l = doDia(D, k);
+      var d = new Date(s); d.setDate(s.getDate() + i); var k = iso(d), l = empilhar(doDia(D, k));
       if (i === 35 && d.getMonth() !== r.getMonth()) break;
       h += '<div class="cel' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + '" data-k="' + k + '"><button type="button" class="n"' + cal('dia', k, ctx) + ' aria-label="Abrir o dia ' + d.getDate() + '">' + d.getDate() + '</button>' + extraDia(ctx, k) +
-        l.slice(0, 3).map(chip).join('') + (l.length > 3 ? '<button type="button" class="mais"' + cal('dia', k, ctx) + '>+' + (l.length - 3) + ' mais</button>' : '') + '</div>';
+        l.slice(0, 3).map(function (e) { return chip(e, i % 7); }).join('') + (l.length > 3 ? '<button type="button" class="mais"' + cal('dia', k, ctx) + '>+' + (l.length - 3) + ' mais</button>' : '') + '</div>';
     }
     return h + '</div>';
   }
   function agenda(st, D) {
     var r = st.ref, hj = hoje(), l = D.itens.filter(function (e) { var d = pd(e.data); return d.getMonth() === r.getMonth() && d.getFullYear() === r.getFullYear(); })
-      .sort(function (a, b) { return (a.data + (a.ini || '')) < (b.data + (b.ini || '')) ? -1 : 1; });
+      .sort(function (a, b) { return (a.data + (a.ini || '')) < (b.data + (b.ini || '')) ? -1 : 1; })
+      .filter(function (e, i, l) { var o = original(e); return !l.slice(0, i).some(function (x) { return original(x) === o; }); });   // AGENDA-DATAS-1
     var h = '<div class="gcal-ag">', ult = '';
+    var dm = function (s) { return s.slice(8, 10) + '/' + s.slice(5, 7); };
     l.forEach(function (e) {
       if (e.data !== ult) { ult = e.data; var d = pd(e.data); h += '<div class="g">' + DIAS[d.getDay()] + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()] + (e.data === hj ? ' · hoje' : '') + '</div>'; }
-      h += '<div class="it' + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + '><span class="bar" style="background:' + e.cor + '"></span><span class="hr">' + hora(e) + '</span><span class="tt">' + esc(e.titulo) +
-        (e.sub ? ' <span class="g-muted" style="font-weight:400">· ' + esc(e.sub) + '</span>' : '') + '</span>' + icoSt(e) + '</div>';
+      h += '<div class="it' + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + '><span class="bar" style="background:' + e.cor + '"></span><span class="hr">' + (e._orig ? dm(e._orig.data) + '–' + dm(e._orig.dataFim) : hora(e)) + '</span><span class="tt">' + esc(e.titulo) +
+        ((e._orig ? e._orig.sub : e.sub) ? ' <span class="g-muted" style="font-weight:400">· ' + esc(e._orig ? e._orig.sub : e.sub) + '</span>' : '') + '</span>' + icoSt(e) + '</div>';
     });
     return h + (l.length ? '' : '<div class="gcal-nota" style="padding:18px">Nada neste mês.</div>') + '</div>';
   }
@@ -248,15 +261,16 @@
     var gc = (cel ? '38px' : '52px') + ' repeat(' + n + ',minmax(0,1fr))', h = '';
     if (cel && um) { var d0 = dias[0], q = doDia(D, iso(d0)).length; h += '<div class="gcal-dayhd"><span><b>' + d0.getDate() + '</b>' + DC[d0.getDay()].toLowerCase() + '.</span><span>' + (q ? q + ' evento(s)' : 'Nada neste dia') + '</span></div>'; }
     if (!cel) h += '<div class="gcal-th" style="grid-template-columns:' + gc + '"><div></div>' + dias.map(function (d) { var k = iso(d); return '<button type="button" class="' + (k === hj ? 'hoje' : '') + '"' + cal('dia', k, ctx) + '>' + DC[d.getDay()] + '<b>' + d.getDate() + '</b></button>'; }).join('') + '</div>';
-    var todos = dias.map(function (d) { return doDia(D, iso(d)).filter(function (e) { return !e.ini; }); });
+    var todos = dias.map(function (d) { return empilhar(doDia(D, iso(d)).filter(function (e) { return !e.ini || e._orig; })); });
     if (cel || todos.some(function (l) { return l.length; }))
       h += '<div class="gcal-allday" style="grid-template-columns:' + gc + '"><div class="lb">Dia<br>inteiro</div>' + todos.map(function (l, ix) { return '<div class="c" data-k="' + iso(dias[ix]) + '">' + l.map(function (e) {
-        return '<div class="gcal-chip' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style=""' + soft(e.cor) + 'border-left-color:' + e.cor + '"><span class="tt">' + esc(e.titulo) + '</span></div>'; }).join('') + '</div>'; }).join('') + '</div>';
+        if (!e) return '<div class="gcal-chip gcal-vago" aria-hidden="true">&nbsp;</div>';
+        return '<div class="gcal-chip' + barra(e, ix) + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '"><span class="tt">' + rotuloPer(e, ix) + '</span></div>'; }).join('') + '</div>'; }).join('') + '</div>';
     h += '<div class="gcal-tl" style="grid-template-columns:' + gc + ';' + (cel ? '' : '--gcal-hh:' + HH + 'px') + '"><div class="hrs">';
     for (var x = 0; x < 24; x++) h += '<div>' + (cel ? (x ? x : '') : pad(x) + ':00') + '</div>';
     h += '</div>';
     dias.forEach(function (d) {
-      var k = iso(d), l = doDia(D, k).filter(function (e) { return !!e.ini; }), fx = faixas(l);
+      var k = iso(d), l = doDia(D, k).filter(function (e) { return !!e.ini && !e._orig; }), fx = faixas(l);
       h += '<div class="col' + (k === hj ? ' hoje' : '') + '" data-k="' + k + '">';
       if (k === hj) h += '<div class="agora" style="top:calc(' + alt + ' * ' + ((agora.getHours() * 60 + agora.getMinutes()) / 60) + ')"></div>';
       l.forEach(function (e) {
@@ -328,9 +342,9 @@
     for (var i = 0; i < tot; i++) {
       var dn = i - off + 1;
       if (dn < 1 || dn > nd) { h += '<div class="mcel vazio"></div>'; continue; }
-      var d = new Date(r.getFullYear(), r.getMonth(), dn), k = iso(d), l = doDia(D, k);
+      var d = new Date(r.getFullYear(), r.getMonth(), dn), k = iso(d), l = empilhar(doDia(D, k));
       h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + '"' + cal('mabrir', k, ctx) + '><div class="n">' + (dn === 1 ? '1 de ' + MESES[r.getMonth()].slice(0, 3) : dn) + '</div>' + extraDia(ctx, k) +
-        l.slice(0, 3).map(function (e) { return '<div class="mchip' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" style="' + soft(e.cor) + 'border-left:3px solid ' + e.cor + '">' + esc(e.titulo) + '</div>'; }).join('') +
+        l.slice(0, 3).map(function (e) { if (!e) return '<div class="mchip gcal-vago" aria-hidden="true">&nbsp;</div>'; return '<div class="mchip' + barra(e, d.getDay()) + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" style="' + soft(e.cor) + 'border-left:3px solid ' + e.cor + '">' + rotuloPer(e, d.getDay()) + '</div>'; }).join('') +
         (l.length > 3 ? '<div class="mmais">+' + (l.length - 3) + ' ⌄</div>' : '') + '</button>';
     }
     return h + '</div>';
@@ -598,6 +612,12 @@
       '.gcal-ic{margin-left:auto;font-size:10px;flex:0 0 auto}',
       '.gcal-chip{display:flex;align-items:center;gap:4px;border-radius:6px;padding:2px 6px;margin-top:3px;font-size:11.5px;cursor:pointer;border-left:3px solid;overflow:hidden;white-space:nowrap;color:var(--g-ink)}',
       '.gcal-chip .h{font-weight:700;font-variant-numeric:tabular-nums}.gcal-chip .tt{overflow:hidden;text-overflow:ellipsis}',
+      '.gcal-vago{visibility:hidden}',
+      '.gcal--m .mmes .mcel{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}',
+      '.gcal-mes .gcal-per,.gcal-allday .gcal-per{position:relative;z-index:1}',
+      '.gcal-mes .gcal-per-ini{margin-right:-5px;border-radius:6px 0 0 6px}.gcal-mes .gcal-per-meio{margin-left:-4px;margin-right:-5px;border-radius:0;border-left-width:0!important}.gcal-mes .gcal-per-fim{margin-left:-4px;border-radius:0 6px 6px 0;border-left-width:0!important}',
+      '.gcal-allday .gcal-per-ini{margin-right:-3px;border-radius:6px 0 0 6px}.gcal-allday .gcal-per-meio{margin-left:-3px;margin-right:-3px;border-radius:0;border-left-width:0!important}.gcal-allday .gcal-per-fim{margin-left:-3px;border-radius:0 6px 6px 0;border-left-width:0!important}',
+      '.gcal--m .mchip.gcal-per-ini{margin-right:-3px;border-radius:5px 0 0 5px}.gcal--m .mchip.gcal-per-meio{margin-left:-2px;margin-right:-3px;border-radius:0;border-left-width:0!important}.gcal--m .mchip.gcal-per-fim{margin-left:-2px;border-radius:0 5px 5px 0;border-left-width:0!important}',
       '.gcal-chip:hover,.gcal-bl:hover{filter:brightness(.96)}',
       '.lis{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 5px,transparent 5px 10px)!important}',
       '.cancel{opacity:.55;text-decoration:line-through}',
