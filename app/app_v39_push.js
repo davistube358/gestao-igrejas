@@ -44,10 +44,10 @@
       .then(function () { ocupado = false; });
   }
   /* Convite a cada abertura do app (e ao voltar depois de 10 min), até a pessoa ativar. */
-  var convidado = false, saiuEm = 0;
+  var dispensado = false, ultimo = 0, saiuEm = 0;   // PUSH-2: só o toque num botão dispensa; janela fechada por outra tela volta em 1 min
   function convidar() {
     var p = ponte();
-    if (convidado || !p) return;
+    if (dispensado || !p || Date.now() - ultimo < 60000) return;
     var cfg = p.cfg();
     if (!cfg || cfg.token !== 'supabase-v39') return;
     if ('Notification' in window && Notification.permission === 'granted') return;
@@ -60,13 +60,14 @@
     else if (!suportado()) texto = 'Este navegador não recebe avisos. Abra o 2Gather pelo <b>Chrome</b> (Android) ou pelo ícone instalado (iPhone).';
     else if (Notification.permission === 'denied') texto = 'As notificações do 2Gather estão <b>bloqueadas</b> neste aparelho. Abra as configurações do navegador (ou do app), entre em <b>Notificações</b> e permita o 2Gather.';
     else { texto = 'Ative para receber escalas, Lar de Vida e comunicados mesmo com o app fechado.'; botao = true; }
-    convidado = true;
+    ultimo = Date.now();
     p.abrirModal('<h2>Ativar notificações</h2><p>' + texto + '</p>' +
       (botao ? '<button type="button" class="g-btn g-btn--primary" id="push-sim">Ativar notificações</button> ' : '') +
       '<button type="button" class="g-btn g-btn--secondary" id="push-nao">' + (botao ? 'Agora não' : 'Entendi') + '</button>');
     var nao = document.getElementById('push-nao'), sim = document.getElementById('push-sim');
-    if (nao) nao.addEventListener('click', function () { p.fechar(); });
+    if (nao) nao.addEventListener('click', function () { dispensado = true; p.fechar(); });
     if (sim) sim.addEventListener('click', function () {
+      dispensado = true;
       Notification.requestPermission().then(function (r) {
         p.fechar();
         if (r === 'granted') { feito = ''; registrar(); p.toast('Notificações ativadas ✓'); }
@@ -76,7 +77,7 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') { saiuEm = Date.now(); return; }
-    if (saiuEm && Date.now() - saiuEm > 600000) convidado = false;
+    if (saiuEm && Date.now() - saiuEm > 600000) { dispensado = false; ultimo = 0; }
     registrar();
   });
   setInterval(convidar, 4000);
@@ -85,12 +86,12 @@
     registrar: function () { feito = ''; registrar(); },
     sair: function () {
       var p = ponte();
-      feito = '';
+      feito = ''; dispensado = false; ultimo = 0;
       if (!p) return Promise.resolve();
       return Promise.resolve(p.v39RpcApp('v39_push_remove', { p_endpoint: null, p_motivo: 'saiu do app' })).catch(function () {});
     }
   };
   setTimeout(registrar, 5000);
   setInterval(registrar, 60000);
-  console.log('[2Gather] push PUSH-1');
+  console.log('[2Gather] push PUSH-2');
 })();
