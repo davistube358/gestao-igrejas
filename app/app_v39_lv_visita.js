@@ -27,7 +27,7 @@
    O app.js roda fechado numa função: as funções e dados que este módulo usa vêm da ponte window.__gcLV (app.js). */
 (function () {
   'use strict';
-  var VERSAO = 'LV-DECISAO-1';   // LV-DECISAO-1: fim do Lar de Vida com decisão do líder; histórico unificado; painel do Lar de Vida. 2B: 2B: Combinar com dias para tocar, combinado em branco depois da visita; casa com foto e cadastro; WhatsApp: cheguei / próxima visita. 2: 2: combinado até 7 dias, vai para o histórico e reabre após a visita. 1C: 1C: opts pela ponte (Registrar visita quebrava). 1B: usa a ponte window.__gcLV (a 1 não instalava: o app.js roda fechado numa função)
+  var VERSAO = 'LV-ALERTA-1';   // LV-ALERTA-1: casa encerrada sai de "Casas com atenção"; aviso quando o cadastro não está no aparelho. LV-DECISAO-1: fim do Lar de Vida com decisão do líder; histórico unificado; painel do Lar de Vida. 2B: 2B: Combinar com dias para tocar, combinado em branco depois da visita; casa com foto e cadastro; WhatsApp: cheguei / próxima visita. 2: 2: combinado até 7 dias, vai para o histórico e reabre após a visita. 1C: 1C: opts pela ponte (Registrar visita quebrava). 1B: usa a ponte window.__gcLV (a 1 não instalava: o app.js roda fechado numa função)
   if (window.G2_LV_VISITA) return;
   /* o app.js roda fechado numa função: o que ele expõe para este módulo vem da ponte window.__gcLV */
   var A = window.__gcLV;
@@ -422,8 +422,10 @@
     return out.sort(function (a, b) { return a.semana - b.semana; });
   }
   function lvHistorico(pid) {
+    var p = pessoaPor(pid);
+    if (!p) return toast('O cadastro desta casa não está disponível neste aparelho. Atualize o app; a visita continua listada em Relatórios.', 5000);
     orig.historico(pid);
-    var p = pessoaPor(pid), sh = $('modal-sheet'); if (!p || !sh) return;
+    var sh = $('modal-sheet'); if (!sh) return;
     cabecalhoPessoa(p, sh);
     if (!v39()) return;
     /* LV-DECISAO-1: um histórico só: cada visita com a conferência, as diferenças e os comentários juntos */
@@ -443,7 +445,7 @@
       nao.map(function (x) {
         return '<div class="row" style="align-items:flex-start"><div class="av" style="font-size:12px;background:var(--g-cloud);color:var(--g-danger)">' + x.semana + 'ª</div><div class="info">' +
           '<div class="nm" style="white-space:normal">Visita não executada</div><div class="sb">prevista até ' + br(String(x.previstaFim || '')) +
-          (x.resolvidaEm ? ' · feita depois, em ' + br(String(x.feitaEm || '')) : ' · em aberto') + (x.avisoLider ? ' · líder avisado' : '') +
+          (x.resolvidaEm ? ' · feita depois, em ' + br(String(x.feitaEm || '')) : encerradaTxt(x) ? ' · acompanhamento ' + encerradaTxt(x) : ' · em aberto') + (x.avisoLider ? ' · líder avisado' : '') +
           (x.avisoSupervisor ? ' · supervisor avisado' : '') + '</div></div></div>';
       }).join('') + fim;
     if (pendente(p) && pode('lvLiberar')) card.insertAdjacentHTML('afterend', '<button class="g-btn g-btn--primary" data-a="lvDecidir" data-v="' + esc(pid) + '">Decidir próximo passo</button><div class="gap"></div>');
@@ -556,6 +558,7 @@
     if (r && Date.now() - r._em > 120000) { delete S.rel[k]; r = null; }   // 2 min: recarrega na próxima tela
     return r || carregarRel(de, ate);
   }
+  function encerradaTxt(x) { return x.situacao === 'cancelled' ? 'cancelado' : x.situacao === 'completed' ? 'concluído' : ''; }
   function gcDe(x) { var p = pessoaPor(x.personId); return (p && p.gcId) || x.gcId || ''; }
   function blocoRel(de, ate, titulo, gcId, compacto) {
     if (!ativo()) return '';
@@ -566,7 +569,7 @@
     var nao = (r.naoExecutadas || []).filter(function (x) { return !gcId || gcDe(x) === gcId; });
     var conta = function (f) { return vis.filter(f).length; };
     var inc = vis.filter(function (x) { return (x.inconsistencias || []).length; });
-    var abertas = nao.filter(function (x) { return !x.resolvidaEm; });
+    var abertas = nao.filter(function (x) { return !x.resolvidaEm && !encerradaTxt(x); });   /* LV-ALERTA-1: casa encerrada não pede atenção */
     h += '<div class="kpis">' + kpi(vis.length, 'Visitas registradas', 'dk') + kpi(conta(function (x) { return x.local === 'no_local'; }), 'No local (GPS)') +
       kpi(conta(function (x) { return x.local === 'fora_do_local'; }), 'Fora do local', conta(function (x) { return x.local === 'fora_do_local'; }) ? 'al' : '') +
       kpi(conta(function (x) { return x.local === 'sem_gps' || x.local === 'gps_impreciso'; }), 'Sem GPS / impreciso') +
@@ -593,7 +596,7 @@
         return '<div class="row cl" data-a="lvHistorico" data-v="' + esc(x.personId) + '" style="align-items:flex-start"><div class="info"><div class="nm" style="white-space:normal">' + esc(x.pessoa) + ' · visita ' + x.semana + '</div>' +
           '<div class="sb">prevista até ' + br(String(x.previstaFim || '')) + ' · ' + esc(x.responsavel || 'sem responsável') +
           (x.avisoLider ? ' · líder avisado' : ' · aviso pendente') + (x.avisoSupervisor ? ' · supervisor avisado' : '') + '</div></div>' +
-          (x.resolvidaEm ? '<span class="g-badge g-badge--neutral">feita ' + br(String(x.feitaEm || '')) + '</span>' : '<span class="g-badge g-badge--danger">em aberto</span>') + '</div>';
+          (x.resolvidaEm ? '<span class="g-badge g-badge--neutral">feita ' + br(String(x.feitaEm || '')) + '</span>' : encerradaTxt(x) ? '<span class="g-badge g-badge--neutral">' + encerradaTxt(x) + '</span>' : '<span class="g-badge g-badge--danger">em aberto</span>') + '</div>';
       }).join('') : '<div class="g-empty" style="padding:8px">Nenhuma visita deixou de ser feita no período.</div>') + '</div>';
     h += '<div class="g-card" style="padding:8px 12px"><div style="font-size:12px;font-weight:700;margin:4px 0 6px">Inconsistências (' + inc.length + ' de ' + vis.length + ' visitas)</div>' +
       (inc.length ? inc.slice(0, 40).map(function (x) {
