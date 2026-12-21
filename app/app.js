@@ -6006,8 +6006,8 @@ function evForm(e) {
   var cultos = (igr.config || {}).cultos || [];
   var temMsg = !!(e.msgTexto || e.temImg || e.msgStatus);
   var resumoMsg = e.msgStatus === 'agendada' || e.msgStatus === 'enviando' ? 'programada' : e.msgStatus === 'enviada' ? 'enviada' : temMsg ? 'preenchida' : 'opcional';
-  return (!e.id && cultos.length ? '<label>Usar culto fixo</label><select id="ev-fixo"><option value="">— preencher manualmente —</option>' +
-      cultos.map(function (c, i) { return '<option value="' + i + '">' + esc(c.nome || 'Culto') + ' · ' + DIAS[+c.dia] + ' ' + esc(c.horario || '') + '</option>'; }).join('') + '</select>' : '') +
+  return (!e.id && cultos.length ? '<div id="ev-fixo-box"' + ((e.tipo || 'Culto') === 'Culto' ? '' : ' style="display:none"') + '><label>Usar culto fixo</label><select id="ev-fixo"><option value="">— preencher manualmente —</option>' +
+      cultos.map(function (c, i) { return '<option value="' + i + '">' + esc(c.nome || 'Culto') + ' · ' + DIAS[+c.dia] + ' ' + esc(c.horario || '') + '</option>'; }).join('') + '</select></div>' : '') +
     '<label>Título *</label><input id="ev-titulo" value="' + esc(e.titulo) + '" placeholder="Ex.: Culto da Família">' +
     '<label>Tipo</label><select id="ev-tipo">' + opts(TIPOS_EVENTO.map(function (t) { return [t, t]; }), e.tipo || 'Culto') + '</select>' +
     (e._source === 'worship_services' ?   // culto do cadastro de cultos: um dia só (como antes)
@@ -6022,8 +6022,8 @@ function evForm(e) {
     '<div><label>Início</label><input id="ev-ini" type="time" value="' + esc(e.inicio) + '"></div>' +
     '<div><label>Término</label><input id="ev-fim" type="time" value="' + esc(e.fim) + '"></div></div>' +
     '<div id="ev-periodo"' + (evTemPeriodo(e.tipo || 'Culto', e.dataFim) ? '' : ' style="display:none"') + '>' +
-    '<label>Data de término</label><input id="ev-datafim" type="date" value="' + esc(e.dataFim || '') + '" min="' + esc(e.data || hoje()) + '">' +
-    '<div class="g-sm g-muted" style="margin-top:2px">Só para evento de mais de um dia (retiro, conferência). Em branco = termina no mesmo dia; o término acima vale para o último dia.</div></div>') +
+    '<label>Data de término</label><input id="ev-datafim" type="date" value="' + esc(e.dataFim || (e.tipo === 'Outro' ? e.data || hoje() : '')) + '"' + (!e.dataFim && e.tipo === 'Outro' ? ' data-auto="' + esc(e.data || hoje()) + '"' : '') + ' min="' + esc(e.data || hoje()) + '">' +
+    '<div class="g-sm g-muted" style="margin-top:2px">Para retiro, conferência ou ação de vários dias. No mesmo dia, repita a data de início; o horário de término vale para o último dia.</div></div>') +
     (e._source !== 'worship_services' && window.G2_LOC ? G2_LOC.select('ev-local', e.localId, e.local) : '') +   // CAL-1B: local do cadastro de Locais (o banco bloqueia o choque)
     '<div class="g2"><div><label>Pregador</label><input id="ev-preg" value="' + esc(e.pregador) + '"></div>' +
     '<div><label>Título da palavra</label><input id="ev-palavra" value="' + esc(e.tituloPalavra) + '" placeholder="Ex.: A fé que move montanhas"></div></div>' +
@@ -6038,13 +6038,17 @@ function evForm(e) {
     (evMsgV39() ? evFormSec('Convite e mensagem', resumoMsg, temMsg || !!e.id, evFormMensagem(e, true)) + evFormRsvp(e)   // PUBLICO-EXTRA-1: um só "Para quem"
       : evFormSec('Mensagem para os membros (WhatsApp)', resumoMsg, temMsg, evFormMensagem(e, true)));
 }
-var TIPOS_PERIODO = ['Evento', 'Conferência'];   // AGENDA-PERIODO-2: só estes tipos têm data de término
+var TIPOS_PERIODO = ['Evento', 'Conferência', 'Outro'];   // AGENDA-PERIODO-2: só estes tipos têm data de término (AGENDA-ACOES-2: Outro também)
 function evTemPeriodo(tipo, dataFim) { return TIPOS_PERIODO.indexOf(tipo) >= 0 || !!dataFim; }   // evento antigo com período continua mostrando o campo
 function evTipoPeriodo() {
+  if ($('ev-fixo-box') && $('ev-tipo')) $('ev-fixo-box').style.display = $('ev-tipo').value === 'Culto' ? '' : 'none';   // AGENDA-ACOES-2: atalho só para Culto
   if ($('ev-obs-rot') && $('ev-tipo')) $('ev-obs-rot').textContent = $('ev-tipo').value === 'Outro' ? 'Descrição' : 'Observações';   // AGENDA-ACOES-1
   var box = $('ev-periodo'), tp = $('ev-tipo'); if (!box || !tp) return;
   var on = TIPOS_PERIODO.indexOf(tp.value) >= 0;
   if (!on && $('ev-datafim')) $('ev-datafim').value = '';
+  var df = $('ev-datafim');   // AGENDA-ACOES-2: em Outro a data de término já vem igual à de início; sai junto se o tipo mudar
+  if (df && tp.value === 'Outro' && !df.value) { df.value = ($('ev-data') || {}).value || ''; df.setAttribute('data-auto', df.value); }
+  else if (df && tp.value !== 'Outro' && df.value && df.value === df.getAttribute('data-auto')) { df.value = ''; df.removeAttribute('data-auto'); }
   box.style.display = on ? '' : 'none';
   if ($('ev-data-rot')) $('ev-data-rot').textContent = on ? 'Data de início *' : 'Data *';
 }
@@ -6106,6 +6110,7 @@ function evSalvar(id) {
   var f = lerEvForm();
   if (!f.titulo) return toast('Informe o título.');
   if (!f.data) return toast('Informe a data.');
+  if (f.tipo === 'Outro' && $('ev-datafim') && (!f.inicio || !f.fim)) return toast('Informe o horário de início e de término.');   // AGENDA-ACOES-2
   if (f.dataFim === undefined) delete f.dataFim;   // AGENDA-PERIODO-1: culto do cadastro de cultos não tem data de término
   else if (f.dataFim && f.dataFim < f.data) return toast('A data de término não pode ser antes da data de início.');
   else if (!f.dataFim && f.inicio && f.fim && f.fim < f.inicio) return toast(TIPOS_PERIODO.indexOf(f.tipo) >= 0 ? 'O término é antes do início. Se o evento passa da meia-noite, informe a data de término.' : 'O horário de término é antes do início.');
@@ -9102,7 +9107,7 @@ function evtEditar(k) {
     '<div class="g-sm g-muted">“Outro” é uma ação: pode ser marcada como concluída.</div></div>' + agExtraCampos(x, { gc: gid }) +
     sec('2 · Quando') +
     '<label>Data *</label><input id="et-data" type="date" value="' + esc(x.data) + '">' +
-    '<div class="g2"><div><label>Início *</label><input id="et-ini" type="time" value="' + esc(x.horario) + '"></div><div><label>Fim</label><input id="et-fim" type="time" value="' + esc(x.fim) + '"></div></div>' +
+    '<div class="g2"><div><label>Início *</label><input id="et-ini" type="time" value="' + esc(x.horario) + '"></div><div><label id="et-fim-rot">' + (tp === 'Outro' ? 'Fim *' : 'Fim') + '</label><input id="et-fim" type="time" value="' + esc(x.fim) + '"></div></div>' +
     '<label>Cadastro de visitantes</label>' +
     '<div class="g2"><div><label style="margin-top:0;font-weight:500">Abre antes do início (min)</label><input id="et-antes" inputmode="numeric" value="' + esc(x.abreAntes === '' || x.abreAntes == null ? 60 : x.abreAntes) + '"></div>' +
     '<div><label style="margin-top:0;font-weight:500">Fecha depois do fim (min)</label><input id="et-depois" inputmode="numeric" value="' + esc(x.fechaDepois === '' || x.fechaDepois == null ? 120 : x.fechaDepois) + '"></div></div>' +
@@ -9131,6 +9136,7 @@ function evtJanelaAtualizar() {
 function evtTipo(t) {
   if ($('et-tipo')) $('et-tipo').value = t;
   if ($('et-desc-box')) $('et-desc-box').classList.toggle('hide', t !== 'Outro');   // AGENDA-ACOES-1
+  if ($('et-fim-rot')) $('et-fim-rot').textContent = t === 'Outro' ? 'Fim *' : 'Fim';   // AGENDA-ACOES-2
   document.querySelectorAll('.et-tipo').forEach(function (b) { var tv = b.getAttribute('data-v'), on = tv === t; b.setAttribute('aria-pressed', on); b.style.background = on ? 'var(--g-ink)' : ''; b.style.color = on ? '#fff' : ''; b.textContent = (on ? '✓ ' : '') + tv; });
 }
 function evtSalvar(k) {
@@ -9140,6 +9146,8 @@ function evtSalvar(k) {
   if (!tit) return toast('Informe o nome do evento.');
   if (!d) return toast('Informe a data.');
   if (!v('et-ini')) return toast('Informe o horário de início.');   // GC-EVT-3: obrigatório no mockup
+  if (v('et-tipo') === 'Outro' && !v('et-fim')) return toast('Informe o horário de término.');   // AGENDA-ACOES-2
+  if (v('et-tipo') === 'Outro' && v('et-fim') < v('et-ini')) return toast('O horário de término é antes do início.');
   var num = function (i, padrao) { var tx = v(i); if (tx === '') return padrao; var n = parseInt(tx, 10); return isNaN(n) || n < 0 || n > 1440 ? null : n; };
   var an = num('et-antes', 60), de = num('et-depois', 120);
   if (an === null || de === null) return toast('Abertura e fechamento do cadastro: de 0 a 1440 minutos.');
@@ -11901,6 +11909,10 @@ document.addEventListener('change', function (ev) {
   if (id === 'eu-papel') marcarPadraoPerms();
   if (id === 'cf-cor') { aplicarCor(ev.target.value); var spc = document.querySelectorAll('.cores span'); for (var ic = 0; ic < spc.length; ic++) spc[ic].classList.remove('on'); }
   if (id === 'ev-tipo') evTipoPeriodo();   // AGENDA-PERIODO-2
+  if (id === 'ev-data' && $('ev-datafim') && ($('ev-tipo') || {}).value === 'Outro') {   // AGENDA-ACOES-2
+    var df = $('ev-datafim');
+    if (!df.value || df.value === df.getAttribute('data-auto') || df.value < ev.target.value) { df.value = ev.target.value; df.setAttribute('data-auto', ev.target.value); }
+  }
   if (id === 'ev-fixo' && ev.target.value !== '') {
     var cf = ((igr.config || {}).cultos || [])[+ev.target.value];
     if (cf) {
