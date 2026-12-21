@@ -3151,7 +3151,8 @@ function v39EncontroLegado(detalhe) {
   });
   return { id:m.id, meetingId:m.id, gcId:m.growth_group_id, data:m.meeting_date || '', horario:String(m.starts_at || '').slice(0, 5), fim:String(m.ends_at || '').slice(0, 5), tema:m.theme || '', recados:m.announcements || '', obs:m.notes || '', status:m.status || 'planned', deleted:m.status === 'cancelled', presencas:pres, justif:justif, lista:{add:add,rem:[]}, _supabase:true, _pend:false,
            tipo:m.meeting_kind === 'evento' ? 'evento' : 'encontro', titulo:m.title || '', tipoEvento:m.event_type || '', local:m.location_text || '',   // GC-EVT-1
-           abreAntes:m.visitor_reg_before_min == null ? '' : m.visitor_reg_before_min, fechaDepois:m.visitor_reg_after_min == null ? '' : m.visitor_reg_after_min };
+           abreAntes:m.visitor_reg_before_min == null ? '' : m.visitor_reg_before_min, fechaDepois:m.visitor_reg_after_min == null ? '' : m.visitor_reg_after_min,
+           cor:m.color || '', lembretes:m.reminder_minutes || [], feitoEm:m.done_at || '', ver:m.view_person_ids || null };   // AGENDA-ACOES-1
 }
 /* GC_ESCALA_1B: a escala lida do banco vale; se o banco não tem escala para o encontro (ou a leitura falhou),
    mantém a que está no aparelho. Chave = ID da conta do usuário (mesma de equipeDoGC e de "Sua escala").
@@ -3225,6 +3226,11 @@ async function v39PersistirEncontro(e) {
     var esc = {}; FUNCOES_GC.forEach(function (f) { var v = e.escala && e.escala[f[0]]; esc[f[0]] = v39Uuid(v) ? v : ''; });
     try { await v39RpcApp('v39_gc_escala_salvar', { p_meeting_id: meeting.id, p_escala: esc }); }
     catch (err) { console.warn('[2Gather][GC] escala nao gravada', err); if (typeof toast === 'function') toast('A escala deste encontro não foi gravada. Tente salvar de novo.', 4000); }
+  }
+  if (!soChamada && !e.deleted && e._extra && meeting && meeting.id) {   // AGENDA-ACOES-1: cor e lembretes; falha aqui não segura a chamada
+    try { await agExtraRpc('gc', meeting.id, e._extra); }
+    catch (err) { console.warn('[2Gather][GC] cor/lembrete nao gravado', err); if (typeof toast === 'function') toast('Cor, lembrete e "Quem vê" não foram gravados: ' + agErro(err), 4500); }
+    delete e._extra;
   }
   var add = (e.lista && e.lista.add) || [], semUuid = 0;
   var itens = Object.keys(e.presencas || {}).filter(function (pid) { return e.presencas[pid]; }).map(function (pid) {
@@ -5652,8 +5658,10 @@ function cardEventoCulto(e, ab, agoraMs) {
   var verValor = podeVerValCulto();   // CULTO-FIN-1
   var d = parseData(e.data), aberto = ab && ab.id === e.id, trv = travado('evento', e.id);
   var st = aberto ? ['g-badge--success', 'cadastro aberto agora'] : e.liberado ? ['g-badge--coral', 'liberado'] : ['g-badge--neutral', 'cadastro fechado'];
-  return '<div class="g-card' + (aberto ? ' is-live' : '') + '">' +
-      '<div class="g-card__head" style="margin-bottom:0"><div style="min-width:0">' +
+  var acao = e.tipo === 'Outro' && cfg.token === 'supabase-v39' && e._source !== 'worship_services';   // AGENDA-ACOES-1
+  if (acao && e.feitoEm) st = ['g-badge--success', 'concluído']; else if (acao && !e.liberado) st = ['g-badge--neutral', 'pendente'];
+  return '<div class="g-card' + (aberto ? ' is-live' : '') + '"' + (e.cor ? ' style="border-left:5px solid ' + esc(e.cor) + '"' : '') + '>' +
+      '<div class="g-card__head" style="margin-bottom:0' + (e.feitoEm ? ';opacity:.6' : '') + '"><div style="min-width:0">' +
       '<div class="g-eyebrow">' + esc((e.tipo || 'Culto').toUpperCase()) + ' · ' + DIAS[d.getDay()].toUpperCase() + ', ' + brCompleto(e.data) +
       (e.dataFim ? (e.inicio ? ' · ' + esc(e.inicio) : '') + ' ATÉ ' + DIAS[parseData(e.dataFim).getDay()].toUpperCase() + ', ' + brCompleto(e.dataFim) + (e.fim ? ' · ' + esc(e.fim) : '') :   // AGENDA-PERIODO-1
       (e.inicio ? ' · ' + esc(e.inicio) + (e.fim ? '–' + esc(e.fim) : '') : '')) + '</div>' +
@@ -5665,10 +5673,11 @@ function cardEventoCulto(e, ab, agoraMs) {
       (e.tema ? '<b>Tema da ministração:</b> ' + esc(e.tema) + '<br>' : '') +
       linhaContagemCulto(e) +
       (verValor && totalEvento(e) ? ' · <b>Arrecadado:</b> ' + moeda(totalEvento(e)) : '') +
-      (e.liberado ? '<br><span class="g-muted">' + textoJanela(e) + '</span>' : '') + linhaMensagem(e) + linhaRsvp(e) + '</div>' +
+      (e.liberado ? '<br><span class="g-muted">' + textoJanela(e) + '</span>' : '') + linhaMensagem(e) + linhaRsvp(e) + (acao && e.obs ? '<br><span style="white-space:pre-line">' + esc(e.obs) + '</span>' : '') + agLinhaExtra(e, acao) + '</div>' +
       (e.recados ? '<div class="g-note">' + esc(e.recados) + '</div>' : '') +
       blocoTrava('evento', e.id, !eventoTerminou(e, agoraMs) && (e.data > hoje() || (e.data === hoje() && minStr(e.inicio) !== null && minStr(e.inicio) > agoraMin()))) +
       '<div class="g-actions">' +
+      (acao && pode('eventos') ? '<button type="button" class="g-btn g-btn--' + (e.feitoEm ? 'outline' : 'primary') + ' g-btn--sm" data-a="agConcluir" data-v="church|' + esc(e.id) + '|' + (e.feitoEm ? '0' : '1') + '">' + (e.feitoEm ? 'Reabrir' : 'Concluir') + '</button>' : '') +
       (verValor ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evFicha" data-v="' + esc(e.id) + '">Ficha</button>' : '') +   // CULTO-FIN-1: Ficha só para quem vê os valores
       (pode('eventos') && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evEditar" data-v="' + esc(e.id) + '">Editar</button>' +
         '<button type="button" class="g-btn ' + (e.liberado ? 'g-btn--danger' : 'g-btn--secondary') + ' g-btn--sm" data-a="evLiberar" data-v="' + esc(e.id) + '">' + (e.liberado ? 'Fechar cadastro' : 'Liberar cadastro') + '</button>' : '') +
@@ -5751,6 +5760,85 @@ function rCultos() {   // DS-1 Etapa 1: markup .g-* (mesmas regras, ações e pe
    v39_min_events, que confere ministries.view no banco; ligados de início só os ministérios em que a pessoa está na equipe.
    O clique abre o card de sempre (cardEventoCulto) num modal; o evento de ministério abre um resumo e "Abrir no ministério". */
 var CAL_COR_TIPO = { 'Culto': 'var(--g-ink)', 'Evento': 'var(--g-success)', 'Conferência': 'var(--g-lavender)', 'Santa Ceia': 'var(--g-coral)', 'Batismo': 'var(--g-info)', 'Outro': 'var(--g-graphite)' };
+/* AGENDA-ACOES-1: cor, lembretes (aviso no sino) e conclusão de ações (tipo "Outro"), na agenda da igreja e na do GC.
+   O banco confere a permissão (v39_agenda_extra_save / v39_agenda_concluir); registro antigo sem cor continua como antes. */
+var AG_CORES = [['#3B82F6', 'Azul'], ['#14B8A6', 'Verde-água'], ['#F59E0B', 'Âmbar'], ['#EF4444', 'Vermelho'], ['#8B5CF6', 'Roxo'], ['#64748B', 'Cinza']];   // ds-exception: paleta gravada pela igreja
+var AG_LEMBRETES = [[0, 'No horário'], [60, '1 hora antes'], [1440, '1 dia antes'], [10080, '1 semana antes']];
+var AG_SINO = ' <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" aria-label="com lembrete"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
+function agTemLembrete(x) { return !!(x && x.lembretes && x.lembretes.length); }
+/* "Quem vê": Todos (padrão) ou só as pessoas escolhidas. Quem criou, o Pastor, o Master (e a liderança, no GC) sempre veem.
+   A trava é do banco (view_person_ids); aqui é só a escolha. */
+function agVerChave(v) { return Array.isArray(v) ? v.slice().sort().join() : '*'; }
+function agVerCampos(x, gid) {
+  var so = Array.isArray(x.ver), sel = {}; (x.ver || []).forEach(function (id) { sel[id] = 1; });
+  var lista = PES(gid || '').slice(); if (lista.length || !so) lista.sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
+  var tem = {}; lista.forEach(function (p) { tem[p.id] = 1; });
+  (x.ver || []).forEach(function (id) { if (!tem[id]) { var p = pessoaPor(id); lista.unshift({ id: id, nome: (p && p.nome) || 'Pessoa já escolhida' }); } });
+  var radio = function (v, nome, on) { return '<label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:500"><input type="radio" name="ag-ver" value="' + v + '"' + (on ? ' checked' : '') + ' style="width:18px;height:18px;flex:0 0 18px">' + nome + '</label>'; };
+  return '<label>Quem vê</label><div style="display:flex;flex-wrap:wrap;gap:16px">' + radio('', gid ? 'Todo o GC' : 'Todos', !so) + radio('p', 'Só quem eu escolher', so) + '</div>' +
+    '<div id="ag-ver-box"' + (so ? '' : ' class="hide"') + '><input id="ag-ver-q" type="search" autocomplete="off" placeholder="Buscar pessoa" aria-label="Buscar pessoa" style="margin-top:6px">' +
+    '<div style="max-height:180px;overflow:auto;margin-top:6px">' + (lista.length ? lista.map(function (p) {
+      return '<label class="ag-ver-item" data-n="' + esc(normalizar(p.nome)) + '" style="display:flex;align-items:center;gap:8px;margin:0;padding:5px 0;font-weight:500"><input type="checkbox" class="ag-ver-p" value="' + esc(p.id) + '"' + (sel[p.id] ? ' checked' : '') + ' style="width:18px;height:18px;flex:0 0 18px">' + esc(p.nome) + '</label>';
+    }).join('') : '<div class="g-sm g-muted">Nenhuma pessoa carregada.</div>') + '</div>' +
+    '<div class="g-sm g-muted" style="margin-top:4px">Sempre veem: quem criou, ' + (gid ? 'a liderança do GC, ' : '') + 'Pastor e Master.</div></div>';
+}
+document.addEventListener('change', function (ev) {
+  if (ev.target && ev.target.name === 'ag-ver' && $('ag-ver-box')) $('ag-ver-box').classList.toggle('hide', ev.target.value !== 'p');
+});
+document.addEventListener('input', function (ev) {
+  if (!ev.target || ev.target.id !== 'ag-ver-q') return;
+  var q = normalizar(ev.target.value);
+  document.querySelectorAll('.ag-ver-item').forEach(function (l) { l.style.display = !q || (l.getAttribute('data-n') || '').indexOf(q) >= 0 ? 'flex' : 'none'; });
+});
+function agExtraCampos(x, ver) {
+  if (cfg.token !== 'supabase-v39') return '';
+  x = x || {};
+  var lem = (x.lembretes || []).map(Number);
+  var bolinha = function (v, nome) {
+    return '<label title="' + nome + '" style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer"><input type="radio" name="ag-cor" value="' + v + '"' + ((x.cor || '') === v ? ' checked' : '') + ' style="width:18px;height:18px;flex:0 0 18px" aria-label="' + nome + '">' +
+      (v ? '<span aria-hidden="true" style="width:24px;height:24px;border-radius:50%;display:inline-block;background:' + v + '"></span>' : '<span>Padrão</span>') + '</label>';
+  };
+  return '<label>Cor no calendário</label><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">' + bolinha('', 'Padrão') + AG_CORES.map(function (c) { return bolinha(c[0], c[1]); }).join('') + '</div>' +
+    '<label>Lembrete (opcional)</label><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">' + AG_LEMBRETES.map(function (l) {
+      return '<label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:500"><input type="checkbox" class="ag-lem" value="' + l[0] + '"' + (lem.indexOf(l[0]) >= 0 ? ' checked' : '') + ' style="width:18px;height:18px;flex:0 0 18px">' + l[1] + '</label>';
+    }).join('') + '</div><div class="g-sm g-muted" style="margin-top:4px">O aviso aparece no sino do app. Sem horário, conta a partir das 9h.</div>' + (ver ? agVerCampos(x, ver.gc) : '');
+}
+function agExtraLer() {
+  var r = document.querySelector('input[name="ag-cor"]:checked'); if (!r) return null;
+  var o = { color: r.value, reminders: Array.prototype.map.call(document.querySelectorAll('.ag-lem:checked'), function (c) { return +c.value; }).sort(function (a, b) { return a - b; }) };
+  var qv = document.querySelector('input[name="ag-ver"]:checked');
+  if (qv) o.viewers = qv.value === 'p' ? Array.prototype.map.call(document.querySelectorAll('.ag-ver-p:checked'), function (c) { return c.value; }) : null;
+  return o;
+}
+function agExtraMudou(x, ex) {
+  return !!ex && (((x && x.cor) || '') !== ex.color || ((x && x.lembretes) || []).map(Number).sort(function (a, b) { return a - b; }).join() !== ex.reminders.join() ||
+    (ex.viewers !== undefined && agVerChave(x && x.ver) !== agVerChave(ex.viewers)));
+}
+function agExtraRpc(src, id, ex) { return v39RpcApp('v39_agenda_extra_save', { p_church_id: cfg.usuario.igrejaId, p_source: src, p_id: id, p_payload: ex }); }
+function agErro(x) {
+  var m = String((x && (x.message || x.details)) || x || '');
+  if (/PERMISSION_DENIED|ACCESS_DENIED|Sem permissao/i.test(m)) return 'sem permissão para isso.';
+  if (/REGISTRO_TRAVADO|encerrado h/i.test(m)) return 'encerrado há mais de 24h: edição travada.';
+  if (/PGRST202|find the function/i.test(m + ' ' + ((x && x.code) || ''))) return 'recurso ainda não disponível no servidor.';
+  return (x && x.details) || m;
+}
+function agQuandoFeito(x) { var d = new Date(x.feitoEm); return isNaN(d) ? '' : brCompleto(isoData(d)) + ' às ' + hhmm(d.getHours() * 60 + d.getMinutes()); }
+function agLinhaExtra(x, acao) {
+  var l = AG_LEMBRETES.filter(function (o) { return (x.lembretes || []).map(Number).indexOf(o[0]) >= 0; }).map(function (o) { return o[1].toLowerCase(); });
+  return (Array.isArray(x.ver) ? '<br><span class="g-muted">Visível só para quem foi escolhido (' + x.ver.length + ')</span>' : '') +
+    (l.length ? '<br><span class="g-muted">Lembrete: ' + l.join(', ') + '</span>' : '') +
+    (acao && x.feitoEm ? '<br><span class="g-muted">Concluído em ' + agQuandoFeito(x) + '</span>' : '');
+}
+function agConcluir(v) {
+  var p = String(v || '').split('|'), src = p[0], feito = p[2] === '1';
+  var x = src === 'gc' ? evtPor(p[1]) : eventoPor(p[1]); if (!x) return toast('Item não encontrado. Atualize a agenda e tente novamente.');
+  var id = src === 'gc' ? evtUuid(x) : x.id;
+  if (!id) return toast('Ainda não foi enviado ao servidor. Sincronize e tente de novo.', 4000);
+  carregando(true, 'Salvando...');
+  v39RpcApp('v39_agenda_concluir', { p_church_id: cfg.usuario.igrejaId, p_source: src, p_id: id, p_done: feito }).then(function (r) {
+    x.feitoEm = (r && r.done_at) || ''; salvarDB(); fechar(); render(); toast(feito ? 'Ação concluída ✓' : 'Ação reaberta');
+  }).catch(function (e) { toast('Não foi possível: ' + agErro(e), 4500); }).then(function () { carregando(false); });
+}
 var CAL_COR_MIN = ['var(--g-lavender)', 'var(--g-warning)', 'var(--g-info)', 'var(--g-coral-deep)', 'var(--g-success)', 'var(--g-danger)', 'var(--g-graphite)'];
 var CALMIN = { igreja: null, lista: null, carregando: false, ev: {}, carregandoEv: {}, extra: null, carregandoExtra: false };
 function calMinReset() { var ig = cfg.usuario && cfg.usuario.igrejaId; if (CALMIN.igreja !== ig) { CALMIN.igreja = ig; CALMIN.lista = null; CALMIN.ev = {}; CALMIN.carregandoEv = {}; CALMIN.extra = null; } }
@@ -5786,8 +5874,8 @@ function calDiaLocal(isoTs) { if (!isoTs) return ''; var d = new Date(isoTs); re
 function calItemCulto(e, ab) {
   var trv = travado('evento', e.id), t = travaDe('evento', e.id);
   return { id: e.id, titulo: e.titulo || '(sem título)', data: e.data, dataFim: e.dataFim || '', ini: e.inicio || '', fim: e.fim || '', camada: 'igreja', /* AGENDA-PERIODO-1: o calendário repete o evento em cada dia do período */ tipo: e.tipo || 'Culto', local: e.local || '',
-    cor: CAL_COR_TIPO[e.tipo] || 'var(--g-ink)', sub: (e.tipo || 'Culto') + (e.pregador ? ' · ' + e.pregador : ''),
-    icone: ab && ab.id === e.id ? '●' : trv ? '🔒' : (t && t.status === 'completed') || e.status === 'completed' ? '✓' : e.msgStatus === 'agendada' ? '⏰' : '',
+    cor: e.cor || CAL_COR_TIPO[e.tipo] || 'var(--g-ink)', feito: !!e.feitoEm, sub: (e.tipo || 'Culto') + (e.pregador ? ' · ' + e.pregador : '') + (e.feitoEm ? ' · concluído' : ''),   // AGENDA-ACOES-1
+    icone: (ab && ab.id === e.id ? '●' : e.feitoEm ? '✓' : trv ? '🔒' : (t && t.status === 'completed') || e.status === 'completed' ? '✓' : e.msgStatus === 'agendada' ? '⏰' : '') + (agTemLembrete(e) && !e.feitoEm ? AG_SINO : ''),
     attrs: 'data-a="calEv" data-v="' + esc(e.id) + '"',
     movel: pode('eventos') && !trv && !e.deleted && !e.dataFim /* AGENDA-PERIODO-1: evento de vários dias muda pelo Editar */ && e.status !== 'completed' && e.status !== 'cancelled' && !(t && t.status === 'completed'),   // CAL-1C: mesma regra do botão Editar; encerrado não se move
     notaMover: 'Se houver eventos de ministérios ligados a ele (ensaio, sala do Kids...), eles vão junto. O banco confere se o local está livre.' };
@@ -5832,7 +5920,7 @@ function calCultos() {
     onCamada: function (id, ligada) { if (ligada && id.indexOf('min:') === 0) calMinEventos(id.slice(4)); },
     onMover: calMoverEvento,   // CAL-1C
     notaCamadas: 'Ministérios: os que você já vê hoje. Listrado = evento do ministério (edita-se na Agenda do ministério).',
-    legenda: '<span>● cadastro de visitantes aberto agora</span><span>⏰ mensagem programada</span><span>✓ encerrado (ajustes em até 24 h)</span><span>🔒 travado (só o pastor reabre)</span><span>listrado = ministério</span>'
+    legenda: '<span>● cadastro de visitantes aberto agora</span><span>⏰ mensagem programada</span><span>✓ encerrado (ajustes em até 24 h)</span><span>🔒 travado (só o pastor reabre)</span><span>listrado = ministério</span><span>suavizado = ação concluída</span>'
   });
 }
 function calEv(id) {   // CAL-1A: clique no calendário = a tela de hoje, só com este evento
@@ -5944,13 +6032,16 @@ function evForm(e) {
       '<div class="g2"><div><label>Abre (min antes do início)</label><input id="ev-antes" type="number" min="0" value="' + esc(e.antes === undefined || e.antes === '' ? 60 : e.antes) + '"></div>' +
       '<div><label>Fecha (min após o término)</label><input id="ev-depois" type="number" min="0" value="' + esc(e.depois === undefined || e.depois === '' ? 120 : e.depois) + '"></div></div>' +
       '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">Os voluntários só cadastram no dia do evento e dentro desta janela.</div>') +
-    '<label>Observações</label><textarea id="ev-obs" rows="2" placeholder="Adicione uma observação (opcional)">' + esc(e.obs) + '</textarea>' +
+    '<label id="ev-obs-rot">' + (e.tipo === 'Outro' ? 'Descrição' : 'Observações') + '</label><textarea id="ev-obs" rows="2" placeholder="Adicione uma observação (opcional)">' + esc(e.obs) + '</textarea>' +
+    (e._source !== 'worship_services' ? agExtraCampos(e, {}) : '') +   // AGENDA-ACOES-1
+    '<div class="g-sm g-muted" style="margin-top:6px">Tipo “Outro” é uma ação: pode ser marcada como concluída.</div>' +
     (evMsgV39() ? evFormSec('Convite e mensagem', resumoMsg, temMsg || !!e.id, evFormMensagem(e, true)) + evFormRsvp(e)   // PUBLICO-EXTRA-1: um só "Para quem"
       : evFormSec('Mensagem para os membros (WhatsApp)', resumoMsg, temMsg, evFormMensagem(e, true)));
 }
 var TIPOS_PERIODO = ['Evento', 'Conferência'];   // AGENDA-PERIODO-2: só estes tipos têm data de término
 function evTemPeriodo(tipo, dataFim) { return TIPOS_PERIODO.indexOf(tipo) >= 0 || !!dataFim; }   // evento antigo com período continua mostrando o campo
 function evTipoPeriodo() {
+  if ($('ev-obs-rot') && $('ev-tipo')) $('ev-obs-rot').textContent = $('ev-tipo').value === 'Outro' ? 'Descrição' : 'Observações';   // AGENDA-ACOES-1
   var box = $('ev-periodo'), tp = $('ev-tipo'); if (!box || !tp) return;
   var on = TIPOS_PERIODO.indexOf(tp.value) >= 0;
   if (!on && $('ev-datafim')) $('ev-datafim').value = '';
@@ -6028,6 +6119,12 @@ function evSalvar(id) {
   } else if (ant && (ant.msgStatus === 'agendada' || ant.msgStatus === 'enviando')) f.msgStatus = 'cancelada';
   delete f._prog;
   if (f.localId === undefined) delete f.localId;   // CAL-1B
+  var ex = agExtraLer(), exMuda = agExtraMudou(ant, ex);   // AGENDA-ACOES-1: lido antes de o formulário fechar
+  var extra = function (salvo) {
+    if (!exMuda) return null;
+    return agExtraRpc('church', salvo.id, ex).then(function (r) { salvo.cor = (r && r.color) || ''; salvo.lembretes = (r && r.reminders) || []; salvo.ver = (r && r.viewers) || null; salvarDB(); return null; })
+      .catch(function (x) { return 'Evento salvo, mas cor, lembrete e "Quem vê" não: ' + agErro(x); });
+  };
   if (evMsgV39()) {   // EVENTO-MSG-1: a mensagem vai para o banco depois do evento (o salvar do evento não grava estes campos)
     var md = { texto: f.msgTexto, publico: f.msgPublico, gc: f.msgGcId, min: f.msgMinId, grp: f.msgGrpId, canais: f.msgCanais, pessoas: f.msgPessoas || [], prog: f.msgStatus === 'agendada', quando: f.msgAgendada }, img = msgImgNova;
     if (md.publico === 'gc' && !md.gc) return toast('Escolha o GC da mensagem.');
@@ -6049,8 +6146,10 @@ function evSalvar(id) {
         erro: function (v) { return String(v || '').trim().length < 3 ? 'Informe o motivo com pelo menos 3 caracteres.' : ''; } }) : Promise.resolve('')).then(function (motivo) {
       if (motivo === null) return toast('Nada foi salvo: informe o motivo para retirar o convidado.');
       salvarEventoSrv(f, id ? 'Evento atualizado ✓' : 'Evento criado ✓', function (salvo) {
-        return evMsgSalvar(salvo, md, img).then(function (a) { return rsvpSalvar(salvo, rs, md).then(function (b) { return b || a; }); })
-          .then(function (a) { return convSalvar(salvo, cm, motivo).then(function (c) { return c || a; }); });
+        return Promise.resolve(extra(salvo)).then(function (ax) {
+          return evMsgSalvar(salvo, md, img).then(function (a) { return rsvpSalvar(salvo, rs, md).then(function (b) { return b || a; }); })
+            .then(function (a) { return convSalvar(salvo, cm, motivo).then(function (c) { return c || a || ax; }); });
+        });
       }).then(function () { msgImgNova = null; });
     });
     }).catch(function (x) { toast(/INVITE_TOO_MANY/.test(x.message) ? 'Até 500 convidados por evento.' : x.message); });
@@ -6058,7 +6157,7 @@ function evSalvar(id) {
   }
   delete f._rsvp; delete f._convidar; delete f.msgGrpId; delete f.msgCanais;   // GRUPOS-1 / CANAIS-1: grupo de envio e canais só na v39
   if (msgImgNova) f.msgImg = msgImgNova;
-  salvarEventoSrv(f, id ? 'Evento atualizado ✓' : 'Evento criado ✓').then(function () { msgImgNova = null; });
+  salvarEventoSrv(f, id ? 'Evento atualizado ✓' : 'Evento criado ✓', extra).then(function () { msgImgNova = null; });
 }
 function evLiberar(id) {
   var e = eventoPor(id); if (!e) return;
@@ -6716,7 +6815,7 @@ function encEditar(data) {
     '<div><label>Pregador</label><input id="en-preg" value="' + esc(e.anfitriao) + '"></div></div>' +
     '<label>Tema / estudo</label><input id="en-tema" value="' + esc(e.tema) + '">' +
     '<label>Casa / local</label><input id="en-local" value="' + esc(e.local || '') + '" placeholder="Ex.: casa da família Souza · Rua Tiradentes, 120">' +   // GC-EVT-3
-    '<label>Recados</label><textarea id="en-rec" rows="3">' + esc(e.recados) + '</textarea>' + escalaCampos(e, gcA()) +
+    '<label>Recados</label><textarea id="en-rec" rows="3">' + esc(e.recados) + '</textarea>' + agExtraCampos(e) + escalaCampos(e, gcA()) +
     (data > hoje() || !verV ? '<input type="hidden" id="en-diz" value=""><input type="hidden" id="en-ofe" value="">'
       : '<div class="g2"><div><label>Dízimos (R$)</label><input id="en-diz" inputmode="decimal" value="' + esc(campoMoeda(e.dizimo)) + '" placeholder="0,00"></div>' +
         '<div><label>Ofertas (R$)</label><input id="en-ofe" inputmode="decimal" value="' + esc(campoMoeda(e.oferta)) + '" placeholder="0,00"></div></div>') +
@@ -6729,6 +6828,7 @@ function encSalvar(data) {
   e.escala = escNova;
   e.horario = $('en-hora').value; e.anfitriao = $('en-preg').value.trim(); e.tema = $('en-tema').value.trim(); e.recados = $('en-rec').value.trim();
   if ($('en-local')) e.local = $('en-local').value.trim();   // GC-EVT-3
+  var ex = agExtraLer(); if (agExtraMudou(e, ex)) { e._extra = ex; e.cor = ex.color; e.lembretes = ex.reminders; }   // AGENDA-ACOES-1
   if (!e.anfitriao && escNova.pregador) e.anfitriao = nomeEquipe(gcA(), escNova.pregador);
   if (podeGC(gcA(), 'valores')) { e.dizimo = valor($('en-diz').value) ? String(valor($('en-diz').value)) : ''; e.oferta = valor($('en-ofe').value) ? String(valor($('en-ofe').value)) : ''; }   // GC_PERM_1: sem "Dízimos e ofertas" não mexe nos valores
   e.updatedAt = agora(); e._pend = true; chDraft = null;
@@ -8843,6 +8943,7 @@ function agAntesTxt(e) { var m = e.abreAntes === '' || e.abreAntes == null ? 60 
 function agCartao(e) {
   var g = e.gcId, d = parseData(e.data), ev = e.tipo === 'evento', es = e.escala || {};
   var st = ev ? agEvtStatus(e) : statusEnc(e);
+  if (ev && e.tipoEvento === 'Outro') st = e.feitoEm ? ['p-verde', 'concluído'] : ['p-dour', 'pendente'];   // AGENDA-ACOES-1
   var temaFalta = !ev && !e.tema && !e.anfitriao;
   if (temaFalta && e.data >= hoje()) st = ['p-vermelho', 'falta tema e pregador'];
   var cab = (ev ? esc((e.tipoEvento || 'Evento').toUpperCase()) : 'ENCONTRO') + ' · ' + DIAS[d.getDay()].toUpperCase() + ', ' + br(e.data) +
@@ -8852,7 +8953,7 @@ function agCartao(e) {
     return '<span style="background:' + (es[x[0]] === eu().id ? 'var(--g-warning-soft)' : 'var(--cc)') + ';border-radius:8px;padding:3px 8px;font-size:11.5px"><b>' + x[1] + ':</b> ' + esc(es[x[0]] === eu().id ? 'você' : (nomeEquipe(g, es[x[0]]) || '—')) + '</span>';
   }).join('');
   return '<div class="g-card cl" role="button" tabindex="0" ' + (ev ? 'data-a="evtAbrir" data-v="' + esc(evtChave(e)) + '"' : 'data-a="encSel" data-v="' + esc(e.data) + '"') +
-    ' style="cursor:pointer;border-left:4px solid ' + (ev ? 'var(--g-coral, #E8674A)' : 'var(--g-success)') + '">' +
+    ' style="cursor:pointer;border-left:4px solid ' + (e.cor || (ev ? 'var(--g-coral)' : 'var(--g-success)')) + (e.feitoEm ? ';opacity:.6' : '') + '">' +
     '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="font-size:11px;color:var(--g-muted);font-weight:800;letter-spacing:.5px">' + cab + '</div>' +
     '<span class="pill ' + st[0] + '">' + st[1] + '</span></div>' +
     '<h3 class="g-h3" style="margin:4px 0 2px">' + esc(ev ? (e.titulo || 'Evento do GC') : (e.tema || 'Tema a definir')) + '</h3>' +
@@ -8869,10 +8970,10 @@ function agCalGC(id) {
     var itens = agItensGC(gcA()).map(function (e) {
       var ev = e.tipo === 'evento';
       return { id: ev ? 'e-' + evtChave(e) : 'n-' + e.data, titulo: ev ? (e.titulo || 'Evento do GC') : (e.tema || 'Encontro do GC'), data: e.data, ini: e.horario || '', fim: e.fim || '',
-        camada: ev ? 'evt' : 'enc', tipo: ev ? (e.tipoEvento || 'Evento') : 'Encontro', local: e.local || '', cor: ev ? 'var(--g-coral)' : 'var(--g-success)',
+        camada: ev ? 'evt' : 'enc', tipo: ev ? (e.tipoEvento || 'Evento') : 'Encontro', local: e.local || '', cor: e.cor || (ev ? 'var(--g-coral)' : 'var(--g-success)'), feito: !!e.feitoEm,
         sub: ev ? (evtAberto(e) ? 'Cadastro de visitantes aberto até ' + hhmm(new Date(evtFaixa(e).ate).getHours() * 60 + new Date(evtFaixa(e).ate).getMinutes()) : (e.local || (agEvtFuturo(e) ? 'cadastro abre ' + agAntesTxt(e) + ' antes' : '')))
                 : 'Encontro' + (e.anfitriao ? ' · ' + e.anfitriao : '') + (e.local ? ' · ' + e.local : ''),
-        icone: ev ? (evtAberto(e) ? '●' : '') : marcados(e) ? '✓' : encAbertoGC(e) ? '●' : '',
+        icone: (ev ? (e.feitoEm ? '✓' : evtAberto(e) ? '●' : '') : marcados(e) ? '✓' : encAbertoGC(e) ? '●' : '') + (agTemLembrete(e) && !e.feitoEm ? AG_SINO : ''),
         attrs: ev ? 'data-a="evtAbrir" data-v="' + esc(evtChave(e)) + '"' : 'data-a="encSel" data-v="' + esc(e.data) + '"' };
     });
     return { itens: itens, camadas: [{ id: 'enc', nome: 'Encontros (chamada)', cor: 'var(--g-success)', rotulo: 'GC' }, { id: 'evt', nome: 'Eventos do GC', cor: 'var(--g-coral)', rotulo: 'GC' }] };
@@ -8952,7 +9053,11 @@ function rEventoGC(ev) {
   var h = '<div class="g-card" id="evt-gc" style="border-left:5px solid var(--g-coral, #E8674A)">' +
     '<div style="font-size:11px;color:var(--g-muted);font-weight:800;letter-spacing:.6px">' + quando + '</div>' +
     '<h3 class="g-h3" style="margin:4px 0 2px">' + esc(ev.titulo || 'Evento do GC') + '</h3>' +
-    '<div style="font-size:13px;color:var(--g-graphite)">' + esc(gcNome(g)) + (ev.local ? ' · ' + esc(ev.local) : '') + '</div>' +
+    '<div style="font-size:13px;color:var(--g-graphite)">' + esc(gcNome(g)) + (ev.local ? ' · ' + esc(ev.local) : '') + agLinhaExtra(ev, ev.tipoEvento === 'Outro') + '</div>' +
+    (ev.tipoEvento === 'Outro' && cfg.token === 'supabase-v39' ? '<div style="margin-top:8px">' +   // AGENDA-ACOES-1: ação do GC
+      (ev.obs ? '<div style="font-size:13px;white-space:pre-line;margin-bottom:8px">' + esc(ev.obs) + '</div>' : '') +
+      '<span class="pill ' + (ev.feitoEm ? 'p-verde' : 'p-dour') + '">' + (ev.feitoEm ? 'concluído' : 'pendente') + '</span>' +
+      (id && podeEvtGC(g) ? ' <button type="button" class="g-btn g-btn--' + (ev.feitoEm ? 'outline' : 'primary') + ' g-btn--sm" data-a="agConcluir" data-v="gc|' + esc(k) + '|' + (ev.feitoEm ? '0' : '1') + '">' + (ev.feitoEm ? 'Reabrir' : 'Concluir') + '</button>' : '') + '</div>' : '') +
     (id ? '' : '<div class="g-alert g-alert--warning" style="margin-top:8px">Evento ainda não enviado ao servidor. Sincronize para liberar o cadastro de visitantes.</div>') + '</div>';
   if (id) { var bt = blocoTrava('gc', id, ev.data > hoje()); if (bt) h += '<div class="g-card" style="padding:12px 16px">' + bt + '</div>'; }
   var situ = !f ? '' : t < f.de ? 'abre ' + evtQuando(f.de) : t > f.ate ? 'fechou ' + evtQuando(f.ate) : 'aberto até ' + hhmm(new Date(f.ate).getHours() * 60 + new Date(f.ate).getMinutes());
@@ -8993,6 +9098,8 @@ function evtEditar(k) {
     }).join('') + '</div>' +
     '<label>Nome do evento *</label><input id="et-tit" value="' + esc(x.titulo) + '" placeholder="Ex.: Evangelismo na praça">' +
     '<label>Local</label><input id="et-local" value="' + esc(x.local) + '" placeholder="Ex.: Praça da Matriz">' +
+    '<div id="et-desc-box"' + (tp === 'Outro' ? '' : ' class="hide"') + '><label>Descrição</label><textarea id="et-desc" rows="3">' + esc(x.obs || '') + '</textarea>' +   // AGENDA-ACOES-1
+    '<div class="g-sm g-muted">“Outro” é uma ação: pode ser marcada como concluída.</div></div>' + agExtraCampos(x, { gc: gid }) +
     sec('2 · Quando') +
     '<label>Data *</label><input id="et-data" type="date" value="' + esc(x.data) + '">' +
     '<div class="g2"><div><label>Início *</label><input id="et-ini" type="time" value="' + esc(x.horario) + '"></div><div><label>Fim</label><input id="et-fim" type="time" value="' + esc(x.fim) + '"></div></div>' +
@@ -9023,6 +9130,7 @@ function evtJanelaAtualizar() {
 }
 function evtTipo(t) {
   if ($('et-tipo')) $('et-tipo').value = t;
+  if ($('et-desc-box')) $('et-desc-box').classList.toggle('hide', t !== 'Outro');   // AGENDA-ACOES-1
   document.querySelectorAll('.et-tipo').forEach(function (b) { var tv = b.getAttribute('data-v'), on = tv === t; b.setAttribute('aria-pressed', on); b.style.background = on ? 'var(--g-ink)' : ''; b.style.color = on ? '#fff' : ''; b.textContent = (on ? '✓ ' : '') + tv; });
 }
 function evtSalvar(k) {
@@ -9039,6 +9147,8 @@ function evtSalvar(k) {
   if (novo) { e = { tipo: 'evento', _lid: 'ev' + Date.now().toString(36), gcId: gid, presencas: {}, justif: {}, lista: { add: [], rem: [] }, deleted: false, dizimo: '', oferta: '' }; db.encontros.push(e); }
   e.escala = lerEscala(); e.titulo = tit; e.tipoEvento = v('et-tipo'); e.local = v('et-local'); e.data = d; e.horario = v('et-ini'); e.fim = v('et-fim');
   e.abreAntes = an; e.fechaDepois = de; e.tema = v('et-tema'); e.recados = v('et-rec');
+  var ex = agExtraLer(); if (agExtraMudou(e, ex)) { e._extra = ex; e.cor = ex.color; e.lembretes = ex.reminders; if (ex.viewers !== undefined) e.ver = ex.viewers; }   // AGENDA-ACOES-1
+  if (e.tipoEvento === 'Outro') e.obs = v('et-desc'); else e.feitoEm = '';
   e.anfitriao = v('et-resp') || (e.escala.pregador ? nomeEquipe(gid, e.escala.pregador) : '');
   if ($('et-diz') && podeGC(gid, 'valores')) { e.dizimo = valor(v('et-diz')) ? String(valor(v('et-diz'))) : ''; e.oferta = valor(v('et-ofe')) ? String(valor(v('et-ofe'))) : ''; }
   e.updatedAt = agora(); e._pend = true; cfg.evtSel = evtChave(e); AGI = true; salvarCfg();
@@ -10933,7 +11043,7 @@ function encAgendar() {
     '<label>Pregador</label><input id="ag-preg" placeholder="Quem vai ministrar">' +
     '<label>Tema / estudo</label><input id="ag-tema" placeholder="Ex.: Mateus 5">' +
     '<label>Casa / local</label><input id="ag-local" placeholder="Ex.: casa da família Souza · Rua Tiradentes, 120">' +   // GC-EVT-3
-    '<label>Recados</label><textarea id="ag-rec" rows="3" placeholder="Ex.: trazer lanche, encontro na casa da família Souza"></textarea>' + escalaCampos({}, gcA()) +
+    '<label>Recados</label><textarea id="ag-rec" rows="3" placeholder="Ex.: trazer lanche, encontro na casa da família Souza"></textarea>' + agExtraCampos({}) + escalaCampos({}, gcA()) +
     '<div style="font-size:11px;color:var(--g-muted);margin-top:6px">A chamada deste encontro abre no dia, 1h antes do horário até 4h depois.</div>' +
     '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="encSalvarAgenda">Agendar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
@@ -10942,9 +11052,11 @@ function encSalvarAgenda() {
   if (!d) return toast('Informe a data.');
   if (d < hoje()) return toast('Para datas passadas, escolha a data na Agenda do GC e toque em Criar encontro.');
   if (achaEnc(gcA(), d)) return toast('Já existe encontro nesta data. Toque nele na lista para editar.');
+  var exA = agExtraLer(), mudaA = agExtraMudou({}, exA);   // AGENDA-ACOES-1
   var escA = lerEscala(), pregA = $('ag-preg').value.trim() || (escA.pregador ? nomeEquipe(gcA(), escA.pregador) : '');
   db.encontros.push({ data: d, gcId: gcA(), horario: $('ag-hora').value, anfitriao: pregA, tema: $('ag-tema').value.trim(), escala: escA,
     recados: $('ag-rec').value.trim(), local: ($('ag-local') ? $('ag-local').value.trim() : ''), presencas: {}, lista: { add: [], rem: [] }, dizimo: '', oferta: '', deleted: false, updatedAt: agora(), _pend: true });
+  if (mudaA) { var nv = db.encontros[db.encontros.length - 1]; nv._extra = exA; nv.cor = exA.color; nv.lembretes = exA.reminders; }
   cfg.dataChamada = d; cfg.dataChamadaGC = gcA(); cfg.evtSel = ''; AGI = true; salvarCfg();
   salvarDB(); fechar(); render(); sincronizar(false); toast('Encontro de ' + br(d) + ' criado ✓');
   var novA = novosNaEscala({}, escA);
@@ -11605,6 +11717,7 @@ var ACOES = {
     evSec: function (v, el) { var b = el && el.nextElementSibling; if (!b) return; var ab = b.classList.toggle('hide') === false;   // CAL-1A2: abre/fecha seção do formulário
       el.setAttribute('aria-expanded', ab ? 'true' : 'false'); var s = el.querySelector('[data-seta]'); if (s) s.textContent = ab ? '▴' : '▾'; },
     calEv: calEv, calMinEv: calMinEv, calAbrirMin: function (v) { fechar(); if (window.G2_MIN && G2_MIN.abrir) G2_MIN.abrir(v, 'agenda'); },   // CAL-1A
+    agConcluir: agConcluir,   // AGENDA-ACOES-1
     evNovo: evNovo, evEditar: evEditar, evSalvar: evSalvar, evLiberar: evLiberar,
     evExcluir: evExcluir, evValores: evValores, evSalvarValores: evSalvarValores, evRecados: evRecados, evSalvarRecados: evSalvarRecados,
     evFicha: evFicha, evSemana: evSemana, escolherLogo: function () { $('logo-input').click(); },
