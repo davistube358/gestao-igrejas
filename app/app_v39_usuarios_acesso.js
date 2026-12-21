@@ -540,7 +540,7 @@
 
   /* ═══════════ USUÁRIOS E ACESSOS (usuários ativos) ═══════════ */
   var MODULOS = { gc: 'GCs', gcs: 'GCs', people: 'Pessoas', pessoas: 'Pessoas', events: 'Cultos e eventos', worship: 'Cultos', agenda: 'Agenda',
-    finance: 'Financeiro', financeiro: 'Financeiro', financial: 'Financeiro',   // USUARIOS-26: código do banco
+    finance: 'Financeiro', financeiro: 'Financeiro', financial: 'Financeiro', planning: 'Planejamento Estratégico',   // USUARIOS-26: código do banco
     institute: 'Instituto', instituto: 'Instituto', life_home: 'Lar de Vida', lar: 'Lar de Vida',
     access: 'Usuários e acessos', users: 'Usuários e acessos', reports: 'Relatórios', relatorios: 'Relatórios', announcements: 'Avisos e mural',
     mural: 'Mural', messages: 'Mensagens', config: 'Configurações da igreja', church: 'Configurações da igreja', courses: 'Treinamentos/Reuniões',
