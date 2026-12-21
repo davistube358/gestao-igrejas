@@ -17,7 +17,7 @@
    O WhatsApp continua pelo wa.me do líder (na sala do culto, módulo Kids); depois vira mensagem automática pela API. */
 (function () {
   'use strict';
-  var VERSAO = 'ESCALA-8';   // ESCALA-8 (MIN-ESC-1): aviso min_* abre o ministério. Antes: ESCALA-7
+  var VERSAO = 'ESCALA-9';   // ESCALA-9 (AVISOS-LIMPAR-1): botão Limpar lidas nos Avisos. Antes: ESCALA-8 (MIN-ESC-1): aviso min_* abre o ministério. Antes: ESCALA-7
   if (window.G2_ESCALA) return;
   console.info('[2Gather] escala ' + VERSAO);
 
@@ -110,13 +110,28 @@
     modal('<h2 class="g-h2">Avisos</h2>' +
       (perm ? '<div class="g-card" style="padding:10px 14px;margin:6px 0 10px;display:flex;gap:10px;align-items:center"><span style="flex:1" class="sb">Receba os lembretes da escala (24 h, 12 h e 2 h antes) como notificação neste aparelho.</span><button class="g-btn g-btn--primary g-btn--sm" data-e="permitir">Ativar</button></div>' : '') +
       (prox.length ? '<div class="nm" style="margin:4px 2px 6px">Minhas próximas escalas</div><div class="g-card" style="padding:2px 14px;margin-bottom:12px">' + prox.map(blocoEscala).join('') + '</div>' : '') +
-      blocoEmail() + '<div class="nm" style="margin:4px 2px 6px">Avisos</div>' + (E.n ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="lerTodos">Marcar todos como lidos</button>' : '') +
+      blocoEmail() + '<div class="nm" style="margin:4px 2px 6px">Avisos</div>' + botoesAvisos(l) +
       '<div class="g-card" style="padding:2px 14px;margin-top:8px">' + (l.length ? l.map(function (n) {
         var nova = n.status === 'unread';
         return '<div class="row cl" data-e="abrirAviso" data-v="' + esc(n.id) + '" style="cursor:pointer;padding:9px 0;align-items:flex-start;border-bottom:1px solid var(--ln)">' +
           '<div class="info"><div class="nm">' + (nova ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g-danger);margin-right:6px"></span>' : '') + esc(n.titulo) + '</div>' +
           '<div class="sb" style="white-space:normal">' + esc(n.texto || '') + '</div><div class="sb">' + esc(quando(n.em)) + '</div></div></div>';
       }).join('') : '<div class="g-empty">Nenhum aviso.</div>') + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+  }
+  /* AVISOS-LIMPAR-1: "Limpar lidas" tira da lista os avisos já lidos (no banco viram dispensados; nada é apagado) */
+  function botoesAvisos(l) {
+    var lidas = l.some(function (n) { return n.status === 'read'; });
+    if (!E.n && !lidas) return '';
+    return '<div style="display:flex;gap:6px;flex-wrap:wrap">' + (E.n ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="lerTodos">Marcar todos como lidos</button>' : '') +
+      (lidas ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="limparLidas">Limpar lidas</button>' : '') + '</div>';
+  }
+  function limparLidas(botao) {
+    if (botao) botao.disabled = true;
+    return rpc('v39_notification_clear_read', {}).then(function () {
+      E.itens = (E.itens || []).filter(function (n) { return n.status !== 'read'; });
+      toast('Avisos lidos removidos da lista.'); listaAvisos(); E.em = 0;
+      return carregar().then(function () { if (document.querySelector('#modal [data-e="abrirAviso"], #modal [data-e="emailPref"]')) listaAvisos(); });
+    }).catch(function (e) { if (botao) botao.disabled = false; toast(traduz(e), true); });
   }
   function lerAviso(id) {
     return rpc('v39_notification_read', { p_id: id || null }).then(function () {
@@ -216,6 +231,7 @@
     permitir: pedirPermissao,
     sino: function () { if (Date.now() - E.em > 15000) carregar().then(listaAvisos); else listaAvisos(); },
     lerTodos: function () { lerAviso(null).then(listaAvisos); },
+    limparLidas: function (v, botao) { limparLidas(botao); },
     emailPref: function () { rpc('v39_email_pref', { p_enabled: !E.email }).then(function (v) { E.email = !!v; listaAvisos(); }).catch(function (e) { toast(traduz(e), true); }); },
     abrirAviso: abrirAviso,
     confirmar: function (id) { rpc('v39_kids_schedule_respond', { p: { staffId: id, resposta: 'confirmed' } }).then(depois('Escala confirmada. Obrigado!')).catch(falhou); },
