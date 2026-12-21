@@ -69,7 +69,7 @@
     if (E.vistos === null) { E.vistos = {}; nao.forEach(function (n) { E.vistos[n.id] = 1; }); return; }   // 1ª carga: não dispara
     nao.forEach(function (n) {
       if (E.vistos[n.id]) return; E.vistos[n.id] = 1;
-      if (!podeNotificar()) return;
+      if (!podeNotificar() || (window.g2Push && window.g2Push.ativo())) return;   // PUSH-3: com push neste aparelho, só o push notifica
       var op = { body: n.texto || '', tag: 'g2-' + n.id, icon: './icons/icon-192.png', badge: './icons/icon-192.png' };
       try {
         if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(function (rg) { rg.showNotification(n.titulo, op); }).catch(function () { try { new Notification(n.titulo, op); } catch (e) { /* segue */ } });
