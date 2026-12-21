@@ -5806,13 +5806,18 @@ function agExtraCampos(x, ver) {
 function agExtraLer() {
   var r = document.querySelector('input[name="ag-cor"]:checked'); if (!r) return null;
   var o = { color: r.value, reminders: Array.prototype.map.call(document.querySelectorAll('.ag-lem:checked'), function (c) { return +c.value; }).sort(function (a, b) { return a - b; }) };
+  var so = $('ev-ver-so');   // AGENDA-DATAS-1 (Igreja): sem marcar, ou com "Toda a igreja", todos veem; lista atual mantida se o público não mudou
+  if (so) {
+    if (!so.checked || $('ev-ver-wrap').classList.contains('hide')) o.viewers = null;
+    else if (!so.getAttribute('data-atual') || EVCONV.mudou) o.viewers = 'pub';
+  }
   var qv = document.querySelector('input[name="ag-ver"]:checked');
   if (qv) o.viewers = qv.value === 'p' ? Array.prototype.map.call(document.querySelectorAll('.ag-ver-p:checked'), function (c) { return c.value; }) : null;
   return o;
 }
 function agExtraMudou(x, ex) {
   return !!ex && (((x && x.cor) || '') !== ex.color || ((x && x.lembretes) || []).map(Number).sort(function (a, b) { return a - b; }).join() !== ex.reminders.join() ||
-    (ex.viewers !== undefined && agVerChave(x && x.ver) !== agVerChave(ex.viewers)));
+    (ex.viewers !== undefined && (ex.viewers === 'pub' || agVerChave(x && x.ver) !== agVerChave(ex.viewers))));
 }
 function agExtraRpc(src, id, ex) { return v39RpcApp('v39_agenda_extra_save', { p_church_id: cfg.usuario.igrejaId, p_source: src, p_id: id, p_payload: ex }); }
 function agErro(x) {
@@ -6003,6 +6008,7 @@ function evFormBotoes(id) {
 }
 function evForm(e) {
   e = e || {};
+  var diaTodo = !!e.id && !e.inicio && !e.fim;
   var cultos = (igr.config || {}).cultos || [];
   var temMsg = !!(e.msgTexto || e.temImg || e.msgStatus);
   var resumoMsg = e.msgStatus === 'agendada' || e.msgStatus === 'enviando' ? 'programada' : e.msgStatus === 'enviada' ? 'enviada' : temMsg ? 'preenchida' : 'opcional';
@@ -6015,54 +6021,92 @@ function evForm(e) {
     '<div><label>Data *</label><input id="ev-data" type="date" value="' + esc(e.data || hoje()) + '"></div>' +
     '<div><label>Início</label><input id="ev-ini" type="time" value="' + esc(e.inicio) + '"></div>' +
     '<div><label>Término</label><input id="ev-fim" type="time" value="' + esc(e.fim) + '"></div></div>' :
-    // AGENDA-PERIODO-1: data e hora de início, data e hora de término (evento de vários dias: retiro, conferência, acampamento)
-    // AGENDA-PERIODO-2: a data de término só aparece para Evento e Conferência; os outros tipos ficam com um dia só
-    '<div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:8px">' +
-    '<div><label id="ev-data-rot">' + (evTemPeriodo(e.tipo || 'Culto', e.dataFim) ? 'Data de início *' : 'Data *') + '</label><input id="ev-data" type="date" value="' + esc(e.data || hoje()) + '"></div>' +
-    '<div><label>Início</label><input id="ev-ini" type="time" value="' + esc(e.inicio) + '"></div>' +
-    '<div><label>Término</label><input id="ev-fim" type="time" value="' + esc(e.fim) + '"></div></div>' +
-    '<div id="ev-periodo"' + (evTemPeriodo(e.tipo || 'Culto', e.dataFim) ? '' : ' style="display:none"') + '>' +
-    '<label>Data de término</label><input id="ev-datafim" type="date" value="' + esc(e.dataFim || (e.tipo === 'Outro' ? e.data || hoje() : '')) + '"' + (!e.dataFim && e.tipo === 'Outro' ? ' data-auto="' + esc(e.data || hoje()) + '"' : '') + ' min="' + esc(e.data || hoje()) + '">' +
-    '<div class="g-sm g-muted" style="margin-top:2px">Para retiro, conferência ou ação de vários dias. No mesmo dia, repita a data de início; o horário de término vale para o último dia.</div></div>') +
+    // AGENDA-DATAS-1: "Dia inteiro", linha Começa e linha Termina; a data de término (Evento, Conferência, Outro) vale um evento só
+    '<label style="display:flex;gap:8px;align-items:center;margin:14px 0 0;font-weight:600"><input type="checkbox" id="ev-diatodo"' + (diaTodo ? ' checked' : '') + ' style="width:18px;height:18px;flex:0 0 18px"> Dia inteiro</label>' +
+    '<div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px">' +
+    '<div><label>Começa *</label><input id="ev-data" type="date" value="' + esc(e.data || hoje()) + '" data-ant="' + esc(e.data || hoje()) + '"></div>' +
+    '<div class="ev-hora' + (diaTodo ? ' hide' : '') + '"><label>Hora inicial</label><input id="ev-ini" type="time" value="' + esc(e.inicio) + '" data-ant="' + esc(e.inicio) + '"></div></div>' +
+    '<div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px">' +
+    '<div id="ev-periodo"' + (evTemPeriodo(e.tipo || 'Culto', e.dataFim) ? '' : ' style="display:none"') + '><label>Termina</label><input id="ev-datafim" type="date" value="' + esc(e.dataFim || e.data || hoje()) + '" min="' + esc(e.data || hoje()) + '"></div>' +
+    '<div class="ev-hora' + (diaTodo ? ' hide' : '') + '"><label>Hora final</label><input id="ev-fim" type="time" value="' + esc(e.fim) + '"></div></div>' +
+    '<div id="ev-resumo" class="g-sm g-muted" style="margin-top:4px" aria-live="polite">' + esc(evResumoTexto(e.data || hoje(), e.dataFim, e.inicio, e.fim, diaTodo)) + '</div>') +
     (e._source !== 'worship_services' && window.G2_LOC ? G2_LOC.select('ev-local', e.localId, e.local) : '') +   // CAL-1B: local do cadastro de Locais (o banco bloqueia o choque)
     '<div class="g2"><div><label>Pregador</label><input id="ev-preg" value="' + esc(e.pregador) + '"></div>' +
     '<div><label>Título da palavra</label><input id="ev-palavra" value="' + esc(e.tituloPalavra) + '" placeholder="Ex.: A fé que move montanhas"></div></div>' +
-    evFormSec('Cadastro de visitantes', e.liberado ? 'liberado' : 'fechado', true,
-      '<label style="margin-top:4px">Liberar cadastro de visitantes?</label><select id="ev-lib">' + opts([['false', 'Não (fechado)'], ['true', 'Sim — na janela de horário abaixo']], String(!!e.liberado)) + '</select>' +
+    evFormSec('Cadastro de visitantes', e.liberado ? 'liberado' : 'fechado', e.tipo !== 'Outro',
+      '<div id="ev-vis-corpo"></div><label style="margin-top:4px">Liberar cadastro de visitantes?</label><select id="ev-lib">' + opts([['false', 'Não (fechado)'], ['true', 'Sim — na janela de horário abaixo']], String(!!e.liberado)) + '</select>' +
       '<div class="g2"><div><label>Abre (min antes do início)</label><input id="ev-antes" type="number" min="0" value="' + esc(e.antes === undefined || e.antes === '' ? 60 : e.antes) + '"></div>' +
       '<div><label>Fecha (min após o término)</label><input id="ev-depois" type="number" min="0" value="' + esc(e.depois === undefined || e.depois === '' ? 120 : e.depois) + '"></div></div>' +
       '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">Os voluntários só cadastram no dia do evento e dentro desta janela.</div>') +
     '<label id="ev-obs-rot">' + (e.tipo === 'Outro' ? 'Descrição' : 'Observações') + '</label><textarea id="ev-obs" rows="2" placeholder="Adicione uma observação (opcional)">' + esc(e.obs) + '</textarea>' +
-    (e._source !== 'worship_services' ? agExtraCampos(e, {}) : '') +   // AGENDA-ACOES-1
+    (e._source !== 'worship_services' ? agExtraCampos(e) : '') +   // AGENDA-ACOES-1
     '<div class="g-sm g-muted" style="margin-top:6px">Tipo “Outro” é uma ação: pode ser marcada como concluída.</div>' +
-    (evMsgV39() ? evFormSec('Convite e mensagem', resumoMsg, temMsg || !!e.id, evFormMensagem(e, true)) + evFormRsvp(e)   // PUBLICO-EXTRA-1: um só "Para quem"
+    (evMsgV39() ? evFormSec('Para quem: confirmação, mensagem e quem vê', resumoMsg, temMsg || !!e.id, evFormMensagem(e, true))    // PUBLICO-EXTRA-1: um só "Para quem"
       : evFormSec('Mensagem para os membros (WhatsApp)', resumoMsg, temMsg, evFormMensagem(e, true)));
 }
 var TIPOS_PERIODO = ['Evento', 'Conferência', 'Outro'];   // AGENDA-PERIODO-2: só estes tipos têm data de término (AGENDA-ACOES-2: Outro também)
 function evTemPeriodo(tipo, dataFim) { return TIPOS_PERIODO.indexOf(tipo) >= 0 || !!dataFim; }   // evento antigo com período continua mostrando o campo
+/* AGENDA-DATAS-1: mudar o começo leva o término junto (mantém a duração); o resumo diz que é um evento só. */
+function evDiasEntre(a, b) { return Math.round((parseData(b) - parseData(a)) / 864e5); }
+function evSomaDias(d, n) { var x = parseData(d); x.setDate(x.getDate() + n); return isoData(x); }
+function evResumoTexto(data, dataFim, ini, fim, diaTodo) {
+  if (!data) return '';
+  var dm = function (d) { return d.slice(8, 10) + '/' + d.slice(5, 7); };
+  if (dataFim && dataFim > data) return 'Um único evento, de ' + dm(data) + (!diaTodo && ini ? ' às ' + ini : '') + ' até ' + dm(dataFim) + (!diaTodo && fim ? ' às ' + fim : '') + ' · ' + (evDiasEntre(data, dataFim) + 1) + ' dias' + (diaTodo ? ' inteiros' : '');
+  return diaTodo ? 'O dia inteiro de ' + dm(data) : '';
+}
+function evResumoPintar() {
+  var el = $('ev-resumo'); if (!el) return;
+  var v = function (i) { return ($(i) || {}).value || ''; };
+  var per = $('ev-periodo') && $('ev-periodo').style.display !== 'none';
+  el.textContent = evResumoTexto(v('ev-data'), per ? v('ev-datafim') : '', v('ev-ini'), v('ev-fim'), !!($('ev-diatodo') || {}).checked);
+}
+function evDatasMudou(el) {
+  var id = el.id;
+  if (id === 'ev-diatodo') {
+    document.querySelectorAll('.ev-hora').forEach(function (b) { b.classList.toggle('hide', el.checked); });
+    ['ev-ini', 'ev-fim'].forEach(function (i) { var c = $(i); if (!c) return; if (el.checked) { c.setAttribute('data-guard', c.value); c.value = ''; } else if (!c.value) c.value = c.getAttribute('data-guard') || ''; c.setAttribute('data-ant', c.value); });
+  } else if (id === 'ev-data' && el.value) {
+    var df = $('ev-datafim'), ant = el.getAttribute('data-ant') || el.value;
+    if (df) { var dur = df.value && df.value >= ant ? evDiasEntre(ant, df.value) : 0; df.value = evSomaDias(el.value, dur); df.min = el.value; }
+    el.setAttribute('data-ant', el.value);
+  } else if (id === 'ev-ini' && el.value) {
+    var f = $('ev-fim'), novo = minStr(el.value), velho = minStr(el.getAttribute('data-ant') || ''), mf = f ? minStr(f.value) : null;
+    if (f && novo !== null) {
+      var d = velho !== null && mf !== null && mf > velho ? mf - velho : (mf === null ? 60 : null);
+      if (d !== null) f.value = hhmm(Math.min(novo + d, 1439));
+    }
+    el.setAttribute('data-ant', el.value);
+  }
+  evResumoPintar();
+}
+document.addEventListener('change', function (ev) { var t = ev.target; if (t && /^ev-(diatodo|data|datafim|ini|fim)$/.test(t.id || '') && $('ev-diatodo')) evDatasMudou(t); });
 function evTipoPeriodo() {
   if ($('ev-fixo-box') && $('ev-tipo')) $('ev-fixo-box').style.display = $('ev-tipo').value === 'Culto' ? '' : 'none';   // AGENDA-ACOES-2: atalho só para Culto
   if ($('ev-obs-rot') && $('ev-tipo')) $('ev-obs-rot').textContent = $('ev-tipo').value === 'Outro' ? 'Descrição' : 'Observações';   // AGENDA-ACOES-1
+  var tpo = $('ev-tipo');
+  if (tpo) [['.ev-so-envio', tpo.value !== 'Outro'], ['.ev-so-outro', tpo.value === 'Outro']].forEach(function (par) {   // AGENDA-DATAS-1: "Outro" não envia mensagem nem pede presença
+    [].forEach.call(document.querySelectorAll(par[0]), function (el) { el.style.display = par[1] ? '' : 'none'; });
+  });
   var box = $('ev-periodo'), tp = $('ev-tipo'); if (!box || !tp) return;
   var on = TIPOS_PERIODO.indexOf(tp.value) >= 0;
-  if (!on && $('ev-datafim')) $('ev-datafim').value = '';
-  var df = $('ev-datafim');   // AGENDA-ACOES-2: em Outro a data de término já vem igual à de início; sai junto se o tipo mudar
-  if (df && tp.value === 'Outro' && !df.value) { df.value = ($('ev-data') || {}).value || ''; df.setAttribute('data-auto', df.value); }
-  else if (df && tp.value !== 'Outro' && df.value && df.value === df.getAttribute('data-auto')) { df.value = ''; df.removeAttribute('data-auto'); }
+  if (on && $('ev-datafim') && !$('ev-datafim').value) $('ev-datafim').value = ($('ev-data') || {}).value || '';
   box.style.display = on ? '' : 'none';
-  if ($('ev-data-rot')) $('ev-data-rot').textContent = on ? 'Data de início *' : 'Data *';
+  var vis = $('ev-vis-corpo');   // AGENDA-DATAS-1: em "Outro" o cadastro de visitantes vem recolhido
+  if (vis && vis.parentNode) { var rec = tp.value === 'Outro', cx = vis.parentNode, bt = cx.previousElementSibling; cx.classList.toggle('hide', rec); if (bt) { bt.setAttribute('aria-expanded', String(!rec)); var s = bt.querySelector('[data-seta]'); if (s) s.textContent = rec ? '▾' : '▴'; } }
+  evResumoPintar();
 }
 function lerEvForm() {
   var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
-  return { tipo: v('ev-tipo'), data: v('ev-data'), dataFim: $('ev-datafim') ? ($('ev-periodo') && $('ev-periodo').style.display === 'none' || v('ev-datafim') === v('ev-data') ? '' : v('ev-datafim')) : undefined, titulo: v('ev-titulo'), inicio: v('ev-ini'), fim: v('ev-fim'), pregador: v('ev-preg'),
+  return { tipo: v('ev-tipo'), data: v('ev-data'), dataFim: $('ev-datafim') ? ($('ev-periodo') && $('ev-periodo').style.display === 'none' || v('ev-datafim') === v('ev-data') ? '' : v('ev-datafim')) : undefined, titulo: v('ev-titulo'), inicio: $('ev-diatodo') && $('ev-diatodo').checked ? '' : v('ev-ini'), fim: $('ev-diatodo') && $('ev-diatodo').checked ? '' : v('ev-fim'), pregador: v('ev-preg'),
            tituloPalavra: v('ev-palavra'), liberado: v('ev-lib') === 'true', antes: v('ev-antes'), depois: v('ev-depois'), obs: v('ev-obs'),
            msgTexto: v('ev-msgtxt'), msgPublico: v('ev-msgpub'), msgGcId: v('ev-msgpub') === 'gc' ? v('ev-msggc') : '',
-           msgMinId: v('ev-msgpub') === 'ministerio' ? v('ev-msgmin') : '', msgPessoas: evMsgV39() ? EVPES.slice() : [], _convidar: !!($('ev-convidar') && $('ev-convidar').checked),
+           msgMinId: v('ev-msgpub') === 'ministerio' ? v('ev-msgmin') : '', msgPessoas: evMsgV39() ? EVPES.slice() : [], _convidar: !!($('ev-rsvp') && $('ev-rsvp').checked),
            msgGrpId: v('ev-msgpub') === 'grupo' ? v('ev-msggrp') : '',   // GRUPOS-1
            msgCanais: $('ev-msgcan-whatsapp') ? ['whatsapp', 'app'].filter(function (c) { var x = $('ev-msgcan-' + c); return x && x.checked; }) : null,   // CANAIS-1
            msgAgendada: v('ev-msgquando') ? new Date(v('ev-msgquando')).toISOString() : '', _prog: v('ev-msgprog'),
            localId: window.G2_LOC ? G2_LOC.valor('ev-local') : undefined,
-           _rsvp: $('ev-rsvp') ? { ativo: v('ev-rsvp') === 'sim', canais: ['whatsapp', 'app'].filter(function (c) { var x = $('ev-rsvp-' + c); return x && x.checked; }) } : null };   // CONFIRMA-1   // CAL-1B: undefined = sem o campo (o banco mantém o local)
+           _rsvp: $('ev-rsvp') ? { ativo: $('ev-rsvp').checked, canais: $('ev-rsvp-whatsapp') && $('ev-rsvp-whatsapp').checked ? ['whatsapp', 'app'] : ['app'] } : null };   // CONFIRMA-1   // CAL-1B: undefined = sem o campo (o banco mantém o local)
 }
 function eventoCompleto(id, patch) {
   var atual = eventoPor(id), out = {};
@@ -6110,12 +6154,18 @@ function evSalvar(id) {
   var f = lerEvForm();
   if (!f.titulo) return toast('Informe o título.');
   if (!f.data) return toast('Informe a data.');
-  if (f.tipo === 'Outro' && $('ev-datafim') && (!f.inicio || !f.fim)) return toast('Informe o horário de início e de término.');   // AGENDA-ACOES-2
+  if (f.tipo === 'Outro' && $('ev-diatodo') && !$('ev-diatodo').checked && (!f.inicio || !f.fim)) return toast('Informe o horário de início e de término, ou marque Dia inteiro.');   // AGENDA-ACOES-2
   if (f.dataFim === undefined) delete f.dataFim;   // AGENDA-PERIODO-1: culto do cadastro de cultos não tem data de término
   else if (f.dataFim && f.dataFim < f.data) return toast('A data de término não pode ser antes da data de início.');
   else if (!f.dataFim && f.inicio && f.fim && f.fim < f.inicio) return toast(TIPOS_PERIODO.indexOf(f.tipo) >= 0 ? 'O término é antes do início. Se o evento passa da meia-noite, informe a data de término.' : 'O horário de término é antes do início.');
   var ant = id ? eventoPor(id) : null;
   if (id) { f.id = id; if (ant) { f._source = ant._source; if (ant.status === 'completed') f.status = 'completed'; } }
+  if (f.tipo === 'Outro') {   // AGENDA-DATAS-1: envio programado anterior é cancelado
+    f._prog = 'nao';
+    if (f._rsvp) f._rsvp.canais = ['app'];   // sem mensagem, a confirmação é só pelo app
+    if (!(ant && (evMsgDe(ant) || ant.msgStatus || ant.msgTexto || ant.temImg))) { f.msgTexto = ''; msgImgNova = null; }
+    else if (msgImgNova && msgImgNova !== '__remover__') msgImgNova = null;
+  }
   if (f._prog === 'sim') {
     if (!f.msgTexto && !msgImgNova && !(ant && ant.temImg)) return toast('Escreva o texto ou escolha uma imagem para a mensagem.');
     if (!f.msgAgendada) return toast('Informe a data e a hora do envio da mensagem.');
@@ -6127,7 +6177,12 @@ function evSalvar(id) {
   var ex = agExtraLer(), exMuda = agExtraMudou(ant, ex);   // AGENDA-ACOES-1: lido antes de o formulário fechar
   var extra = function (salvo) {
     if (!exMuda) return null;
-    return agExtraRpc('church', salvo.id, ex).then(function (r) { salvo.cor = (r && r.color) || ''; salvo.lembretes = (r && r.reminders) || []; salvo.ver = (r && r.viewers) || null; salvarDB(); return null; })
+    var pronto = ex.viewers !== 'pub' ? Promise.resolve(ex) : evConvPublico(md).then(function (l) {   // AGENDA-DATAS-1: resolve o "Para quem" em pessoas
+      var ja = {}, ids = []; l.forEach(function (p) { if (p && p.id && !ja[p.id]) { ja[p.id] = 1; ids.push(p.id); } });
+      if (ids.length > 500) throw new Error('o "Para quem" tem mais de 500 pessoas; escolha um grupo menor.');
+      return Object.assign({}, ex, { viewers: ids });
+    }).catch(function (x) { if (/INVITE_TOO_MANY/.test(x && x.message)) throw new Error('o "Para quem" tem mais de 500 pessoas; escolha um grupo menor.'); throw x; });
+    return pronto.then(function (envio) { return agExtraRpc('church', salvo.id, envio); }).then(function (r) { salvo.cor = (r && r.color) || ''; salvo.lembretes = (r && r.reminders) || []; salvo.ver = (r && r.viewers) || null; salvarDB(); return null; })
       .catch(function (x) { return 'Evento salvo, mas cor, lembrete e "Quem vê" não: ' + agErro(x); });
   };
   if (evMsgV39()) {   // EVENTO-MSG-1: a mensagem vai para o banco depois do evento (o salvar do evento não grava estes campos)
@@ -6141,11 +6196,15 @@ function evSalvar(id) {
     if (rs && rs.ativo && !rs.canais.length) return toast('Escolha por onde as pessoas confirmam: WhatsApp e/ou app.');
     ['msgTexto', 'msgPublico', 'msgGcId', 'msgMinId', 'msgGrpId', 'msgCanais', 'msgPessoas', 'msgAgendada', 'msgStatus'].forEach(function (k) { delete f[k]; });
     var convidar = f._convidar; delete f._convidar;
-    if (convidar && (!EVCONV.carregado || EVCONV.falta || EVCONV.erro)) return toast('Os convidados não carregaram. Desmarque o convite ou reabra o evento.');
-    (convidar ? evConvPublico(md) : Promise.resolve([])).then(function (publico) {
+    if (convidar && EVCONV.jaAtivo && !EVCONV.mudou) convidar = false;   // já ligada e mesmo público: não traz de volta quem foi retirado
+    var muitos = false;
+    if (convidar && (!EVCONV.carregado || EVCONV.falta || EVCONV.erro)) return toast('Os convidados não carregaram. Desmarque a confirmação de presença ou reabra o evento.');
+    (convidar ? evConvPublico(md).catch(function (x) { if (!/INVITE_TOO_MANY/.test(x && x.message)) throw x; muitos = true; return []; }) : Promise.resolve([])).then(function (publico) {
     var cm = convMudancas();   // CONVITE-1: retirar convidado pede motivo antes de salvar
     var ja = {}; EVCONV.orig.concat(cm.adicionar, cm.remover).forEach(function (x) { ja[x] = 1; });
-    publico.forEach(function (x) { if (!ja[x.id]) { ja[x.id] = 1; cm.adicionar.push(x.id); } });
+    var novos = []; publico.forEach(function (x) { if (!ja[x.id]) { ja[x.id] = 1; novos.push(x.id); } });
+    muitos = muitos || EVCONV.orig.length - cm.remover.length + cm.adicionar.length + novos.length > 500;
+    if (!muitos) cm.adicionar = cm.adicionar.concat(novos);
     if (cm.adicionar.length + cm.remover.length > 500 || EVCONV.orig.length - cm.remover.length + cm.adicionar.length > 500) return toast('Até 500 convidados por evento.');
     (cm.remover.length ? gPedirTexto({ texto: 'Motivo para retirar ' + cm.remover.length + ' convidado(s):', valor: '',
         erro: function (v) { return String(v || '').trim().length < 3 ? 'Informe o motivo com pelo menos 3 caracteres.' : ''; } }) : Promise.resolve('')).then(function (motivo) {
@@ -6153,7 +6212,7 @@ function evSalvar(id) {
       salvarEventoSrv(f, id ? 'Evento atualizado ✓' : 'Evento criado ✓', function (salvo) {
         return Promise.resolve(extra(salvo)).then(function (ax) {
           return evMsgSalvar(salvo, md, img).then(function (a) { return rsvpSalvar(salvo, rs, md).then(function (b) { return b || a; }); })
-            .then(function (a) { return convSalvar(salvo, cm, motivo).then(function (c) { return c || a || ax; }); });
+            .then(function (a) { return convSalvar(salvo, cm, motivo).then(function (c) { return c || a || ax || (muitos ? 'Salvo ✓ Mais de 500 pessoas: a confirmação foi ligada, mas sem lista de convidados no Início.' : null); }); });
         });
       }).then(function () { msgImgNova = null; });
     });
@@ -8187,27 +8246,29 @@ function evFormMensagem(e, semTitulo) {   // CAL-1A2: semTitulo quando vem dentr
   var sugest = e.data ? e.data + 'T' + (e.inicio ? (function () { var m = minStr(e.inicio) - 180; return hhmm(Math.max(m, 480)); })() : '09:00') : '';
   var img = msgImgNova && msgImgNova !== '__remover__' ? msgImgNova : (e.id && e.temImg ? (msgImgCache[e.id] || '') : '');
   if (e.id && e.temImg && !msgImgCache[e.id] && msgImgNova === null) carregarImgMsg(e.id);
-  var midia = '<label>Imagem</label><div class="fotoprev" data-a="evEscolherImg" id="ev-msgimgprev" style="height:170px;background-size:contain;background-color:var(--g-cloud);' +
+  var semEnvio = e.tipo === 'Outro', ini = '<div class="ev-so-envio"' + (semEnvio ? ' style="display:none"' : '') + '>';   // AGENDA-DATAS-1: "Outro" não envia mensagem
+  var midia = ini + '<label>Imagem</label><div class="fotoprev" data-a="evEscolherImg" id="ev-msgimgprev" style="height:170px;background-size:contain;background-color:var(--g-cloud);' +
       (img ? "background-image:url('" + img + "');border:none;color:transparent" : '') + '">' + (e.temImg && !img && msgImgNova === null ? 'Carregando imagem...' : 'Toque para escolher a imagem') + '</div>' +
     '<div id="ev-msgimgrem" style="text-align:right;margin-top:6px" class="' + (img || (e.temImg && msgImgNova === null) ? '' : 'hide') + '"><span class="g-badge g-badge--neutral" data-a="evRemImg" style="cursor:pointer">remover imagem</span></div>' +
-    '<label>Texto da mensagem</label><textarea id="ev-msgtxt" rows="5" maxlength="1000" placeholder="Ex.: Neste domingo, 19h, Culto da Família! Traga sua família e amigos. 🙏">' + esc(e.msgTexto) + '</textarea>';
+    '<label>Texto da mensagem</label><textarea id="ev-msgtxt" rows="5" maxlength="1000" placeholder="Ex.: Neste domingo, 19h, Culto da Família! Traga sua família e amigos. 🙏">' + esc(e.msgTexto) + '</textarea></div>';
   function evPublicoHtml() {
     return '<div class="g2"><div><label>Para quem</label><select id="ev-msgpub">' + opts(msgPublicos(), e.msgPublico || 'membros') + '</select></div>' +
     '<div id="ev-msggcwrap" class="' + (e.msgPublico === 'gc' ? '' : 'hide') + '"><label>GC</label><select id="ev-msggc">' + opts(GCS().map(function (g) { return [g.id, g.nome]; }), e.msgGcId) + '</select></div>' +
     (evMsgV39() ? evMsgMinPes(e) : '') + '</div>' +
-      (evMsgV39() ? evConviteHtml(e) : '');
+      (evMsgV39() ? evConviteHtml(e) + (semTitulo && e._source !== 'worship_services' ? evVerHtml(e) : '') : '');
   }
   return (semTitulo ? '' : '<h2 class="g-section-title" style="margin-left:0">Mensagem para os membros (WhatsApp)</h2>') +
-    '<div style="font-size:11.5px;color:var(--g-muted);line-height:1.5;margin-bottom:4px">Imagem (arte do culto) e texto do convite. Vão só para quem <b>autorizou o uso dos dados</b> e tem telefone.</div>' +
+    ini + '<div style="font-size:11.5px;color:var(--g-muted);line-height:1.5;margin-bottom:4px">Imagem (arte do culto) e texto do convite. Vão só para quem <b>autorizou o uso dos dados</b> e tem telefone.</div></div>' +
     (evMsgV39() ? evPublicoHtml() + midia : midia + evPublicoHtml()) +
-    '<label>Envio programado</label><select id="ev-msgprog">' + opts([['nao', 'Não programar (enviar manualmente)'], ['sim', 'Programar envio automático']], prog ? 'sim' : 'nao') + '</select>' +
+    ini + '<label>Envio programado</label><select id="ev-msgprog">' + opts([['nao', 'Não programar (enviar manualmente)'], ['sim', 'Programar envio automático']], prog ? 'sim' : 'nao') + '</select>' +
     '<div id="ev-msgquandowrap" class="' + (prog ? '' : 'hide') + '"><label>Data e hora do envio</label><input id="ev-msgquando" type="datetime-local" value="' + esc(isoLocalInput(e.msgAgendada) || sugest) + '">' +
     (evMsgV39() ? evMsgCanaisHtml(e) : '') +   // CANAIS-1
     (evMsgV39() ? evAvisoEnvio() :
     '<div style="font-size:11px;color:' + (db.waApi ? 'var(--g-success)' : 'var(--g-warning-ink)') + ';margin-top:4px;line-height:1.45">' +
     (db.waApi ? 'API oficial do WhatsApp configurada: o envio sai sozinho no horário (verificado a cada 10 minutos).'
               : 'A API oficial do WhatsApp ainda não está configurada: no horário, use o botão “Mensagem WhatsApp” do evento para enviar (lista de transmissão ou um a um).') + '</div>') + '</div>' +
-    (e.msgStatus ? '<div style="font-size:11.5px;color:var(--g-muted);margin-top:8px">' + textoStatusMsg(e) + '</div>' : '');
+    (e.msgStatus ? '<div style="font-size:11.5px;color:var(--g-muted);margin-top:8px">' + textoStatusMsg(e) + '</div>' : '') + '</div>' +
+    (e.msgStatus === 'agendada' || e.msgStatus === 'enviando' ? '<div class="ev-so-outro g-note"' + (semEnvio ? '' : ' style="display:none"') + '>Este evento tem envio programado. Ao salvar como “Outro”, o envio é cancelado.</div>' : '');
 }
 /** CANAIS-1: por onde vai o envio programado (WhatsApp e/ou aviso no app, no sino de Avisos). */
 function evMsgCanaisHtml(e) {
@@ -8307,19 +8368,6 @@ function rsvpErro(m) {
   return ({ RSVP_CLOSED: 'A confirmação deste evento está encerrada.', RSVP_NO_PERSON: 'Seu usuário não está ligado a um cadastro de pessoa. Fale com a secretaria.',
     RSVP_CHANNEL_REQUIRED: 'Escolha por onde as pessoas confirmam: WhatsApp e/ou app.', RSVP_INVALID: 'Resposta inválida.',
     PEOPLE_INVALID: 'Pessoa fora desta igreja.' })[c] || evMsgErro(m);
-}
-function evFormRsvp(e) {
-  setTimeout(function () { rsvpCarregar(); }, 0);
-  var r = rsvpDe(e), on = !!r, can = r ? (r.canais || []) : ['whatsapp', 'app'];
-  var resumo = on ? 'pede confirmação' + (typeof r.sim === 'number' ? ' · ' + r.sim + ' vão' : '') : 'opcional';
-  var ck = function (c, t) { return '<label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:600"><input type="checkbox" id="ev-rsvp-' + c + '"' + (can.indexOf(c) >= 0 ? ' checked' : '') + ' style="width:auto"> ' + t + '</label>'; };
-  return evFormSec('Confirmação de presença', resumo, on,
-    '<label style="margin-top:4px">Pedir confirmação de presença?</label><select id="ev-rsvp">' + opts([['nao', 'Não'], ['sim', 'Sim, pedir confirmação']], on ? 'sim' : 'nao') + '</select>' +
-    '<div id="ev-rsvpwrap" class="' + (on ? '' : 'hide') + '"><div style="font-size:12px;color:var(--g-muted);margin:8px 0 2px">Por onde as pessoas confirmam:</div>' +
-      ck('whatsapp', 'WhatsApp: a mensagem do evento pede “responda 1 = VOU, 2 = NÃO VOU”') +
-      ck('app', 'App: botões Aceitar / Recusar / Provisório no cartão do evento e nos convites do Início') +
-      '<div style="font-size:11px;color:var(--g-muted);line-height:1.45">Pelo WhatsApp, só quem recebe a mensagem do evento (seção acima) consegue responder. As respostas aparecem no quadro “Confirmações” do evento.</div>' +
-      (e && e.id && on ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" style="margin-top:8px" data-a="rsvpVer" data-v="' + esc(e.id) + '">Ver confirmações</button>' : '') + '</div>');
 }
 /** Grava a configuração depois do evento salvo. Devolve aviso para o toast, ou null. */
 function rsvpSalvar(salvo, rs, md) {
@@ -8470,13 +8518,27 @@ function convResp(v) {
     RSVP.em = 0; rsvpCarregar(true); render();
   }).catch(function (x) { toast(rsvpErro(x.message)); });
 }
-function evConviteHtml(e) {   // PUBLICO-EXTRA-1: convidar usa o mesmo "Para quem" da mensagem
+/* AGENDA-DATAS-1: restrição de quem vê, junto do "Para quem". Com "Toda a igreja" não aparece. O banco guarda a lista de pessoas do momento em que se salva. */
+function evVerHtml(e) {
+  var so = Array.isArray(e.ver), nomes = so ? e.ver.map(function (id) { var p = pessoaPor(id); return p ? p.nome : ''; }).filter(Boolean) : [];
+  var txt = so ? 'Só quem já foi escolhido vê o evento (' + e.ver.length + (nomes.length ? ': ' + esc(nomes.slice(0, 5).join(', ')) + (nomes.length > 5 ? '…' : '') : '') + ')' : 'Só essas pessoas veem o evento';
+  return '<div id="ev-ver-wrap" class="' + (!so && e.msgPublico === 'todos' ? 'hide' : '') + '">' +
+    '<label style="display:flex;gap:8px;align-items:center;margin:12px 0 4px;font-weight:600"><input type="checkbox" id="ev-ver-so"' + (so ? ' checked data-atual="1"' : '') + ' style="width:auto"> ' + txt + '</label>' +
+    '<div style="font-size:11px;color:var(--g-muted);line-height:1.45">Desmarcado, todos da igreja veem. Quem criou, Pastor, Master e os convidados sempre veem.</div></div>';
+}
+function evConviteHtml(e) {   // AGENDA-DATAS-1: convite e confirmação de presença num campo só
+  setTimeout(function () { rsvpCarregar(); }, 0);
+  var r = rsvpDe(e), on = !!r, can = r ? (r.canais || []) : ['whatsapp', 'app'], outro = e.tipo === 'Outro';
   if (!$('ev-convsel')) {   // redesenho com o formulário aberto não perde o que já foi marcado
-    EVCONV = { ev: e && e.id ? e.id : null, orig: [], sel: [], carregado: !(e && e.id), falta: false };
+    EVCONV = { ev: e && e.id ? e.id : null, orig: [], sel: [], carregado: !(e && e.id), falta: false, jaAtivo: on, mudou: false };
     if (e && e.id) setTimeout(function () { convDoEvento(e); }, 0);
   }
-  return '<label style="display:flex;gap:8px;align-items:center;margin:14px 0 4px;font-weight:600"><input type="checkbox" id="ev-convidar" style="width:auto"> Convidar essas pessoas (Aceitar, Recusar ou Provisório)</label>' +
-    '<div style="font-size:11px;color:var(--g-muted);line-height:1.45">Ao salvar, quem está no público entra como convidado e vê o convite no Início. Para responderem, ligue “Pedir confirmação de presença” (app) na seção abaixo.</div>' +
+  return '<label style="display:flex;gap:8px;align-items:center;margin:14px 0 4px;font-weight:600"><input type="checkbox" id="ev-rsvp"' + (on ? ' checked' : '') + ' style="width:auto"> Confirmação de presença</label>' +
+    '<div style="font-size:11px;color:var(--g-muted);line-height:1.45">Quem está no “Para quem” é convidado e responde no app: Aceitar, Recusar ou Provisório.</div>' +
+    '<div id="ev-rsvpwrap" class="' + (on ? '' : 'hide') + '">' +
+      '<div class="ev-so-envio"' + (outro ? ' style="display:none"' : '') + '><label style="display:flex;gap:8px;align-items:center;margin:8px 0 2px;font-weight:500"><input type="checkbox" id="ev-rsvp-whatsapp"' + (can.indexOf('whatsapp') >= 0 ? ' checked' : '') + ' style="width:auto"> Responder também por WhatsApp</label>' +
+        '<div style="font-size:11px;color:var(--g-muted);line-height:1.45">A mensagem do evento pede “responda 1 = VOU, 2 = NÃO VOU”. Só quem a recebe consegue responder.</div></div>' +
+      (e && e.id && on ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" style="margin-top:8px" data-a="rsvpVer" data-v="' + esc(e.id) + '">Ver confirmações</button>' : '') + '</div>' +
     '<div id="ev-convsel" style="margin-top:8px">' + convChips() + '</div>';
 }
 /** Pessoas do "Para quem" escolhido (grupo, GC, ministério...) mais as acrescentadas no "+ Pessoa". */
@@ -11688,7 +11750,7 @@ var ACOES = {
     evPesAdd: function (v) {   // ATEND-FILA-1
       var p = PES().filter(function (x) { return x.id === v; })[0]; if (!p) return;
       if (EVPES.length >= 500) return toast('Até 500 pessoas por mensagem.');
-      EVPES.push({ id: p.id, nome: p.nome }); var q = $('ev-msgpq'); if (q) { q.value = ''; q.focus(); } $('ev-msgpres').innerHTML = ''; evPesPintar();
+      EVPES.push({ id: p.id, nome: p.nome }); EVCONV.mudou = true; var q = $('ev-msgpq'); if (q) { q.value = ''; q.focus(); } $('ev-msgpres').innerHTML = ''; evPesPintar();
     },
     rsvpVer: function (v) { rsvpVer(v); }, rsvpResp: function (v) { rsvpResp(v); }, rsvpMarcar: function (v) { rsvpMarcar(v); }, rsvpFiltro: function (v) { rsvpFiltro(v); },   // CONFIRMA-1
     convTirar: function (v) { convTirar(v); }, convResp: function (v) { convResp(v); },   // CONVITE-1
@@ -11898,8 +11960,8 @@ document.addEventListener('change', function (ev) {
     evPesModo();
     var grw = $('ev-msggrpwrap'); if (grw) grw.classList.toggle('hide', ev.target.value !== 'grupo');   // GRUPOS-1
   }
-  if (/^ev-msg(pub|gc|min|grp)$/.test(id)) { var al = $('ev-msgalc'); if (al) al.innerHTML = ''; }
-  if (id === 'ev-rsvp') { var rw = $('ev-rsvpwrap'); if (rw) rw.classList.toggle('hide', ev.target.value !== 'sim'); }   // CONFIRMA-1
+  if (/^ev-msg(pub|gc|min|grp)$/.test(id)) { EVCONV.mudou = true; if (id === 'ev-msgpub' && $('ev-ver-wrap')) $('ev-ver-wrap').classList.toggle('hide', ev.target.value === 'todos'); var al = $('ev-msgalc'); if (al) al.innerHTML = ''; }
+  if (id === 'ev-rsvp') { var rw = $('ev-rsvpwrap'); if (rw) rw.classList.toggle('hide', !ev.target.checked); }   // CONFIRMA-1
   if (id === 'ev-msgprog') {
     var qw = $('ev-msgquandowrap'); if (qw) qw.classList.toggle('hide', ev.target.value !== 'sim');
     var qd = $('ev-msgquando');
@@ -11909,15 +11971,12 @@ document.addEventListener('change', function (ev) {
   if (id === 'eu-papel') marcarPadraoPerms();
   if (id === 'cf-cor') { aplicarCor(ev.target.value); var spc = document.querySelectorAll('.cores span'); for (var ic = 0; ic < spc.length; ic++) spc[ic].classList.remove('on'); }
   if (id === 'ev-tipo') evTipoPeriodo();   // AGENDA-PERIODO-2
-  if (id === 'ev-data' && $('ev-datafim') && ($('ev-tipo') || {}).value === 'Outro') {   // AGENDA-ACOES-2
-    var df = $('ev-datafim');
-    if (!df.value || df.value === df.getAttribute('data-auto') || df.value < ev.target.value) { df.value = ev.target.value; df.setAttribute('data-auto', ev.target.value); }
-  }
   if (id === 'ev-fixo' && ev.target.value !== '') {
     var cf = ((igr.config || {}).cultos || [])[+ev.target.value];
     if (cf) {
       var dd = parseData(hoje()); while (dd.getDay() !== +cf.dia) dd.setDate(dd.getDate() + 1);
-      $('ev-data').value = isoData(dd); $('ev-titulo').value = cf.nome || 'Culto'; $('ev-ini').value = cf.horario || '';
+      if ($('ev-diatodo') && $('ev-diatodo').checked) { $('ev-diatodo').checked = false; evDatasMudou($('ev-diatodo')); }
+      $('ev-data').value = isoData(dd); if ($('ev-datafim')) $('ev-datafim').value = isoData(dd); $('ev-titulo').value = cf.nome || 'Culto'; $('ev-ini').value = cf.horario || '';
       var mi = minStr(cf.horario); if (mi !== null) $('ev-fim').value = hhmm(mi + 120); $('ev-tipo').value = 'Culto'; evTipoPeriodo();
     }
   }
