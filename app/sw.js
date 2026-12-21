@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-agendaacoes2';   // AGENDA-ACOES-2 (tipo Outro com início e término; culto fixo só no tipo Culto). Antes: push3 · PUSH-3 (sem notificação duplicada).
+var VERSAO = '2gather-v39-push4';   // PUSH-4 (registro logo após o login). Antes: agendaacoes2 · AGENDA-ACOES-2 (tipo Outro com início e término; culto fixo só no tipo Culto).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css'];
 
 self.addEventListener('install', function (e) {

@@ -3,7 +3,7 @@
    Sair = remove o registro de todos os aparelhos; a saída por inatividade mantém o aviso chegando. */
 (function () {
   'use strict';
-  var feito = '', ocupado = false;
+  var feito = '', ocupado = false, falhouEm = 0;
   function ponte() { return window.__gcLV; }
   function suportado() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
   function bytes(b64) {
@@ -19,7 +19,7 @@
   }
   function registrar() {
     var p = ponte();
-    if (ocupado || !p || !suportado() || Notification.permission !== 'granted') return;
+    if (ocupado || Date.now() - falhouEm < 60000 || !p || !suportado() || Notification.permission !== 'granted') return;
     var cfg = p.cfg();
     if (!cfg || cfg.token !== 'supabase-v39') { feito = ''; return; }
     var quem = JSON.stringify(cfg.usuario || {});
@@ -40,7 +40,7 @@
       var j = s.toJSON();
       return p.v39RpcApp('v39_push_register', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent })
         .then(function () { feito = quem; });
-    }).catch(function (e) { console.warn('[2Gather] push', (e && e.message) || e); })
+    }).catch(function (e) { falhouEm = Date.now(); console.warn('[2Gather] push', (e && e.message) || e); })
       .then(function () { ocupado = false; });
   }
   /* Convite a cada abertura do app (e ao voltar depois de 10 min), até a pessoa ativar. */
@@ -92,7 +92,6 @@
       return Promise.resolve(p.v39RpcApp('v39_push_remove', { p_endpoint: null, p_motivo: 'saiu do app' })).catch(function () {});
     }
   };
-  setTimeout(registrar, 5000);
-  setInterval(registrar, 60000);
-  console.log('[2Gather] push PUSH-3');
+  setInterval(registrar, 3000);   // PUSH-4: registra logo após o login (sair cedo deixava o aparelho sem registro)
+  console.log('[2Gather] push PUSH-4');
 })();
