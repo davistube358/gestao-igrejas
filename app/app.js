@@ -1484,7 +1484,7 @@ function sair(confirmar) {
   if (confirmar && !confirm(cfg.token === 'supabase-v39' ? 'Sair do app? Você sairá deste e de todos os outros aparelhos onde entrou.' : 'Sair do app neste aparelho?')) return;
   var sairP = Promise.resolve();
   if (cfg.token === 'supabase-v39') {   // SAIR-1: sair é sempre de todos os aparelhos (global); se falhar (sem rede), ao menos sai deste
-    sairP = g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return v39SignOut('global'); })
+    sairP = g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return window.g2Push && window.g2Push.sair(); }).then(function () { return v39SignOut('global'); })
       .catch(function () { return v39SignOut('local'); }).catch(function () {});   // LOG_1
   }
   else if (cfg.token) chamar('logout', {}).catch(function () {});
@@ -9705,7 +9705,7 @@ function blocoNotif() {
 function notifAtivar() {
   if (!notifSuportada()) return toast('Este navegador não permite notificações.' + (/iPhone|iPad/.test(navigator.userAgent) ? ' No iPhone, instale o app (Compartilhar → Adicionar à Tela de Início) e abra por ele.' : ''), 6000);
   Notification.requestPermission().then(function (p) {
-    if (p === 'granted') { marcarVistos(); toast('Notificações ativadas ✓'); try { new Notification(igrNome(), { body: 'Você vai receber os avisos por aqui.', icon: MODO_PWA ? 'icons/icon-192.png' : undefined }); } catch (e) {} }
+    if (p === 'granted') { if (window.g2Push) window.g2Push.registrar(); marcarVistos(); toast('Notificações ativadas ✓'); try { new Notification(igrNome(), { body: 'Você vai receber os avisos por aqui.', icon: MODO_PWA ? 'icons/icon-192.png' : undefined }); } catch (e) {} }
     render();
   });
 }
@@ -11046,7 +11046,7 @@ function sairTodos() {
   if (cfg.token === 'supabase-v39') { sair(true); return; }   // SAIR-1: na v39 o Sair já encerra todos os aparelhos
   if (!confirm('Sair de TODOS os aparelhos onde você entrou (inclusive este)?')) return;
   carregando(true, 'Encerrando sessões...');
-  (cfg.token === 'supabase-v39' ? g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return v39SignOut('global'); }) : chamar('sairTodos', {})).catch(function (e) { console.warn('[2Gather] sair de todos', e); }).then(function () {
+  (cfg.token === 'supabase-v39' ? g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return window.g2Push && window.g2Push.sair(); }).then(function () { return v39SignOut('global'); }) : chamar('sairTodos', {})).catch(function (e) { console.warn('[2Gather] sair de todos', e); }).then(function () {
     carregando(false); limparSessao(); mostrarTela('s-login'); erroEm('l-erro', 'Você saiu de todos os aparelhos. Entre novamente.');
     if (V39_SEM_APPS_SCRIPT) v39ConfigPublica();   // MULTI-1
   });
