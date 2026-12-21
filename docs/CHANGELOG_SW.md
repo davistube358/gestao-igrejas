@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `excluirev2` · EXCLUIR-EV-2 (Excluir evento no Kids e na Agenda)
 - `kidsfiltro1` · KIDS-FILTRO-1 (filtro Kids em Pessoas)
 - `kidstag1` · KIDS-TAG-1 (etiqueta KIDS em Pessoas)
 - `comrec1e` · COM-REC-1E (compacta vídeo acima do limite antes de enviar)

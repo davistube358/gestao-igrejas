@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-excluirev2';   // EXCLUIR-EV-2 (Excluir evento no Kids e na Agenda). Antes: kidsfiltro1 · KIDS-FILTRO-1 (filtro Kids em Pessoas). Antes: nomerep1 · NOME-REP-1.
+var VERSAO = '2gather-v39-push1';   // PUSH-1 (avisos no celular com o app fechado). Antes: excluirev2 · EXCLUIR-EV-2 (Excluir evento no Kids e na Agenda). Antes: kidsfiltro1 · KIDS-FILTRO-1 (filtro Kids em Pessoas). Antes: nomerep1 · NOME-REP-1.
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css'];
 
 self.addEventListener('install', function (e) {
@@ -40,6 +40,16 @@ self.addEventListener('fetch', function (e) {
         return m2 || (req.mode === 'navigate' ? caches.match('./index.html') : undefined);
       });
     });
+  }));
+});
+
+/* PUSH-1: aviso enviado pelo servidor, chega com o app fechado */
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data.json(); } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.titulo || '2Gather', {
+    body: d.corpo || 'Você tem um novo aviso.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+    tag: d.id || 'g2-push', data: { aba: 'avisos' }
   }));
 });
 
