@@ -1049,6 +1049,36 @@ async function aExcluirUsuario(c: Clients, b: Json, user: { id: string }, origin
     ...(authOk ? {} : { aviso: "Usuário excluído, mas o e-mail ainda não foi liberado para um novo cadastro. Tente excluir de novo mais tarde ou avise o suporte." }) }, origin);
 }
 
+// CONTA_EXCLUIR_1: a propria pessoa exclui a conta (Apple 5.1.1(v) / Google Play). O banco revoga e anonimiza; aqui saem as fotos
+// e o login (exclusao "soft" do Auth: apaga e-mail, telefone, identidades e sessoes; a linha fica por causa do historico).
+async function aExcluirMinhaConta(c: Clients, b: Json, user: { id: string }, origin: string | null) {
+  const r = await rpc(c.admin, "edge_account_delete", {
+    p_auth_user_id: user.id, p_confirm: String(b.confirmacao ?? ""), p_cancelar_igreja: b.cancelarIgreja === true,
+  });
+  if (r.code === "RPC_MISSING") return fail(503, "A exclusão de conta ainda não está ativa no servidor.", origin);
+  if (r.code === "CONFIRMATION_REQUIRED") return fail(400, "Digite EXCLUIR para confirmar.", origin);
+  if (r.code === "SOLE_MASTER") return fail(409, "Você é o único Master. Marque o cancelamento da igreja ou nomeie outro Master.", origin, { codigo: r.code });
+  if (r.code) return fail(500, M.erroGeral, origin);
+
+  let fotosFalha = 0;
+  for (const f of (Array.isArray(r.data?.fotos) ? r.data.fotos : [])) {
+    for (const pasta of [`${f.igreja}/people/${f.pessoa}`, `${f.igreja}/${f.pessoa}`]) {
+      const ls = await c.admin.storage.from(BUCKET_FOTOS).list(pasta, { limit: 1000 });
+      if (ls.error) { fotosFalha++; continue; }
+      const nomes = (ls.data || []).filter((o: any) => o && o.name && o.id).map((o: any) => `${pasta}/${o.name}`);
+      if (nomes.length && (await c.admin.storage.from(BUCKET_FOTOS).remove(nomes)).error) fotosFalha += nomes.length;
+    }
+  }
+
+  const del = await c.admin.auth.admin.deleteUser(user.id, true);
+  if (del.error) {   // reserva: libera o e-mail e bloqueia o login
+    const up = await c.admin.auth.admin.updateUserById(user.id, { email: `excluido-${user.id}@excluido.invalid`, email_confirm: true, ban_duration: BAN_DURACAO });
+    await rpc(c.admin, "edge_revoke_sessions", { p_auth_user_id: user.id });
+    if (up.error) return fail(500, "Seu acesso foi removido, mas o login não foi apagado. Fale com o suporte: garcia.a.diogo@outlook.com.", origin);
+  }
+  return out(200, { ok: true, resultado: r.data?.resultado ?? "", fotosFalha }, origin);
+}
+
 async function aChangePassword(c: Clients, b: Json, user: { id: string; email?: string }, origin: string | null) {
   const atual = String(b.atual ?? ""), nova = String(b.nova ?? "");
   if (nova.length < 6) return fail(400, M.senhaNova, origin);
@@ -1280,7 +1310,7 @@ export async function handle(req: Request): Promise<Response> {
       return acao === "googleEntrar" ? await aGoogleEntrar(c, user as Chamador, req, origin) : await aGoogleCadastro(c, b, user as Chamador, req, origin);
     }
     if (["trocarSenha", "redefinirSenha", "encerrarSessoes", "corrigirUsuario", "anonimizarConta", "geoLV", "geoBairros",
-         "pedidoEmail", "pedidoReenviar", "pedidoConfirmarEmail", "identidadeUsuario", "excluirUsuario"].includes(acao)) {
+         "pedidoEmail", "pedidoReenviar", "pedidoConfirmarEmail", "identidadeUsuario", "excluirUsuario", "excluirMinhaConta"].includes(acao)) {
       const user = await callerOf(c.admin, req);
       if (!user) return fail(401, "Sessão expirada. Entre novamente.", origin, { sessao: false });
       if (acao === "trocarSenha") return await aChangePassword(c, b, user, origin);
@@ -1294,6 +1324,7 @@ export async function handle(req: Request): Promise<Response> {
       if (acao === "pedidoConfirmarEmail") return await aPedidoConfirmarEmail(c, b, user, origin);   // CONF_EMAIL_1
       if (acao === "identidadeUsuario") return await aIdentidade(c, b, user, origin);
       if (acao === "excluirUsuario") return await aExcluirUsuario(c, b, user, origin);
+      if (acao === "excluirMinhaConta") return await aExcluirMinhaConta(c, b, user, origin);   // CONTA_EXCLUIR_1
       return await aAdminCorrect(c, b, user, origin);
     }
     return fail(400, "Ação desconhecida.", origin);

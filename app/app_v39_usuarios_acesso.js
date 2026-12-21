@@ -85,7 +85,7 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-41';   // USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-42';   // USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -1445,6 +1445,7 @@
       });
       o.querySelector('#g2m-fechar').addEventListener('click', fecharJanela);
       formasDeEntrar(o.querySelector('#g2m-fechar'));   // PASSKEY-1
+      secaoConta(o.querySelector('#g2m-fechar'));   // CONTA-EXCLUIR-1
       o.querySelector('#g2m-salvar').addEventListener('click', function () {
         var v = function (id) { return String(o.querySelector('#g2m-' + id).value || '').trim(); }, erro = o.querySelector('#g2m-erro');
         function falha(m) { erro.textContent = m; erro.style.display = 'block'; }
@@ -1475,7 +1476,93 @@
       var t = String((e && (e.message || e.details)) || '');
       f.innerHTML = '<div class="g-empty">' + esc(/PERSON_NOT_LINKED/.test(t) ? 'Sua conta não está ligada a um cadastro de pessoa. Procure a liderança.' : /PGRST202|find the function/i.test(t) ? 'Rode o v39_perfis_meus_dados.sql no Supabase.' : traduz(e)) + '</div><button class="g-btn g-btn--outline" style="width:100%;margin-top:8px" onclick="document.getElementById(\'g2-acessos-modal\').remove()">Fechar</button>';
       formasDeEntrar(f.querySelector('button'));   // PASSKEY-1: mesmo sem cadastro de pessoa
+      secaoConta(f.querySelector('button'));   // CONTA-EXCLUIR-1
     });
+  }
+
+  /* ═══════════ CONTA-EXCLUIR-1: excluir a própria conta e cancelar o 2Gather da igreja (exigência Apple / Google Play) ═══════════ */
+  function dataCurta(s) { var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR'); }
+  function secaoConta(antesDe) {
+    if (!antesDe) return;
+    var d = document.createElement('div'); d.style.marginBottom = '12px';
+    antesDe.parentNode.insertBefore(d, antesDe);
+    var igr = igrejaId();
+    d.innerHTML = '<div data-ass></div><button class="g-btn g-btn--outline" data-excluir style="width:100%">Excluir minha conta</button>';
+    d.querySelector('[data-excluir]').addEventListener('click', abrirExcluirConta);
+    if (igr) pintarAssinatura(d.querySelector('[data-ass]'), igr);
+  }
+  function pintarAssinatura(el, igr) {   // o servidor decide quem vê (Master ou Pastor)
+    rpc('v39_church_subscription_status', { p_church_id: igr }).then(function (s) {
+      if (!s || !s.permitido) { el.innerHTML = ''; return; }
+      el.innerHTML = '<div class="g-card" style="margin-bottom:12px"><h3 class="g-h3" style="margin:0 0 4px">Assinatura do 2Gather</h3>' +
+        '<div class="g-sm g-muted" style="margin-bottom:10px">' + (s.agendado
+          ? 'Cancelamento agendado. <b>' + esc(s.igreja) + '</b> usa o 2Gather até ' + dataCurta(s.encerraEm) + '.'
+          : 'Assinatura ativa de <b>' + esc(s.igreja) + '</b>.') + '</div>' +
+        '<button class="g-btn ' + (s.agendado ? 'g-btn--primary' : 'g-btn--outline') + '" data-b style="width:100%">' + (s.agendado ? 'Manter a assinatura' : 'Cancelar assinatura') + '</button></div>';
+      el.querySelector('[data-b]').addEventListener('click', function () {
+        if (!s.agendado) return abrirCancelarAssinatura(s, igr);
+        var b = this; b.disabled = true;
+        rpc('v39_church_subscription_resume', { p_church_id: igr }).then(function () { toast('Assinatura mantida ✓'); pintarAssinatura(el, igr); })
+          .catch(function (e) { b.disabled = false; toast(traduz(e), 5000); });
+      });
+    }).catch(function () { el.innerHTML = ''; });   // servidor ainda sem o SQL: não mostra
+  }
+  function erroJanela(o, m) { var e = o.querySelector('[data-erro]'); e.textContent = m; e.style.display = 'block'; }
+  var CAIXA_ERRO = '<div data-erro role="alert" style="display:none;color:var(--g-danger);background:var(--g-cloud);border-radius:8px;padding:8px;margin-top:8px;font-size:13px"></div>';
+  function abrirCancelarAssinatura(s, igr) {
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Cancelar assinatura</h2>' +
+      '<p class="g-sm">O 2Gather de <b>' + esc(s.igreja) + '</b> continua funcionando por 30 dias. Depois, a igreja fica inativa e ninguém consegue entrar. Os registros ficam guardados e não são apagados.</p>' +
+      '<p class="g-sm g-muted">Até lá, o Master ou o Pastor pode desfazer aqui, em Meus dados.</p>' +
+      '<label>Motivo (opcional)</label><textarea data-motivo rows="2" maxlength="500"></textarea>' +
+      '<label>Digite CANCELAR para confirmar</label><input data-conf autocomplete="off" autocapitalize="characters">' + CAIXA_ERRO +
+      '<div style="height:12px"></div><button class="g-btn g-btn--danger" data-ok style="width:100%">Cancelar assinatura</button><div class="gap"></div><button class="g-btn g-btn--outline" data-nao style="width:100%">Voltar</button>');
+    o.querySelector('[data-nao]').addEventListener('click', abrirMeusDados);
+    o.querySelector('[data-ok]').addEventListener('click', function () {
+      var b = this, c = o.querySelector('[data-conf]').value.trim().toUpperCase();
+      if (c !== 'CANCELAR') return erroJanela(o, 'Digite CANCELAR para confirmar.');
+      b.disabled = true;
+      rpc('v39_church_subscription_cancel', { p_church_id: igr, p_reason: o.querySelector('[data-motivo]').value, p_confirm: c })
+        .then(function (r) { toast('Cancelamento agendado para ' + dataCurta(r && r.encerraEm) + '.', 6000); abrirMeusDados(); })
+        .catch(function (e) { b.disabled = false; erroJanela(o, traduz(e)); });
+    });
+  }
+  function abrirExcluirConta() {
+    var o = janela('<h2 class="g-h2" style="margin:0 0 4px">Excluir minha conta</h2><div data-c><div class="g-empty">Carregando...</div></div>');
+    var c = o.querySelector('[data-c]');
+    function montar(p) {
+      var unico = (p && p.unicoMaster) || [];
+      c.innerHTML = '<p class="g-sm">A exclusão é <b>definitiva</b> e não pode ser desfeita:</p>' +
+        '<ul class="g-sm" style="padding-left:20px;margin:8px 0"><li>seu login, acessos e avisos no celular são removidos;</li>' +
+        '<li>seus dados pessoais (nome, contatos, endereço, nascimento, CPF e foto) são apagados do cadastro;</li>' +
+        '<li>registros que a lei manda guardar (financeiros e de saúde) continuam pelo prazo legal' + (p && p.saude ? '. Como há registro de saúde seu, o cadastro fica bloqueado em vez de apagado' : ', sem identificar você') + '.</li></ul>' +
+        (unico.length ? '<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-igreja style="width:auto;margin-top:3px"><span class="g-sm">Sou o único Master de <b>' + esc(unico.join(', ')) + '</b>. Cancele também a assinatura da igreja (encerra em 30 dias). Para manter a igreja, volte e nomeie outro Master antes.</span></label>' : '') +
+        '<label>Digite EXCLUIR para confirmar</label><input data-conf autocomplete="off" autocapitalize="characters">' + CAIXA_ERRO +
+        '<div style="height:12px"></div><button class="g-btn g-btn--danger" data-ok style="width:100%">Excluir minha conta</button><div class="gap"></div><button class="g-btn g-btn--outline" data-nao style="width:100%">Voltar</button>';
+      c.querySelector('[data-nao]').addEventListener('click', abrirMeusDados);
+      c.querySelector('[data-ok]').addEventListener('click', function () {
+        var b = this, conf = c.querySelector('[data-conf]').value.trim().toUpperCase(), ig = c.querySelector('[data-igreja]');
+        if (ig && !ig.checked) return erroJanela(o, 'Marque o cancelamento da assinatura da igreja ou nomeie outro Master antes.');
+        if (conf !== 'EXCLUIR') return erroJanela(o, 'Digite EXCLUIR para confirmar.');
+        b.disabled = true; b.textContent = 'Excluindo...';
+        edgeAuth('excluirMinhaConta', { confirmacao: conf, cancelarIgreja: !!ig }).then(function () {
+          c.innerHTML = '<p class="g-sm">Sua conta foi excluída.</p><button class="g-btn g-btn--primary" data-fim style="width:100%">Concluir</button>';
+          var fim = function () { fecharJanela(); if (window.sair) window.sair(false); };
+          c.querySelector('[data-fim]').addEventListener('click', fim);
+          setTimeout(function () { if (c.isConnected) fim(); }, 8000);
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Excluir minha conta'; erroJanela(o, e.message || traduz(e)); });
+      });
+    }
+    rpc('v39_account_deletion_preview', {}).then(montar).catch(function (e) {
+      c.innerHTML = '<div class="g-empty">' + esc(/PGRST202|find the function/i.test(String(e && e.message)) ? 'A exclusão de conta ainda não está ativa no servidor.' : traduz(e)) + '</div>';
+    });
+  }
+  /* link da página excluir-conta.html (/app/?excluir=1): depois de entrar, abre direto a exclusão */
+  if (/[?&]excluir=1\b/.test(location.search)) {
+    var esperaExcluir = setInterval(function () {
+      if (cfg().token !== 'supabase-v39' || !logado()) return;
+      clearInterval(esperaExcluir); abrirExcluirConta();
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    }, 1000);
   }
 
   /* ═══════════ botões na aba Configurações e no menu do usuário ═══════════ */
