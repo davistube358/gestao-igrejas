@@ -1868,7 +1868,7 @@ function rInicio() {
   /* DS-1 · Início no padrão do kit (mobile.html): saudação + grade de tiles com os módulos que o perfil pode abrir */
   var h = pode('visitantes') ? inicioVoluntario()
     : '<h2 class="g-greet">Olá' + (pri(eu().nome) ? ', ' + esc(pri(eu().nome)) : '') + '!</h2><p class="g-muted">Que bom te ver por aqui. Escolha um módulo para começar.</p>';
-  return h + blocoConvites() + '<div class="g-section-head" style="margin-top:24px"><h3 class="g-card__title">Módulos</h3></div>' + blocoModulos();   // CONVITE-1: Seus convites
+  return h + blocoConvites() + (window.__gComResp ? window.__gComResp.bloco() : '') + '<div class="g-section-head" style="margin-top:24px"><h3 class="g-card__title">Módulos</h3></div>' + blocoModulos();   // CONVITE-1: Seus convites
 }
 function blocoModulos() {
   return '<div class="g-tiles g-tiles--auto">' + modulosDisponiveis().map(function (x) {

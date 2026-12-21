@@ -747,6 +747,7 @@
       S.ajustes ? null : carregarAjustes(),
       S.canal === undefined ? carregarCanal() : null,
       S.resumo === undefined ? carregarResumo() : null,
+      window.__gComResp ? window.__gComResp.carregar(S.igreja) : null,   // COM-RESP-1
       S.grupos && !S.grupos._erro ? null : carregarGrupos(),
       S.waGrupos && !S.waGrupos._erro ? null : carregarWaGrupos()   // WA_GRUPOS_2
     ]).then(carregarVolume);
@@ -810,6 +811,7 @@
         '<p class="g-muted" style="margin:4px 0 8px;white-space:pre-wrap">' + esc(String(c.mensagem || '').slice(0, 240)) + (String(c.mensagem || '').length > 240 ? '…' : '') + '</p>' +
         (c.appEm ? '<p class="g-hint" style="margin:0 0 6px">🔔 Aviso no app: ' + esc(c.appQtd || 0) + ' pessoa(s) em ' + esc(dataHora(c.appEm)) + (c.status === 'cancelled' ? ' (recolhido ao cancelar)' : '') + '</p>' : '') +
         (temZap(c) ? andamento(c) : '') +
+        (window.__gComResp ? window.__gComResp.cartao(c) : '') +   // COM-RESP-1
         (c.publico === 'wa_group' && (c.enfileiradas || c.status === 'sent') ? '<p class="g-hint" style="margin:0 0 6px">Grupos na fila: ' + esc(c.enfileiradas) + ' · enviadas: ' + esc(c.enviadas) + ' · falhas: ' + esc(c.falhas) + ' · canceladas: ' + esc(c.canceladas) + '</p>' : '') +
         (c.publico !== 'wa_group' && temZap(c) && (c.status !== 'scheduled' && c.status !== 'cancelled' || c.enfileiradas) ? '<p class="g-hint" style="margin:0 0 6px">Na fila: ' + esc(c.enfileiradas) + ' · enviadas: ' + esc(c.enviadas) + ' · entregues: ' + esc(c.entregues) +
           ' · falhas: ' + esc(c.falhas) + ' · fora (sem WhatsApp, sem permissão, SAIR ou limite): ' + esc(c.puladas) + '</p>' : '') +
@@ -1013,6 +1015,7 @@
       '<div id="atd-cpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>' +
       '<div id="atd-cpgw"' + (pub === 'people' ? '' : ' hidden') + '><div style="display:flex;gap:6px;align-items:flex-end;margin-top:8px"><div style="flex:1"><label class="g-label" for="atd-cpgn">Guardar estas pessoas como grupo (opcional)</label>' +
       '<input id="atd-cpgn" class="g-input" maxlength="80" placeholder="Nome do grupo"></div><button type="button" class="g-btn g-btn--ghost" data-at="pesComoGrupo">Salvar grupo</button></div></div></div>' +
+      (window.__gComResp ? window.__gComResp.formHtml(c) : '') +   // COM-RESP-1
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="g-label" for="atd-cdia">Dia</label><input id="atd-cdia" class="g-input" type="date" value="' + dia + '"></div>' +
       '<div><label class="g-label" for="atd-chora">Hora</label><input id="atd-chora" class="g-input" type="time" value="' + hora + '"></div></div>' +
       (c ? (c.serie ? '<div class="g-hint" style="margin-top:8px">Este envio faz parte de uma repetição (' + esc(descRep(c.serie)) + '). Editar muda só este envio; para parar a série, use “Cancelar a série” no cartão.</div>' : '') : formRecorrencia(dia)) +
@@ -1329,10 +1332,22 @@
         p.recorrencia = rc;
       }
     }
+    var resp = window.__gComResp ? window.__gComResp.coletar() : null;   // COM-RESP-1
+    if (resp && resp.erro) return toast(resp.erro, true);
+    if (resp && resp.p && resp.p.ativo && p.publico === 'wa_group') return toast('Grupo do WhatsApp não tem resposta individual. Desmarque o pedido de resposta.', true);
     conferirVolume(p, dia, function () {
       var b = document.querySelector('[data-at="salvarCom"]'); if (b) b.disabled = true;
-      rpc('atend_broadcast_save', { p_church_id: S.igreja, p: p }).then(function () {
+      rpc('atend_broadcast_save', { p_church_id: S.igreja, p: p }).then(function (salvo) {
+        if (!resp) return pronto();
+        return window.__gComResp.salvar(S.igreja, salvo.id, resp.p).then(pronto, function (e) {
+          // o comunicado já existe: salvar de novo passa a editar este mesmo envio
+          S.comEd = salvo.id; if (b) b.disabled = false;
+          toast('Comunicado agendado, mas o pedido de resposta não foi gravado: ' + window.__gComResp.erro(e) + ' Corrija e toque em Salvar.', true);
+          return carregarComs().then(pintarComs);
+        });
+      function pronto() {
         fecharModal(); toast(S.comEd ? 'Comunicado salvo ✓' : (p.recorrencia ? 'Comunicado agendado com repetição ✓' : 'Comunicado agendado ✓')); return carregarComs().then(pintarComs);
+      }
       }, function (e) {
         if (b) b.disabled = false;
         var t = String((e && (e.message || e.code)) || '');
