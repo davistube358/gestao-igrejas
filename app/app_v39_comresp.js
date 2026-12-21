@@ -61,7 +61,19 @@
       '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-cr="tirar">Retirar</button></div>' +
       '<div style="margin-top:6px">' + input('cr-qesc', q.escolhas, 'Opções da escolha, separadas por vírgula') + '</div></div>';
   }
-  function formHtml(c) {
+  /* COM-RESP-2: blocos recolhidos; com a IA desligada a tela mostra só o essencial (a pessoa só confirma) */
+  function bloco2(id, titulo, aberto, corpoHtml) {
+    return '<details id="' + id + '" class="cr-sec" data-titulo="' + esc(titulo) + '"' + (aberto ? ' open' : '') + ' style="border-top:1px solid var(--g-line);margin-top:10px;padding-top:10px">' +
+      '<summary class="g-card__title" style="cursor:pointer;min-height:32px"><span>' + esc(titulo) + '</span> <span class="cr-res g-hint"></span></summary>' + corpoHtml + '</details>';
+  }
+  function resumir() {
+    var n = function (sel) { return document.querySelectorAll(sel).length; }, por = function (id, t) { var el = document.querySelector('#' + id + ' .cr-res'); if (el) el.textContent = t; };
+    var o = n('#cr-ops .cr-op'), q = n('#cr-pqs .cr-pq'), d = n('#cr-s-dados input[id^="cr-d-"]:checked');
+    por('cr-s-valores', o ? '· ' + o + (o === 1 ? ' opção' : ' opções') : '· nenhuma opção');
+    por('cr-s-dados', q || d ? '· ' + [q ? q + (q === 1 ? ' pergunta' : ' perguntas') : '', d ? d + (d === 1 ? ' dado' : ' dados') : ''].filter(Boolean).join(', ') : '· nada a perguntar');
+  }
+  function formHtml(c, iaGeral) {
+    var iaOff = iaGeral === false;
     var f = (c && S.forms[c.id]) || null, on = !!f; f = f || {};
     var ate = f.ate || '', pags = f.pagamentos || [], dados = f.dados || [];
     var camps = { '': 'Escolha a campanha…' };
@@ -70,26 +82,31 @@
     return '<fieldset style="border:1px solid var(--g-line);border-radius:var(--g-r-lg);padding:12px;margin:12px 0 0" data-tinha="' + (on ? '1' : '') + '">' +
       chk('cr-on', '<b>Pedir resposta (confirmação ou aceite)</b>', on) +
       '<div id="cr-corpo"' + (on ? '' : ' hidden') + '>' +
-      campo('Tipo de resposta', select('cr-tipo', TIPOS, f.tipo || 'participar', ' id="cr-tipo"')) +
-      campo('Responder até (opcional)', '<input id="cr-ate" class="g-input" type="date" value="' + esc(ate) + '">') +
-      chk('cr-ia', 'Se aceitar, a IA continua a conversa', f.iaContinua !== false) +
-      '<p class="g-hint">Com a IA desligada, a pessoa só responde a confirmação: pelo WhatsApp não há perguntas, opções nem cobrança.</p>' +
-      chk('cr-aberto', 'Quem não recebeu também pode pedir pelo WhatsApp', !!f.aberto) +
-      '<h4 class="g-card__title" style="margin:14px 0 0">Opções e valores</h4><p class="g-hint">A IA só informa o que estiver aqui. Vagas em branco = sem limite.</p>' +
-      '<div id="cr-ops">' + (f.opcoes || []).map(linhaOpcao).join('') + '</div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-cr="maisOp" style="margin-top:8px">+ Opção</button>' +
-      chk('cr-qtd', 'Perguntar a quantidade de cada opção', f.perguntarQtd !== false) + chk('cr-espera', 'Vagas esgotadas: lista de espera', f.espera !== false) +
-      campo('Formas de pagamento', Object.keys(PAGTO).map(function (k) { return chk('cr-pg-' + k, PAGTO[k], pags.indexOf(k) >= 0); }).join('')) +
-      campo('Chave Pix e favorecido', '<input id="cr-pix" class="g-input" maxlength="200" value="' + esc(f.chavePix || '') + '">') +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>' + campo('Parcelas (máximo)', '<input id="cr-parc" class="g-input" type="number" min="1" max="12" value="' + esc(f.parcelas || 1) + '">') +
-      '</div><div>' + campo('Pagar até', '<input id="cr-pagarate" class="g-input" type="date" value="' + esc(f.pagarAte || '') + '">') + '</div></div>' +
-      campo('Campanha do Financeiro que recebe os valores', select('cr-camp', camps, f.campanhaId || '', ' id="cr-camp"')) +
-      '<p class="g-hint">' + (S.erroCamps ? 'Seu acesso não lista campanhas do Financeiro: comunicado com valor precisa ser salvo por quem tem essa permissão.' : 'Cada inscrição com valor vira conta a receber no nome da pessoa, nesta campanha.') + '</p>' +
-      '<h4 class="g-card__title" style="margin:14px 0 0">Dados de cadastro</h4><p class="g-hint">Nome e telefone sempre são conferidos. Quem não está na base ganha pré-cadastro de visitante.</p>' +
-      chk('cr-d-nascimento', 'Pedir data de nascimento, se faltar', dados.indexOf('nascimento') >= 0) + chk('cr-d-email', 'Pedir e-mail, se faltar', dados.indexOf('email') >= 0) +
-      '<h4 class="g-card__title" style="margin:14px 0 0">Perguntas depois do aceite</h4><div id="cr-pqs">' + (f.perguntas || []).map(linhaPergunta).join('') + '</div>' +
-      '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-cr="maisPq" style="margin-top:8px">+ Pergunta</button>' +
-      campo('Outras informações que a IA pode usar', '<textarea id="cr-info" class="g-textarea" rows="4" maxlength="2000">' + esc(f.info || '') + '</textarea>') +
-      chk('cr-conferir', 'Pedir para a pessoa conferir o resumo antes de registrar', f.conferir !== false) +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px"><div>' + campo('Tipo de resposta', select('cr-tipo', TIPOS, f.tipo || 'participar', ' id="cr-tipo"')) +
+      '</div><div>' + campo('Responder até (opcional)', '<input id="cr-ate" class="g-input" type="date" value="' + esc(ate) + '">') + '</div></div>' +
+      (iaOff ? '<div class="g-alert g-alert--info" style="margin-top:10px">A IA está desligada: a pessoa só responde a confirmação. Não precisa preencher mais nada.</div>' : '') +
+      '<div' + (iaOff ? ' hidden' : '') + '>' + chk('cr-ia', 'Se aceitar, a IA continua a conversa', f.iaContinua !== false) + '</div>' +
+      (iaOff ? '<p class="g-hint" style="margin-top:8px">Opcional: o que estiver abaixo vale para quem completar a inscrição pelo app.</p>' : '') +
+      bloco2('cr-s-valores', 'Valores e pagamento', !iaOff && f.iaContinua !== false,
+        '<p class="g-hint">Vagas em branco = sem limite.</p>' +
+        '<div id="cr-ops">' + (f.opcoes || []).map(linhaOpcao).join('') + '</div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-cr="maisOp" style="margin-top:8px">+ Opção</button>' +
+        chk('cr-qtd', 'Perguntar a quantidade de cada opção', f.perguntarQtd !== false) + chk('cr-espera', 'Vagas esgotadas: lista de espera', f.espera !== false) +
+        campo('Formas de pagamento', Object.keys(PAGTO).map(function (k) { return chk('cr-pg-' + k, PAGTO[k], pags.indexOf(k) >= 0); }).join('')) +
+        campo('Chave Pix e favorecido', '<input id="cr-pix" class="g-input" maxlength="200" value="' + esc(f.chavePix || '') + '">') +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>' + campo('Parcelas (máximo)', '<input id="cr-parc" class="g-input" type="number" min="1" max="12" value="' + esc(f.parcelas || 1) + '">') +
+        '</div><div>' + campo('Pagar até', '<input id="cr-pagarate" class="g-input" type="date" value="' + esc(f.pagarAte || '') + '">') + '</div></div>' +
+        campo('Campanha do Financeiro que recebe os valores', select('cr-camp', camps, f.campanhaId || '', ' id="cr-camp"')) +
+        '<p class="g-hint">' + (S.erroCamps ? 'Seu acesso não lista campanhas do Financeiro: comunicado com valor precisa ser salvo por quem tem essa permissão.' : 'Cada inscrição com valor vira conta a receber no nome da pessoa, nesta campanha.') + '</p>') +
+      bloco2('cr-s-dados', 'Dados e perguntas', false,
+        '<p class="g-hint">Nome e telefone sempre são conferidos. Quem não está na base ganha pré-cadastro de visitante.</p>' +
+        chk('cr-d-nascimento', 'Pedir data de nascimento, se faltar', dados.indexOf('nascimento') >= 0) + chk('cr-d-email', 'Pedir e-mail, se faltar', dados.indexOf('email') >= 0) +
+        '<div id="cr-pqs">' + (f.perguntas || []).map(linhaPergunta).join('') + '</div>' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-cr="maisPq" style="margin-top:8px">+ Pergunta</button>') +
+      // só servem à conversa da IA: somem com ela desligada (os valores salvos são mantidos)
+      '<div' + (iaOff ? ' hidden' : '') + '>' + bloco2('cr-s-mais', 'Mais opções da IA', false,
+        chk('cr-aberto', 'Quem não recebeu também pode pedir pelo WhatsApp', !!f.aberto) +
+        chk('cr-conferir', 'Pedir para a pessoa conferir o resumo antes de registrar', f.conferir !== false) +
+        campo('Outras informações que a IA pode usar', '<textarea id="cr-info" class="g-textarea" rows="4" maxlength="2000">' + esc(f.info || '') + '</textarea>')) + '</div>' +
       '</div></fieldset>';
   }
   /* devolve null quando não há nada a gravar; {erro} quando falta algo */
@@ -107,11 +124,12 @@
       espera: $('cr-espera').checked, pagamentos: Object.keys(PAGTO).filter(function (k) { return $('cr-pg-' + k).checked; }), chavePix: $('cr-pix').value.trim(), parcelas: $('cr-parc').value,
       pagarAte: $('cr-pagarate').value, campanhaId: $('cr-camp').value, dados: ['nascimento', 'email'].filter(function (k) { return $('cr-d-' + k).checked; }), perguntas: pqs,
       info: $('cr-info').value.trim(), conferir: $('cr-conferir').checked };
-    if (ops.some(function (o) { return !o.nome; })) return { erro: 'Dê um nome a cada opção.' };
+    var abrir = function (m) { var d = $('cr-s-valores'); if (d) d.open = true; return { erro: m }; };
+    if (ops.some(function (o) { return !o.nome; })) return abrir('Dê um nome a cada opção.');
     var pago = ops.some(function (o) { return Number(o.valor) > 0; });
-    if (pago && !p.pagamentos.length) return { erro: 'Escolha a forma de pagamento.' };
-    if (pago && p.pagamentos.indexOf('pix') >= 0 && !p.chavePix) return { erro: 'Informe a chave Pix.' };
-    if (pago && !p.campanhaId) return { erro: 'Escolha a campanha do Financeiro que recebe os valores.' };
+    if (pago && !p.pagamentos.length) return abrir('Escolha a forma de pagamento.');
+    if (pago && p.pagamentos.indexOf('pix') >= 0 && !p.chavePix) return abrir('Informe a chave Pix.');
+    if (pago && !p.campanhaId) return abrir('Escolha a campanha do Financeiro que recebe os valores.');
     return { p: p };
   }
 
@@ -229,9 +247,12 @@
   }
 
   document.addEventListener('change', function (ev) {
-    if (ev.target.id === 'cr-on') $('cr-corpo').hidden = !ev.target.checked;
+    if (ev.target.id === 'cr-on') { $('cr-corpo').hidden = !ev.target.checked; resumir(); }
+    else if (ev.target.id === 'cr-ia') $('cr-s-valores').open = ev.target.checked;
     else if (ev.target.classList && (ev.target.classList.contains('cr-rc'))) somar();
   });
+  // o resumo de cada bloco é atualizado ao abrir ou fechar ('toggle' não borbulha: captura)
+  document.addEventListener('toggle', function (ev) { if (ev.target.classList && ev.target.classList.contains('cr-sec')) resumir(); }, true);
   document.addEventListener('input', function (ev) { if (ev.target.classList && ev.target.classList.contains('cr-rq')) somar(); });
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest && ev.target.closest('[data-cr]'); if (!t) return;
@@ -258,6 +279,6 @@
     }
   }, true);
 
-  window.__gComResp = { carregar: carregar, formHtml: formHtml, coletar: coletar, salvar: salvar, cartao: cartao, bloco: bloco, erro: erro };
-  console.log('[2Gather] comunicado com resposta COM-RESP-1');
+  window.__gComResp = { carregar: carregar, resumir: resumir, formHtml: formHtml, coletar: coletar, salvar: salvar, cartao: cartao, bloco: bloco, erro: erro };
+  console.log('[2Gather] comunicado com resposta COM-RESP-2');
 })();

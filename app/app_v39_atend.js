@@ -1015,13 +1015,14 @@
       '<div id="atd-cpsel" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>' +
       '<div id="atd-cpgw"' + (pub === 'people' ? '' : ' hidden') + '><div style="display:flex;gap:6px;align-items:flex-end;margin-top:8px"><div style="flex:1"><label class="g-label" for="atd-cpgn">Guardar estas pessoas como grupo (opcional)</label>' +
       '<input id="atd-cpgn" class="g-input" maxlength="80" placeholder="Nome do grupo"></div><button type="button" class="g-btn g-btn--ghost" data-at="pesComoGrupo">Salvar grupo</button></div></div></div>' +
-      (window.__gComResp ? window.__gComResp.formHtml(c) : '') +   // COM-RESP-1
+      (window.__gComResp ? window.__gComResp.formHtml(c, S.status ? !!S.status.iaLigada : undefined) : '') +   // COM-RESP-1/2
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="g-label" for="atd-cdia">Dia</label><input id="atd-cdia" class="g-input" type="date" value="' + dia + '"></div>' +
       '<div><label class="g-label" for="atd-chora">Hora</label><input id="atd-chora" class="g-input" type="time" value="' + hora + '"></div></div>' +
       (c ? (c.serie ? '<div class="g-hint" style="margin-top:8px">Este envio faz parte de uma repetição (' + esc(descRep(c.serie)) + '). Editar muda só este envio; para parar a série, use “Cancelar a série” no cartão.</div>' : '') : formRecorrencia(dia)) +
       '<div id="atd-caviso" aria-live="polite"></div>' +
       '<div class="g-actions" style="margin-top:12px"><button type="button" class="g-btn g-btn--ghost" data-at="fechar">Cancelar</button><button type="button" class="g-btn g-btn--primary" data-at="salvarCom">' + (c ? 'Salvar' : 'Agendar') + '</button></div>');
     pintarPes(); pintarMid();
+    if (window.__gComResp) window.__gComResp.resumir();   // COM-RESP-2
     if (pub === 'wa_group') trocarPublico();   // WA_GRUPOS_2
   }
   /* COM-REC-1: repetição do comunicado (ao criar) e anexo (imagem, vídeo, PDF) */
