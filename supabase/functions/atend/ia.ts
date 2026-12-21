@@ -30,6 +30,18 @@ type Ctx = {
   base: { tema: string | null; pergunta: string; resposta: string }[];
   eventos: { nome: string; tipo: string; inicio: string; fim: string | null; local: string | null; descricao: string | null }[];
   mensagens: Msg[];
+  // COM_RESP_1: inscrição aberta por um comunicado que esta pessoa aceitou
+  inscricao?: Inscricao | null;
+  ofertas?: { id: string; titulo: string; mensagem: string }[];
+};
+
+type Inscricao = {
+  titulo: string; mensagem: string; situacao: string; perguntarQuantidade: boolean; pedirConferencia: boolean;
+  opcoes: { id: string; nome: string; valor: number; vagas: number | null }[];
+  formasPagamento: string[]; chavePix: string | null; maxParcelas: number; pagarAte: string | null;
+  perguntas: { id: string; texto: string; tipo: string; escolhas: string; obrigatoria: boolean }[];
+  informacoes: string | null; jaRespondido: Record<string, unknown>;
+  cadastro: { conhecido: boolean; pedir: string[] };
 };
 
 const MIDIA: Record<string, string> = {
@@ -72,6 +84,63 @@ const FERRAMENTAS: Anthropic.Tool[] = [
     input_schema: { type: "object", properties: { nome: { type: "string" } }, required: ["nome"] },
   },
 ];
+
+const FERRAMENTA_INSCRICAO: Anthropic.Tool = {
+  name: "registrar_inscricao",
+  description:
+    "Grava o que a pessoa já respondeu sobre a inscrição em andamento. Chame a cada resposta nova. O sistema calcula o total, " +
+    "confere as vagas e diz o que ainda falta. Use confirmar=true só depois que a pessoa disser que o resumo está certo.",
+  input_schema: {
+    type: "object",
+    properties: {
+      itens: { type: "array", description: "Lista COMPLETA das opções escolhidas.",
+               items: { type: "object", properties: { id: { type: "string" }, qtd: { type: "integer" } }, required: ["id", "qtd"] } },
+      respostas: { type: "object", description: "Respostas às perguntas, usando o id da pergunta como chave.", additionalProperties: { type: "string" } },
+      pagamento: { type: "string", enum: ["pix", "dinheiro", "cartao", "link"] },
+      parcelas: { type: "integer" },
+      confirmar: { type: "boolean" },
+      dados: { type: "object", description: "Dados de cadastro que a pessoa informou.",
+               properties: { nome: { type: "string" }, nascimento: { type: "string", description: "AAAA-MM-DD" }, email: { type: "string" } } },
+    },
+  },
+};
+
+const FERRAMENTA_INICIAR: Anthropic.Tool = {
+  name: "iniciar_inscricao",
+  description: "Começa a inscrição quando a pessoa disser que quer participar de uma das ofertas abertas.",
+  input_schema: { type: "object", properties: { id: { type: "string", description: "id da oferta" } }, required: ["id"] },
+};
+
+const PAGAMENTO: Record<string, string> = { pix: "Pix", dinheiro: "dinheiro na secretaria", cartao: "cartão na secretaria", link: "link de pagamento" };
+
+/** COM_RESP_1: roteiro da inscrição. Vai no bloco variável (muda de pessoa para pessoa). */
+function blocoInscricao(i: Inscricao): string {
+  const reais = (v: number) => `R$ ${Number(v).toFixed(2).replace(".", ",")}`;
+  if (i.situacao !== "talking") {
+    return [`Inscrição desta pessoa em "${i.titulo}": já ${i.situacao === "waitlist" ? "está na lista de espera" : "foi registrada"}.`,
+      `Dados gravados: ${JSON.stringify(i.jaRespondido)}`,
+      "Se ela quiser mudar ou cancelar, use chamar_equipe. Nunca diga que o pagamento foi confirmado."].join("\n");
+  }
+  return [
+    `INSCRIÇÃO EM ANDAMENTO: "${i.titulo}". A pessoa aceitou o comunicado; conduza a inscrição.`,
+    `Comunicado enviado: ${i.mensagem}`,
+    i.informacoes ? `Informações que você pode usar: ${i.informacoes}` : null,
+    i.opcoes.length ? "Opções (use o id na ferramenta):\n" + i.opcoes.map((o) => `- id ${o.id}: ${o.nome}${Number(o.valor) > 0 ? `, ${reais(o.valor)}` : ", sem custo"}`).join("\n") : null,
+    i.opcoes.length && !i.perguntarQuantidade ? "Não pergunte quantidade: cada opção escolhida vale 1." : null,
+    i.perguntas.length ? "Perguntas (na ordem):\n" + i.perguntas.map((q) => `- id ${q.id}: ${q.texto}${q.tipo === "escolha" ? ` (opções: ${q.escolhas})` : ""}${q.tipo === "simnao" ? " (sim ou não)" : ""}${q.obrigatoria ? "" : " (opcional)"}`).join("\n") : null,
+    i.formasPagamento.length ? `Formas de pagamento: ${i.formasPagamento.map((f) => PAGAMENTO[f] ?? f).join(", ")}. Até ${i.maxParcelas} parcela(s).${i.pagarAte ? ` Pagar até ${i.pagarAte.split("-").reverse().join("/")}.` : ""}` : null,
+    `Já respondido: ${JSON.stringify(i.jaRespondido)}`,
+    i.cadastro.pedir.length ? `Cadastro: peça também ${i.cadastro.pedir.join(", ")} e grave em "dados". Não peça CPF, documento nem endereço.`
+      : "Cadastro: já está completo; não peça dados pessoais.",
+    "Nunca repita para a pessoa dados do cadastro que ela não informou nesta conversa.",
+    "Como conduzir: uma pergunta por vez; não repita o que já foi respondido; grave cada resposta com registrar_inscricao.",
+    i.pedirConferencia ? "Quando nada faltar, mostre o resumo com o total que a ferramenta devolveu e peça para a pessoa confirmar; só então use confirmar=true."
+      : "Quando nada faltar, use confirmar=true.",
+    "O total vem da ferramenta: não faça contas, não dê desconto e não prometa vaga antes do registro.",
+    "Só informe a chave Pix que a ferramenta devolver depois do registro. Nunca diga que o pagamento foi confirmado (a equipe confere) e nunca peça dados de cartão ou comprovante.",
+    "Desconto, devolução, problema de pagamento ou assunto fora deste roteiro: use chamar_equipe.",
+  ].filter((l) => l !== null).join("\n");
+}
 
 /** ATEND_IA_2: o endereco vem do cadastro da igreja como objeto (rua, numero, bairro...): vira uma linha. */
 export function enderecoTexto(e: Ctx["igreja"]["endereco"]): string {
@@ -139,6 +208,9 @@ function montarSistema(c: Ctx): Anthropic.TextBlockParam[] {
     c.contato.conhecido ? "A pessoa já está no cadastro da igreja." : "A pessoa não está no cadastro da igreja (pode ser visitante).",
     c.contato.recusouAutomaticas ? "A pessoa pediu para não receber mensagens automáticas." : "",
     c.primeiraResposta && p.saudacao ? `Esta é a sua primeira resposta nesta conversa: comece com a saudação da igreja, "${p.saudacao}", e depois responda o que a pessoa perguntou.` : "",
+    c.inscricao ? "\n" + blocoInscricao(c.inscricao) : "",
+    c.inscricao?.situacao !== "talking" && c.ofertas?.length
+      ? "\nOfertas abertas (se a pessoa quiser participar, use iniciar_inscricao):\n" + c.ofertas.map((o) => `- id ${o.id}: ${o.titulo}. ${o.mensagem}`).join("\n") : "",
   ].filter((l) => l !== "").join("\n");
   // o bloco fixo (regras + base) fica em cache entre as mensagens da mesma igreja
   return [{ type: "text", text: fixo, cache_control: { type: "ephemeral" } }, { type: "text", text: variavel }];
@@ -217,6 +289,15 @@ export async function responderConversa(rpc: Rpc, env: (n: string) => string, co
       const r = await rpc("edge_atend_contact_name", { p_conversation_id: conversaId, p_name: String(i.nome ?? "").slice(0, 120) });
       return r.code ? { erro: "nao_salvou" } : { ok: true };
     }
+    if (nome === "iniciar_inscricao") {
+      const r = await rpc("edge_atend_com_start", { p_conversation_id: conversaId, p_root: String(i.id ?? "") });
+      return r.code ? { erro: r.code, mensagem: "Não foi possível começar. Use chamar_equipe." }
+        : { ok: true, inscricao: blocoInscricao(r.data as Inscricao) };
+    }
+    if (nome === "registrar_inscricao") {
+      const r = await rpc("edge_atend_com_register", { p_conversation_id: conversaId, p: i });
+      return r.code ? { erro: r.code, mensagem: "Não foi gravado. Confira os dados com a pessoa ou use chamar_equipe." } : (r.data as Record<string, unknown>);
+    }
     return { erro: "ferramenta_desconhecida" };
   };
 
@@ -234,7 +315,8 @@ export async function responderConversa(rpc: Rpc, env: (n: string) => string, co
         model: MODELO,
         max_tokens: 2048,
         system,
-        tools: FERRAMENTAS,
+        tools: [...FERRAMENTAS, ...(ctx.ofertas?.length ? [FERRAMENTA_INICIAR] : []),
+          ...(ctx.inscricao?.situacao === "talking" || ctx.ofertas?.length ? [FERRAMENTA_INSCRICAO] : [])],
         tool_choice: chamadas >= MAX_FERRAMENTAS ? { type: "none" } : { type: "auto" },
         output_config: { effort: "low" },
         messages: mensagens,
