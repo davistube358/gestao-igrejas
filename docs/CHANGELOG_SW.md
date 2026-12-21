@@ -5,6 +5,8 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `comresp1` · COM-RESP-1 (comunicado que pede resposta, inscrição e conta a receber).
+- `contaexcluir1` · CONTA-EXCLUIR-1 (excluir a própria conta e cancelar a assinatura em Meus dados)
 - `minhasfuncoes1` · MINHAS-FUNCOES-1 (Master informa outras funções na igreja)
 - `avisoslimpar1` · AVISOS-LIMPAR-1 (botão Limpar lidas nos Avisos)
 - `agendadatas1` · AGENDA-DATAS-1 (Dia inteiro, evento de vários dias numa barra, Quem vê no Para quem)
