@@ -63,6 +63,7 @@ function gcLegacy(x){return{id:x.id,nome:x.name||'',status:backStatusGC(x.status
 function eventLegacy(x,kind){var culto=kind==='culto';var o={id:x.id,titulo:(culto?(x.title||x.theme):x.name)||'',tipo:culto?'Culto':(x.event_type||'Evento'),data:(culto?x.service_date:dt(x.starts_at))||'',inicio:hh(x.starts_at),fim:hh(x.ends_at),local:x.location_text||'',obs:x.notes||'',liberado:x.status==='open'||x.status==='completed',deleted:x.status==='cancelled',status:x.status||'planned',_source:culto?'worship_services':'church_events',_supabase:true};
  if(!culto){var df=dt(x.ends_at);o.dataFim=df&&df>o.data?df:'';}   /* AGENDA-PERIODO-1: evento de varios dias (o banco ja guarda o fim com data) */
  if(!culto&&x.location_id!==undefined)o.localId=x.location_id||'';   /* CAL-1B */
+ if(!culto){o.cor=x.color||'';o.lembretes=x.reminder_minutes||[];o.feitoEm=x.done_at||'';o.ver=x.view_person_ids||null;}   /* AGENDA-ACOES-1 */
  if(x.visitor_reg_before_min!=null)o.antes=x.visitor_reg_before_min;if(x.visitor_reg_after_min!=null)o.depois=x.visitor_reg_after_min;   /* VISITA-JANELA-1 */
  if(culto){o.tema=x.theme||'';o.recados=x.announcements||'';o.pregador=x.preacher_name_text||'';o.tituloPalavra=x.scripture_reference||'';o.resumo=x.message_summary||'';if(x.present_count!=null)o.presentesChamada=x.present_count;if(x.visitor_count!=null)o.nVisitantes=x.visitor_count;}
  return o;}

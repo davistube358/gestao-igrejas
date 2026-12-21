@@ -204,7 +204,7 @@
   function mov(e) { return e.movel ? ' data-mov="' + esc(e.id) + '"' : ''; }   // CAL-1C
   function dica(e) { return e.movel ? ' · arraste para mudar a data' : ''; }
   function chip(e) {
-    return '<div class="gcal-chip' + (e.cancelado ? ' cancel' : '') + (e.listrado ? ' lis' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '" title="' + esc(e.titulo + ' · ' + hora(e) + (e.sub ? ' · ' + e.sub : '') + dica(e)) + '">' +
+    return '<div class="gcal-chip' + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + (e.listrado ? ' lis' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '" title="' + esc(e.titulo + ' · ' + hora(e) + (e.sub ? ' · ' + e.sub : '') + dica(e)) + '">' +
       (e.ini ? '<span class="h">' + esc(e.ini) + '</span>' : '') + '<span class="tt">' + esc(e.titulo) + '</span>' + icoSt(e) + '</div>';
   }
   // ENVIO-VOL-1: a tela pode pôr um resumo dentro do dia do mês (diaExtra) e acima da visão Dia (topoDia)
@@ -226,7 +226,7 @@
     var h = '<div class="gcal-ag">', ult = '';
     l.forEach(function (e) {
       if (e.data !== ult) { ult = e.data; var d = pd(e.data); h += '<div class="g">' + DIAS[d.getDay()] + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()] + (e.data === hj ? ' · hoje' : '') + '</div>'; }
-      h += '<div class="it' + (e.cancelado ? ' cancel' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + '><span class="bar" style="background:' + e.cor + '"></span><span class="hr">' + hora(e) + '</span><span class="tt">' + esc(e.titulo) +
+      h += '<div class="it' + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + '><span class="bar" style="background:' + e.cor + '"></span><span class="hr">' + hora(e) + '</span><span class="tt">' + esc(e.titulo) +
         (e.sub ? ' <span class="g-muted" style="font-weight:400">· ' + esc(e.sub) + '</span>' : '') + '</span>' + icoSt(e) + '</div>';
     });
     return h + (l.length ? '' : '<div class="gcal-nota" style="padding:18px">Nada neste mês.</div>') + '</div>';
@@ -251,7 +251,7 @@
     var todos = dias.map(function (d) { return doDia(D, iso(d)).filter(function (e) { return !e.ini; }); });
     if (cel || todos.some(function (l) { return l.length; }))
       h += '<div class="gcal-allday" style="grid-template-columns:' + gc + '"><div class="lb">Dia<br>inteiro</div>' + todos.map(function (l, ix) { return '<div class="c" data-k="' + iso(dias[ix]) + '">' + l.map(function (e) {
-        return '<div class="gcal-chip' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style=""' + soft(e.cor) + 'border-left-color:' + e.cor + '"><span class="tt">' + esc(e.titulo) + '</span></div>'; }).join('') + '</div>'; }).join('') + '</div>';
+        return '<div class="gcal-chip' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style=""' + soft(e.cor) + 'border-left-color:' + e.cor + '"><span class="tt">' + esc(e.titulo) + '</span></div>'; }).join('') + '</div>'; }).join('') + '</div>';
     h += '<div class="gcal-tl" style="grid-template-columns:' + gc + ';' + (cel ? '' : '--gcal-hh:' + HH + 'px') + '"><div class="hrs">';
     for (var x = 0; x < 24; x++) h += '<div>' + (cel ? (x ? x : '') : pad(x) + ':00') + '</div>';
     h += '</div>';
@@ -262,7 +262,7 @@
       l.forEach(function (e) {
         var f = fx[e.id], w = 100 / f.n, estreito = !um || f.n > 2;
         var pos = um ? 'left:calc(' + (f.i * w) + '% + 2px);width:calc(' + w + '% - 4px);' : 'left:' + (2 + f.i * 7) + 'px;right:2px;z-index:' + (1 + f.i) + ';';
-        h += '<div class="gcal-bl' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (estreito ? ' estreito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' title="' + esc(e.titulo + ' · ' + hora(e) + (e.sub ? ' · ' + e.sub : '') + (e.movel ? ' · arraste para mudar dia e horário' : '')) + '" ' +
+        h += '<div class="gcal-bl' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + (estreito ? ' estreito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' title="' + esc(e.titulo + ' · ' + hora(e) + (e.sub ? ' · ' + e.sub : '') + (e.movel ? ' · arraste para mudar dia e horário' : '')) + '" ' +
           'style="top:calc(' + alt + ' * ' + (f.ini / 60) + ' + 1px);height:calc(' + alt + ' * ' + ((f.fim - f.ini) / 60) + ' - 2px);' + pos + soft(e.cor) + 'border-left-color:' + e.cor + '">' +
           '<b>' + esc(e.titulo) + ' ' + (e.icone || '') + '</b>' + (estreito ? '' : '<small>' + hora(e) + (e.sub ? ' · ' + esc(e.sub) : '') + '</small>') + '</div>';
       });
@@ -330,7 +330,7 @@
       if (dn < 1 || dn > nd) { h += '<div class="mcel vazio"></div>'; continue; }
       var d = new Date(r.getFullYear(), r.getMonth(), dn), k = iso(d), l = doDia(D, k);
       h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + '"' + cal('mabrir', k, ctx) + '><div class="n">' + (dn === 1 ? '1 de ' + MESES[r.getMonth()].slice(0, 3) : dn) + '</div>' + extraDia(ctx, k) +
-        l.slice(0, 3).map(function (e) { return '<div class="mchip' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + '" style="' + soft(e.cor) + 'border-left:3px solid ' + e.cor + '">' + esc(e.titulo) + '</div>'; }).join('') +
+        l.slice(0, 3).map(function (e) { return '<div class="mchip' + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" style="' + soft(e.cor) + 'border-left:3px solid ' + e.cor + '">' + esc(e.titulo) + '</div>'; }).join('') +
         (l.length > 3 ? '<div class="mmais">+' + (l.length - 3) + ' ⌄</div>' : '') + '</button>';
     }
     return h + '</div>';
@@ -346,7 +346,7 @@
       if (dn < 1 || dn > nd) { h += '<div class="mcel vazio" style="min-height:44px"></div>'; continue; }
       var d = new Date(r.getFullYear(), r.getMonth(), dn), k = iso(d), l = doDia(D, k), on = k === sel;
       h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + '"' + cal('mabrir', k, ctx) + ' style="min-height:44px;text-align:center;' + (on ? 'background:var(--g-cloud);box-shadow:inset 0 0 0 2px var(--g-ink);' : '') + '">' +
-        '<div class="n" style="margin:0">' + dn + '</div><div style="line-height:6px;height:8px">' + l.slice(0, 4).map(function (e) { return '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 1px;background:' + e.cor + '"></span>'; }).join('') + '</div></button>';
+        '<div class="n" style="margin:0">' + dn + '</div><div style="line-height:6px;height:8px">' + l.slice(0, 4).map(function (e) { return '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 1px;background:' + e.cor + (e.feito ? ';opacity:.45' : '') + '"></span>'; }).join('') + '</div></button>';
     }
     h += '</div>';
     var ds = pd(sel), it = doDia(D, sel);
@@ -601,6 +601,7 @@
       '.gcal-chip:hover,.gcal-bl:hover{filter:brightness(.96)}',
       '.lis{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 5px,transparent 5px 10px)!important}',
       '.cancel{opacity:.55;text-decoration:line-through}',
+      '.feito{opacity:.55}',   // AGENDA-ACOES-1
       '.gcal-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}',
       '.gcal-mes .wd{font-size:11px;font-weight:700;color:var(--g-muted);text-align:center;padding:6px 0;border-bottom:1px solid var(--g-line)}',
       '.gcal-mes .cel{min-height:104px;border-right:1px solid var(--g-line);border-bottom:1px solid var(--g-line);padding:4px;min-width:0}',
