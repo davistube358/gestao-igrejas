@@ -83,6 +83,7 @@
   setInterval(convidar, 4000);
 
   window.g2Push = {
+    ativo: function () { return !!feito; },
     registrar: function () { feito = ''; registrar(); },
     sair: function () {
       var p = ponte();
@@ -93,5 +94,5 @@
   };
   setTimeout(registrar, 5000);
   setInterval(registrar, 60000);
-  console.log('[2Gather] push PUSH-2');
+  console.log('[2Gather] push PUSH-3');
 })();
