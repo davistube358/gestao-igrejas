@@ -1,0 +1,13 @@
+-- Reverte LV_ALERTA_1.
+do $m$
+declare
+  v_def text;
+  v_n1 text := $s$'resolvidaEm', al.resolved_at,$s$;
+  v_a1 text := $s$'situacao', j.status, 'resolvidaEm', al.resolved_at,$s$;
+  v_n2 text := $s$(al.expected_until between v_de and v_ate or al.resolved_at is null)$s$;
+  v_a2 text := $s$(al.expected_until between v_de and v_ate or (al.resolved_at is null and j.status not in ('cancelled', 'completed')))$s$;
+begin
+  v_def := pg_get_functiondef('app.v39_lv_relatorio(uuid, date, date)'::regprocedure);
+  if position(v_a1 in v_def) = 0 or position(v_a2 in v_def) = 0 then raise exception 'LV_ALERTA_1 nao esta aplicado'; end if;
+  execute replace(replace(v_def, v_a1, v_n1), v_a2, v_n2);
+end $m$;
