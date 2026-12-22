@@ -153,9 +153,7 @@
     var sl = w.querySelectorAll('.hero[data-g2c-tema]');
     for (var i = 0; i < sl.length; i++) {
       var g = CORES[sl[i].getAttribute('data-g2c-tema')]; if (!g) continue;
-      sl[i].style.setProperty('background', g, 'important');
-      sl[i].style.setProperty('background-image', g, 'important');
-      sl[i].style.setProperty('background-color', 'var(--g-ink)', 'important');
+      sl[i].style.setProperty('background', 'var(--g-hero-bg, ' + g + ')', 'important');
     }
   }
   var atualId = null, timer = null, pausado = false, reduz = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
