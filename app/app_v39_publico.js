@@ -3,7 +3,7 @@
    Quem decide e o banco (v39_public_*). */
 (function () {
   'use strict';
-  var el = null, d = null, capaNova = '';
+  var el = null, d = null, capaNova = '', abaPub = 'aparece';
   function G() { return window.__gc || null; }
   function cfg() { return G() ? G().cfg() : {}; }
   function ig() { return cfg().usuario && cfg().usuario.igrejaId; }
@@ -33,8 +33,7 @@
 
     var gerar = !m || c.ativa ? '' : cartao('Versão membro', '<p class="g-help">Um toque coloca a página da igreja no ar, com a agenda e os ministérios já cadastrados, e libera o link e o QR Code. Pix, Instagram, pastores e foto você completa depois.</p><button type="button" class="g-btn g-btn--primary" data-pub="gerar">Gerar versão membro</button>');
     var qrCard = !m || !c.ativa ? '' : cartao('QR Code para as cadeiras', '<p class="g-help">Use este mesmo endereço na bio do Instagram, no WhatsApp e no telão. Quem já tem login no celular cai direto no app.</p><p class="g-help" style="overflow-wrap:anywhere">' + esc(u) + '</p><div id="pb-qr" style="max-width:200px"></div><div class="g-actions"><button type="button" class="g-btn g-btn--secondary" data-pub="baixar">Baixar imagem</button><button type="button" class="g-btn g-btn--outline" data-pub="copiar">Copiar link</button><a class="g-btn g-btn--outline" target="_blank" rel="noopener" href="publico.html?igreja=' + encodeURIComponent(d.slug) + '&ver=1">Ver como o membro vê</a></div>');
-    var conf = !m ? '' : cartao('Página', marca('pub-ativa', '1', '<b>Página no ar</b> (aberta para qualquer pessoa, sem login)', c.ativa) +
-        campo('pb-boas', 'Frase de boas-vindas', c.boasVindas, 'maxlength="80" placeholder="Que bom que você veio."') +
+    var dados = !m ? '' : cartao('Boas-vindas e contatos', campo('pb-boas', 'Frase de boas-vindas', c.boasVindas, 'maxlength="80" placeholder="Que bom que você veio."') +
         area('pb-primeira', 'Primeira visita (como é o culto, crianças, estacionamento)', c.primeiraVez, 5, 1500) +
         campo('pb-zap', 'WhatsApp da secretaria (com DDD)', c.whatsapp, 'maxlength="20" inputmode="tel" placeholder="' + (d.whatsappAuto ? 'vazio = número do Atendimento, final ' + esc(String(d.whatsappAuto).slice(-4)) : '(16) 99999-9999') + '"') +
         campo('pb-insta', 'Instagram da igreja (só o usuário)', c.instagram, 'maxlength="31" placeholder="@suaigreja"') +
@@ -42,16 +41,24 @@
         (c.capaPath ? marca('pub-semcapa', '1', 'Retirar a foto', false) : '') + '</div>') +
       cartao('Pix', '<p class="g-help">Confira duas vezes: a oferta cai direto nesta chave. Celular como chave: +55 e o DDD.</p>' +
         campo('px-chave', 'Chave Pix', pix.chave, 'maxlength="77"') + campo('px-nome', 'Nome do recebedor (como no banco)', pix.nome, 'maxlength="25"') + campo('px-cidade', 'Cidade', pix.cidade, 'maxlength="15"')) +
-      cartao('Pastores', '<div id="pb-pastores">' + (c.pastores || []).map(pastorLinha).join('') + '</div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="maispastor">Adicionar pastor</button>') +
-      cartao('Ministérios que aparecem', '<p class="g-help">Todos os ativos aparecem. Desmarque o que quiser esconder.</p>' + (d.ministerios || []).map(function (x) { return '<div class="pub-min">' + marca('pm-on', x.id, '<b>' + esc(x.nome) + '</b>', ocultos.indexOf(x.id) < 0) + (x.lider ? marca('pm-lider', x.id, 'Mostrar o líder: ' + esc(x.lider) + ' (com autorização)', lideres[x.id]) : '') + '</div>'; }).join('') || '<p class="g-muted">Nenhum ministério ativo.</p>') +
+      cartao('Pastores', '<div id="pb-pastores">' + (c.pastores || []).map(pastorLinha).join('') + '</div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="maispastor">Adicionar pastor</button>');
+    var aparece = !m ? '' : cartao('Ministérios que aparecem', '<p class="g-help">Todos os ativos aparecem. Desmarque o que quiser esconder.</p>' + (d.ministerios || []).map(function (x) { return '<div class="pub-min">' + marca('pm-on', x.id, '<b>' + esc(x.nome) + '</b>', ocultos.indexOf(x.id) < 0) + (x.lider ? marca('pm-lider', x.id, 'Mostrar o líder: ' + esc(x.lider) + ' (com autorização)', lideres[x.id]) : '') + '</div>'; }).join('') || '<p class="g-muted">Nenhum ministério ativo.</p>') +
       cartao('Quero ser membro', marca('pub-membro', '1', '<b>Mostrar o botão na página</b> (o pedido vai para a secretaria, o pastor e o Master)', c.membro !== false)) +
       cartao('Oração e servir', marca('pub-oracao', '1', '<b>Receber pedidos de oração</b> (só pastor e Master leem)', c.oracao !== false) + marca('pub-servir', '1', '<b>Mostrar "Quero servir"</b> nos ministérios (o líder é avisado; sem líder com acesso, pastor e Master)', c.servir !== false)) +
       cartao('GCs perto de você', marca('pub-gcs', '1', '<b>Mostrar os GCs na página</b> (só nome, bairro, dia e distância aproximada)', c.gcs !== false) + '<p class="g-help">Desmarque o GC que não deve aparecer.</p>' + (d.grupos || []).map(function (x) { return marca('pg-on', x.id, esc(x.nome) + (x.bairro ? ' · ' + esc(x.bairro) : ''), ocultos.indexOf(x.id) < 0); }).join('')) +
       cartao('Comunicados que aparecem', '<p class="g-help">Comunicado enviado para a <b>igreja toda</b> aparece sozinho na página, que qualquer pessoa abre sem login. Só aparece o que está no prazo: comunicado de evento (até o evento terminar) ou com data limite de inscrição. Comunicado sem data não aparece. Desmarque o que quiser esconder.</p>' + ((d.comunicados || []).map(function (x) { return marca('pc-on', x.id, esc(x.titulo) + ' · ' + new Date(x.data).toLocaleDateString('pt-BR'), ocultos.indexOf(x.id) < 0); }).join('') || '<p class="g-muted">Nenhum comunicado recente.</p>')) +
-      cartao('Eventos que aparecem', '<p class="g-help">Os eventos da igreja toda aparecem sozinhos. Desmarque o que quiser esconder.</p>' + ((d.eventos || []).map(function (e) { return marca('pe-on', e.id, esc(e.nome) + ' · ' + new Date(e.inicio).toLocaleDateString('pt-BR') + (e.vao ? ' · ' + e.vao + ' vão' : ''), ocultos.indexOf(e.id) < 0); }).join('') || '<p class="g-muted">Nenhum evento próximo.</p>')) +
-      '<div class="g-actions g-actions--sticky" style="bottom:0"><button type="button" class="g-btn g-btn--primary" data-pub="salvar">Salvar página</button></div>';
-
-    el.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Página pública"><div class="g-modal__head"><h2 class="g-h3">Página pública</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pub="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="pedidos" style="margin-bottom:12px">Pedidos recebidos</button>' + gerar + qrCard + conf + palavra + '</div></div>';
+      cartao('Eventos que aparecem', '<p class="g-help">Os eventos da igreja toda aparecem sozinhos. Desmarque o que quiser esconder.</p>' + ((d.eventos || []).map(function (e) { return marca('pe-on', e.id, esc(e.nome) + ' · ' + new Date(e.inicio).toLocaleDateString('pt-BR') + (e.vao ? ' · ' + e.vao + ' vão' : ''), ocultos.indexOf(e.id) < 0); }).join('') || '<p class="g-muted">Nenhum evento próximo.</p>'));
+    /* AJUSTES-1: status em cima; o resto em abas. Todas ficam na tela (só escondidas), então Salvar lê tudo como antes. */
+    var abas = m ? [['aparece', 'O que aparece'], ['dados', 'Dados da igreja'], ['palavra', 'Palavra']] : [['palavra', 'Palavra']];
+    if (!abas.some(function (a) { return a[0] === abaPub; })) abaPub = abas[0][0];
+    var parte = function (id, h) { return '<div class="pub-aba" data-aba="' + id + '"' + (abaPub === id ? '' : ' hidden') + '>' + h + '</div>'; };
+    el.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Página pública"><div class="g-modal__head"><h2 class="g-h3">Página pública</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pub="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body">' +
+      (m ? cartao('Situação', marca('pub-ativa', '1', '<b>Página no ar</b> (aberta para qualquer pessoa, sem login)', c.ativa)) : '') + gerar + qrCard +
+      '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="pedidos" style="margin-bottom:12px">Pedidos recebidos</button>' +
+      (abas.length > 1 ? '<div class="g-chips" role="tablist" style="margin-bottom:12px">' + abas.map(function (a) { return '<button type="button" role="tab" class="g-chip' + (abaPub === a[0] ? ' is-active on' : '') + '" aria-selected="' + (abaPub === a[0]) + '" data-pub="aba" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>' : '') +
+      (m ? parte('aparece', aparece) + parte('dados', dados) : '') + parte('palavra', palavra) +
+      (m ? '<div class="g-actions g-actions--sticky pub-salvar" style="bottom:0"' + (abaPub === 'palavra' ? ' hidden' : '') + '><button type="button" class="g-btn g-btn--primary" data-pub="salvar">Salvar página</button></div>' : '') +
+      '</div></div>';
     if (qrCard) qr();
   }
 
@@ -129,6 +136,12 @@
     var b = e.target.closest('[data-pub]'); if (!b) return;
     var a = b.dataset.pub;
     if (a === 'fechar') el.remove();
+    else if (a === 'aba') {
+      abaPub = b.dataset.v;
+      todos('.pub-aba').forEach(function (x) { x.hidden = x.dataset.aba !== abaPub; });
+      todos('[role=tab]').forEach(function (x) { var on = x.dataset.v === abaPub; x.classList.toggle('is-active', on); x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+      if ($('.pub-salvar')) $('.pub-salvar').hidden = abaPub === 'palavra';
+    }
     else if (a === 'gerar') gerar(b);
     else if (a === 'pedidos') pedidos();
     else if (a === 'salvar') salvar();
@@ -265,12 +278,16 @@
     var ic = window.G2_NAV && G2_NAV.desenho ? G2_NAV.desenho(icone) : '';
     return '<button type="button" class="g2-lin" ' + attr + '><span class="g2-lin__ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ic + '</svg></span><span class="g2-lin__t">' + titulo + '<small>' + sub + '</small></span><span class="g-btn g-btn--sm g-btn--primary">' + botao + '</span></button>';
   }
+  /* AJUSTES-1: a Palavra do pastor em destaque no Início e em Ajustes */
+  function destaque() {
+    if (!ig() || cfg().token !== 'supabase-v39' || !papelTem(/master|pastor/i)) return '';
+    return '<button type="button" class="g2-destaque" data-pub-palavra><span class="g2-destaque__t">Palavra do pastor<small>Escreva ou cole a mensagem e publique</small></span><span class="g-btn g-btn--sm g-btn--secondary">Escrever</span></button>';
+  }
   function htmlIni() {
     if (!ig() || cfg().token !== 'supabase-v39') return '';
     var h = '';
     if (ini.n && ini.de === ig()) h += linha('data-pub-abrir', 'pessoas', ini.n === 1 ? '1 cadastro para aprovar' : ini.n + ' cadastros para aprovar', 'quem pediu para ser membro', 'Ver');
-    if (papelTem(/master|pastor/i)) h += linha('data-pub-palavra', 'mensagens', 'Palavra do pastor', 'escreva ou cole a mensagem', 'Escrever');
-    return h ? '<div class="g-card g2-lista">' + h + '</div>' : '';
+    return destaque() + (h ? '<div class="g-card g2-lista">' + h + '</div>' : '');
   }
   function pintarIni() { todosIni().forEach(function (x) { x.innerHTML = htmlIni(); }); }
   function todosIni() { return [].slice.call(document.querySelectorAll('[data-pub-ini]')); }
@@ -340,7 +357,7 @@
         });
     }
   }
-  window.G2_PUBLICO = { pedidos: pedidos, blocoIni: blocoIni, acoesAviso: acoesAviso, palavra: palavra };
+  window.G2_PUBLICO = { pedidos: pedidos, blocoIni: blocoIni, destaque: destaque, acoesAviso: acoesAviso, palavra: palavra };
 
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
