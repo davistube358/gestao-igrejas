@@ -28,16 +28,23 @@ var EXIGE_HOSPEDADO = true;      // segurança: o app só funciona pelo endereç
 /* ───────── armazenamento ───────── */
 var STORE_OK = true, MEM = {}, servidorV = null;
 try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); } catch (e) { STORE_OK = false; }
-function lsGet(k) { try { return STORE_OK ? localStorage.getItem(k) : (MEM[k] || null); } catch (e) { return MEM[k] || null; } }
+function lsGet(k) {   // ARMAZ-1: o que não coube no aparelho vale a cópia em memória, nunca o valor antigo gravado
+  if (Object.prototype.hasOwnProperty.call(MEM, k)) return MEM[k];
+  try { return STORE_OK ? localStorage.getItem(k) : null; } catch (e) { return null; }
+}
+var avisouSemEspaco = false;
 function lsSet(k, v) {
-  try { if (STORE_OK) localStorage.setItem(k, v); else MEM[k] = v; }
+  try { if (STORE_OK) { localStorage.setItem(k, v); delete MEM[k]; } else MEM[k] = v; }
   catch (e) {
     /* MEMBROS-SESSAO-1: aparelho sem espaço. Antes a gravação falhava calada e, ao reabrir o app, voltava uma lista antiga ou vazia.
        O cache de fotos (o app baixa de novo do servidor) sai primeiro para os dados (cadastros, configuração) caberem. */
     MEM[k] = v;
     if (STORE_OK && k !== 'gcbv5_fotosp' && k !== 'gcbv5_fotos') {
       try { localStorage.removeItem('gcbv5_fotosp'); localStorage.removeItem('gcbv5_fotos'); localStorage.setItem(k, v); delete MEM[k]; console.warn('[2Gather] armazenamento cheio: cache de fotos liberado para gravar', k); }
-      catch (e2) { console.warn('[2Gather] armazenamento cheio: não gravou', k, e2); }
+      catch (e2) {
+        console.warn('[2Gather] armazenamento cheio: não gravou', k, e2);
+        if (k === K_DB && !avisouSemEspaco && typeof toast === 'function') { avisouSemEspaco = true; setTimeout(function () { toast('Aparelho sem espaço: não feche o app antes de sincronizar.', 9000); }, 50); }
+      }
     }
   }
 }
@@ -3383,6 +3390,7 @@ async function v39EncontroExistente(gcId, e) {
   } catch (err) { console.warn('[2Gather][GC] busca de encontro existente falhou', err); return null; }
 }
 async function v39PersistirEncontro(e) {
+  var enviadoEm = e.updatedAt, chaveAntes = chaveE(e);   // ENVIO-1
   var gcId = e.gcId || gcA();
   if (!v39Uuid(gcId)) throw new Error('GC inválido para persistência no Supabase.');
   var meetingId = v39Uuid(e.meetingId) ? e.meetingId : (v39Uuid(e.id) ? e.id : null);
@@ -3407,9 +3415,10 @@ async function v39PersistirEncontro(e) {
     catch (err) { console.warn('[2Gather][GC] escala nao gravada', err); if (typeof toast === 'function') toast('A escala deste encontro não foi gravada. Tente salvar de novo.', 4000); }
   }
   if (!soChamada && !e.deleted && e._extra && meeting && meeting.id) {   // AGENDA-ACOES-1: cor e lembretes; falha aqui não segura a chamada
-    try { await agExtraRpc('gc', meeting.id, e._extra); }
+    var extraEnviado = e._extra;
+    try { await agExtraRpc('gc', meeting.id, extraEnviado); }
     catch (err) { console.warn('[2Gather][GC] cor/lembrete nao gravado', err); if (typeof toast === 'function') toast('Cor, lembrete e "Quem vê" não foram gravados: ' + agErro(err), 4500); }
-    delete e._extra;
+    if (e._extra === extraEnviado) delete e._extra;
   }
   var add = (e.lista && e.lista.add) || [], semUuid = 0;
   var itens = Object.keys(e.presencas || {}).filter(function (pid) { return e.presencas[pid]; }).map(function (pid) {
@@ -3429,6 +3438,13 @@ async function v39PersistirEncontro(e) {
   junto._pend = semUuid > 0;
   if (ehEvt) { junto._pend = false; if (e._lid && cfg.evtSel === e._lid) { cfg.evtSel = evtChave(junto); salvarCfg(); } }   // GC-EVT-1: a visita no evento vem do banco
   var idx = db.encontros.indexOf(e);
+  if (idx < 0) for (var n = 0; n < db.encontros.length; n++) if (chaveE(db.encontros[n]) === chaveAntes) { idx = n; break; }
+  var local = idx >= 0 ? db.encontros[idx] : e;
+  if (local.updatedAt !== enviadoEm) {   // ENVIO-1: chamada ou dados mudaram durante o envio: vale o que está no aparelho e segue pendente
+    junto = Object.assign({}, remoto, local, { id: remoto.id, meetingId: remoto.meetingId || remoto.id, _pend: true });
+    junto.presencas = Object.assign({}, remoto.presencas || {}, local.presencas || {});
+    junto.justif = Object.assign({}, remoto.justif || {}, local.justif || {});
+  }
   if (idx >= 0) db.encontros[idx] = junto; else db.encontros.push(junto);
   return { encontro: junto, semUuid: semUuid };
 }
@@ -3861,7 +3877,14 @@ function v39BaixarFotos(ids) {
   }).then(function (l) { return { itens: l.filter(Boolean) }; });
 }
 /* Envia ao Supabase tudo que ficou marcado como pendente no aparelho. */
-async function v39EnviarPendentes() {
+/* ENVIO-1: um envio de pendentes por vez; quem chega durante um envio espera e manda o que sobrou */
+var v39FilaEnvio = Promise.resolve();
+function v39EnviarPendentes() {
+  var r = v39FilaEnvio.then(v39EnviarPendentesAgora);
+  v39FilaEnvio = r.catch(function () {});
+  return r;
+}
+async function v39EnviarPendentesAgora() {
   var res = { enviados: 0, falhas: [], pessoasSemContrato: 0, duplicados: [], dupVisitas: 0, recusados: [], travadosLgpd: [], foraJanela: [], nomeRepetido: [] };
   var H = window.G2_V39 && G2_V39.p1;
   var pessoas = (db.pessoas || []).filter(function (p) { return p._pend && !p._foraJanela && !p._nomeRepetido; });   // NOME-REP-1: aguardando decisão também fica · CAD-VIS-1: recusado pela janela fica guardado, sem reenviar sozinho
@@ -3871,6 +3894,7 @@ async function v39EnviarPendentes() {
       var igrejaId = cfg.usuario && cfg.usuario.igrejaId;
       if (!v39Uuid(igrejaId)) throw new Error('Igreja ativa não identificada.');
       var envioP = limpo(pe); if (!v39Uuid(envioP.gcId)) envioP.gcId = '';
+      var enviadoEm = pe.updatedAt;   // ENVIO-1: para saber se o cadastro mudou enquanto era enviado
       var nova;
       try {
         // NOME-REP-1: "é esta pessoa" segue o mesmo caminho do duplicado (chamada, visita e autorização vão para o cadastro existente)
@@ -3939,6 +3963,9 @@ async function v39EnviarPendentes() {
           } else { gravada._pend = true; res.falhas.push('Autorização LGPD de ' + (pe.nome || 'pessoa') + ': ' + (eC && eC.message || eC)); }
         }
       }
+      var agoraLocal = db.pessoas.filter(function (x) { return x.id === pe.id; })[0];
+      if (agoraLocal && agoraLocal.updatedAt !== enviadoEm)   // ENVIO-1: editado durante o envio: fica o que foi digitado e segue pendente
+        gravada = Object.assign({}, nova || {}, agoraLocal, { id: gravada.id, _pend: true });
       db.pessoas = db.pessoas.filter(function (x) { return x.id !== pe.id && (!nova || x.id !== nova.id); }).concat([gravada]);
       if (gravada._vinculo && v39Uuid(gravada.id)) await cadVincGravar(igrejaId, gravada, gravada.id, res);   // CAD-ROTEIRO-2
       if (pe.lvStatus !== undefined && v39Uuid(gravada.id)) {
@@ -5825,11 +5852,24 @@ function janelaEvento(e) {
   var ini = minStr(e.inicio), fim = minStr(e.fim);
   if (ini === null) return null;
   if (fim === null) fim = ini + 120;
-  return { de: ini - numPad(e.antes, 60), ate: fim + numPad(e.depois, 120) };
+  // JANELA-1: minutos contados a partir de hoje 00:00, para a janela valer depois da meia-noite e em evento de vários dias
+  var dias = e.dataFim && e.data && e.dataFim > e.data ? difDiasISO(e.data, e.dataFim) : 0;
+  if (dias) fim += dias * 1440; else if (fim <= ini) fim += 1440;
+  var off = e.data ? difDiasISO(hoje(), e.data) * 1440 : 0;
+  return { de: off + ini - numPad(e.antes, 60), ate: off + fim + numPad(e.depois, 120) };
 }
+function difDiasISO(a, b) { var x = String(a).split('-'), y = String(b).split('-'); return Math.round((Date.UTC(+y[0], +y[1] - 1, +y[2]) - Date.UTC(+x[0], +x[1] - 1, +x[2])) / 86400000); }
 function EVS() { return (db.eventos || []).filter(function (e) { return !e.deleted; }); }
 function eventoPor(id) { var l = db.eventos || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
-function eventosHoje() { return EVS().filter(function (e) { return e.liberado && e.data === hoje(); }); }
+function eventosHoje() {   // JANELA-1: inclui o que começou antes e ainda está dentro da janela de cadastro
+  var hj = hoje();
+  return EVS().filter(function (e) {
+    if (!e.liberado || !e.data) return false;
+    if (e.data === hj) return true;
+    var j = janelaEvento(e);
+    return j ? j.de < 1440 && j.ate >= 0 : e.data < hj && (e.dataFim || '') >= hj;
+  });
+}
 function eventoAbertoAgora() {
   var d = new Date(), m = d.getHours() * 60 + d.getMinutes();
   return eventosHoje().filter(function (e) { var j = janelaEvento(e); return !j || (m >= j.de && m <= j.ate); })[0] || null;
@@ -11725,7 +11765,7 @@ function pwaLinkInstalar() {
 }
 /* VERSAO-MIN-1: revisão do app (número). O banco guarda a revisão mínima (app.v39_app_versao_minima); abaixo dela o app apaga os caches
    e o service worker e recarrega. Não mexe no localStorage: cadastros pendentes e sessão ficam. Troque G2_REV só ao exigir atualização. */
-var G2_REV = 2; window.G2_REV = G2_REV;
+var G2_REV = 3; window.G2_REV = G2_REV;
 var g2MinChecado = 0;
 function pwaLimparTudo() {
   var t = [];
