@@ -184,7 +184,7 @@
       (temGcs ? '<div class="pb-card peach"><p><b>Tem um GC pertinho de você</b></p><p class="mut" style="margin:6px 0 14px">Grupos pequenos que se encontram durante a semana.</p><a class="pb-btn coral wide" data-go="gcs">Achar meu GC</a></div>' : '') +
       (d.temMembro ? '<div class="pb-card lav"><p><b>Quer fazer parte?</b></p><p class="mut" style="margin:6px 0 14px">Deixe seus dados e a igreja fala com você.</p><a class="pb-btn ink wide" data-go="membro">Quero ser membro</a></div>' : '') +
       (ev.length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3>' + ev.slice(0, 3).map(eventoCard).join('') : '') +
-      (INSTALADO ? cartaoInstalar() : '') + '<h3>Faça parte</h3><a class="pb-btn coral wide" href="' + urlEntrar() + '">Criar meu cadastro</a>' +
+      (INSTALADO ? cartaoInstalar() : '') +
       '<p class="mut" style="text-align:center;margin-top:20px">Já é da igreja? <a href="' + urlEntrar() + '"><u>Entrar no app</u></a> · <a href="../privacidade.html"><u>Privacidade</u></a></p></div>';
 
     if (temGcs) t.gcs = cabeca('GCs perto de você') + '<div class="pad"><a class="pb-btn soft wide" style="margin:6px 0 14px" data-local>Ordenar pelos mais perto de mim</a><div id="gclista"></div></div>';
