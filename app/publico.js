@@ -137,6 +137,30 @@
     }).catch(function (x) { b.disabled = false; aviso(x && x.message && !/fetch/i.test(x.message) ? x.message : 'Não consegui enviar. Confira a internet.'); });
   }
 
+  /* PUBLICO-5: Quero ser membro. O pedido vai para a secretaria; o cadastro e feito por ela, na base unica. */
+  function enviarMembro(e) {
+    e.preventDefault();
+    var n = $('mn').value.trim(), c = $('mc').value.replace(/\D/g, ''), nasc = $('md').value, b = $('mb-enviar');
+    if (n.indexOf(' ') < 0) return aviso('Informe nome e sobrenome.');
+    if (c.length < 10) return aviso('Informe o celular com DDD.');
+    if (!nasc) return aviso('Informe a data de nascimento.');
+    if (!$('ma').checked) return aviso('Marque a autorização para continuar.');
+    b.disabled = true;
+    pedir({ acao: 'membro', nome: n, celular: c, nasc: nasc, bairro: $('mba').value, aceite: true, site: $('ms').value }).then(function () {
+      $('membroform').innerHTML = '<h2>Recebemos seu pedido!</h2><p class="mut" style="margin:8px 0 18px">A igreja vai falar com você pelo WhatsApp.</p><a class="pb-btn ink wide" data-go="inicio">Voltar ao início</a>';
+    }).catch(function (x) { b.disabled = false; aviso(x && x.message && !/fetch/i.test(x.message) ? x.message : 'Não consegui enviar. Confira a internet.'); });
+  }
+  function telaMembro() {
+    return cabeca('Fazer parte') + '<div class="pad"><form id="membroform" novalidate><p class="mut">Deixe seus dados e a igreja entra em contato.</p>' +
+      '<input class="in-f" id="mn" placeholder="Nome completo" aria-label="Nome completo" autocomplete="name" maxlength="80">' +
+      '<input class="in-f" id="mc" placeholder="WhatsApp com DDD" aria-label="WhatsApp com DDD" inputmode="tel" autocomplete="tel" maxlength="20">' +
+      '<label class="mut" for="md">Data de nascimento</label><input class="in-f" id="md" type="date" autocomplete="bday">' +
+      '<input class="in-f" id="mba" placeholder="Bairro" aria-label="Bairro" maxlength="80">' +
+      '<input class="armadilha" id="ms" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      '<label class="ck"><input type="checkbox" id="ma"> <span>Autorizo ' + esc(d.nome) + ' a usar estes dados para falar comigo sobre fazer parte da igreja. Os dados do pedido são guardados por até 6 meses. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></span></label>' +
+      '<button class="pb-btn coral wide" type="submit" id="mb-enviar">Enviar</button></form></div>';
+  }
+
   function cabeca(titulo) { return '<div class="head"><a class="back" data-go="inicio" aria-label="Voltar">' + ic('next') + '</a><h2>' + titulo + '</h2></div>'; }
   function palavraCard(w) { return '<div class="pb-card lav"><span class="mut">Palavra de ' + esc(w.autor) + '</span><p class="quote">“' + esc(w.titulo) + '”</p><div class="row"><a class="pb-btn ink" data-go="palavra">Ler agora</a><a class="pb-btn white" data-enviar>' + ic('share') + 'Enviar</a></div></div>'; }
   function eventoCard(e) { var q = quando(e.inicio); return '<div class="gc"><div class="who"><span class="av">' + q.dia + '</span><div><b>' + esc(e.nome) + '</b><div class="mut">' + q.dia + ' ' + q.mes.toLowerCase() + ' · ' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</div></div></div></div>'; }
@@ -158,11 +182,14 @@
       '<div class="stories">' + (w ? atalho('palavra', 'book', 'Palavra') : '') + atalho('agenda', 'cal', 'Agenda') + (temGcs ? atalho('gcs', 'pin', 'GCs') : '') + (temGente ? atalho('igreja', 'people', 'Nossa gente') : '') + (px ? atalho('contribuir', 'heart', 'Contribuir') : '') + '</div>' +
       '<div class="pad">' + (INSTALADO ? '' : cartaoInstalar()) + (w ? '<h3>Para você hoje</h3>' + palavraCard(w) : '') +
       (temGcs ? '<div class="pb-card peach"><p><b>Tem um GC pertinho de você</b></p><p class="mut" style="margin:6px 0 14px">Grupos pequenos que se encontram durante a semana.</p><a class="pb-btn coral wide" data-go="gcs">Achar meu GC</a></div>' : '') +
+      (d.temMembro ? '<div class="pb-card lav"><p><b>Quer fazer parte?</b></p><p class="mut" style="margin:6px 0 14px">Deixe seus dados e a igreja fala com você.</p><a class="pb-btn ink wide" data-go="membro">Quero ser membro</a></div>' : '') +
       (ev.length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3>' + ev.slice(0, 3).map(eventoCard).join('') : '') +
       (INSTALADO ? cartaoInstalar() : '') + '<h3>Faça parte</h3><a class="pb-btn coral wide" href="' + urlEntrar() + '">Criar meu cadastro</a>' +
       '<p class="mut" style="text-align:center;margin-top:20px">Já é da igreja? <a href="' + urlEntrar() + '"><u>Entrar no app</u></a> · <a href="../privacidade.html"><u>Privacidade</u></a></p></div>';
 
     if (temGcs) t.gcs = cabeca('GCs perto de você') + '<div class="pad"><a class="pb-btn soft wide" style="margin:6px 0 14px" data-local>Ordenar pelos mais perto de mim</a><div id="gclista"></div></div>';
+
+    if (d.temMembro) t.membro = telaMembro();
 
     if (temPrimeira) t.primeira = cabeca('Primeira visita') + '<div class="pad">' +
       ((d.cultos || []).length ? '<div class="gc"><b>Quando</b>' + d.cultos.map(function (c) { return '<p class="mut">' + DIAS[+c.dia] + ', ' + esc(c.horario) + ' · ' + esc(c.nome) + '</p>'; }).join('') + '</div>' : '') +
@@ -202,6 +229,7 @@
     var mt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (mt) mt.content = d.nome;   // nome do icone no iPhone
     try { localStorage.setItem('g2.igreja', slug); if (!logado) localStorage.setItem('g2.visitante', slug); } catch (e) { /* sem armazenamento */ }
     $('view').innerHTML = Object.keys(t).map(function (k) { return '<section class="scr" id="' + k + '">' + t[k] + '</section>'; }).join('');
+    if ($('membroform')) $('membroform').addEventListener('submit', enviarMembro);
     $('nav').innerHTML = [['inicio', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['gcs', 'pin', 'GCs'], ['palavra', 'book', 'Palavra'], ['igreja', 'people', 'Igreja'], ['contribuir', 'heart', 'Contribuir']]
       .filter(function (x) { return t[x[0]]; }).map(function (x) { return '<a data-go="' + x[0] + '">' + ic(x[1]) + x[2] + '</a>'; }).join('');
     $('nav').hidden = false;
