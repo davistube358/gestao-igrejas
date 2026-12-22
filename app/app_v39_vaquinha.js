@@ -1,9 +1,9 @@
-/* 2Gather v39 · Vaquinha do ministério e pedido ao pastor · VAQ-1
+/* 2Gather v39 · Vaquinha do ministério e pedido ao pastor · VAQ-2
    Carregar DEPOIS do app_v39_ministerios.js (usa G2_MIN._u). Requer no Supabase: sql/VAQ_1_aplicar.sql.
    A vaquinha é separada do Financeiro (não gera lançamento). O pedido ao pastor é uma despesa e segue a aprovação do Financeiro. */
 (function () {
   'use strict';
-  var VERSAO = 'VAQ-1';
+  var VERSAO = 'VAQ-2';
   if (window.G2_VAQ) return;
   var K = window.G2_VAQ = { versao: VERSAO };
   console.info('[2Gather] vaquinha ' + VERSAO);
@@ -88,7 +88,7 @@
     h += '<div class="sb">' + (v.mensal ? '<b>Sua parte: ' + brl(v.mensal) + ' por mês.</b> ' : '') + 'Você já ajudou com ' + brl(v.meu) + '.</div>';
     var a = [];
     if (v.pix) a.push(bt('pix', v.id, 'Copiar PIX'));
-    if (lid) a.push(bt('baixa', v.id, 'Recebi dinheiro', 'primary'), bt('editar', v.id, 'Editar'), bt('cancelar', v.id, 'Cancelar', 'ghost'));
+    if (lid) a.push(bt('baixa', v.id, 'Recebi dinheiro', 'primary'), bt('editar', v.id, 'Editar'), v.podeExcluir ? bt('excluir', v.id, 'Excluir', 'ghost') : bt('cancelar', v.id, 'Cancelar', 'ghost'));
     if (v.status === 'reached') { a.push(bt('festa', v.id, 'Ver a festa')); if (lid) a.push(bt('pedirVaq', v.id, 'Pedir a compra')); }
     h += '<div class="vq-acts">' + a.join('') + '</div>';
     if (lid && (v.lancamentos || []).length) h += '<details style="margin-top:10px"><summary>Valores recebidos (' + v.lancamentos.length + ')</summary>' + v.lancamentos.map(function (l) {
@@ -256,6 +256,10 @@
         'Valor registrado.', function (r) { if (r && r.atingiu) festa(v); });
     },
     estornar: function (id) { comMotivo('Desfazer este valor. Informe o motivo:', function (m) { return U().rpc('v39_vaq_estorno', { p_id: id, p_reason: m }); }, 'Valor desfeito.'); },
+    excluir: function (id) {
+      if (!window.confirm('Excluir esta vaquinha? Ela ainda não começou e sai da lista.')) return;
+      U().rpc('v39_vaq_cancelar', { p_id: id, p_reason: '' }).then(function () { U().toast('Vaquinha excluída.'); recarregar(); }).catch(function (e) { U().toast(erro(e), true); });
+    },
     cancelar: function (id) { comMotivo('Cancelar a vaquinha. Informe o motivo:', function (m) { return U().rpc('v39_vaq_cancelar', { p_id: id, p_reason: m }); }, 'Vaquinha cancelada.'); },
     pix: function (id) {
       var v = acha('vaquinhas', id);
