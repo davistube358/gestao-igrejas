@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>2Gather · Kids</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design/tokens.css">
+<style>
+  body { margin: 0; background: var(--g-canvas); color: var(--g-graphite); font-family: var(--g-font-ui); }
+  main { max-width: 420px; margin: auto; padding: var(--g-s5) var(--g-s4); display: flex; flex-direction: column; gap: var(--g-s3); }
+  h1, h2 { font-family: var(--g-font-display); color: var(--g-ink); margin: 0; }
+  h1 { font-size: 24px; } h2 { font-size: 16px; }
+  p { margin: 0; }
+  .sb { font-size: 13px; color: var(--g-muted); }
+  .g-card { display: flex; flex-direction: column; gap: var(--g-s3); }
+  .g-input { width: 100%; box-sizing: border-box; min-height: 48px; }
+  .g-btn { width: 100%; box-sizing: border-box; justify-content: center; }
+  .chk { display: flex; gap: var(--g-s3); align-items: center; font-weight: 600; min-height: 44px; }
+  .chk input { width: 22px; height: 22px; accent-color: var(--g-ink); flex: none; }
+  .prev { width: 100%; max-height: 280px; object-fit: cover; border-radius: var(--g-r-lg); }
+  .al { border-radius: var(--g-r-md); padding: var(--g-s3); font-size: 14px; }
+  .al.no { background: var(--g-danger-soft); color: var(--g-danger-ink); }
+  .al.ok { background: var(--g-success-soft); color: var(--g-success-ink); }
+</style>
+</head>
+<body>
+<main id="tela"><p class="sb">Carregando…</p></main>
+<script src="./confirmar.js?v=KIDS-23"></script>
+</body>
+</html>
