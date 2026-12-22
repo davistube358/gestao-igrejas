@@ -28,7 +28,6 @@
 .g2-destaque small { display: block; font: 400 13px var(--g-font-ui); }
 .g2-destaque .g-btn { pointer-events: none; }
 .g2-meus__cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.g2-atalhos--meus { margin-top: 0; }
 .g2-meus__op { display: flex; gap: 10px; padding: 8px 0; }
 .g2-lin[hidden], .cf-grupo[hidden], .cf-indice[hidden], .cf-topo[hidden], #cf-salvar[hidden], .pub-aba[hidden], .pub-salvar[hidden] { display: none; }
 .cf-sec .g-card, .cf-indice .g-card { margin-bottom: 12px; }

@@ -1934,10 +1934,11 @@ function blocoModulos() {
   /* GRADE-1: "Membros" sai dos quadros quando o botão Pessoas da barra já abre essa tela (segue no Menu e na busca).
      No computador a grade tem sempre duas linhas (--g2-col); no celular, 4 colunas. */
   var mods = modulosDisponiveis(), naBarra = window.G2_NAV && !mods.concat(abasAtuais()).some(function (x) { return x.id === 'pessoas'; });
-  if (naBarra) mods = mods.filter(function (x) { return x.id !== 'membros'; });
-  return '<div class="g-tiles g-tiles--auto" style="--g2-col:' + Math.max(4, Math.ceil(mods.length / 2)) + '">' + mods.map(function (x) {
-    return '<button type="button" class="g-tile' + (x.breve ? ' is-soon' : '') + '" data-a="modulo" data-v="' + x.id + '" data-area="' + areaModulo(x.id) + '">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true">' + ((window.G2_NAV && G2_NAV.icone(x.id)) || x.ic) + '</svg><span class="g-tile__label">' + x.nome + '</span>' +
+  var meus = window.G2_ATALHOS && G2_ATALHOS.lista(mods);   // ATALHOS-GRADE-1: quem escolheu atalhos vê só eles (e o que tem pendência)
+  if (meus) mods = meus; else if (naBarra) mods = mods.filter(function (x) { return x.id !== 'membros'; });
+  return '<div class="g-tiles g-tiles--auto" style="--g2-col:' + Math.max(meus ? 6 : 4, Math.ceil(mods.length / 2)) + '">' + mods.map(function (x) {
+    return '<button type="button" class="g-tile' + (x.breve ? ' is-soon' : '') + '" ' + (x.at || 'data-a="modulo" data-v="' + x.id + '"') + ' data-area="' + areaModulo(x.id) + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' + (x.svg || (window.G2_NAV && G2_NAV.icone(x.id)) || x.ic) + '</svg><span class="g-tile__label">' + x.nome + '</span>' +
       (x.breve ? '<span class="g-badge g-badge--neutral g-tile__badge">em breve</span>' : x.n ? '<span class="g-count g-tile__badge" aria-label="' + x.n + ' pendente(s)">' + x.n + '</span>' : '') + '</button>';
   }).join('') + '</div>';
 }
@@ -2581,7 +2582,7 @@ function blocoConta() {
      e remendada 0,7 s depois, a cada redesenho (sincronização, fotos...): aparecia a tela antiga e depois a nova. */
   var UA = v39 && window.G2_USUARIOS ? window.G2_USUARIOS : null, paHtml = '';
   if (UA && typeof UA.contaPerfisAcessos === 'function') { try { paHtml = UA.contaPerfisAcessos() || ''; } catch (eUA) { paHtml = ''; } }
-  /* AJUSTES-1: perfil no topo, Palavra e atalhos, depois listas curtas. "Sobre" recolhido. */
+  /* AJUSTES-1: perfil no topo, Palavra, depois listas curtas. "Sobre" recolhido. ATALHOS-GRADE-1: atalhos so no Inicio. */
   cfgSec = '';
   var lin = function (k, t, sub, acao, valor) { return linhaIni(k, t, sub, '', acao, valor); };
   var grupo = function (t, l) { var h = l.filter(Boolean).join(''); return h ? '<h2 class="g-section-title">' + t + '</h2><div class="g-card g2-lista">' + h + '</div>' : ''; };
@@ -2589,7 +2590,6 @@ function blocoConta() {
     '<div class="sb">@' + esc(u.usuario) + ' · ' + esc(PAPEL_NOME[u.papel] || '') + (u.gcId ? ' · ' + esc(gcNome(u.gcId)) : '') + '</div></div>' +
     (UA && typeof UA.meusDados === 'function' ? '<button class="g-btn g-btn--secondary g-btn--sm" id="g2-btn-meus" data-a="meusDados">Meus dados</button>' : '') + '</div></div>' +
     (v39 && window.G2_PUBLICO && G2_PUBLICO.destaque ? G2_PUBLICO.destaque() : '') +
-    (window.G2_ATALHOS ? G2_ATALHOS.bloco('conta') : '') +
     grupo('Igreja', [
       pode('config') ? lin('ajustes', 'Configurações da igreja', 'Identidade, endereço, cultos, página pública, LGPD', 'aba', 'config') : '',
       ehAdmin() && !paHtml ? (v39 ? lin('pessoas', 'Cadastros aguardando liberação', '', 'abrirPedidosAcesso')
@@ -2606,6 +2606,7 @@ function blocoConta() {
 /* SOBRE-1: Configurações › Sobre. Sincronização (saiu do cabeçalho), versão do app e dos módulos, últimas atualizações.
    A lista de novidades é atualizada a cada versão publicada (texto para o usuário, sem código). */
 var NOVIDADES = [
+  ['22/12/2026', 'Início: em Editar, escolha até 7 atalhos e só eles aparecem na grade. O resto fica no Menu; pendências aparecem no Menu e no sino.'],
   ['22/12/2026', 'Configurações: novo visual por assunto, com busca. Meus atalhos: cada pessoa escolhe os seus. Palavra do pastor em destaque no Início.'],
   ['08/12/2026', 'Configurações: a tela abre direto com Meus dados e Perfis e acessos, sem mostrar antes a versão antiga.'],
   ['07/12/2026', 'Configurações da igreja: endereço e pastor presidente voltam a ser salvos; o que você digita não some mais enquanto o app atualiza; a tela não volta para os dados antigos depois de salvar.'],
@@ -9649,7 +9650,7 @@ function linhaIni(k, titulo, sub, botao, acao, valor, forte) {
 }
 function listaIni(titulo, linhas) { return linhas.length ? '<h2 class="g-section-title">' + titulo + '</h2><div class="g-card g2-lista">' + linhas.join('') + '</div>' : ''; }
 function blocoPedidosGC() { return window.G2_PUBLICO && G2_PUBLICO.blocoIni ? G2_PUBLICO.blocoIni() : ''; }   // PUBLICO-7: cadastros para aprovar e Palavra do pastor
-function atalhosIni() { return (window.G2_ATALHOS ? G2_ATALHOS.bloco('ini') : '') + '<div class="g2-atalhos">' + blocoModulos() + '</div>'; }   // AJUSTES-1: Meus atalhos
+function atalhosIni() { return (window.G2_ATALHOS ? G2_ATALHOS.cabecalho() : '') + '<div class="g2-atalhos">' + blocoModulos() + '</div>'; }   // ATALHOS-GRADE-1
 function proximosEventos(menos) {
   var hj = hoje();
   return EVS().filter(function (e) { return e.data >= hj && (!menos || e.id !== menos.id); })

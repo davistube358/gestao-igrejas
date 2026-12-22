@@ -84,6 +84,14 @@
 
   /* ───────── sino ───────── */
   var SINO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
+  /* ATALHOS-GRADE-1: o que um modulo tem esperando (Lar de Vida, Mensagens) tambem conta no sino e aparece no topo dos Avisos */
+  function pendencias() { try { return window.__gcNav.modulos().filter(function (m) { return !m.breve && m.n > 0; }); } catch (e) { return []; } }
+  function blocoPendencias() {
+    var l = pendencias(); if (!l.length) return '';
+    return '<div class="nm" style="margin:4px 2px 6px">Pendências</div><div class="g-card g2-lista" style="margin-bottom:12px">' + l.map(function (m) {
+      return '<button type="button" class="g-btn g-btn--ghost" data-e="pendencia" data-v="' + m.id + '" style="width:100%;justify-content:space-between">' + m.nome + ' <span class="g-count">' + m.n + '</span></button>';
+    }).join('') + '</div>';
+  }
   function pintarSino() {
     var hd = document.querySelector('#s-app header'); if (!hd) return;
     var s = $('g2-sino');
@@ -93,7 +101,8 @@
       s.className = 'g-btn g-btn--ghost g-btn--icon'; s.style.position = 'relative';   // DS-1
       var pap = $('h-papel'); if (pap && pap.parentNode) pap.parentNode.insertBefore(s, pap); else hd.appendChild(s);
     }
-    s.innerHTML = SINO + (E.n ? '<span class="g-count" style="position:absolute;top:4px;right:2px">' + (E.n > 99 ? '99+' : E.n) + '</span>' : '');
+    var t = E.n + pendencias().reduce(function (a, m) { return a + m.n; }, 0);
+    s.innerHTML = SINO + (t ? '<span class="g-count" style="position:absolute;top:4px;right:2px">' + (t > 99 ? '99+' : t) + '</span>' : '');
   }
   /* EMAIL_AVISOS_1: cada pessoa liga ou desliga o e-mail dos avisos importantes. Sem a função no banco, o bloco não aparece. */
   function blocoEmail() {
@@ -110,7 +119,7 @@
     modal('<h2 class="g-h2">Avisos</h2>' +
       (perm ? '<div class="g-card" style="padding:10px 14px;margin:6px 0 10px;display:flex;gap:10px;align-items:center"><span style="flex:1" class="sb">Receba os lembretes da escala (24 h, 12 h e 2 h antes) como notificação neste aparelho.</span><button class="g-btn g-btn--primary g-btn--sm" data-e="permitir">Ativar</button></div>' : '') +
       (prox.length ? '<div class="nm" style="margin:4px 2px 6px">Minhas próximas escalas</div><div class="g-card" style="padding:2px 14px;margin-bottom:12px">' + prox.map(blocoEscala).join('') + '</div>' : '') +
-      blocoEmail() + (window.G2_NAV ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2n="mural" style="margin-bottom:10px">Mural e alertas da igreja</button>' : '') + '<div class="nm" style="margin:4px 2px 6px">Avisos</div>' + botoesAvisos(l) +
+      blocoPendencias() + blocoEmail() + (window.G2_NAV ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2n="mural" style="margin-bottom:10px">Mural e alertas da igreja</button>' : '') + '<div class="nm" style="margin:4px 2px 6px">Avisos</div>' + botoesAvisos(l) +
       '<div class="g-card" style="padding:2px 14px;margin-top:8px">' + (l.length ? l.map(function (n) {
         var nova = n.status === 'unread';
         return '<div class="row cl" data-e="abrirAviso" data-v="' + esc(n.id) + '" style="cursor:pointer;padding:9px 0;align-items:flex-start;border-bottom:1px solid var(--ln)">' +
@@ -231,6 +240,7 @@
   var ACOES = {
     abrirKids: function (id) { if (window.G2_MIN && G2_MIN.abrir) G2_MIN.abrir(id, 'agenda'); },
     permitir: pedirPermissao,
+    pendencia: function (id) { window.__gcNav.irDoModal(id); },
     sino: function () { if (Date.now() - E.em > 15000) carregar().then(listaAvisos); else listaAvisos(); },
     lerTodos: function () { lerAviso(null).then(listaAvisos); },
     limparLidas: function (v, botao) { limparLidas(botao); },

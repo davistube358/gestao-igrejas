@@ -1,9 +1,9 @@
-/* 2Gather v39 - AJUSTES-1: "Meus atalhos" do Inicio e de Ajustes, escolhidos por cada usuario e guardados na conta
-   (app.v39_my_shortcuts). So oferece o que o perfil ja abre: o atalho nao da permissao nova. */
+/* 2Gather v39 - AJUSTES-1: "Meus atalhos", escolhidos por cada usuario e guardados na conta (app.v39_my_shortcuts).
+   ATALHOS-GRADE-1: a escolha comanda a propria grade do Inicio (sem linha repetida; saiu de Ajustes). So oferece o que o perfil ja abre:
+   o atalho nao da permissao nova. Barra inferior, menu lateral e busca nao mudam. */
 (function () {
   'use strict';
   var MAX = 7, dono = '', meus = null, buscando = false, caixa = null;
-  var PADRAO = ['financeiro', 'cultos', 'cursos', 'instituto', 'membros'];   // os botoes que Ajustes ja tinha
   function N() { return window.__gcNav || null; }
   function cfg() { return N() ? N().cfg() : {}; }
   function conta() { var u = cfg().usuario || {}; return cfg().token === 'supabase-v39' ? String(u.id || u.usuario || '') : ''; }
@@ -30,38 +30,39 @@
     mais(window.G2_LOC && G2_LOC.podeGerir && G2_LOC.podeGerir(), 'locais', 'Locais', 'inicio', 'data-loc="tela"');
     return l;
   }
-  function escolhidos(onde) {
-    var ids = meus || (onde === 'conta' ? PADRAO : []), por = {};
+  function escolhidos() {
+    var por = {};
     opcoes().forEach(function (o) { por[o.id] = o; });
-    return ids.map(function (id) { return por[id]; }).filter(Boolean);
+    return (meus || []).map(function (id) { return por[id]; }).filter(Boolean).slice(0, MAX);
   }
-  function html(onde) {
-    var l = escolhidos(onde);
-    return '<div class="g2-meus__cab"><h2 class="g-section-title">Meus atalhos</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-atl="editar">' + (l.length ? 'Editar' : 'Adicionar') + '</button></div>' +
-      (l.length ? '<div class="g2-atalhos g2-atalhos--meus"><div class="g-tiles g-tiles--auto">' + l.map(function (o) {
-        return '<button type="button" class="g-tile" ' + o.at + '><svg viewBox="0 0 24 24" aria-hidden="true">' + o.svg + '</svg><span class="g-tile__label">' + esc(o.nome) + '</span></button>';
-      }).join('') + '</div></div>' : '');
+  /** Grade do Inicio: so os escolhidos (pendencias aparecem no Menu e no sino). Sem escolha, null: a grade fica completa. */
+  function lista(mods) {
+    if (!conta()) return null;
+    carregar();
+    var esc0 = escolhidos();
+    if (!esc0.length) return null;
+    var mod = {};
+    mods.forEach(function (m) { mod[m.id] = m; });
+    return esc0.map(function (o) { return mod[o.id] || { id: o.id, nome: o.id === 'config' ? 'Config.' : o.nome, svg: o.svg, at: o.at }; });
   }
-  function pintar() { [].forEach.call(document.querySelectorAll('[data-atalhos]'), function (x) { x.innerHTML = html(x.getAttribute('data-atalhos')); }); }
+  function cabecalho() {
+    if (!conta()) return '';
+    return '<div class="g2-meus__cab" data-atalhos><h2 class="g-section-title">Meus atalhos</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-atl="editar">Editar</button></div>';
+  }
+  function redesenhar() { if (window.__gc && document.querySelector('[data-atalhos]')) window.__gc.render(); }
   function carregar() {
     var c = conta(); if (!c) return;
     if (dono !== c) { dono = c; meus = null; buscando = false; try { meus = JSON.parse(localStorage.getItem('g2_atalhos_' + c)); } catch (e) { meus = null; } }
     else return;
     buscando = true;
-    rpc({}).then(function (r) { if (dono !== c) return; meus = r; guardar(); pintar(); }).catch(function () { /* sem conexao ou banco antigo: fica o que ja estava */ }).then(function () { buscando = false; });
+    rpc({}).then(function (r) { if (dono !== c || JSON.stringify(r) === JSON.stringify(meus)) return; meus = r; guardar(); redesenhar(); }).catch(function () { /* sem conexao ou banco antigo: fica o que ja estava */ }).then(function () { buscando = false; });
   }
   function guardar() { try { localStorage.setItem('g2_atalhos_' + dono, JSON.stringify(meus)); } catch (e) { /* sem armazenamento */ } }
-  function bloco(onde) {
-    if (!conta()) return '';
-    carregar();
-    return '<div data-atalhos="' + onde + '">' + html(onde) + '</div>';
-  }
-
   function editar() {
-    var atuais = {}; escolhidos('conta').forEach(function (o) { if (meus || PADRAO.indexOf(o.id) >= 0) atuais[o.id] = 1; });
+    var atuais = {}; escolhidos().forEach(function (o) { atuais[o.id] = 1; });
     if (!caixa) { caixa = document.createElement('div'); caixa.className = 'g-overlay g-overlay--sheet'; caixa.style.zIndex = '1250'; }
     caixa.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Meus atalhos"><div class="g-modal__head"><h2 class="g-h2">Meus atalhos</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-atl="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body">' +
-      '<p class="g-help">Escolha até ' + MAX + '. Aparecem no Início e em Ajustes, em qualquer aparelho.</p>' +
+      '<p class="g-help">Escolha até ' + MAX + '. Só eles aparecem na grade do Início, em qualquer aparelho; o resto continua no Menu. Sem nenhum marcado, aparecem todos.</p>' +
       opcoes().map(function (o) { return '<label class="g-check g2-meus__op"><input type="checkbox" value="' + esc(o.id) + '"' + (atuais[o.id] ? ' checked' : '') + '> <span>' + esc(o.nome) + '</span></label>'; }).join('') +
       '<button type="button" class="g-btn g-btn--primary" data-atl="salvar" style="width:100%;margin-top:12px">Salvar atalhos</button></div></div>';
     document.body.appendChild(caixa);
@@ -78,13 +79,13 @@
     else if (a === 'salvar') {
       var ids = [].map.call(caixa.querySelectorAll('input:checked'), function (x) { return x.value; });
       b.disabled = true;
-      rpc({ p_ids: ids }).then(function (r) { meus = r || ids; guardar(); caixa.remove(); pintar(); toast('Atalhos salvos.'); })
+      rpc({ p_ids: ids }).then(function (r) { meus = r || ids; guardar(); caixa.remove(); redesenhar(); toast('Atalhos salvos.'); })
         .catch(function () { b.disabled = false; toast('Não foi possível salvar os atalhos. Confira a conexão.'); });
     }
   });
 
-  window.G2_ATALHOS = { bloco: bloco };
+  window.G2_ATALHOS = { lista: lista, cabecalho: cabecalho };
   /* a primeira tela pode ter sido desenhada antes deste modulo carregar */
   if (N() && cfg().token && window.__gc) window.__gc.render();
-  console.log('[2Gather] atalhos AJUSTES-1');
+  console.log('[2Gather] atalhos ATALHOS-GRADE-1');
 })();
