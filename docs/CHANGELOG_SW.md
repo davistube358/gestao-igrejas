@@ -8,6 +8,7 @@ Até 17/12/2026 este histórico ficava num comentário de uma única linha no `s
 - `atalhosnome1` · ATALHOS-NOME-1 (nome longo dos atalhos sem quebrar).
 - `usotelas1` · USO-TELAS-1 (registra as telas abertas).
 - `ajustes1` · AJUSTES-1 (Ajustes e Configurações por assunto, Meus atalhos).
+- `synclote1` · SYNC-LOTE-1 (menos chamadas na sincronização dos GCs).
 - `publico12` · PUBLICO-12 (Vem aí passa sozinho).
 - `publico11` · PUBLICO-11 (página pública só com o que está no prazo).
 - `gcquinzenal1` · GC-QUINZENAL-1 (GC quinzenal com início em outro dia não trava o app).
