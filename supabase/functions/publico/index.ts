@@ -2,6 +2,7 @@
 // Recebe {slug}: a lista fechada de campos vem de app.edge_public_page (so service_role).
 // PUBLICO-2: {acao:"gcs"} devolve os GCs por distancia (a posicao nao e guardada); {acao:"conhecer"} grava o pedido e avisa o lider.
 // PUBLICO-5: {acao:"membro"} grava o "Quero ser membro" e avisa secretaria, pastor e master.
+// PUBLICO-7: o "membro" agora manda a ficha completa (app.edge_public_member_full), que vai para a aprovacao da secretaria.
 // Logo e capa saem como links assinados de 1 hora (bucket privado). Nunca devolve ids de pessoas.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -41,7 +42,12 @@ Deno.serve(async (req: Request) => {
       const h256 = ip ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + ip)))).map((x) => x.toString(16).padStart(2, "0")).join("") : null;
       const comum = { p_slug: slug, p_nome: String(b.nome ?? "").slice(0, 120), p_fone: String(b.celular ?? "").slice(0, 30), p_bairro: String(b.bairro ?? "").slice(0, 80), p_aceite: b.aceite === true, p_ip_hash: h256 };
       let r;
-      if (b.acao === "membro") {
+      if (b.acao === "membro" && b.ficha && typeof b.ficha === "object" && !Array.isArray(b.ficha)) {
+        // PUBLICO-7: ficha completa; o banco só lê os campos da lista dele e limita cada um
+        const ficha = { ...b.ficha, nome: comum.p_nome, fone: comum.p_fone };
+        if (JSON.stringify(ficha).length > 4000) return out(200, { ok: false, erro: "Texto grande demais. Resuma as observações." });
+        r = await admin.rpc("edge_public_member_full", { p_slug: slug, p: ficha, p_aceite: comum.p_aceite, p_ip_hash: h256 });
+      } else if (b.acao === "membro") {
         const nasc = String(b.nasc ?? "");
         r = await admin.rpc("edge_public_member_request", { ...comum, p_nasc: /^\d{4}-\d{2}-\d{2}$/.test(nasc) && !Number.isNaN(Date.parse(nasc)) ? nasc : null });
       } else {
