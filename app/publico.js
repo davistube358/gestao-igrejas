@@ -308,9 +308,40 @@
     return (d.eventos || []).concat(cultos).sort(function (a, b) { return new Date(a.inicio) - new Date(b.inicio); });
   }
   function arte(i) { var c = i % 2 ? ['var(--g-ink)', 'var(--g-lavender)', 60] : ['var(--g-coral)', 'var(--g-coral-600)', 170]; return '<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><rect width="220" height="110" fill="' + c[0] + '"/><circle cx="' + c[2] + '" cy="105" r="70" fill="' + c[1] + '"/></svg>'; }
-  function cartaoEvento(e, i) {
+  function cartaoEvento(e, i, c) {
     var q = quando(e.inicio);
-    return '<div class="ev"><div class="art">' + arte(i) + '<span class="date">' + q.dia + '<small>' + q.mes + '</small></span></div><div class="tx"><b>' + esc(e.nome) + '</b><span class="mut">' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</span>' + botaoVou(e) + '</div></div>';
+    return '<div class="ev">' + noZap(e.nome, comArte(c, i) + '<span class="date">' + q.dia + '<small>' + q.mes + '</small></span>', 'art') + '<div class="tx">' + noZap(e.nome, '<b>' + esc(e.nome) + '</b><span class="mut">' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</span>', 'ev-tx') +
+      botaoCard(e.nome, c) + botaoVou(e) + '</div></div>';
+  }
+  /* PUBLICO-10: comunicados para a igreja toda entram no "Vem ai". Se o evento ja esta na agenda, o cartao dele ganha a arte e o "Saiba mais". */
+  /* cards do "Vem ai" continuam o atendimento no WhatsApp da secretaria */
+  function zap(titulo) { return d.whatsapp ? 'https://wa.me/' + String(d.whatsapp).replace(/\D/g, '') + '?text=' + encodeURIComponent('Olá! Vi no app: ' + titulo + '. Gostaria de saber mais.') : ''; }
+  function noZap(titulo, html, classe) { var u = zap(titulo); return u ? '<a class="' + classe + '" href="' + u + '" target="_blank" rel="noopener">' + html + '</a>' : '<div class="' + classe + '">' + html + '</div>'; }
+  function botaoCard(titulo, c) {
+    var u = zap(titulo);
+    if (u) return '<a class="pb-btn soft go" href="' + u + '" target="_blank" rel="noopener">Falar no WhatsApp</a>';
+    return c ? '<button type="button" class="pb-btn soft go" data-com="' + esc(c.id) + '">Saiba mais</button>' : '';
+  }
+  function comArte(c, i) { return c && c.imagem ? '<img alt="" loading="lazy" src="' + esc(c.imagem) + '">' : arte(i); }
+  function cartaoComunicado(c, i) {
+    var q = c.inicio ? quando(c.inicio) : null, data = new Date(c.data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    return '<div class="ev">' + noZap(c.titulo, comArte(c, i) + (q ? '<span class="date">' + q.dia + '<small>' + q.mes + '</small></span>' : ''), 'art') + '<div class="tx">' + noZap(c.titulo, '<b>' + esc(c.titulo) + '</b><span class="mut">' +
+      (q ? q.txt + (c.local ? ' · ' + esc(c.local) : '') : 'Comunicado de ' + data) + '</span>', 'ev-tx') + botaoCard(c.titulo, c) + '</div></div>';
+  }
+  function vemAi(proximos) {
+    var coms = d.comunicados || [], usados = [];
+    var evs = proximos.map(function (e, i) {
+      var c = e.id && coms.filter(function (x) { return x.eventoId === e.id; })[0]; if (c) usados.push(c.id);
+      return cartaoEvento(e, i, c);
+    });
+    return coms.filter(function (c) { return usados.indexOf(c.id) < 0; }).map(cartaoComunicado).concat(evs).join('');
+  }
+  function abrirComunicado(id) {
+    var c = (d.comunicados || []).filter(function (x) { return x.id === id; })[0]; if (!c) return;
+    var f = document.createElement('div'); f.className = 'folha'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', c.titulo);
+    var texto = esc(c.texto || '').replace(/https:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener"><u>' + u + '</u></a>'; });
+    f.innerHTML = '<div>' + (c.imagem ? '<img class="com-img" alt="" src="' + esc(c.imagem) + '">' : '') + '<h2>' + esc(c.titulo) + '</h2><p class="pre com-tx">' + texto + '</p><a class="pb-btn ink wide" data-fechar>Fechar</a></div>';
+    document.querySelector('.app').appendChild(f);
   }
   function linhaAgenda(e) {
     var q = quando(e.inicio);
@@ -335,7 +366,7 @@
       '<div class="row">' + (temPrimeira ? '<a class="pb-btn coral" data-go="primeira">Primeira vez aqui?</a>' : '') + (p ? '<a class="pb-btn white" data-lembrar>Me lembre</a>' : '') + '</div></div></div>' +
       '<div class="stories">' + atalho('palavra', 'book', 'Palavra') + (temGcs ? atalho('gcs', 'pin', 'GCs') : '') + (temGente ? atalho('igreja', 'people', 'Pastores') : '') + (d.temOracao ? atalho('oracao', 'heart', 'Oração') : '') + (d.temMembro ? atalho('membro', 'star', 'Ser membro') : '') + '</div>' +
       '<div class="pad"><h3>Para você hoje</h3>' + palavraCard(w) +
-      (proximos.length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3><div class="rail">' + proximos.map(cartaoEvento).join('') + '</div>' : '') +
+      (proximos.length || (d.comunicados || []).length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3><div class="rail">' + vemAi(proximos) + '</div>' : '') +
       (temGcs ? '<h3>Encontre sua turma</h3><div class="pb-card peach"><h2>Tem um GC pertinho de você</h2><p style="margin:8px 0 16px">Grupos pequenos, em casas, durante a semana.</p><a class="pb-btn coral wide" data-go="gcs">' + ic('pin') + 'Achar meu GC</a></div>' : '') +
       '<h3>Faça parte</h3><div class="grid">' + (mins.length ? '<a class="box lav" data-go="igreja">' + ic('people') + '<span>Quero servir<small>Ministérios</small></span></a>' : '') +
       '<a class="box dark" data-go="contribuir">' + ic('heart') + '<span>Contribuir<small>' + (px ? 'Pix em 2 toques' : 'Em breve') + '</small></span></a></div>' +
@@ -397,6 +428,21 @@
     try { var g = window.qrcode(0, 'M'); g.addData(brcode(d.pix, destino)); g.make(); q.innerHTML = g.createSvgTag({ scalable: true }); } catch (e) { q.hidden = true; }
   }
 
+  /* PUBLICO-12: o "Vem ai" passa sozinho, um cartao por vez, e volta ao inicio. Para enquanto a pessoa mexe,
+     com a folha aberta, fora da tela inicial e para quem pediu menos movimento no aparelho. */
+  var mexeu = 0, girando = null;
+  function girar() {
+    var r = document.querySelector('#inicio.on .rail'); if (!r || document.hidden || document.querySelector('.folha') || Date.now() - mexeu < 8000) return;
+    if (r.matches(':hover') || r.contains(document.activeElement)) return;
+    var c = r.querySelector('.ev'), fim = r.scrollWidth - r.clientWidth; if (!c || fim <= 4) return;
+    r.scrollTo({ left: r.scrollLeft >= fim - 4 ? 0 : r.scrollLeft + c.offsetWidth + 12, behavior: 'smooth' });
+  }
+  function ligarCarrossel() {
+    var r = document.querySelector('.rail'); if (!r) return;
+    ['pointerdown', 'touchstart', 'touchmove', 'wheel'].forEach(function (n) { r.addEventListener(n, function () { mexeu = Date.now(); }, { passive: true }); });
+    if (!girando && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) girando = setInterval(girar, 4000);
+  }
+
   function desenhar() {
     var t = telas();
     document.title = d.nome;
@@ -409,7 +455,7 @@
       .filter(function (x) { return x[0] in t; }).map(function (x) { return x[0] === 'gcs' ? '<a class="mid" data-go="gcs"><i>' + ic(x[1]) + '</i>' + x[2] + '</a>' : '<a data-go="' + x[0] + '">' + ic(x[1]) + x[2] + '</a>'; }).join('');
     $('nav').hidden = false;
     qrPix();
-    ir('inicio'); contagem(); setInterval(contagem, 30000);
+    ir('inicio'); ligarCarrossel(); contagem(); setInterval(contagem, 30000);
   }
 
   function copiar(txt, ok) { navigator.clipboard.writeText(txt).then(function () { aviso(ok); }).catch(function () { aviso('Não consegui copiar. Toque e segure a chave.'); }); }
@@ -422,6 +468,7 @@
     }
     var rg = e.target.closest('[data-reagir]'), fl = e.target.closest('[data-filtro]'), gt = e.target.closest('[data-gctipo]'), de = e.target.closest('[data-destino]'), sv = e.target.closest('[data-servir]');
     if (rg) reagir(rg);
+    var cm = e.target.closest('[data-com]'); if (cm) abrirComunicado(cm.dataset.com);
     if (sv) abrirServir(sv.dataset.servir);
     if (gt) { gcTipo = gt.dataset.gctipo; listarGcs(); }
     if (fl) { todos('[data-filtro]').forEach(function (x) { x.classList.toggle('on', x === fl); }); todos('[data-cat]').forEach(function (x) { x.hidden = !!fl.dataset.filtro && x.dataset.cat !== fl.dataset.filtro; }); }

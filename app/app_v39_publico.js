@@ -36,6 +36,7 @@
     var conf = !m ? '' : cartao('Página', marca('pub-ativa', '1', '<b>Página no ar</b> (aberta para qualquer pessoa, sem login)', c.ativa) +
         campo('pb-boas', 'Frase de boas-vindas', c.boasVindas, 'maxlength="80" placeholder="Que bom que você veio."') +
         area('pb-primeira', 'Primeira visita (como é o culto, crianças, estacionamento)', c.primeiraVez, 5, 1500) +
+        campo('pb-zap', 'WhatsApp da secretaria (com DDD)', c.whatsapp, 'maxlength="20" inputmode="tel" placeholder="' + (d.whatsappAuto ? 'vazio = número do Atendimento, final ' + esc(String(d.whatsappAuto).slice(-4)) : '(16) 99999-9999') + '"') +
         campo('pb-insta', 'Instagram da igreja (só o usuário)', c.instagram, 'maxlength="31" placeholder="@suaigreja"') +
         '<div class="g-field"><label class="g-field-label" for="pb-capa">Foto de capa (só com autorização de quem aparece)</label><input type="file" accept="image/*" id="pb-capa"><div class="g-help" id="pb-capast">' + (c.capaPath ? 'Há uma foto publicada.' : 'Sem foto.') + '</div>' +
         (c.capaPath ? marca('pub-semcapa', '1', 'Retirar a foto', false) : '') + '</div>') +
@@ -46,6 +47,7 @@
       cartao('Quero ser membro', marca('pub-membro', '1', '<b>Mostrar o botão na página</b> (o pedido vai para a secretaria, o pastor e o Master)', c.membro !== false)) +
       cartao('Oração e servir', marca('pub-oracao', '1', '<b>Receber pedidos de oração</b> (só pastor e Master leem)', c.oracao !== false) + marca('pub-servir', '1', '<b>Mostrar "Quero servir"</b> nos ministérios (o líder é avisado; sem líder com acesso, pastor e Master)', c.servir !== false)) +
       cartao('GCs perto de você', marca('pub-gcs', '1', '<b>Mostrar os GCs na página</b> (só nome, bairro, dia e distância aproximada)', c.gcs !== false) + '<p class="g-help">Desmarque o GC que não deve aparecer.</p>' + (d.grupos || []).map(function (x) { return marca('pg-on', x.id, esc(x.nome) + (x.bairro ? ' · ' + esc(x.bairro) : ''), ocultos.indexOf(x.id) < 0); }).join('')) +
+      cartao('Comunicados que aparecem', '<p class="g-help">Comunicado enviado para a <b>igreja toda</b> aparece sozinho na página, que qualquer pessoa abre sem login. Só aparece o que está no prazo: comunicado de evento (até o evento terminar) ou com data limite de inscrição. Comunicado sem data não aparece. Desmarque o que quiser esconder.</p>' + ((d.comunicados || []).map(function (x) { return marca('pc-on', x.id, esc(x.titulo) + ' · ' + new Date(x.data).toLocaleDateString('pt-BR'), ocultos.indexOf(x.id) < 0); }).join('') || '<p class="g-muted">Nenhum comunicado recente.</p>')) +
       cartao('Eventos que aparecem', '<p class="g-help">Os eventos da igreja toda aparecem sozinhos. Desmarque o que quiser esconder.</p>' + ((d.eventos || []).map(function (e) { return marca('pe-on', e.id, esc(e.nome) + ' · ' + new Date(e.inicio).toLocaleDateString('pt-BR') + (e.vao ? ' · ' + e.vao + ' vão' : ''), ocultos.indexOf(e.id) < 0); }).join('') || '<p class="g-muted">Nenhum evento próximo.</p>')) +
       '<div class="g-actions g-actions--sticky" style="bottom:0"><button type="button" class="g-btn g-btn--primary" data-pub="salvar">Salvar página</button></div>';
 
@@ -91,11 +93,11 @@
     var c = d.config || {}, semCapa = el.querySelector('.pub-semcapa:checked');
     var lider = todos('.pm-lider:checked').map(function (x) { return x.value; });
     var p = {
-      ativa: !!el.querySelector('.pub-ativa:checked'), boasVindas: v('pb-boas'), primeiraVez: v('pb-primeira'), instagram: v('pb-insta'),
+      ativa: !!el.querySelector('.pub-ativa:checked'), boasVindas: v('pb-boas'), primeiraVez: v('pb-primeira'), instagram: v('pb-insta'), whatsapp: v('pb-zap'),
       capaPath: capaNova || (semCapa ? '' : c.capaPath || ''),
       pix: { chave: v('px-chave'), nome: v('px-nome'), cidade: v('px-cidade') },
       pastores: todos('.pub-pastor').map(function (l) { return { nome: l.querySelector('.pp-nome').value.trim(), cargo: l.querySelector('.pp-cargo').value.trim(), instagram: l.querySelector('.pp-insta').value.trim() }; }).filter(function (x) { return x.nome; }),
-      ocultos: todos('.pe-on:not(:checked),.pm-on:not(:checked),.pg-on:not(:checked)').map(function (x) { return x.value; }),
+      ocultos: todos('.pe-on:not(:checked),.pc-on:not(:checked),.pm-on:not(:checked),.pg-on:not(:checked)').map(function (x) { return x.value; }),
       gcs: !!el.querySelector('.pub-gcs:checked'),
       membro: !!el.querySelector('.pub-membro:checked'),
       oracao: !!el.querySelector('.pub-oracao:checked'),

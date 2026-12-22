@@ -1089,7 +1089,10 @@ function proximoEncontro(g) {
   while (d.getDay() !== alvo) d.setDate(d.getDate() + 1);
   if (g.frequencia === 'Quinzenal' && g.inicio) {
     var ini0 = parseData(g.inicio);
-    while (ini0 && diasEntre(ini0, d) % 14 !== 0) d.setDate(d.getDate() + 7);
+    if (ini0) {   // GC-QUINZENAL-1: conta as quinzenas a partir do 1º dia do GC depois do início (o início pode cair em outro dia da semana)
+      ini0.setDate(ini0.getDate() + (alvo - ini0.getDay() + 7) % 7);
+      if (diasEntre(ini0, d) % 14 !== 0) d.setDate(d.getDate() + 7);
+    }
   }
   return isoData(d);
 }
