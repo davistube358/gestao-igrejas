@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-vaquinha1';   // VAQUINHA-1 (vaquinha do ministério e pedido ao pastor). Antes: valor1 · VALOR-1 ("1.000" digitado vale mil).
+var VERSAO = '2gather-v39-vaquinha2';   // VAQUINHA-2 (excluir vaquinha que ainda não começou). Antes: vaquinha1 · VAQUINHA-1 (vaquinha do ministério e pedido ao pastor).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {
