@@ -5,7 +5,8 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
-- `lidergc1` — LIDER-GC-1 (líder de GC aparece com o GC na tela Membros).
+- `uso2` · USO-2 (uso dos últimos 30 dias, com histórico).
+- `uso1` · USO-1 (quem está usando o app).
 - `lidergc1` · LIDER-GC-1 (líder de GC aparece com o GC na tela Membros).
 - `vaquinha1` — VAQUINHA-1 (vaquinha do ministério e pedido ao pastor).
 - `valor1` — VALOR-1 ("1.000" digitado vale mil).
