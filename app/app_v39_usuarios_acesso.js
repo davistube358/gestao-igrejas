@@ -716,7 +716,8 @@
     if (perfilAtual === 'master') opts = '<option value="master" selected>Master</option>' + opts;
     var o = janela('<h2 class="g-h2" style="margin:0 0 4px">' + esc(uNome(x)) + '</h2><div class="g-sm g-muted" style="margin-bottom:16px">@' + esc(x.username || '') + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
       '<label id="g2u-rot" for="g2u-perfil">Jornada (perfil principal)</label><div style="display:flex;gap:8px"><select id="g2u-perfil" style="flex:1">' + opts + '</select><button class="g-btn g-btn--primary g-btn--sm" id="g2u-salvarp">Salvar</button></div>' +
-      '<div id="g2u-fun"></div>' +   // USUARIOS-7 (JORNADA_1): funções e ministérios somados à jornada
+      '<div id="g2u-fun"></div>' +
+      '<div id="g2u-exc"></div>' +   // LV-EXCECAO-1: funções de exceção (só Master)   // USUARIOS-7 (JORNADA_1): funções e ministérios somados à jornada
       '<div style="font-weight:700;margin:16px 0 4px">Módulos da pessoa</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Toque no módulo para ver as funções. "Padrão" segue o nível e os perfis; "Liberado" ou "Bloqueado" valem só para esta pessoa.</div>' +
       '<div id="g2u-mods"><div class="g-empty">Carregando...</div></div>' +
       '<div id="g2u-gc"></div>' +   // USUARIOS-14: exceções no GC (por GC em que a pessoa participa)
@@ -879,6 +880,41 @@
     /* USUARIOS-7 (JORNADA_1): a jornada (perfil principal) diz o nível e o alcance; as funções e ministérios dizem os módulos.
        Manuais: o master soma ou tira, com motivo (tirar encerra, não apaga). Automáticas: vêm da equipe do ministério ou da
        liderança/supervisão de GC, e saem sozinhas quando a pessoa sai. Sem o JORNADA_1 no banco, o bloco não aparece. */
+    /* LV-EXCECAO-1: o Master libera líder/co-líder a executar o Lar de Vida no próprio GC (motivo e validade). Só aparece para o Master
+       e quando a pessoa lidera algum GC; o banco (app.v39_lv_excecao_get/set) é quem decide. */
+    var excBox = o.querySelector('#g2u-exc');
+    function dataBr(d) { return String(d || '').split('-').reverse().join('/'); }
+    function pintarExc(r) {
+      var gcs = (r && r.gcs) || [];
+      if (!gcs.length) { excBox.innerHTML = ''; return; }
+      excBox.innerHTML = '<div style="font-weight:700;margin:16px 0 4px">Funções de exceção</div>' +
+        '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Executar o Lar de Vida no próprio GC, para quando ainda não há pessoas suficientes. Só o Master altera.</div>' +
+        gcs.map(function (g, i) {
+          var e = g.excecao;
+          return '<div class="g-card" style="padding:12px;margin-bottom:8px"><b>' + esc(g.gc) + '</b> <span style="color:var(--g-muted);font-size:12px">· ' + (g.papel === 'leader' ? 'líder' : 'co-líder') + '</span>' +
+            (e ? '<div style="margin:6px 0"><span class="g-badge g-badge--warning">' + (e.vencida ? 'Vencida em ' : 'Ativa até ') + dataBr(e.validoAte) + '</span> ' +
+                 '<span class="g-badge g-badge--neutral">' + g.casas + ' casa(s)</span></div><div style="font-size:12.5px;color:var(--g-muted)">' + esc(e.motivo) + '</div>' : '') +
+            (e && g.aptos > 0 ? '<div class="g-alert g-alert--info" style="margin-top:8px">O GC agora tem ' + g.aptos + ' discípulo(s) apto(s). Avalie encerrar a exceção.</div>' : '') +
+            '<label style="margin-top:8px">Vale até</label><input type="date" data-exc-data="' + i + '" value="' + esc(e && !e.vencida ? e.validoAte : '') + '">' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="g-btn g-btn--outline g-btn--sm" data-exc-on="' + i + '">' + (e ? 'Renovar' : 'Liberar Lar de Vida') + '</button>' +
+            (e ? '<button class="g-btn g-btn--danger-text g-btn--sm" data-exc-off="' + i + '">Encerrar</button>' : '') + '</div></div>';
+        }).join('');
+      function gravar(i, ligar) {
+        var g = gcs[i], data = excBox.querySelector('[data-exc-data="' + i + '"]').value;
+        if (ligar && !data) return toast('Informe até quando vale.');
+        gPedirTexto({ texto: (ligar ? 'Motivo da exceção' : 'Motivo para encerrar a exceção') + ' (' + g.gc + '):', valor: '', erro: MOTIVO3 }).then(function (m) {
+          if (m === null) return;
+          rpc('v39_lv_excecao_set', { p_church_id: igrejaId(), p_user_account_id: id, p_gc_id: g.gcId, p_ligar: ligar, p_valido_ate: ligar ? data : null, p_reason: m.trim() })
+            .then(function (x) { toast(ligar ? 'Exceção liberada ✓ Vale no próximo acesso da pessoa.' : 'Exceção encerrada ✓ As casas em andamento continuam com a pessoa.', 5000); pintarExc(x); })
+            .catch(function (er) { toast((er && er.message) || 'Não foi possível salvar.', 5000); });
+        });
+      }
+      excBox.querySelectorAll('[data-exc-on]').forEach(function (b) { b.addEventListener('click', function () { gravar(+b.getAttribute('data-exc-on'), true); }); });
+      excBox.querySelectorAll('[data-exc-off]').forEach(function (b) { b.addEventListener('click', function () { gravar(+b.getAttribute('data-exc-off'), false); }); });
+    }
+    function carregarExc() {
+      rpc('v39_lv_excecao_get', { p_church_id: igrejaId(), p_user_account_id: id }).then(pintarExc).catch(function () { excBox.innerHTML = ''; });   // não-Master ou banco sem a função
+    }
     var funBox = o.querySelector('#g2u-fun');
     function carregarFun() {
       rpc('v39_user_functions', { p_church_id: igrejaId(), p_user_account_id: id }).then(function (r) {
@@ -968,6 +1004,7 @@
     });
     carregarMods();
     carregarFun();
+    carregarExc();
     // USUARIOS-18: o No GC fica dentro do módulo GC da ficha (carregarMods)
   }
 

@@ -3277,9 +3277,11 @@ function v39CarregarLarDeVida(r) {
     var mem = (d && d.membros) || gcs;
     (db.gcs || []).forEach(function (g) {
       var l = mem[g.id] || []; g.discipulos = l.map(function (x) { return x.id; }).join(','); g.discipulosNomes = l.map(function (x) { return x.nome; }).join(', ');
-      g.lvResp = gcs[g.id] || [];                                 // só discípulos/voluntários liberados para visitar
+      g.lvResp = gcs[g.id] || [];                                 g.lvExc = ((d && d.excecoes) || {})[g.id] || [];   // LV-EXCECAO-1
+                                      // só discípulos/voluntários liberados para visitar
     });
     db.voluntariosLV = (d && d.voluntariosLV) || [];
+    db.lvCasasExcecao = (d && d.casasExcecao) || [];
   }).catch(function (e) { console.warn('[2Gather][lar] discípulos não carregados', e); });
   return Promise.all([pLv, pDisc]).then(function () { return r; });
 }
@@ -4239,6 +4241,9 @@ for (var i = 0; i < LV_SEMANAS; i++) {
 }
 return '<div style="display:flex;gap:4px;margin:10px 0 6px">' + h + '</div>';
 }
+/* LV-EXCECAO-1: casa visitada por líder com exceção; o resultado quem decide é supervisor, pastor ou master (o banco também recusa) */
+function lvPorExcecao(p) { return !!p && (db.lvCasasExcecao || []).indexOf(p.id) >= 0; }
+function lvPodeDecidir(p) { return !lvPorExcecao(p) || ehDecisor() || papel() === 'supervisor'; }
 function lvCard(p, podeRegistrar, gere) {
 var v = lvVis(p), n = v.length, atr = lvAtrasada(p), ult = n ? v[n - 1] : null;
 var end = separarBairroCidade(p.bairro, p.cidade);
@@ -4254,6 +4259,7 @@ var h = '<div class="g-card lvc' + (atr ? ' atr' : '') + '"><div class="row" sty
   (ult ? '<div style="font-size:12px;color:var(--g-muted);margin-top:6px;line-height:1.5"><b>Última:</b> ' + br(ult.data) + ' — ' +
     (ult.realizada === 'Sim' ? 'realizada' + (ult.estava === 'Sim' ? ', pessoa em casa' : ', pessoa não estava') : 'não realizada') +
     (ult.obs ? ' · <i>"' + esc(ult.obs) + '"</i>' : '') + '</div>' : '') +
+  (lvPorExcecao(p) ? '<div style="margin-top:6px"><span class="g-badge g-badge--lavender">Executada pelo líder</span></div>' : '') +
   '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">';
 if (podeRegistrar && n < LV_SEMANAS) h += '<button class="g-btn g-btn--secondary g-btn--sm" data-a="lvRegistrar" data-v="' + esc(p.id) + '">Registrar visita ' + (n + 1) + '</button>';
 if (podeRegistrar && n >= LV_SEMANAS) h += '<button class="g-btn g-btn--secondary g-btn--sm" data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar acompanhamento</button>';
@@ -4269,8 +4275,10 @@ var op = function (d) {
   var n = lvCasasDe(d.id).filter(function (p) { return p.id !== ignorarId; }).length, cheio = n >= LV_CASAS;
   return '<option value="' + esc(d.id) + '"' + (cheio ? ' disabled' : '') + (sel === d.id ? ' selected' : '') + '>' + esc(d.nome) + ' (' + n + '/' + LV_CASAS + ' casas)' + (cheio ? ' — lotado' : '') + '</option>';
 };
+var ex = ((g && g.lvExc) || []).filter(function (x) { return !ds.concat(vs).some(function (d) { return d.id === x.id; }); });   // LV-EXCECAO-1
 return '<option value="">— escolher quem vai visitar —</option>' + (ds.length ? '<optgroup label="Discípulos do GC">' + ds.map(op).join('') + '</optgroup>' : '') +
-  (vs.length ? '<optgroup label="Voluntários do Lar de Vida">' + vs.map(op).join('') + '</optgroup>' : '');
+  (vs.length ? '<optgroup label="Voluntários do Lar de Vida">' + vs.map(op).join('') + '</optgroup>' : '') +
+  (ex.length ? '<optgroup label="Exceção autorizada (líder)">' + ex.map(op).join('') + '</optgroup>' : '');
 }
 
 /* ── aba Lar de Vida do GC (líder e discípulos) ── */
@@ -4282,13 +4290,14 @@ var ac = pes.filter(function (p) { return p.lvStatus === 'acompanhando'; })
 var ag = lvAguardando(id), enc = pes.filter(function (p) { return p.lvStatus === 'encerrado'; })
   .sort(function (a, b) { return String(b.lvEncerradoEm).localeCompare(String(a.lvEncerradoEm)); });
 var minhas = ac.filter(function (p) { return p.lvDiscipuloId === me; });
-var h = (gere && !pode('lvVisitas') ? '<div class="g-alert g-alert--warning">O registro das visitas é feito pelo discípulo responsável por cada casa. Aqui você acompanha o andamento, libera novas casas e troca discípulos.</div>' : '') +
+var visita = pode('lvVisitas') || ((g && g.lvExc) || []).some(function (x) { return x.id === me; });   // LV-EXCECAO-1: líder com exceção também registra
+var h = (gere && !visita ? '<div class="g-alert g-alert--warning">O registro das visitas é feito pelo discípulo responsável por cada casa. Aqui você acompanha o andamento, libera novas casas e troca discípulos.</div>' : '') +
     '<div class="kpis">' + kpi(c.ac, 'Casas em acompanhamento', 'dk') + kpi(c.ag, 'Aguardando liberação') +
   kpi(c.at, 'Visitas atrasadas', c.at ? 'al' : '') + kpi(c.enc ? c.fic + '/' + c.enc : '—', 'Ficaram no GC/igreja') + '</div>';
 carregarFaltas(false); h += blocoFaltas(id, true);   // GC-FALTAS-1: Lar de Vida aberto pelas faltas no GC
-if (minhas.length || pode('lvVisitas')) {
+if (minhas.length || visita) {
   h += '<h2 class="g-section-title">Minhas casas · ' + minhas.length + ' de ' + LV_CASAS + '</h2>' + etqAuto('lv_convite_visita') + etqAuto('lv_visita_combinada');
-  h += minhas.length ? minhas.map(function (p) { return lvCard(p, pode('lvVisitas'), gere); }).join('')
+  h += minhas.length ? minhas.map(function (p) { return lvCard(p, visita, gere); }).join('')
     : '<div class="g-card"><div class="g-empty">Nenhuma casa liberada para você ainda.<br>O líder do GC libera as visitas por aqui.</div></div>';
 }
 if (gere) {
@@ -4312,7 +4321,7 @@ if (gere) {
    "Outras casas do GC" saíram para quem não é líder: o banco (LV_PERM_1) também deixou de enviar essas casas. O líder vê todas. */
 var outros = gere ? ac : [];
 if (outros.length) h += '<div class="sec">Em acompanhamento (' + outros.length + ')</div>' +
-  outros.map(function (p) { return lvCard(p, p.lvDiscipuloId === me && pode('lvVisitas'), gere); }).join('');
+  outros.map(function (p) { return lvCard(p, p.lvDiscipuloId === me && visita, gere); }).join('');
 if (gere && discipulosDoGC(g).length) {
   h += '<div class="sec">Casas por discípulo</div><div class="g-card">' + discipulosDoGC(g).map(function (d) {
     var n = lvCasasDe(d.id).length;
@@ -4342,7 +4351,8 @@ p.lvInicio = ($('lvi-' + pid) && $('lvi-' + pid).value) || hoje(); p.lvLiberadoP
 p.lvResultado = ''; p.lvEncerradoEm = ''; p.lvObsFinal = '';
 p.updatedAt = agora(); p._pend = true;
 salvarDB(); render(); sincAuto();
-toast('Visitas liberadas para ' + pri(p.lvDiscipuloNome) + ' ✓ — 1ª visita até ' + br(lvPrazo(p)), 4000);
+if (sel === eu().id && ((g && g.lvExc) || []).some(function (x) { return x.id === sel; })) toast('Você vai visitar. O supervisor será avisado e a decisão final será dele.', 6000);
+else toast('Visitas liberadas para ' + pri(p.lvDiscipuloNome) + ' ✓ — 1ª visita até ' + br(lvPrazo(p)), 4000);
 }
 function lvTrocar(pid) {
 var p = pessoaPor(pid), g = gcPor(p ? p.gcId : '');
@@ -10112,7 +10122,7 @@ function verFotoCampo() {
 }
 /* ── voluntário do Lar de Vida ── */
 function nomeResponsavelLV(g, id) {
-  var d = discipulosDoGC(g).filter(function (x) { return x.id === id; })[0] || (db.voluntariosLV || []).filter(function (x) { return x.id === id; })[0];
+  var d = discipulosDoGC(g).concat((g && g.lvExc) || []).filter(function (x) { return x.id === id; })[0] || (db.voluntariosLV || []).filter(function (x) { return x.id === id; })[0];
   return d ? d.nome : '';
 }
 function rLVVol() {
@@ -12769,7 +12779,7 @@ window.__gcLV = {
   lvEncerrar: lvEncerrar, lvVis: lvVis, opts: opts, parseData: parseData, periodoBI: periodoBI, pessoaPor: pessoaPor, pode: pode,
   render: function () { render(); }, salvarDB: salvarDB, separarBairroCidade: separarBairroCidade, toast: toast, v39RpcApp: v39RpcApp,
   avatarP: avatarP, enderecoTexto: enderecoTexto, idadeDe: idadeDe, gcNome: gcNome, fone: fone, brCompleto: brCompleto,   // LV-VISITA-2B: dados da pessoa na casa
-  etapas: function () { return ETAPAS; },   // LV-DECISAO-1: etapas da jornada para a decisão do líder
+  etapas: function () { return ETAPAS; }, lvPorExcecao: lvPorExcecao, lvPodeDecidir: lvPodeDecidir,   // LV-DECISAO-1: etapas da jornada para a decisão do líder
   orig: { lvPrazo: lvPrazo, lvPrazoPill: lvPrazoPill, lvCard: lvCard, rLar: rLar, rLVGer: rLVGer, rRelatorios: rRelatorios },
   trocar: function (o) {
     if (typeof o.lvPrazo === 'function') lvPrazo = o.lvPrazo;
