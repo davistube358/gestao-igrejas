@@ -120,7 +120,7 @@
       '<input class="in-f" id="pn" placeholder="Seu nome" aria-label="Seu nome" autocomplete="name" maxlength="80">' +
       '<input class="in-f" id="pc" placeholder="Celular com DDD" aria-label="Celular com DDD" inputmode="tel" autocomplete="tel" maxlength="20">' +
       '<input class="armadilha" id="ps" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-      '<label class="ck"><input type="checkbox" id="pa"> <span>Autorizo ' + esc(d.nome) + ' a usar meu nome e celular para o contato sobre este GC. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></span></label>' +
+      '<label class="ck"><input type="checkbox" id="pa"> <span>Autorizo ' + esc(d.nome) + ' a usar meu nome e celular para o contato sobre este GC. Os dados são guardados por até 6 meses. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></span></label>' +
       '<button class="pb-btn coral wide" type="submit" id="pb-enviar">Enviar pedido</button><a class="pb-btn soft wide" style="margin-top:8px" data-fechar>Cancelar</a></form>';
     document.querySelector('.app').appendChild(f);
     $('pedido').addEventListener('submit', enviarPedido);
