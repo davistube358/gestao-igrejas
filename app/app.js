@@ -1801,6 +1801,7 @@ function render() {
   if (cfg.aba === 'lv') setTimeout(lvGeoFila, 0);
   setTimeout(desenharMapa, 0);
   pintarStatus();
+  g2RegistrarTela();   // USO-TELAS-1
   garantirBotaoUsuario();
   if (window.G2_ESCALA) { try { G2_ESCALA.aposRender(cfg.aba === inicioId()); } catch (eE) { /* segue */ } }   // KIDS-8: sino e Minhas escalas
   if (window.G2_NAV) { try { G2_NAV.aposRender(); } catch (eN) { console.warn('[2Gather] navegação', eN); } }   // NAV-1
@@ -3263,6 +3264,19 @@ function g2RegistrarUso() {
   } catch (e) {}
 }
 document.addEventListener('visibilitychange', g2RegistrarUso);
+/* USO-TELAS-1: grava o nome da tela quando a pessoa muda de tela (app.v39_tela_registrar). Os redesenhos em segundo
+   plano não contam: só quando a tela é outra, com o app visível. Só o nome da tela, nunca o conteúdo. */
+var g2TelaUltima = '';
+function g2RegistrarTela() {
+  try {
+    var u = cfg.usuario;
+    if (cfg.token !== 'supabase-v39' || !u || !u.igrejaId || !cfg.aba || document.visibilityState !== 'visible') return;
+    var modo = String(cfg.modo || ''), k = u.id + '|' + u.igrejaId + '|' + modo + '|' + cfg.aba;
+    if (k === g2TelaUltima) return;
+    g2TelaUltima = k;
+    v39RpcApp('v39_tela_registrar', { p_church_id: u.igrejaId, p_tela: String(cfg.aba), p_modo: modo }).catch(function () {});
+  } catch (e) {}
+}
 function v39RpcApp(nome, args) {
   var V = window.G2_V39 || {};
   var pronto = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
