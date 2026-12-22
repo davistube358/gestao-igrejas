@@ -6456,6 +6456,7 @@ function rConfig() {
     '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfAddCulto">+ Adicionar horário</button>' +
     '<div style="font-size:11px;color:var(--g-muted);margin-top:8px">Usados para criar os cultos da semana com um toque, na aba Cultos.</div></div>' +
     (cfg.token === 'supabase-v39' && window.G2_LOC ? G2_LOC.cartaoConfig() : '') +   // CAL-1B: Configurações › Locais
+    (cfgV39Ativo() && /^(master|pastor)$/.test(papel()) ? '<div class="g-card"><h3>Página pública (QR Code)</h3><p class="g-muted">Agenda, palavra do pastor, ministérios e contribuição, sem login.</p><button type="button" class="g-btn g-btn--secondary" data-publico>Configurar página</button></div>' : '') +   // PUBLICO-1
     '<div class="g-card"><h3>Privacidade e LGPD</h3>' +
     '<label>Responsável pelos dados (encarregado) — nome</label><input id="cf-enc-nome" value="' + esc(c.encarregadoNome) + '" placeholder="Ex.: Maria Souza">' +
     '<div class="g2"><div><label>Telefone do encarregado</label><input id="cf-enc-fone" inputmode="tel" value="' + esc(c.encarregadoTelefone) + '" placeholder="(16) 99999-0000"></div>' +
