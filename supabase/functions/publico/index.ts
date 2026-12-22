@@ -89,6 +89,14 @@ Deno.serve(async (req: Request) => {
         const u = await admin.storage.from(BUCKET).createSignedUrl(s, 3600);
         if (!u.error) w.imagem = String(u.data?.signedUrl ?? "");
       }
+      // EVENTO-IMG-1: imagem da mensagem do evento (o banco so manda as marcadas para a igreja toda)
+      for (const e of (Array.isArray(d.eventos) ? d.eventos : [])) {
+        const s = String(e.imagemPath ?? "");
+        delete e.imagemPath;
+        if (!church || !s.startsWith(church + "/eventos/") || s.includes("..")) continue;
+        const u = await admin.storage.from(BUCKET).createSignedUrl(s, 3600);
+        if (!u.error) e.imagem = String(u.data?.signedUrl ?? "");
+      }
       // PUBLICO-10: imagem dos comunicados para a igreja toda (bucket privado -> link de 1 hora); o caminho nao sai
       for (const c of (Array.isArray(d.comunicados) ? d.comunicados : [])) {
         const s = String(c.imagemPath ?? ""), bk = String(c.bucket ?? "");
