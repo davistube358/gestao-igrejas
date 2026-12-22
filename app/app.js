@@ -2657,14 +2657,14 @@ var usoHtml = '';
 function blocoUso() {
   if (cfg.token !== 'supabase-v39' || papel() !== 'master') return '';
   return '<h3 class="g-h3" style="margin:20px 0 4px">Quem está usando</h3>' +
-    '<div class="g-sm g-muted" style="line-height:1.5">Pessoas que abriram o app nos últimos 14 dias, mesmo sem entrar de novo.</div>' +
+    '<div class="g-sm g-muted" style="line-height:1.5">Pessoas que abriram o app nos últimos 30 dias, mesmo sem entrar de novo. Antes de 22/12/2026 é uma estimativa mínima.</div>' +
     '<button class="g-btn g-btn--outline" data-a="usoCarregar" style="width:auto;margin-top:10px">Ver uso</button>' +
     '<div id="sobre-uso" aria-live="polite" style="margin-top:10px">' + usoHtml + '</div>';
 }
 function usoCarregar() {
   var box = $('sobre-uso'); if (!box) return;
   box.innerHTML = '<div class="g-sm g-muted">Carregando...</div>';
-  v39RpcApp('v39_uso_resumo', { p_church_id: eu().igrejaId, p_dias: 14 }).then(function (r) {
+  v39RpcApp('v39_uso_resumo', { p_church_id: eu().igrejaId, p_dias: 30 }).then(function (r) {
     var dia = function (d) { return br(String(d).slice(0, 10)); };
     var linha = function (a, b) { return '<div style="display:flex;gap:8px;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--g-line)" class="g-sm"><span style="overflow-wrap:anywhere">' + a + '</span><span class="g-muted" style="text-align:right">' + b + '</span></div>'; };
     var gente = (r.pessoas || []).map(function (p) {
@@ -2674,7 +2674,7 @@ function usoCarregar() {
     }).join('');
     usoHtml = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' +
         '<span class="g-badge g-badge--success">Hoje: ' + (r.hoje || 0) + '</span>' +
-        '<span class="g-badge g-badge--neutral">14 dias: ' + (r.periodo || 0) + '</span>' +
+        '<span class="g-badge g-badge--neutral">30 dias: ' + (r.periodo || 0) + '</span>' +
         '<span class="g-badge g-badge--neutral">App instalado: ' + (r.instalado || 0) + '</span></div>' +
       (r.desde ? '<div class="g-sm g-muted">Contando desde ' + esc(dia(r.desde)) + '.</div>' : '') +
       (gente ? gente + '<h4 class="g-sm" style="margin:12px 0 4px;font-weight:600">Por dia</h4>' +
