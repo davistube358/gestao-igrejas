@@ -85,7 +85,10 @@
    Não altera o app.js. */
 (function () {
   'use strict';
-  var VERSAO = 'USUARIOS-42';   // USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  // USUARIOS-43 (PERFIS_SEG_1): nível Pastor e os acessos sensíveis só o Master dá ou tira; a tela não oferece o que o banco recusa.
+  var SENSIVEIS = ['treasury', 'health_professional', 'secretary', 'atend_manager'];
+  function soMaster(code) { return !ehMaster() && SENSIVEIS.indexOf(code) >= 0; }
+  var VERSAO = 'USUARIOS-43';   // USUARIOS-43 (PERFIS_SEG_1). Antes: USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -143,6 +146,8 @@
     FUNCTION_NOT_AVAILABLE: 'Este perfil não está disponível. O nível se troca no campo "Nível".',
     SELF_ACTION_FORBIDDEN: 'Não é possível alterar os seus próprios perfis.',
     MASTER_ONLY: 'Somente o Master altera os perfis de Master ou Pastor.',
+    SENSITIVE_MASTER_ONLY: 'Somente o Master dá ou tira Tesouraria, Secretaria, Profissional de saúde e Gestor do Atendimento.',
+    PROFILE_CHANGE_RESTRICTED: 'Somente o Master dá o nível Pastor ou altera um Pastor.',
     PROFILE_NAME_REQUIRED: 'Informe o nome do perfil.',
     PROFILE_CONFLICT: 'Já existe um perfil com este nome.',
     USER_ACCESS_NOT_FOUND: 'Este usuário não tem acesso a esta igreja.',
@@ -389,10 +394,12 @@
       }); });
     }
     var pedido = perfilPorId(r.requested_profile_id);   // nível pedido (pedido antigo com perfil no lugar do nível: vem em itens, comoPrincipal)
-    var ini = pedido ? pedido.id : '';
+    var niveis = perfis.filter(function (p) { return ehMaster() || p.code !== 'pastor'; });   // USUARIOS-43
+    var pediuPastor = !ehMaster() && !!pedido && pedido.code === 'pastor';
+    var ini = pedido && !pediuPastor ? pedido.id : '';
     if (!ini) { var pv = perfis.filter(function (p) { return p.code === 'volunteer_level'; })[0] || perfis.filter(function (p) { return p.code === 'disciple'; })[0]; ini = pv ? pv.id : ''; }
     var semGcIni = itens.some(function (x) { return x.comoPrincipal && semGcPorCargo(x.code); });
-    var optsNivel = perfis.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === ini ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
+    var optsNivel = niveis.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === ini ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     var optsGc = '<option value="">Sem GC</option>' + gcs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (!semGcIni && g.id === r.requested_gc_id ? ' selected' : '') + '>' + esc(g.nome) + '</option>'; }).join('');
     // USUARIOS-36 (CAD_LIDER_1): pedido novo traz true/false; pedido antigo (nulo) segue a regra de antes (nível Líder)
     var gcLiderIni = r.requested_gc_as_leader === true || (r.requested_gc_as_leader == null && !!pedido && pedido.code === 'leader');
@@ -400,6 +407,7 @@
       '<div style="font-size:13px;color:var(--g-muted);margin-bottom:10px">' + esc(nomes[r.person_id] || r.requested_username) + ' · usuário <b>' + esc(r.requested_username) + '</b></div>' +
       '<label>CPF (opcional)</label><input id="g2a-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">' +
       '<label>Nível na igreja *</label><select id="g2a-perfil">' + optsNivel + '</select>' +
+      (pediuPastor ? '<div class="g-sm g-muted" style="margin-top:4px">Pediu o nível Pastor: só o Master libera. Escolha outro nível ou deixe para o Master.</div>' : '') +
       '<div style="font-size:11.5px;color:var(--g-muted);margin:4px 0 2px">' + (pedido ? 'Pedido no cadastro: <b>' + esc(nomePerfil(pedido)) + '</b>. Mantenha ou troque.' : 'O cadastro não trouxe um nível: confira.') + '</div>' +
       '<label>GC</label><select id="g2a-gc">' + optsGc + '</select>' +
       // USUARIOS-36 (CAD_LIDER_1): líder ou participante do GC, como a pessoa marcou no cadastro
@@ -468,7 +476,7 @@
   function abrirLiberar(r) {
     if (temP2) return abrirLiberarP2(r);
     var gcs =((G() && G().db().gcs) || []).filter(function (g) { return !g.deleted && g.status !== 'Inativo'; });
-    var optsPerfil = perfis.slice().sort(ordemPerfil)
+    var optsPerfil = perfis.filter(function (p) { return ehMaster() || p.code !== 'pastor'; }).sort(ordemPerfil)
       .map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === r.requested_profile_id ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     if (!optsPerfil && r.requested_profile_id) optsPerfil = '<option value="' + esc(r.requested_profile_id) + '">Função pedida (lista de perfis indisponível)</option>';
     var perfIni = perfilPorId(r.requested_profile_id), bloqIni = !!(perfIni && semGcPorCargo(perfIni.code));
@@ -684,7 +692,9 @@
       edgeAuth('redefinirSenha', { user_account_id: id, enviarEmail: mail }).then(function (j) {
         x.must_change_password = true;
         mostrarSenhaTemp(x, j, mail);
-      }).catch(function (e) { toast((e && e.message) || 'Não foi possível gerar a senha.', 6000); btn.disabled = false; btn.textContent = 'Gerar senha temporária'; });
+      }).catch(function (e) { var msg = (e && e.message) || 'Não foi possível gerar a senha.';
+        if (!ehMaster() && /outro master/i.test(msg)) msg = 'Somente o Master redefine a senha de Pastor ou de quem tem acesso sensível (Tesouraria, Secretaria, Saúde, Gestor do Atendimento).';
+        toast(msg, 6000); btn.disabled = false; btn.textContent = 'Gerar senha temporária'; });
     });
   }
   function mostrarSenhaTemp(x, j, pediuMail) {
@@ -711,7 +721,7 @@
   }
   function abrirUsuario(x) {
     var id = uId(x), sp = uSusp(x), susp = sp.algum, perfilAtual = uPerfil(x);
-    var opts = perfis.slice().sort(ordemPerfil)
+    var opts = perfis.filter(function (p) { return ehMaster() || p.code !== 'pastor' || perfilAtual === 'pastor'; }).sort(ordemPerfil)
       .map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === perfilAtual ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     if (perfilAtual === 'master') opts = '<option value="master" selected>Master</option>' + opts;
     var o = janela('<h2 class="g-h2" style="margin:0 0 4px">' + esc(uNome(x)) + '</h2><div class="g-sm g-muted" style="margin-bottom:16px">@' + esc(x.username || '') + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
@@ -833,7 +843,8 @@
           if (m.tipo !== 'adicional') return;
           var tem = man.indexOf(m.profile_code || m.code) >= 0 || man.indexOf(m.code) >= 0;
           var corpo = '<div style="font-size:12.5px;color:var(--g-muted);margin:10px 0 8px;line-height:1.45">' + esc(m.descricao || '') + '</div>' +
-            '<button type="button" class="g-btn ' + (tem ? 'g-btn--danger' : 'g-btn--primary') + '" data-fmadd="' + esc(m.code) + '" data-liga="' + (tem ? '0' : '1') + '" data-nome="' + esc(m.nome) + '" style="width:100%">' + (tem ? 'Tirar este módulo' : 'Dar este módulo') + '</button>';
+            (soMaster(m.profile_code || m.code) ? '<div class="g-sm g-muted">Só o Master dá ou tira este módulo.</div>'
+              : '<button type="button" class="g-btn ' + (tem ? 'g-btn--danger' : 'g-btn--primary') + '" data-fmadd="' + esc(m.code) + '" data-liga="' + (tem ? '0' : '1') + '" data-nome="' + esc(m.nome) + '" style="width:100%">' + (tem ? 'Tirar este módulo' : 'Dar este módulo') + '</button>');
           h += cartaoMod('ad_' + m.code, m.nome, tem, tem ? 'tem · dado a esta pessoa' : 'não tem', corpo);
         });
         var resto = ms.filter(function (m) { return !usadas[m.modulo]; });
@@ -925,11 +936,11 @@
         var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border-radius:14px;padding:4px 10px;margin:0 6px 6px 0;font-size:12.5px">' + txt + (extra || '') + '</span>'; };
         var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:var(--g-muted)">· pela equipe</span>'); });
         if (r.gcAuto) auto.unshift(chip('GC e Lar de Vida <span style="color:var(--g-muted)">· lidera ou supervisiona GC</span>'));
-        var disp = (r.disponiveis || []).filter(function (f) { return !tem[f.code] && f.code !== 'gc_area'; });   // USUARIOS-28: Líder de GC só pelo vínculo
+        var disp = (r.disponiveis || []).filter(function (f) { return !tem[f.code] && f.code !== 'gc_area' && !soMaster(f.code); });   // USUARIOS-28: Líder de GC só pelo vínculo
         funBox.innerHTML = '<div style="font-weight:700;margin:16px 0 4px">Funções e ministérios</div>' +
           '<div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">A jornada diz o nível (meu GC, meu setor, a igreja). As funções dizem os módulos. ' +
           'Ex.: Líder com "GC e Lar de Vida" lidera o GC dele; Líder só do Kids (pela equipe) não abre o GC.</div>' +
-          (man.length ? man.map(function (f) { return chip(esc(f.name || f.code), ' <a href="#" data-tirar="' + esc(f.code) + '" style="color:var(--g-danger);text-decoration:none;font-weight:700" title="Tirar">×</a>'); }).join('') : '') +
+          (man.length ? man.map(function (f) { return chip(esc(f.name || f.code), soMaster(f.code) ? '' : ' <a href="#" data-tirar="' + esc(f.code) + '" style="color:var(--g-danger);text-decoration:none;font-weight:700" title="Tirar">×</a>'); }).join('') : '') +
           auto.join('') +
           (!man.length && !auto.length ? '<div style="font-size:12.5px;color:var(--g-muted);margin-bottom:6px">Nenhuma função. A pessoa fica só com a jornada.</div>' : '') +
           (disp.length ? '<div style="display:flex;gap:8px;margin-top:4px"><select id="g2u-funsel" style="flex:1;margin:0"><option value="">Somar uma função...</option>' +
@@ -956,7 +967,7 @@
     function pintarPerfisP2(r) {
       var rot = o.querySelector('#g2u-rot'); if (rot) rot.textContent = 'Nível na igreja';
       var man = r.manuais || [], eq = r.equipe || [], mins = r.ministerios || [];
-      var disp = (r.disponiveis || []).filter(function (f) { return f.code !== 'gc_area'; });   // USUARIOS-28 (PERFIS_FIM_B): Líder de GC só pelo vínculo com o GC
+      var disp = (r.disponiveis || []).filter(function (f) { return f.code !== 'gc_area' && !soMaster(f.code); });   // USUARIOS-28 (PERFIS_FIM_B): Líder de GC só pelo vínculo com o GC
       var chip = function (txt, extra) { return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border-radius:14px;padding:5px 10px;margin:0 6px 6px 0;font-size:12.5px;max-width:100%">' + txt + (extra || '') + '</span>'; };
       var auto = eq.map(function (v) { return chip(esc(v.name || v.code) + ' <span style="color:var(--g-muted)">· pela equipe</span>'); });
       if (r.gcAuto) auto.unshift(chip('Líder de GC <span style="color:var(--g-muted)">· lidera ou supervisiona GC</span>'));
@@ -965,7 +976,7 @@
         'O acesso de cada ministério vem da equipe (aba Ministérios); Líder de GC vem do vínculo com o GC.</div>' +
         man.map(function (f, i) {
           return chip(esc(f.name || f.code) + (f.ministerioNome ? ' <span style="color:var(--g-muted)">· ' + esc(f.ministerioNome) + '</span>' : ''),
-            ' <a href="#" data-tirarp="' + i + '" style="color:var(--g-danger);text-decoration:none;font-weight:700;padding:0 2px" title="Tirar">×</a>');
+            soMaster(f.code) ? '' : ' <a href="#" data-tirarp="' + i + '" style="color:var(--g-danger);text-decoration:none;font-weight:700;padding:0 2px" title="Tirar">×</a>');
         }).join('') + auto.join('') +
         (!man.length && !auto.length ? '<div style="font-size:12.5px;color:var(--g-muted);margin-bottom:6px">Nenhum perfil. A pessoa fica só com o nível.</div>' : '') +
         (disp.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">' +
