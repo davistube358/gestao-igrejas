@@ -67,6 +67,8 @@
       var estilo = 'min-height:42px;border-radius:10px;font-weight:700;font-size:14px;position:relative;cursor:' + (passado ? 'default' : 'pointer') + ';' +
         'border:' + (marc ? '2px solid var(--g-danger)' : sel ? '2px solid var(--pri)' : '1px solid var(--ln)') + ';' +
         'background:' + (marc ? 'var(--g-cloud)' : 'var(--g-surface)') + ';color:' + (passado ? 'var(--g-muted)' : 'var(--g-ink)') + ';' + (k === hoje ? 'text-decoration:underline;' : '');
+      var bq = window.G2_BLOQ ? G2_BLOQ.motivo(k, { min: m.id }) : '';   // BLOQUEIO-1
+      if (bq) { feriados.push(dm(k) + ' · Sem atividade: ' + bq); estilo += 'background:var(--g-lavender-soft);'; }
       var fd = window.G2_FERIADOS ? G2_FERIADOS.dica(k) : '';   // FERIADOS-1
       if (fd) { feriados.push(dm(k) + ' · ' + fd); estilo += 'background:var(--g-warning-soft);' + (marc || sel ? '' : 'border-color:var(--g-warning);'); }
       h += '<button type="button" ' + (passado ? 'disabled ' : 'data-x="' + onAttr + '" data-v="' + k + '" ') + 'style="' + estilo + '"' +
