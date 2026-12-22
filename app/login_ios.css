@@ -18,6 +18,26 @@
 .lg-marca .sub-lg { color: var(--g-on-ink); margin-top: 6px; letter-spacing: .08em; }
 .lg-slogan { margin: 10px 0 0; font-size: 14px; line-height: 20px; color: var(--g-on-ink); }
 
+/* LOGIN-MARCA-1: igreja reconhecida — 2Gather pequeno no canto, sem slogan; logo e nome da igreja em destaque */
+.lg-com-igreja .lg-marca { top: calc(env(safe-area-inset-top) + 20px); }
+.lg-com-igreja .lg-marca .g-logo { align-self: flex-start; margin-left: 20px; font-size: 22px; }
+.lg-com-igreja .lg-slogan { display: none; }
+.lg-com-igreja .lg-marca .g-auth__church { width: 92px; max-height: 92px; margin-top: 72px; }
+.lg-com-igreja .lg-marca .sub-lg { margin-top: 10px; padding: 0 24px; font-family: var(--g-font-display); font-weight: 800; }
+@media (max-height: 720px) { .lg-com-igreja .lg-marca .g-auth__church { width: 64px; max-height: 64px; margin-top: 24px; } }
+
+/* LOGIN-MARCA-1: escolha da igreja (usuário com mais de uma) */
+.lg-igr { position: fixed; inset: 0; z-index: 110; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--g-ink) 60%, transparent); }   /* ds-exception: fundo escurecido atrás da janela */
+.lg-igr__folha { width: 100%; max-width: 420px; max-height: 80dvh; overflow-y: auto; box-sizing: border-box; padding: 22px 20px calc(env(safe-area-inset-bottom) + 16px); border-radius: var(--g-r-xl) var(--g-r-xl) 0 0; background: var(--g-surface); color: var(--g-ink); box-shadow: var(--g-shadow-lg); }
+.lg-igr h2 { margin: 0 0 4px; font: 800 20px/26px var(--g-font-display); color: var(--g-ink); }
+.lg-igr p { margin: 0 0 14px; font-size: 14px; line-height: 19px; color: var(--g-muted); }
+.lg-igr__item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin: 0 0 10px; padding: 8px 14px; border: 1px solid var(--g-line); border-radius: var(--g-r-lg); background: none; color: var(--g-ink); font: 600 15px var(--g-font-ui); text-align: left; cursor: pointer; }
+.lg-igr__ico { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--g-coral-soft); color: var(--g-coral-deep); font-size: 13px; }
+.lg-igr__ico img { width: 100%; height: 100%; object-fit: cover; }
+.lg-igr__nome { flex: 1; }
+.lg-igr__sair { display: block; width: 100%; padding: 10px 0 2px; border: 0; background: none; color: var(--g-muted); font: 600 14px var(--g-font-ui); cursor: pointer; }
+.lg-igr__item:focus-visible, .lg-igr__sair:focus-visible { outline: 2px solid var(--g-focus); outline-offset: 2px; }
+
 /* bloco de acesso (parte de baixo) */
 .lg-acesso { position: relative; width: 100%; max-width: 380px; padding: 0 24px calc(env(safe-area-inset-bottom) + 24px); background: none; border: 0; box-shadow: none; text-align: center; color: var(--g-on-ink); }
 .lg-passo { position: relative; }
@@ -87,5 +107,11 @@
   .lg-marca { left: 56px; right: auto; top: 48px; text-align: left; align-items: flex-start; }
   .lg-marca .g-logo { font-size: 28px; }
   .lg-acesso { padding-bottom: 56px; }
+  .lg-com-igreja .lg-marca { left: 0; right: 0; align-items: center; text-align: center; }
+  .lg-com-igreja .lg-marca .g-logo { margin-left: 56px; font-size: 22px; }
+  .lg-com-igreja .lg-marca .g-auth__church { width: 108px; max-height: 108px; margin-top: 24px; }
+  .lg-igr { align-items: center; }
+  .lg-igr__folha { border-radius: var(--g-r-xl); }
 }
+@media (min-width: 900px) and (max-height: 760px) { .lg-com-igreja .lg-marca .g-auth__church { width: 72px; max-height: 72px; margin-top: 0; } }
 @media (prefers-reduced-motion: reduce) { .lg-f { transition: none; } .lg-f.on { transform: none; } .lg-veu, .lg-bt, .lg-sw, .lg-sw::after { transition: none; } }
