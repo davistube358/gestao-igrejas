@@ -319,7 +319,7 @@
   function telaLista() {
     var h = '<div class="ini-ola" style="font-size:22px">Ministérios</div><div class="ini-sub">Equipes, funções e agenda de cada ministério da igreja.</div>';
     if (S.erro) h += '<div class="g-alert g-alert--danger" style="margin-top:10px">' + esc(S.erro) + '</div>';
-    if (ehAdmin() && !S.semServidor) h += '<div class="gap"></div><button class="g-btn g-btn--secondary" data-m="novoMin">+ Novo ministério</button>';
+    if (ehAdmin() && !S.semServidor) h += '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="novoMin">+ Novo ministério</button>';
     var l = S.lista || [];
     if (!l.length && !S.erro) {
       h += '<div class="g-card" style="margin-top:12px"><div class="g-empty">' + (ehAdmin() ? 'Nenhum ministério cadastrado. Comece pelo Kids.' : 'Você ainda não participa de nenhum ministério. Fale com a liderança.') + '</div></div>';

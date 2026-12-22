@@ -1,0 +1,116 @@
+/* TEMA-1 · Branco limpo, cor por área no Início e modo escuro (design/DESIGN.md §11).
+   Carregar depois de tokens.css e legacy.css. Só muda aparência. */
+
+/* ---------- Branco limpo: fundo neutro quase branco, cartões brancos ---------- */
+:root {
+  --g-canvas: color-mix(in srgb, var(--g-ink) 4%, var(--g-surface));
+  --g-cloud: color-mix(in srgb, var(--g-ink) 5%, var(--g-surface));
+  --g-line: color-mix(in srgb, var(--g-ink) 10%, var(--g-surface));
+  --g-shadow: 0 1px 2px color-mix(in srgb, var(--g-ink) 5%, transparent), 0 6px 18px color-mix(in srgb, var(--g-ink) 5%, transparent);
+  --g-area-pessoas: var(--g-coral-deep);
+  --g-area-igreja: color-mix(in srgb, var(--g-ink) 38%, var(--g-lavender));
+  --g-area-gestao: color-mix(in srgb, var(--g-ink) 82%, var(--g-lavender));
+}
+
+/* ---------- Início: quadros brancos com o ícone na cor da área ---------- */
+.g-tiles .g-tile[data-area], .g-tiles .g-tile[data-area]:hover { background: var(--g-surface); box-shadow: var(--g-shadow); }
+.g-tiles .g-tile[data-area]:hover { background: color-mix(in srgb, var(--g-ink) 3%, var(--g-surface)); }
+.g-tile[data-area="pessoas"] { --area: var(--g-area-pessoas); }
+.g-tile[data-area="igreja"]  { --area: var(--g-area-igreja); }
+.g-tile[data-area="gestao"]  { --area: var(--g-area-gestao); }
+.g-tiles .g-tile[data-area] > svg { box-sizing: content-box; width: 24px; height: 24px; padding: 9px; border-radius: var(--g-r-md); color: var(--area); background: color-mix(in srgb, var(--area) 13%, var(--g-surface)); }
+
+@media (max-width: 768px) {
+  body, .g-main { background: var(--g-canvas); }
+  .g-card { box-shadow: var(--g-shadow); }
+}
+
+/* ---------- Modo escuro: botão no topo ---------- */
+#b-tema svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --g-canvas: #000000;          /* ds-exception: preto verdadeiro do modo escuro (telas OLED) */
+  --g-surface: #1C1C1E;         /* ds-exception: neutros do modo escuro */
+  --g-cloud: #2C2C2E;           /* ds-exception: neutros do modo escuro */
+  --g-ink: #F2F2F7;             /* ds-exception: neutros do modo escuro */
+  --g-ink-700: #D9D9E0;         /* ds-exception: neutros do modo escuro */
+  --g-graphite: #E5E5EA;        /* ds-exception: neutros do modo escuro */
+  --g-muted: #AEAEB2;           /* ds-exception: neutros do modo escuro */
+  --g-line: #38383A;            /* ds-exception: neutros do modo escuro */
+  --g-line-strong: #545456;     /* ds-exception: neutros do modo escuro */
+  --g-on-ink: #1B1F3B;          /* ds-exception: texto sobre o "ink", que no escuro é claro */
+  --g-hover: color-mix(in srgb, var(--g-ink) 8%, transparent);
+  --g-neutral-soft: var(--g-cloud);
+  --g-coral-deep: #FF8F75;      /* ds-exception: coral legível sobre fundo escuro */
+  --g-coral-soft: #3A201A;      /* ds-exception: fundo coral do modo escuro */
+  --g-lavender-soft: #2B2943;   /* ds-exception: fundo lavanda do modo escuro */
+  --g-lavender-ink: var(--g-lavender);
+  --g-success-soft: #10291E; --g-success-ink: #5FD39C;   /* ds-exception: status no modo escuro */
+  --g-warning-soft: #2E2410; --g-warning-ink: #F0BC55;   /* ds-exception: status no modo escuro */
+  --g-danger-soft: #35171B;  --g-danger-ink: #FF8B93;    /* ds-exception: status no modo escuro */
+  --g-info-soft: #1A2340;       /* ds-exception: status no modo escuro */
+  --g-shadow: 0 0 0 1px color-mix(in srgb, var(--g-ink) 6%, transparent);
+  --g-area-igreja: var(--g-lavender);
+  --g-area-gestao: #E5E5EA;     /* ds-exception: neutros do modo escuro */
+}
+/* botão coral: texto sempre escuro (no escuro o "ink" vira claro) */
+[data-theme="dark"] .g-btn--primary { color: var(--g-on-coral); }
+/* blocos que usavam o ink como fundo escuro continuam escuros */
+[data-theme="dark"] .kpi.dk,
+[data-theme="dark"] #toast,
+[data-theme="dark"] .az-bolha { background: var(--g-cloud); color: var(--g-graphite); }
+[data-theme="dark"] .kpi.dk .v { color: var(--g-ink); }
+[data-theme="dark"] .fpc, [data-theme="dark"] .fpv { background: color-mix(in srgb, var(--g-canvas) 90%, transparent); }
+[data-theme="dark"] .fpc-palco, [data-theme="dark"] .fpv-box { background: var(--g-canvas); }
+[data-theme="dark"] :is(.g-brand img, .g-page-head__img) { background: var(--g-cloud); }
+
+/* no escuro o "ink" é claro: avatar lavanda, cartão escuro, selo neutro e chip ativo precisam de ajuste */
+[data-theme="dark"] .av:not(img) { color: var(--g-on-coral) !important; }   /* o avatar vem com a cor no style do próprio item */
+[data-theme="dark"] .g-badge--neutral { background: var(--g-neutral-soft); }
+[data-theme="dark"] .hero { --g-on-ink: var(--g-ink); --g-cloud: var(--g-graphite); background: #2C2C2E; }   /* ds-exception: cartão escuro no modo escuro */
+[data-theme="dark"] .kpi.dk { --g-on-ink: var(--g-ink); }
+[data-theme="dark"] :is(.chips, .gcx-chips) button.on span { color: inherit; }
+[data-theme="dark"] .g-chip.is-active .g-chip__n { color: inherit; }
+
+/* ---------- TEMA-1 · revisão das telas ---------- */
+/* cabeçalho: título grande, sem o quadrado de ícone (igual em todas as telas) */
+.g-page-head__icon { display: none; }
+
+/* Configurações: lista agrupada no lugar de botões soltos */
+.g-lista-acoes > .gap { display: none; }
+.g-lista-acoes > button.g-btn { display: flex; width: 100%; height: auto; min-height: 52px; justify-content: space-between; gap: 12px; padding: 8px 4px; border: 0; border-top: var(--g-border); border-radius: 0; background: transparent; color: var(--g-ink); font-weight: 500; text-align: left; white-space: normal; }
+.g-lista-acoes > button.g-btn::after { content: "›"; color: var(--g-muted); font-size: 22px; line-height: 1; }
+.g-lista-acoes > button.g-btn:hover { background: var(--g-hover); }
+
+/* busca: uma caixa só */
+#main .busca input { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+
+/* botão "+" flutuante não cobre o fim da lista */
+.g-content:has(.fab) { padding-bottom: calc(var(--g-bottomnav-h) + 104px); }
+
+@media (max-width: 768px) {
+  .g-bottomnav button { font-size: 11px; letter-spacing: -0.01em; min-width: 0; }
+  #main .tabs { display: flex; overflow-x: auto; scrollbar-width: none; gap: 4px; }
+  #main .tabs button { flex: 1 0 auto; padding-inline: 8px; font-size: 13px; }
+  .az-lista .row { padding: 8px 0; }
+  .az-lista .row .sb { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .gcx-card .bd { padding: 4px 14px 14px; }
+  .gcx-card .ln { margin-top: 4px; }
+}
+
+/* barra de baixo: cada item com a largura do seu nome ("Configurações" não corta) */
+@media (max-width: 768px) {
+  .g-bottomnav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); column-gap: 2px; padding-inline: 4px; }
+}
+/* avatar com fundo de alerta: o texto acompanha a cor do alerta */
+[data-theme="dark"] .av[style*="coral-soft"] { color: var(--g-coral-deep) !important; }
+[data-theme="dark"] .av[style*="warning-soft"] { color: var(--g-warning-ink) !important; }
+
+/* ---------- cadastro de visitante e membro (só aparência; campos, ordem e regras ficam como estão) ---------- */
+.cad-faixa { border-radius: var(--g-r-lg) !important; }
+.cad-faixa[style*="info-soft"] { background: var(--g-lavender-soft) !important; color: var(--g-lavender-ink) !important; border-left-color: var(--g-area-igreja) !important; }
+.g-step__n { background: var(--g-coral-soft); color: var(--g-coral-deep); }
+.cad-diga { background: var(--g-cloud) !important; border-radius: var(--g-r-md) !important; }
+.cad-diga b { font-weight: 500; }
+.cad-bt .g-btn { min-width: 0; padding-inline: 6px; font-size: 14px; line-height: 18px; white-space: normal; height: auto; min-height: 44px; }

@@ -1706,7 +1706,7 @@ function render() {
   validarContexto();
   var g = cfg.modo === 'gc' ? gcPor(cfg.gcAtual) : null;
   pintarHImg(g ? iconeGC(g.id) : LOGO);
-  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', atendimento: 'Atendimento', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', conta: 'Configurações', mais: 'Configurações' };
+  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lv: 'Lar de Vida', lvnovo: 'Cadastro', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', atendimento: 'Atendimento', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', conta: 'Configurações', mais: 'Configurações' };
   $('h-tit').textContent = TIT[cfg.aba] ? TIT[cfg.aba] : cfg.modo === 'lv' ? igrNome() : cfg.aba === 'config' ? 'Configurações' : cfg.aba === 'cultos' ? 'Cultos e eventos' : cfg.aba === 'membros' ? 'Cadastro de pessoas' : cfg.aba === 'cursos' ? 'Treinamentos/Reuniões' : cfg.modo === 'ger' ? igrNome() : (g ? g.nome : 'Meu GC');
   $('h-papel').textContent = PAPEL_NOME[papel()] || '';
   var raizes = abasAtuais().map(function (a) { return a.id; }), naRaiz = raizes.indexOf(cfg.aba) >= 0 && !cursoAberto;
@@ -1875,10 +1875,16 @@ function rInicio() {
 }
 function blocoModulos() {
   return '<div class="g-tiles g-tiles--auto">' + modulosDisponiveis().map(function (x) {
-    return '<button type="button" class="g-tile' + (x.breve ? ' is-soon' : '') + '" data-a="modulo" data-v="' + x.id + '">' +
+    return '<button type="button" class="g-tile' + (x.breve ? ' is-soon' : '') + '" data-a="modulo" data-v="' + x.id + '" data-area="' + areaModulo(x.id) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' + x.ic + '</svg><span class="g-tile__label">' + x.nome + '</span>' +
       (x.breve ? '<span class="g-badge g-badge--neutral g-tile__badge">em breve</span>' : x.n ? '<span class="g-count g-tile__badge" aria-label="' + x.n + ' pendente(s)">' + x.n + '</span>' : '') + '</button>';
   }).join('') + '</div>';
+}
+/* TEMA-1: cor do quadro por área (design/tema.css) */
+function areaModulo(id) {
+  if (['financeiro', 'relatorios', 'planejamento'].indexOf(id) >= 0) return 'gestao';
+  if (['cultos', 'ministerios', 'instituto', 'cursos', 'mensagens'].indexOf(id) >= 0) return 'igreja';
+  return 'pessoas';
 }
 function abrirModulo(id) {
   if (id === 'ministerios' && !window.G2_MIN) {   // MIN-1: com o módulo carregado, abre a aba
@@ -2518,7 +2524,7 @@ function blocoConta() {
      e remendada 0,7 s depois, a cada redesenho (sincronização, fotos...): aparecia a tela antiga e depois a nova. */
   var UA = v39 && window.G2_USUARIOS ? window.G2_USUARIOS : null, paHtml = '';
   if (UA && typeof UA.contaPerfisAcessos === 'function') { try { paHtml = UA.contaPerfisAcessos() || ''; } catch (eUA) { paHtml = ''; } }
-  return '<div class="g-card"><div class="row" style="padding-top:0"><div class="fp-click" ' + (u.pessoaId ? 'data-a="fotoDireta" data-v="' + esc(u.pessoaId) + '"' : '') + '>' + avatarU(u) + (u.pessoaId ? '<span aria-label="Trocar foto">' + SVG_CAMERA + '</span>' : '') + '</div><div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
+  return '<div class="g-card g-lista-acoes"><div class="row" style="padding-top:0"><div class="fp-click" ' + (u.pessoaId ? 'data-a="fotoDireta" data-v="' + esc(u.pessoaId) + '"' : '') + '>' + avatarU(u) + (u.pessoaId ? '<span aria-label="Trocar foto">' + SVG_CAMERA + '</span>' : '') + '</div><div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
     '<div class="sb">@' + esc(u.usuario) + ' · ' + esc(PAPEL_NOME[u.papel] || '') + (u.gcId ? ' · ' + esc(gcNome(u.gcId)) : '') + '</div></div></div>' +
     (v39 && u.papel === 'master' ? '<button class="g-btn g-btn--outline" data-a="minhasFuncoes" style="width:100%">Minhas funções na igreja</button><div class="gap"></div>' : '') +
     (UA && typeof UA.meusDados === 'function' ? '<button class="g-btn g-btn--outline" id="g2-btn-meus" data-a="meusDados" style="width:100%">Meus dados</button><div class="gap"></div>' : '') +
@@ -2530,7 +2536,7 @@ function blocoConta() {
     (temCursos() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="cursos">Treinamentos/Reuniões</button><div class="gap"></div>' : '') +
     (temInst() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="instituto">Instituto</button><div class="gap"></div>' : '') +
     (pode('consulta') && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="membros">Consultar cadastro de pessoas</button><div class="gap"></div>' : '') +
-    (!pwaInstalado() ? '<button class="g-btn g-btn--secondary" data-a="pwaInstalar">Instalar o app neste aparelho</button><div class="gap"></div>' : '') +
+    (!pwaInstalado() ? '<button class="g-btn g-btn--outline" data-a="pwaInstalar">Instalar o app neste aparelho</button><div class="gap"></div>' : '') +
     '<button class="g-btn g-btn--outline" data-a="verPolitica">Política de privacidade</button></div>' + paHtml +
     '<div class="g-card" style="font-size:12.5px;color:var(--tx2);line-height:1.55;display:flex;gap:10px;align-items:center">' +
       '<span style="flex:0 0 30px;height:30px;border-radius:50%;background:var(--pri);color:var(--g-on-ink);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">' + esc(ini(u.nome || '?')) + '</span>' +
@@ -4433,7 +4439,7 @@ var filtroLvFila = 'todos';   // GCS-2: supervisor pode ver só os visitantes en
 function rLVGer() {
 var fila = lvFila(), gcs = GCSativos(), c = lvContagem(gcs.map(function (g) { return g.id; }));
 var nomeUsr = {}; (db.equipe || []).forEach(function (u) { nomeUsr[u.id] = u.nome; });
-var h = '<button class="g-btn g-btn--secondary" data-a="lvNovoModal">+ Cadastrar visitante da igreja</button><div class="gap"></div>' +
+var h = '<button class="g-btn g-btn--primary" data-a="lvNovoModal">+ Cadastrar visitante da igreja</button><div class="gap"></div>' +
   '<div class="kpis">' + kpi(fila.length, 'Visitantes da igreja sem GC', fila.length ? 'al' : 'dk') + kpi(c.ac, 'Casas em acompanhamento') +
   kpi(c.ag, 'Aguardando o líder liberar') + kpi(c.at, 'Visitas atrasadas', c.at ? 'al' : '') + '</div>' + svAtalho();
 var doPastor = fila.filter(function (p) { return p.supRespId === PASTOR; });
@@ -7641,7 +7647,7 @@ function rCursos_v36() {
       '<div class="sb">' + esc(r.local || '') + ' · ' + (r.participantes || []).length + ' participante(s)</div></div>' +
       '<span class="pill ' + (n ? 'p-verde' : 'p-amarelo') + '">' + (n ? 'chamada feita' : 'fazer chamada') + '</span></div>';
   }).join('') + '</div>';
-  if (gere) h += '<button class="g-btn g-btn--secondary" data-a="rnNovo">+ Novo curso, reunião ou treinamento</button><div class="gap"></div>';
+  if (gere) h += '<button class="g-btn g-btn--primary" data-a="rnNovo">+ Novo curso, reunião ou treinamento</button><div class="gap"></div>';
   var l = REUS().filter(function (r) {
     var ult = aulasDe(r.id).slice(-1)[0], fim = ult ? ult.data : r.data;
     return filtroCurso === 'ativos' ? fim >= hj : fim < hj;
@@ -12117,7 +12123,7 @@ function rCursos() {
       '<div class="sb">' + esc(r.local || '') + ' · ' + (r.participantes || []).length + ' participante(s)</div></div>' +
       '<span class="pill ' + (n ? 'p-verde' : 'p-amarelo') + '">' + (n ? 'chamada feita' : 'fazer chamada') + '</span></div>';
   }).join('') + '</div>';
-  if (gere) h += '<button class="g-btn g-btn--secondary" data-a="rnNovo">' + (inst ? '+ Novo curso' : '+ Nova reunião ou treinamento') + '</button><div class="gap"></div>';
+  if (gere) h += '<button class="g-btn g-btn--primary" data-a="rnNovo">' + (inst ? '+ Novo curso' : '+ Nova reunião ou treinamento') + '</button><div class="gap"></div>';
   var l = REUS(mod).filter(function (r) {
     var ult = aulasDe(r.id).slice(-1)[0], fim = ult ? ult.data : r.data;
     return filtroCurso === 'ativos' ? fim >= hj : fim < hj;
