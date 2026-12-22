@@ -18,7 +18,7 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
 (function () {
   'use strict';
-  var VERSAO = 'CAL-1H';   // CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
+  var VERSAO = 'CAL-1I';   // CAL-1I (FERIADOS-1): feriados marcados com o nome em todas as visões. Antes: CAL-1H · CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
   var VERSAO_ANT = 'CAL-1F';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
   if (window.G2_CAL) return;
   var C = window.G2_CAL = { versao: VERSAO };
@@ -36,6 +36,11 @@
   function mn(h) { var m = String(h || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
   function hm(m) { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
   function hoje() { return iso(new Date()); }
+  /* FERIADOS-1: marca o dia e mostra o nome. Feriado não é evento: não entra na contagem, na busca nem no .ics */
+  function fer(k) { return window.G2_FERIADOS ? window.G2_FERIADOS.texto(k) : ''; }
+  function ferCls(k) { return fer(k) ? ' fer' : ''; }
+  function ferTit(k) { return fer(k) ? ' title="' + esc(window.G2_FERIADOS.dica(k)) + '"' : ''; }
+  function ferNome(k) { var t = fer(k); return t ? '<span class="gcal-fer" title="' + esc(window.G2_FERIADOS.dica(k)) + '">' + esc(t) + '</span>' : ''; }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function mobile() { return window.matchMedia ? window.matchMedia('(max-width: 768px)').matches : window.innerWidth <= 768; }
   function hora(e) { return e.ini ? e.ini + (e.fim ? '–' + e.fim : '') : 'dia todo'; }
@@ -185,7 +190,7 @@
     var h = '<div class="gcal-mh"><button type="button" class="gcal-ico"' + cal('mesmini', '-1', ctx) + ' aria-label="Mês anterior">‹</button><b>' + cap(MESES[r.getMonth()]) + ' ' + r.getFullYear() + '</b><button type="button" class="gcal-ico"' + cal('mesmini', '1', ctx) + ' aria-label="Próximo mês">›</button></div><div class="gcal-mini">';
     DC.forEach(function (d) { h += '<span class="h">' + d.charAt(0) + '</span>'; });
     for (var i = 0; i < 42; i++) { var d = new Date(s); d.setDate(s.getDate() + i); var k = iso(d);
-      h += '<button type="button" class="d' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + (k === sel ? ' sel' : '') + (doDia(D, k).length ? ' tem' : '') + '"' + cal('dia', k, ctx) + '>' + d.getDate() + '</button>'; }
+      h += '<button type="button" class="d' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + (k === sel ? ' sel' : '') + (doDia(D, k).length ? ' tem' : '') + ferCls(k) + '"' + ferTit(k) + cal('dia', k, ctx) + '>' + d.getDate() + '</button>'; }
     return h + '</div>';
   }
   function listaCamadas(c, D, ctx) {
@@ -226,7 +231,7 @@
     for (var i = 0; i < 42; i++) {
       var d = new Date(s); d.setDate(s.getDate() + i); var k = iso(d), l = empilhar(doDia(D, k));
       if (i === 35 && d.getMonth() !== r.getMonth()) break;
-      h += '<div class="cel' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + '" data-k="' + k + '"><button type="button" class="n"' + cal('dia', k, ctx) + ' aria-label="Abrir o dia ' + d.getDate() + '">' + d.getDate() + '</button>' + extraDia(ctx, k) +
+      h += '<div class="cel' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + ferCls(k) + '" data-k="' + k + '"><button type="button" class="n"' + cal('dia', k, ctx) + ' aria-label="Abrir o dia ' + d.getDate() + '">' + d.getDate() + '</button>' + ferNome(k) + extraDia(ctx, k) +
         l.slice(0, 3).map(function (e) { return chip(e, i % 7); }).join('') + (l.length > 3 ? '<button type="button" class="mais"' + cal('dia', k, ctx) + '>+' + (l.length - 3) + ' mais</button>' : '') + '</div>';
     }
     return h + '</div>';
@@ -237,11 +242,16 @@
       .filter(function (e, i, l) { var o = original(e); return !l.slice(0, i).some(function (x) { return original(x) === o; }); });   // AGENDA-DATAS-1
     var h = '<div class="gcal-ag">', ult = '';
     var dm = function (s) { return s.slice(8, 10) + '/' + s.slice(5, 7); };
+    var cabDia = function (k) { var d = pd(k); return '<div class="g">' + DIAS[d.getDay()] + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()] + (k === hj ? ' · hoje' : '') + (fer(k) ? ' <span class="fer-selo">' + esc(window.G2_FERIADOS.dica(k)) + '</span>' : '') + '</div>'; };
+    var soFer = [], nDias = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();   // FERIADOS-1
+    for (var n = 1; n <= nDias; n++) { var kf = iso(new Date(r.getFullYear(), r.getMonth(), n)); if (fer(kf) && !l.some(function (e) { return e.data === kf; })) soFer.push(kf); }
     l.forEach(function (e) {
-      if (e.data !== ult) { ult = e.data; var d = pd(e.data); h += '<div class="g">' + DIAS[d.getDay()] + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()] + (e.data === hj ? ' · hoje' : '') + '</div>'; }
+      while (soFer.length && soFer[0] < e.data) h += cabDia(soFer.shift());
+      if (e.data !== ult) { ult = e.data; h += cabDia(e.data); }
       h += '<div class="it' + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + '><span class="bar" style="background:' + e.cor + '"></span><span class="hr">' + (e._orig ? dm(e._orig.data) + '–' + dm(e._orig.dataFim) : hora(e)) + '</span><span class="tt">' + esc(e.titulo) +
         ((e._orig ? e._orig.sub : e.sub) ? ' <span class="g-muted" style="font-weight:400">· ' + esc(e._orig ? e._orig.sub : e.sub) + '</span>' : '') + '</span>' + icoSt(e) + '</div>';
     });
+    while (soFer.length) h += cabDia(soFer.shift());
     return h + (l.length ? '' : '<div class="gcal-nota" style="padding:18px">Nada neste mês.</div>') + '</div>';
   }
   /* eventos que se sobrepõem lado a lado (como o Outlook) */
@@ -260,10 +270,10 @@
     var n = dias.length, um = n === 1, hj = hoje(), agora = new Date(), alt = cel ? 'var(--gcal-mh)' : HH + 'px';
     var gc = (cel ? '38px' : '52px') + ' repeat(' + n + ',minmax(0,1fr))', h = '';
     if (cel && um) { var d0 = dias[0], q = doDia(D, iso(d0)).length; h += '<div class="gcal-dayhd"><span><b>' + d0.getDate() + '</b>' + DC[d0.getDay()].toLowerCase() + '.</span><span>' + (q ? q + ' evento(s)' : 'Nada neste dia') + '</span></div>'; }
-    if (!cel) h += '<div class="gcal-th" style="grid-template-columns:' + gc + '"><div></div>' + dias.map(function (d) { var k = iso(d); return '<button type="button" class="' + (k === hj ? 'hoje' : '') + '"' + cal('dia', k, ctx) + '>' + DC[d.getDay()] + '<b>' + d.getDate() + '</b></button>'; }).join('') + '</div>';
+    if (!cel) h += '<div class="gcal-th" style="grid-template-columns:' + gc + '"><div></div>' + dias.map(function (d) { var k = iso(d); return '<button type="button" class="' + (k === hj ? 'hoje' : '') + ferCls(k) + '"' + ferTit(k) + cal('dia', k, ctx) + '>' + DC[d.getDay()] + '<b>' + d.getDate() + '</b></button>'; }).join('') + '</div>';
     var todos = dias.map(function (d) { return empilhar(doDia(D, iso(d)).filter(function (e) { return !e.ini || e._orig; })); });
-    if (cel || todos.some(function (l) { return l.length; }))
-      h += '<div class="gcal-allday" style="grid-template-columns:' + gc + '"><div class="lb">Dia<br>inteiro</div>' + todos.map(function (l, ix) { return '<div class="c" data-k="' + iso(dias[ix]) + '">' + l.map(function (e) {
+    if (cel || todos.some(function (l) { return l.length; }) || dias.some(function (d) { return fer(iso(d)); }))
+      h += '<div class="gcal-allday" style="grid-template-columns:' + gc + '"><div class="lb">Dia<br>inteiro</div>' + todos.map(function (l, ix) { return '<div class="c' + ferCls(iso(dias[ix])) + '" data-k="' + iso(dias[ix]) + '">' + ferNome(iso(dias[ix])) + l.map(function (e) {
         if (!e) return '<div class="gcal-chip gcal-vago" aria-hidden="true">&nbsp;</div>';
         return '<div class="gcal-chip' + barra(e, ix) + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '"><span class="tt">' + rotuloPer(e, ix) + '</span></div>'; }).join('') + '</div>'; }).join('') + '</div>';
     h += '<div class="gcal-tl" style="grid-template-columns:' + gc + ';' + (cel ? '' : '--gcal-hh:' + HH + 'px') + '"><div class="hrs">';
@@ -324,7 +334,7 @@
     var hj = hoje(), sel = iso(st.ref), h = '<div class="strip">';
     DC.forEach(function (d) { h += '<div class="l">' + d.charAt(0) + '</div>'; });
     diasSemana(st.ref).forEach(function (d) { var k = iso(d);
-      h += '<button type="button" class="n' + (k === hj ? ' hoje' : '') + (k === sel ? ' sel' : '') + '"' + cal('mdia', k, ctx) + '><span>' + d.getDate() + '</span>' + (doDia(D, k).length ? '<i></i>' : '') + '</button>'; });
+      h += '<button type="button" class="n' + (k === hj ? ' hoje' : '') + (k === sel ? ' sel' : '') + ferCls(k) + '"' + ferTit(k) + cal('mdia', k, ctx) + '><span>' + d.getDate() + '</span>' + (doDia(D, k).length ? '<i></i>' : '') + '</button>'; });
     return h + '</div>';
   }
   function stripMes(st, D, ctx) {
@@ -332,7 +342,7 @@
     DC.forEach(function (d) { h += '<div class="l">' + d.charAt(0) + '</div>'; });
     for (var i = 0; i < 42; i++) { var d = new Date(s); d.setDate(s.getDate() + i); var k = iso(d);
       if (i === 35 && d.getMonth() !== r.getMonth()) break;
-      h += '<button type="button" class="n' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + (k === iso(r) ? ' sel' : '') + '"' + cal('mdia', k, ctx, ' data-fechar="1"') + '><span>' + d.getDate() + '</span>' + (doDia(D, k).length ? '<i></i>' : '') + '</button>'; }
+      h += '<button type="button" class="n' + (d.getMonth() !== r.getMonth() ? ' fora' : '') + (k === hj ? ' hoje' : '') + (k === iso(r) ? ' sel' : '') + ferCls(k) + '"' + ferTit(k) + cal('mdia', k, ctx, ' data-fechar="1"') + '><span>' + d.getDate() + '</span>' + (doDia(D, k).length ? '<i></i>' : '') + '</button>'; }
     return h + '</div>';
   }
   function mesCel(st, D, ctx) {
@@ -343,7 +353,7 @@
       var dn = i - off + 1;
       if (dn < 1 || dn > nd) { h += '<div class="mcel vazio"></div>'; continue; }
       var d = new Date(r.getFullYear(), r.getMonth(), dn), k = iso(d), l = empilhar(doDia(D, k));
-      h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + '"' + cal('mabrir', k, ctx) + '><div class="n">' + (dn === 1 ? '1 de ' + MESES[r.getMonth()].slice(0, 3) : dn) + '</div>' + extraDia(ctx, k) +
+      h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + ferCls(k) + '"' + cal('mabrir', k, ctx) + '><div class="n">' + (dn === 1 ? '1 de ' + MESES[r.getMonth()].slice(0, 3) : dn) + '</div>' + ferNome(k) + extraDia(ctx, k) +
         l.slice(0, 3).map(function (e) { if (!e) return '<div class="mchip gcal-vago" aria-hidden="true">&nbsp;</div>'; return '<div class="mchip' + barra(e, d.getDay()) + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" style="' + soft(e.cor) + 'border-left:3px solid ' + e.cor + '">' + rotuloPer(e, d.getDay()) + '</div>'; }).join('') +
         (l.length > 3 ? '<div class="mmais">+' + (l.length - 3) + ' ⌄</div>' : '') + '</button>';
     }
@@ -359,12 +369,12 @@
       var dn = i - off + 1;
       if (dn < 1 || dn > nd) { h += '<div class="mcel vazio" style="min-height:44px"></div>'; continue; }
       var d = new Date(r.getFullYear(), r.getMonth(), dn), k = iso(d), l = doDia(D, k), on = k === sel;
-      h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + '"' + cal('mabrir', k, ctx) + ' style="min-height:44px;text-align:center;' + (on ? 'background:var(--g-cloud);box-shadow:inset 0 0 0 2px var(--g-ink);' : '') + '">' +
+      h += '<button type="button" class="mcel' + (k === hj ? ' hoje' : '') + (d.getDay() === 0 ? ' dom' : '') + ferCls(k) + '"' + ferTit(k) + cal('mabrir', k, ctx) + ' style="min-height:44px;text-align:center;' + (on ? 'background:var(--g-cloud);box-shadow:inset 0 0 0 2px var(--g-ink);' : '') + '">' +
         '<div class="n" style="margin:0">' + dn + '</div><div style="line-height:6px;height:8px">' + l.slice(0, 4).map(function (e) { return '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 1px;background:' + e.cor + (e.feito ? ';opacity:.45' : '') + '"></span>'; }).join('') + '</div></button>';
     }
     h += '</div>';
     var ds = pd(sel), it = doDia(D, sel);
-    h += '<div style="padding:10px 12px"><div style="font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--g-muted)">' + DIAS[ds.getDay()].toUpperCase() + ', ' + pad(ds.getDate()) + '/' + pad(ds.getMonth() + 1) + (sel === hj ? ' · HOJE' : '') + '</div>' +
+    h += '<div style="padding:10px 12px"><div style="font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--g-muted)">' + DIAS[ds.getDay()].toUpperCase() + ', ' + pad(ds.getDate()) + '/' + pad(ds.getMonth() + 1) + (sel === hj ? ' · HOJE' : '') + '</div>' + (fer(sel) ? '<div style="margin-top:8px"><span class="fer-selo">' + esc(window.G2_FERIADOS.dica(sel)) + '</span></div>' : '') +
       (it.length ? it.map(function (e) {
         return '<div role="button" tabindex="0" ' + (e.attrs || '') + ' style="display:flex;gap:10px;align-items:center;cursor:pointer;border-left:3px solid ' + e.cor + ';' + soft(e.cor) + 'border-radius:8px;padding:8px 10px;margin-top:8px">' +
           '<div style="min-width:42px;font-size:12px;font-weight:700;line-height:1.3">' + (e.ini || 'dia todo') + (e.fim ? '<br><span style="font-weight:500;color:var(--g-muted)">' + e.fim + '</span>' : '') + '</div>' +
@@ -632,6 +642,11 @@
       '.gcal-ag .g{font-size:12px;font-weight:700;color:var(--g-muted);padding:12px 14px 4px;text-transform:uppercase;letter-spacing:.3px}',
       '.gcal-ag .it{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;border-bottom:1px solid var(--g-line)}.gcal-ag .it:hover{background:var(--g-hover,var(--g-cloud))}',
       '.gcal-ag .bar{width:4px;align-self:stretch;border-radius:4px}.gcal-ag .hr{font-size:12.5px;color:var(--g-muted);width:92px;flex:0 0 92px;font-variant-numeric:tabular-nums}.gcal-ag .tt{font-weight:600;font-size:14px;flex:1;min-width:0}',
+      '.gcal-mes .cel.fer,.gcal-mes .cel.fora.fer,.gcal-allday .c.fer,.gcal-th button.fer,.gcal--m .mcel.fer{background:var(--g-warning-soft)}',
+      '.gcal-fer{display:block;font-size:10.5px;font-weight:800;line-height:1.25;color:var(--g-warning-ink,var(--g-graphite));margin:1px 2px 3px;overflow-wrap:anywhere;text-align:left}',
+      '.gcal--m .mcel .gcal-fer{font-size:9px}',
+      '.gcal-mini .d.fer:not(.sel){background:var(--g-warning-soft);color:var(--g-warning-ink,var(--g-graphite));font-weight:800}',
+      '.gcal-mtop .strip .n.fer:not(.sel) span{background:var(--g-warning-soft);color:var(--g-warning-ink,var(--g-graphite))}',
       '.gcal-th{display:grid;border-bottom:1px solid var(--g-line)}',
       '.gcal-th button{border:0;background:none;font:600 11px var(--g-font-ui,inherit);color:var(--g-muted);padding:6px 0;cursor:pointer}',
       '.gcal-th b{display:block;font-size:18px;color:var(--g-ink)}.gcal-th .hoje b{color:var(--pri)}',

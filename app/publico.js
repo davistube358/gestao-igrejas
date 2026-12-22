@@ -345,7 +345,8 @@
   }
   function linhaAgenda(e) {
     var q = quando(e.inicio);
-    return '<div class="gc" data-cat="' + (e.culto ? 'culto' : 'evento') + '">' + (e.imagem ? '<img class="com-img" alt="" loading="lazy" src="' + esc(e.imagem) + '">' : '') + '<div class="who"><span class="av">' + q.dia + '</span><div><b>' + esc(e.nome) + '</b><div class="mut">' + q.dia + ' ' + q.mes.toLowerCase() + ' · ' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</div></div></div>' + botaoVou(e) + '</div>';
+    var x = new Date(e.inicio), fer = window.G2_FERIADOS ? G2_FERIADOS.selo(x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2), (d.endereco || {}).cidade || 'Matão/SP') : '';   // FERIADOS-1
+    return '<div class="gc" data-cat="' + (e.culto ? 'culto' : 'evento') + '">' + (e.imagem ? '<img class="com-img" alt="" loading="lazy" src="' + esc(e.imagem) + '">' : '') + '<div class="who"><span class="av">' + q.dia + '</span><div><b>' + esc(e.nome) + '</b><div class="mut">' + q.dia + ' ' + q.mes.toLowerCase() + ' · ' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</div>' + (fer ? '<div>' + fer + '</div>' : '') + '</div></div>' + botaoVou(e) + '</div>';
   }
   var MAPA = '<div class="map" aria-hidden="true"><svg viewBox="0 0 360 150" preserveAspectRatio="xMidYMid slice"><rect width="360" height="150" fill="var(--g-lavender-soft)"/><path d="M-10 110 L370 40M90 -10 L150 160M250 -10 L230 160M-10 30 L370 130" stroke="var(--g-surface)" stroke-width="9" fill="none"/><circle cx="180" cy="80" r="34" fill="var(--g-coral-soft)"/><circle cx="180" cy="80" r="9" fill="var(--g-ink)"/><circle cx="120" cy="50" r="11" fill="var(--g-coral)"/><circle cx="265" cy="105" r="11" fill="var(--g-coral)"/></svg></div>';
   var DESTINOS = ['Dízimo', 'Oferta', 'Campanha'], destino = 'Dízimo';
