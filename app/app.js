@@ -9442,6 +9442,7 @@ function linhaIni(k, titulo, sub, botao, acao, valor, forte) {
     (botao ? '<span class="g-btn g-btn--sm ' + (forte ? 'g-btn--primary' : 'g-btn--outline') + '">' + botao + '</span>' : '<span class="g2-lin__seta" aria-hidden="true">›</span>') + '</button>';
 }
 function listaIni(titulo, linhas) { return linhas.length ? '<h2 class="g-section-title">' + titulo + '</h2><div class="g-card g2-lista">' + linhas.join('') + '</div>' : ''; }
+function blocoPedidosGC() { return window.G2_PUBLICO && G2_PUBLICO.blocoIni ? G2_PUBLICO.blocoIni() : ''; }   // PUBLICO-5
 function atalhosIni() { return '<div class="g2-atalhos">' + blocoModulos() + '</div>'; }
 function proximosEventos(menos) {
   var hj = hoje();
@@ -9571,6 +9572,7 @@ function inicioGestor() {
   if (alN) at.push(linhaIni('avisos', pl(alN, 'aviso não lido', 'avisos não lidos'), 'escalas, transferências e visitas', 'Ver', 'nav', 'avisos'));
   var semCh = gcs.filter(function (g) { var u = encOrd(g.id).filter(function (e) { return e.data < hoje() && e.data >= isoData(new Date(Date.now() - 8 * 864e5)); }); return u.length && !u.some(marcados); }).length;
   if (semCh) at.push(linhaIni('gcs', pl(semCh, 'GC sem chamada na última semana', 'GCs sem chamada na última semana'), 'encontro criado sem presença lançada', '', 'aba', 'gcs'));
+  h += blocoPedidosGC();
   h += '<h2 class="g-section-title">Fila de atenção</h2>' + (at.length ? '<div class="g-card g2-lista">' + at.join('') + '</div>'
     : '<div class="g-card"><div class="g-empty" style="padding:6px">Tudo em dia por aqui.</div></div>');
   h += atalhosIni() + listaIni('Próximos', proximosEventos(cu));
@@ -9594,6 +9596,7 @@ function inicioLider(g) {
   } else {
     h += heroCard('ENCONTROS', 'Nenhum encontro criado', podeGC(id, 'abrir') ? 'Crie o próximo encontro para liberar a chamada e montar a escala.' : 'O líder cria os encontros.', podeGC(id, 'abrir') ? [['Criar encontro', 'encAgendar', null, true]] : []);
   }
+  h += blocoPedidosGC();
   // cuidar esta semana
   var c = [];
   pes.filter(function (p) { return statusDe(p, encs).s === 'contatar'; }).slice(0, 4).forEach(function (p) {
