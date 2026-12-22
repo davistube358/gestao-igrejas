@@ -176,7 +176,14 @@ Módulos adicionais (Instituto, Cultos, Ministérios, Cursos) entram antes de Re
 
 ## 11. Modo escuro
 
-Use `<html data-theme="dark">`. Implemente somente depois de homologar o tema claro.
+Em uso desde TEMA-1 (`design/tema.css` + `app/app_v39_tema.js`).
+
+- O usuário liga e desliga no botão lua/sol do topo; a escolha fica guardada no aparelho. O padrão é o claro.
+- Vale dentro do app (`data-theme="dark"` no `<html>`). A tela de entrada não muda.
+- Fundo preto, cartões grafite. Sobre o coral e a lavanda o texto continua escuro.
+- Bloco que usa `--g-ink` como fundo precisa de regra própria em `tema.css`, porque no escuro o ink é claro.
+
+**Branco limpo e cor por área:** fundo neutro quase branco, cartões brancos; no Início, o ícone do quadro tem a cor da área (Pessoas = coral, Igreja = lavanda, Gestão = ink).
 
 ## 12. Divergências intencionais do board (não "corrigir")
 

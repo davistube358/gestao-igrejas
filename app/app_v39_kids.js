@@ -130,7 +130,7 @@
     var h = '';
     if (S.erro) h += '<div class="g-alert g-alert--danger">' + esc(S.erro) + '</div>';
     h += '<input data-k-busca="1" value="' + esc(S.q) + '" placeholder="Buscar família, criança ou responsável" style="margin-top:4px">';
-    h += '<div class="gap"></div><button class="g-btn g-btn--secondary" data-k="novaFamilia">+ Nova família</button>';
+    h += '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="novaFamilia">+ Nova família</button>';
     var q = S.q.trim().toLowerCase(), l = (S.lista || []).filter(function (f) {
       return !q || f.nome.toLowerCase().indexOf(q) >= 0 || (f.membros || []).some(function (p) { return String(p.nomeCompleto || p.nome || '').toLowerCase().indexOf(q) >= 0; });
     });
