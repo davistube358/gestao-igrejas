@@ -1,10 +1,10 @@
-/* PLAN-2: Planejamento Estratégico (sql/PLAN_1 e PLAN_2; ordem Estratégia > Objetivo > Meta / Ação; contratos em docs/PLANEJAMENTO.md).
+/* PLAN-3: Planejamento Estratégico (sql/PLAN_1 a PLAN_3; ordem Estratégia > Objetivo > Meta / Ação; contratos em docs/PLANEJAMENTO.md).
    Tela própria (aba "planejamento"); os compromissos entram como camada nos calendários da igreja, do ministério e do GC.
    Quem vê e quem edita é decidido pelo banco (app.v39_sp_*). Carregar DEPOIS do app.js e do app_v39_calendario.js. */
 (function () {
   'use strict';
   if (window.G2_PLAN) return;
-  var P = window.G2_PLAN = { versao: 'PLAN-2' };
+  var P = window.G2_PLAN = { versao: 'PLAN-3' };
   var S = { igreja: null, acesso: null, planos: null, planoId: null, d: null, painel: null, cicloPainel: '', aba: 'painel', filtro: {}, abertos: {}, legenda: window.innerWidth > 760, guia: false, opc: null, carregando: false, erro: '', form: null, cal: {}, calItens: {} };
 
   function G() { return window.__gc || null; }
@@ -31,7 +31,7 @@
 
   var TIPO = { meeting: 'Reunião', event: 'Evento', preparation: 'Preparação', milestone: 'Marco', deadline: 'Prazo', review: 'Avaliação' };
   var SIT_PLANO = { draft: 'Rascunho', published: 'Publicado', closed: 'Encerrado', cancelled: 'Cancelado' };
-  var SIT_ACAO = { pending: 'Pendente', in_progress: 'Em andamento', blocked: 'Bloqueada', done: 'Concluída', cancelled: 'Cancelada' };
+  var SIT_ACAO = { pending: 'Pendente', in_progress: 'Em andamento', blocked: 'Bloqueada', done: 'Concluída', cancelled: 'Excluída' };
   var SIT_DEV = { submitted: 'Aguardando avaliação', approved: 'Aprovada', adjust: 'Ajustes solicitados' };
   var FONTE = { manual: 'Lançamento manual', active_members: 'Membros ativos', net_growth: 'Crescimento líquido', unique_visitors: 'Visitantes únicos',
     culto_attendance: 'Presenças nos cultos', gc_attendance: 'Presenças nos GCs', gc_participation: 'Participação nos GCs', leaders_formed: 'Novos líderes de GC' };
@@ -292,7 +292,7 @@
     return sep(topo(tg('m') + ' ' + esc(m.nome), selo(FONTE[m.fonte], 'lavender')) +
       '<p style="margin:var(--g-s1) 0 0">' + num(m.realizado) + ' de ' + num(m.meta) + ' ' + esc(m.unidade || '') + (m.atingimento != null ? ' · <b>' + num(m.atingimento) + '%</b>' : '') + '</p>' + barra(m.atingimento) +
       mudo(PERIODO[m.periodo] + (m.linhaBase != null ? ' · base ' + num(m.linhaBase) : '') + (m.desvio != null ? ' · desvio ' + num(m.desvio) : '') + (m.formula ? ' · ' + esc(m.formula) : '')) +
-      (ed ? botoes((m.fonte === 'manual' ? pri('form', 'valor|' + m.id, 'Lançar realizado') : '') + bt('form', 'meta|' + m.id, 'Editar') + bt('cancelar', 'meta|' + m.id, 'Retirar', 'g-btn--ghost')) : ''));
+      (ed ? botoes((m.fonte === 'manual' ? pri('form', 'valor|' + m.id, 'Lançar realizado') : '') + bt('form', 'meta|' + m.id, 'Editar') + bt('cancelar', 'meta|' + m.id, 'Excluir', 'g-btn--ghost')) : ''));
   }
   function filtroSel(k, rot, todos, lista) {
     return '<select class="g-select g-select--compact" data-plan-sel="f-' + k + '" aria-label="' + rot + '"><option value="">' + todos + '</option>' + lista.map(function (o) {
@@ -301,7 +301,7 @@
   function botoesObj(o, d, ger) {
     var ed = ger && aberto(d);
     return (o.estr.podeAcao && aberto(d) ? bt('form', 'acao||' + o.id, '+ Ação') : '') +
-      (ed ? bt('form', 'meta||' + o.id, '+ Meta') + bt('form', 'objetivo|' + o.id, 'Editar objetivo') + bt('cancelar', 'objetivo|' + o.id, 'Cancelar objetivo', 'g-btn--ghost') : '');
+      (ed ? bt('form', 'meta||' + o.id, '+ Meta') + bt('form', 'objetivo|' + o.id, 'Editar objetivo') + bt('cancelar', 'objetivo|' + o.id, 'Excluir objetivo', 'g-btn--ghost') : '');
   }
   function telaPlano(d, ger) {
     var ed = ger && aberto(d);
@@ -313,17 +313,18 @@
     d.estrategias.forEach(function (s) {
       var objs = s.objetivos.map(function (o) {
         var l = o.acoes.filter(function (x) {
-          return (!f.area || x.areas.some(function (y) { return chaveArea(y) === f.area; })) && (!f.sit || (f.sit === 'atrasada' ? x.atrasada : x.situacao === f.sit)) && (!f.resp || x.responsavelId === f.resp);
+          return (!f.area || x.areas.some(function (y) { return chaveArea(y) === f.area; })) && (!f.sit ? x.situacao !== 'cancelled' : f.sit === 'atrasada' ? x.atrasada : x.situacao === f.sit) && (!f.resp || x.responsavelId === f.resp);
         });
         if (filtrando && !l.length) return '';
         achou++;
         var ab = filtrando || S.abertos[o.id] !== false, oo = comEstr(o, s);
         return '<section class="g-card"><div class="plan-ot"><span><button type="button" class="plan-nm plan-seta2" aria-expanded="' + ab + '" aria-label="Abrir ou fechar" data-plan="abre|' + o.id + '">' + (ab ? '▾' : '▸') + '</button> ' + tg('o') + ' ' + nome('verObj', o.id, o.titulo) + ' <span class="g-muted">' + esc(cicloDe(o)) + '</span></span><span>' + sinais(o) + '</span></div>' +
           (ab ? (o.metas.length ? o.metas.map(function (m) { return metaHtml(m, ed); }).join('') : sep('<span class="g-muted">Nenhuma meta.</span>')) +
-            sep(tg('a') + (l.length ? l.map(linhaAcao).join('') : mudo('Nenhuma ação.'))) + botoes(botoesObj(oo, d, ger)) : '') + '</section>';
+            sep(tg('a') + (l.length ? l.map(function (x) { return linhaAcao(x) + (x.podeEditar && aberto(d) ? linha(x.situacao === 'cancelled' ? bt('acao', x.id + '|pending', 'Restaurar') : bt('form', 'acao|' + x.id, 'Editar ação') + bt('acao', x.id + '|cancelled', 'Excluir ação', 'g-btn--ghost')) : ''); }).join('') : mudo('Nenhuma ação.'))) + botoes(botoesObj(oo, d, ger)) : '') + '</section>';
       }).join('');
       if (filtrando && !objs) return;
       h += '<div class="plan-estr"><p style="margin:0">' + tg('e') + ' ' + nome('verEstr', s.id, s.titulo) + ' <span class="g-muted">' + esc(areasTxt(s.areas) || 'Sem área definida') + '</span></p>' +
+        (ed ? linha(bt('form', 'estrategia|' + s.id, 'Editar estratégia') + bt('cancelar', 'estrategia|' + s.id, 'Excluir estratégia', 'g-btn--ghost')) : '') +
         (objs || mudo('Nenhum objetivo nesta estratégia.')) + botoes((ed ? bt('form', 'objetivo||' + s.id, '+ Objetivo') : '') + (s.podeAcao && aberto(d) ? bt('form', 'compromisso||' + s.id, '+ Compromisso') : '')) + '</div>';
     });
     return h + (filtrando && !achou ? vazio('Nenhuma ação com esses filtros.') : '');
@@ -335,13 +336,13 @@
     var ed = ger && aberto(d);
     return tg('e') + '<h2 class="g-h2">' + esc(s.titulo) + '</h2>' + mudo('Responsáveis: ' + esc(areasTxt(s.areas) || 'sem área definida')) + p('Orientação', s.descricao) +
       sep('<b>Objetivos desta estratégia</b>' + (s.objetivos.length ? s.objetivos.map(function (o) { return sep(tg('o') + ' ' + nome('verObj', o.id, o.titulo) + ' ' + sinais(o)); }).join('') : mudo('Nenhum objetivo.'))) +
-      botoes((ed ? pri('form', 'estrategia|' + s.id, 'Editar estratégia') + bt('form', 'objetivo||' + s.id, '+ Objetivo') + bt('cancelar', 'estrategia|' + s.id, 'Cancelar estratégia', 'g-btn--ghost') : '') + (s.podeAcao && aberto(d) ? bt('form', 'compromisso||' + s.id, '+ Compromisso') : ''));
+      botoes((ed ? pri('form', 'estrategia|' + s.id, 'Editar estratégia') + bt('form', 'objetivo||' + s.id, '+ Objetivo') + bt('cancelar', 'estrategia|' + s.id, 'Excluir estratégia', 'g-btn--ghost') : '') + (s.podeAcao && aberto(d) ? bt('form', 'compromisso||' + s.id, '+ Compromisso') : ''));
   }
   function objHtml(o, d, ger) {
     var ed = ger && aberto(d);
     return '<p style="margin:0">' + tg('e') + ' ' + nome('verEstr', o.estr.id, o.estr.titulo) + '</p>' + tg('o') + '<h2 class="g-h2">' + esc(o.titulo) + '</h2>' + mudo(esc(cicloDe(o))) + p('Descrição', o.descricao) + botoes(sinais(o)) +
       (o.metas.length ? o.metas.map(function (m) { return metaHtml(m, ed); }).join('') : sep('<span class="g-muted">Nenhuma meta.</span>')) +
-      sep(tg('a') + (o.acoes.length ? o.acoes.map(linhaAcao).join('') : mudo('Nenhuma ação.'))) + botoes(botoesObj(o, d, ger));
+      sep(tg('a') + (vivas(o.acoes).length ? vivas(o.acoes).map(linhaAcao).join('') : mudo('Nenhuma ação.'))) + botoes(botoesObj(o, d, ger));
   }
   function acaoHtml(a) {
     var dep = todasAcoes().filter(function (x) { return (a.dependeDe || []).indexOf(x.id) >= 0; }).map(function (x) { return x.titulo + ' (' + SIT_ACAO[x.situacao].toLowerCase() + ')'; }).join(', ');
@@ -350,7 +351,8 @@
       if (a.situacao !== 'done') b += (a.situacao !== 'in_progress' ? bt('acao', a.id + '|in_progress', 'Iniciar') : '') + pri('acao', a.id + '|done', 'Concluir') + bt('acao', a.id + '|blocked', 'Bloquear');
       else b += bt('acao', a.id + '|in_progress', 'Reabrir');
     }
-    if (a.podeEditar && a.situacao !== 'cancelled') b += bt('form', 'acao|' + a.id, 'Editar ação') + bt('acao', a.id + '|cancelled', 'Cancelar ação', 'g-btn--ghost');
+    if (a.podeEditar && a.situacao !== 'cancelled') b += bt('form', 'acao|' + a.id, 'Editar ação') + bt('acao', a.id + '|cancelled', 'Excluir ação', 'g-btn--ghost');
+    if (a.podeEditar && a.situacao === 'cancelled' && aberto(S.d)) b += bt('acao', a.id + '|pending', 'Restaurar');
     return '<p style="margin:0">' + tg('e') + ' ' + nome('verEstr', a.estr.id, a.estr.titulo) + ' › ' + tg('o') + ' ' + nome('verObj', a.obj.id, a.obj.titulo) + '</p>' + tg('a') + '<h2 class="g-h2">' + esc(a.titulo) + '</h2>' +
       linha(seloAcao(a) + (a.prioridade === 'high' ? selo('Prioridade alta', 'coral') : '')) +
       mudo(esc(a.responsavel || 'Sem responsável') + (a.prazo ? ' · até ' + br(a.prazo) : '') + (a.areas.length ? ' · ' + esc(areasTxt(a.areas)) : '')) +
@@ -588,11 +590,21 @@
     ler: function (id) { rpc('v39_sp_read_material', { p_material_id: id }).then(function () { toast('Leitura confirmada ✓'); G().fechar(); carregar(); }).catch(falha); },
     acao: function (id, st) {
       var vai = function (motivo, res) { return rpc('v39_sp_status', { p_entidade: 'acao', p_id: id, p_status: st, p_motivo: motivo || null, p_resultado: res || null }); };
-      if (st === 'cancelled' || st === 'blocked') pedir(st === 'blocked' ? 'Bloquear ação' : 'Cancelar ação', 'Motivo', true, function (t) { return vai(t); });
+      if (st === 'cancelled' || st === 'blocked') pedir(st === 'blocked' ? 'Bloquear ação' : 'Excluir ação', st === 'blocked' ? 'Motivo' : 'Motivo (fica no histórico)', true, function (t) { return vai(t); });
       else if (st === 'done') pedir('Concluir ação', 'Resultado realizado', false, function (t) { return vai(null, t); }, 'Concluir');
       else vai().then(feito()).catch(falha);
     },
-    cancelar: function (tipo, id) { pedir('Cancelar / retirar', 'Motivo', true, function (t) { return rpc('v39_sp_status', { p_entidade: tipo, p_id: id, p_status: 'cancelled', p_motivo: t }); }); },
+    cancelar: function (tipo, id) {
+      var nomes = { plano: 'plano', ciclo: 'ciclo', material: 'material', estrategia: 'estratégia', objetivo: 'objetivo', meta: 'meta', compromisso: 'compromisso' };
+      var objs = tipo === 'estrategia' ? objetivos().filter(function (o) { return o.estr.id === id; }) : tipo === 'objetivo' ? objetivos().filter(function (o) { return o.id === id; }) : [];
+      var metas = 0, acoes = 0; objs.forEach(function (o) { metas += o.metas.length; acoes += vivas(o.acoes).length; });
+      var junto = [];
+      if (tipo === 'estrategia' && objs.length) junto.push(objs.length + ' objetivo(s)');
+      if (metas) junto.push(metas + ' meta(s)');
+      if (acoes) junto.push(acoes + ' ação(ões)');
+      pedir('Excluir ' + nomes[tipo] + (junto.length ? ' e também ' + junto.join(', ') : ''), 'Motivo (fica no histórico)', true,
+        function (t) { return rpc('v39_sp_status', { p_entidade: tipo, p_id: id, p_status: 'cancelled', p_motivo: t }); }, 'Excluir');
+    },
     aprovar: function (id) { rpc('v39_sp_review', { p_report_id: id, p_decisao: 'approved' }).then(feito('Aprovada ✓')).catch(falha); },
     ajustar: function (id) { pedir('Pedir ajustes', 'O que ajustar', true, function (t) { return rpc('v39_sp_review', { p_report_id: id, p_decisao: 'adjust', p_nota: t }); }); },
     encerrar: function (tipo, id) {
