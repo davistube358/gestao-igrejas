@@ -1710,7 +1710,7 @@ function render() {
   validarContexto();
   var g = cfg.modo === 'gc' ? gcPor(cfg.gcAtual) : null;
   pintarHImg(g ? iconeGC(g.id) : LOGO);
-  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lv: 'Lar de Vida', lvnovo: 'Cadastro', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', atendimento: 'Atendimento', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', gcind: 'Indicadores do GC', conta: 'Configurações', mais: 'Configurações' };
+  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lv: 'Lar de Vida', lvnovo: 'Cadastro', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', atendimento: 'Mensagens', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', gcind: 'Indicadores do GC', conta: 'Configurações', mais: 'Configurações' };
   $('h-tit').textContent = TIT[cfg.aba] ? TIT[cfg.aba] : cfg.modo === 'lv' ? igrNome() : cfg.aba === 'config' ? 'Configurações' : cfg.aba === 'cultos' ? 'Cultos e eventos' : cfg.aba === 'membros' ? 'Cadastro de pessoas' : cfg.aba === 'cursos' ? 'Treinamentos/Reuniões' : cfg.modo === 'ger' ? igrNome() : (g ? g.nome : 'Meu GC');
   $('h-papel').textContent = PAPEL_NOME[papel()] || '';
   var raizes = abasAtuais().map(function (a) { return a.id; }), naRaiz = raizes.indexOf(cfg.aba) >= 0 && !cursoAberto;
@@ -1727,7 +1727,7 @@ function render() {
   var abaIc = abas.filter(function (a) { return a.id === abaNav; })[0];
   /* DS-6: tela de um módulo (GCs, Cultos, Treinamentos...) mostra o ícone do módulo, não o da aba raiz (antes, quase tudo ficava com a casinha do Início) */
   var modIc = cfg.aba === 'novo' ? { ic: IC_GC } : cfg.aba === 'config' ? abas.filter(function (a) { return a.id === 'conta' || a.id === 'mais'; })[0] : null;
-  if (!modIc && cfg.aba !== abaNav) { try { modIc = modulosDisponiveis().filter(function (m) { return m.id === cfg.aba; })[0]; } catch (e) { modIc = null; } }
+  if (!modIc && cfg.aba !== abaNav) { try { modIc = modulosDisponiveis().filter(function (m) { return m.id === cfg.aba || (cfg.aba === 'mensagens' && m.id === 'atendimento'); })[0]; } catch (e) { modIc = null; } }
   if (modIc) abaIc = modIc;
   if ($('h-ico')) $('h-ico').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (abaIc ? abaIc.ic : IC_INICIO) + '</svg>';
   if ($('g-side-logo')) $('g-side-logo').setAttribute('data-v', inicioId());
@@ -1860,8 +1860,9 @@ function modulosDisponiveis() {
   if (ger || podeVerValCulto()) m.push({ id: 'relatorios', nome: 'Relatórios', ic: IC_REL });   // CULTO-FIN-1: Tesouraria/Secretaria fora do modo gestor veem só o financeiro dos cultos
   m.push(window.G2_MIN ? { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN } : { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, breve: true });   // MIN-1
   if (window.G2_PLAN && G2_PLAN.pode()) m.push({ id: 'planejamento', nome: 'Planejamento', ic: IC_PLAN });   // PLAN-1: acesso conferido no banco
-  if (window.G2_ATEND && G2_ATEND.pode()) m.push({ id: 'atendimento', nome: 'Atendimento', ic: IC_ATEND, n: G2_ATEND.aguardando() });   // ATEND-1: acesso conferido no banco
-  if (window.G2_MSGS && G2_MSGS.pode()) m.push({ id: 'mensagens', nome: 'Mensagens', ic: IC_MSGS });   // ATEND-2: disparos (atend.manage, conferido no banco)
+  /* MSG-UNICO-1: Atendimento e Mensagens num quadro só; quem configura o WhatsApp alterna dentro do módulo (acessos conferidos no banco) */
+  var atd = window.G2_ATEND && G2_ATEND.pode(), env = window.G2_MSGS && G2_MSGS.pode();
+  if (atd || env) m.push({ id: atd ? 'atendimento' : 'mensagens', nome: 'Mensagens', ic: atd ? IC_ATEND : IC_MSGS, n: atd ? G2_ATEND.aguardando() : 0 });
   m.forEach(function (x) {
     if (x.id === 'lv') x.n = lvFila().length;
     if (x.id === 'lar') x.n = lvBadgeGC();
@@ -1879,7 +1880,11 @@ function rInicio() {
   return h + blocoConvites() + (window.__gComResp ? window.__gComResp.bloco() : '') + atalhosIni() + listaIni('Próximos', temCultos() ? proximosEventos(null) : []); void blocoModulos();   // CONVITE-1: Seus convites
 }
 function blocoModulos() {
-  return '<div class="g-tiles g-tiles--auto">' + modulosDisponiveis().map(function (x) {
+  /* GRADE-1: "Membros" sai dos quadros quando o botão Pessoas da barra já abre essa tela (segue no Menu e na busca).
+     No computador a grade tem sempre duas linhas (--g2-col); no celular, 4 colunas. */
+  var mods = modulosDisponiveis(), naBarra = window.G2_NAV && !mods.concat(abasAtuais()).some(function (x) { return x.id === 'pessoas'; });
+  if (naBarra) mods = mods.filter(function (x) { return x.id !== 'membros'; });
+  return '<div class="g-tiles g-tiles--auto" style="--g2-col:' + Math.max(4, Math.ceil(mods.length / 2)) + '">' + mods.map(function (x) {
     return '<button type="button" class="g-tile' + (x.breve ? ' is-soon' : '') + '" data-a="modulo" data-v="' + x.id + '" data-area="' + areaModulo(x.id) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' + ((window.G2_NAV && G2_NAV.icone(x.id)) || x.ic) + '</svg><span class="g-tile__label">' + x.nome + '</span>' +
       (x.breve ? '<span class="g-badge g-badge--neutral g-tile__badge">em breve</span>' : x.n ? '<span class="g-count g-tile__badge" aria-label="' + x.n + ' pendente(s)">' + x.n + '</span>' : '') + '</button>';

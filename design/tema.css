@@ -68,8 +68,9 @@
 /* no escuro o "ink" é claro: avatar lavanda, cartão escuro, selo neutro e chip ativo precisam de ajuste */
 [data-theme="dark"] .av:not(img) { color: var(--g-on-coral) !important; }   /* o avatar vem com a cor no style do próprio item */
 [data-theme="dark"] .g-badge--neutral { background: var(--g-neutral-soft); }
-[data-theme="dark"] .hero { --g-on-ink: var(--g-ink); --g-cloud: var(--g-graphite); background: #2C2C2E; }   /* ds-exception: cartão escuro no modo escuro */
+[data-theme="dark"] .hero { --g-on-ink: var(--g-ink); --g-cloud: var(--g-graphite); --g-hero-bg: #2C2C2E; background: #2C2C2E; }   /* ds-exception: cartão escuro no modo escuro */
 [data-theme="dark"] .kpi.dk { --g-on-ink: var(--g-ink); }
+[data-theme="dark"] .g2c-dots button:not(.on) { background-color: var(--g-line-strong); }
 [data-theme="dark"] :is(.chips, .gcx-chips) button.on span { color: inherit; }
 [data-theme="dark"] .g-chip.is-active .g-chip__n { color: inherit; }
 
