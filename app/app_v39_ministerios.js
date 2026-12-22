@@ -343,6 +343,7 @@
     if (lid) l.push(['funcoes', 'Funções']);
     if (kids && window.G2_KIDS.telaSalas) l.push(['salas', 'Salas']);
     if (m.status === 'active' && window.G2_MINESC && G2_MINESC.ativo()) l.push(['indisp', 'Indisponibilidade']);
+    if (window.G2_VAQ) l.push(['vaq', 'Vaquinha']);   // VAQ-1: vaquinha e pedido ao pastor
     return l;
   }
   function menuMin() {
@@ -393,6 +394,7 @@
     else if (S.aba === 'sala') h += window.G2_KIDS.telaSala(m);
     else if (S.aba === 'salas') h += window.G2_KIDS.telaSalas(m);
     else if (S.aba === 'equipe') h += telaEquipe(m, lid);
+    else if (S.aba === 'vaq') h += window.G2_VAQ.tela(m);   // VAQ-1
     else if (S.aba === 'indisp') h += G2_MINESC.tela(m, lid);   // MIN-21
     else h += telaFuncoes(m);
     return h;

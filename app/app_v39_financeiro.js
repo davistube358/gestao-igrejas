@@ -1861,10 +1861,19 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
     var stc = st === 'paid' ? 'st-ok' : ['cancelled', 'rejected', 'reversed'].indexOf(st) >= 0 ? 'st-cz' : (e.vencimento && String(e.vencimento).slice(0, 10) < hoje() && ['approved', 'partially_paid'].indexOf(st) >= 0) ? 'st-at' : 'st-ab';
     return '<div class="row g2f-mv ' + stc + '"><span class="g2f-ri ' + (st === 'paid' ? 'in' : 'out') + '">' + ic(pl ? 'card' : 'receipt') + '</span><div class="info"><div class="nm">' + esc(e.descricao) + '</div>' +
       '<div class="sb">' + esc([temInstituto() ? visaoRot() + (visaoCnpj() ? ' · ' + visaoCnpj() : '') : '', e.categoria, e.fornecedor, e.vencimento ? 'vence ' + dataBR(e.vencimento) : '', e.solicitante ? 'por ' + e.solicitante : ''].filter(Boolean).join(' · ')) + '</div>' +
-      (itensTxt(e.id) ? '<div class="sb">Itens: ' + itensTxt(e.id) + '</div>' : '') + (e.motivo ? '<div class="sb">Motivo: ' + esc(e.motivo) + '</div>' : '') + (e.boleto && e.boleto.linha ? '<div class="sb">Boleto: ' + esc(e.boleto.linha) + '</div>' : '') + detParc + '</div>' +
+      (itensTxt(e.id) ? '<div class="sb">Itens: ' + itensTxt(e.id) + '</div>' : '') + pedidoMin(e) + (e.motivo ? '<div class="sb">Motivo: ' + esc(e.motivo) + '</div>' : '') + (e.boleto && e.boleto.linha ? '<div class="sb">Boleto: ' + esc(e.boleto.linha) + '</div>' : '') + detParc + '</div>' +
       '<div class="g2f-amt"><span>' + brl(e.aprovado || e.valor) + '</span>' + (num(e.pago) ? '<span class="g2f-mut">pago ' + brl(e.pago) + '</span>' : '') + pill((ROT.desp[st] || st).toLowerCase(), tom) + chip + (gConv ? pill('convênio · ' + gConv.concedente, 'verde') : (convDe('desp', e.id) ? pill('convênio', 'verde') : '')) + '</div>' +
       (a.length ? '<div class="g2f-acts g2f-noprint">' + a.join('') + '</div>' : '') + '</div>';
   }
+  /* VAQ-1: pedido de ministério mostra a justificativa e o link para quem aprova */
+  function pedidoMin(e) {
+    var o = String(e.obs || ''); if (o.indexOf('Pedido de ministério') !== 0) return '';
+    return o.split('\n').slice(1).map(function (l) {
+      var u = /^Link: (https?:\/\/\S+)$/i.exec(l);
+      return '<div class="sb">' + (u ? 'Link: <a href="' + esc(u[1]) + '" target="_blank" rel="noopener noreferrer">' + esc(u[1]) + '</a>' : esc(l)) + '</div>';
+    }).join('');
+  }
+
   function tDespesas() {
     var temRec = pode('financial.recurrences.manage'), ps = [rpc('v39_fin_expenses', C({ p_filter: S.despFiltro })), carregarPlanos()], pConv = convPrep().catch(function () {});
     if (temRec) ps.push(rpc('v39_fin_recurrences', C({})));
