@@ -1710,7 +1710,7 @@ function render() {
   validarContexto();
   var g = cfg.modo === 'gc' ? gcPor(cfg.gcAtual) : null;
   pintarHImg(g ? iconeGC(g.id) : LOGO);
-  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lv: 'Lar de Vida', lvnovo: 'Cadastro', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', atendimento: 'Atendimento', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', conta: 'Configurações', mais: 'Configurações' };
+  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lv: 'Lar de Vida', lvnovo: 'Cadastro', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', atendimento: 'Atendimento', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', gcind: 'Indicadores do GC', conta: 'Configurações', mais: 'Configurações' };
   $('h-tit').textContent = TIT[cfg.aba] ? TIT[cfg.aba] : cfg.modo === 'lv' ? igrNome() : cfg.aba === 'config' ? 'Configurações' : cfg.aba === 'cultos' ? 'Cultos e eventos' : cfg.aba === 'membros' ? 'Cadastro de pessoas' : cfg.aba === 'cursos' ? 'Treinamentos/Reuniões' : cfg.modo === 'ger' ? igrNome() : (g ? g.nome : 'Meu GC');
   $('h-papel').textContent = PAPEL_NOME[papel()] || '';
   var raizes = abasAtuais().map(function (a) { return a.id; }), naRaiz = raizes.indexOf(cfg.aba) >= 0 && !cursoAberto;
@@ -1734,7 +1734,7 @@ function render() {
   ['g-side-igr', 'g-head-igr'].forEach(function (id) { if ($(id)) $(id).setAttribute('data-v', inicioId()); });
   var f = {
     bi: rBI, gcs: rGCs, novo: rNovoGC, usuarios: rUsuarios, conta: rConta,
-    painel: rPainel, pessoas: rPessoas, chamada: rChamada, alertas: rAlertas, mais: rMaisGC,
+    painel: rPainel, gcind: rGCIndicadores, pessoas: rPessoas, chamada: rChamada, alertas: rAlertas, mais: rMaisGC,
     planejamento: function () { return window.G2_PLAN ? G2_PLAN.html() : ''; }, lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, instpac: rInstPac, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, inicio: rInicio, lvmeus: rLVMeus, semvisita: rSemVisita, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos, ministerios: rMinisterios, atendimento: rAtend, mensagens: rMsgs
   }[cfg.aba];
   if (cfg.modo === 'gc' && !g) {
@@ -1875,8 +1875,8 @@ var IC_VIS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9
 function rInicio() {
   /* DS-1 · Início no padrão do kit (mobile.html): saudação + grade de tiles com os módulos que o perfil pode abrir */
   var h = pode('visitantes') ? inicioVoluntario()
-    : '<h2 class="g-greet">Olá' + (pri(eu().nome) ? ', ' + esc(pri(eu().nome)) : '') + '!</h2><p class="g-muted">Que bom te ver por aqui. Escolha um módulo para começar.</p>';
-  return h + blocoConvites() + (window.__gComResp ? window.__gComResp.bloco() : '') + '<div class="g-section-head" style="margin-top:24px"><h3 class="g-card__title">Módulos</h3></div>' + blocoModulos();   // CONVITE-1: Seus convites
+    : '<h2 class="g-greet">' + esc(saudacao()) + '</h2><p class="g-muted">' + dataLonga() + '</p>';
+  return h + blocoConvites() + (window.__gComResp ? window.__gComResp.bloco() : '') + atalhosIni() + listaIni('Próximos', temCultos() ? proximosEventos(null) : []); void blocoModulos();   // CONVITE-1: Seus convites
 }
 function blocoModulos() {
   return '<div class="g-tiles g-tiles--auto">' + modulosDisponiveis().map(function (x) {
@@ -1907,11 +1907,7 @@ function rMinisterios() { return window.G2_MIN ? G2_MIN.html() : '<div class="g-
 function rAtend() { return window.G2_ATEND ? G2_ATEND.html() : '<div class="g-empty">Carregando atendimento…</div>'; }
 function rMsgs() { return window.G2_MSGS ? G2_MSGS.html() : '<div class="g-empty">Carregando mensagens…</div>'; }
 function rBI() {
-  var gcs = GCSativos(), ids = gcs.map(function (g) { return g.id; }), h = inicioGestor();
-  if (pode('relFin') || pode('usuarios')) h += '<h2 class="g-section-title">Visão geral da igreja</h2>' + barraPeriodo() + blocoVisaoIgreja(gcs, true);
-  else h += graficoGCSemanas(ids, 'Presença nos GCs — últimas 8 semanas');
-  h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="aba" data-v="relatorios">Ver todos os relatórios e indicadores</button>';
-  return h;
+  return inicioGestor();   // INICIO-3: sem números no Início; eles ficam em Relatórios
 }
 
 /* GCS-2 (29/11): lista de GCs redesenhada (mobile primeiro). Mantém tudo da GCS-1: Cadastrar novo GC (rede), Ativos/Inativos/Todos, busca
@@ -2705,9 +2701,16 @@ function rPainel() {
   if (!lidera && !podeGC(id, 'encontros')) return avisoCultoGC() + inicioDiscipulo(g) + blocoCursosHoje();     // sem vínculo com o GC: início enxuto
   h += avisoCultoGC() + (lidera ? inicioLider(g) : inicioDiscipulo(g)) + blocoCursosHoje();   // GC-CULTOS-1: culto aberto agora → atalho ao cadastro
   h += blocoGCInformados(id);   // CAD-UNICO-2: quem disseram no cadastro que participa deste GC (o líder confirma)
-  h += '<h2 class="g-section-title">Indicadores do GC</h2>';
-  if (pode('lvLiberar')) h += blocoOrganograma();
   if (podeGC(id, 'dadosGC')) h += '<button class="g-btn g-btn--outline" data-a="editarGC" data-v="' + esc(id) + '" style="margin-bottom:12px">Editar dados do GC</button>';
+  h += '<button class="g-btn g-btn--outline" data-a="aba" data-v="gcind">Ver indicadores do GC</button>';
+  return h;
+}
+/* INICIO-3: os indicadores saíram do Início do GC; mesma condição de acesso de antes */
+function rGCIndicadores() {
+  var id = gcA(), m = metricas(id), g = gcPor(id), h = '';
+  if (!g) return '<div class="g-empty">GC não encontrado.</div>';
+  if (!(pode('gcEvento') || pode('lvLiberar')) && !podeGC(id, 'encontros')) return '<div class="g-empty">Sem acesso aos indicadores deste GC.</div>';
+  if (pode('lvLiberar')) h += blocoOrganograma();
   // GC-ACESSOS-2: acessos dos participantes saíram do painel do GC; ficam em Configurações › Usuários › ficha › "No GC".
   var prox = proximoEncontro(g);
   if (prox) h += '<div class="g-card" style="display:flex;align-items:center;gap:12px;padding:12px 14px"><div style="width:6px;align-self:stretch;background:var(--dourado);border-radius:4px"></div><div style="flex:1"><div style="font-size:11px;color:var(--g-muted);font-weight:700">PRÓXIMO ENCONTRO</div><div style="font-weight:800">' +
@@ -5280,7 +5283,10 @@ function meuCadastro(p) {
 function rLVMeus() {
 if (pode('usuarios') && contasPessoas === null) carregarContasPessoas();   // MEUS-CAD-2: para tirar quem tem usuário no app
 var l = PES().filter(meuCadastro).sort(function (a, b) { return String(b.prim).localeCompare(String(a.prim)) || a.nome.localeCompare(b.nome, 'pt-BR'); });
-var h = '<h2 class="g-section-title">Meus cadastros (' + l.length + ')</h2><div class="g-card">';
+var evA = eventoAbertoAgora(), hjM = hoje();
+var doCultoM = PES().filter(function (p) { var vd = Array.isArray(p.visitasIgrejaDatas) ? p.visitasIgrejaDatas : [];
+  return evA ? p.eventoId === evA.id || vd.some(function (v) { return v.ev === evA.id; }) : meuCadastro(p) && (p.prim === hjM || vd.some(function (v) { return v.d === hjM; })); });
+var h = contadoresCulto(doCultoM, evA) + '<h2 class="g-section-title">Meus cadastros (' + l.length + ')</h2><div class="g-card">';
 h += l.length ? l.map(function (p) {
   var s = p.origem === 'membro igreja' && p.gcId ? ['p-verde', 'membro · ' + gcNome(p.gcId)] : !p.gcId && p.gcLiderId ? ['p-cinza', 'líder · ' + gcNome(p.gcLiderId)] : lvSituacaoTexto(p), edita = !p.gcId && !p.gcLiderId;   // MEUS-CAD-2
   if (p._foraJanela) s = ['p-vermelho', 'não gravado · fora do horário'];   // CAD-VIS-1
@@ -5626,7 +5632,7 @@ function abasExtras() {
   if (cfg.modo === 'ger') { x.push('gcs', 'avisos', 'relatorios'); if (pode('lvDirecionar')) x.push('lv'); if (ehAdmin()) x.push('usuarios'); }
   if (podeFin()) x.push('financeiro');
   if (cfg.modo !== 'ger' && podeVerValCulto()) x.push('relatorios');   // CULTO-FIN-1
-  if (cfg.modo === 'gc') x.push('lar');
+  if (cfg.modo === 'gc') x.push('lar', 'gcind');
   if (cfg.modo === 'lv' && pode('visitantes')) x.push('lvnovo', 'lvmeus');
   if (cfg.modo === 'lv' && pode('lvVisitas')) x.push('lvcasas');
   x.push('avisos', 'ministerios');   // MIN-1
@@ -8634,14 +8640,14 @@ function carregarImgMsg(id) {
       if (!r || r.error || !r.data) throw new Error('sem imagem');
       return new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.readAsDataURL(r.data); });
     }).then(function (url) {
-      msgImgCache[id] = url;
+      msgImgCache[id] = url; pintarFotoHero(id);
       if (msgImgNova === null && $('ev-msgimgprev')) pintarImgMsg(url);
       if ($('msg-prev')) $('msg-prev').style.backgroundImage = "url('" + url + "')";
     }).catch(function () { if (msgImgNova === null && $('ev-msgimgprev')) pintarImgMsg(''); });
     return;
   }
   chamar('midiaEvento', { id: id }).then(function (r) {
-    msgImgCache[id] = r.img;
+    msgImgCache[id] = r.img; pintarFotoHero(id);
     if (msgImgNova === null && $('ev-msgimgprev')) pintarImgMsg(r.img);
     if ($('msg-prev')) $('msg-prev').style.backgroundImage = "url('" + r.img + "')";
   }).catch(function () {});
@@ -9408,8 +9414,8 @@ function topoInicio(sub) {
   return '<div class="ini-ola">' + esc(saudacao()) + '</div><div class="ini-sub">' + sub + '</div>';
 }
 /** Cartão escuro em destaque: o que importa agora. botoes = [[texto, acao, valor, claro?]] */
-function heroCard(peq, grande, linha, botoes) {
-  return '<div class="hero"><small>' + peq + '</small><div class="big">' + grande + '</div>' + (linha ? '<div class="mt">' + linha + '</div>' : '') +
+function heroCard(peq, grande, linha, botoes, foto) {
+  return '<div class="hero' + (foto ? ' tem-foto' : '') + '">' + (foto || '') + '<small>' + peq + '</small><div class="big">' + grande + '</div>' + (linha ? '<div class="mt">' + linha + '</div>' : '') +
     (botoes && botoes.length ? '<div class="acts">' + botoes.map(function (b) {
       return '<button class="hbtn' + (b[3] ? ' w' : '') + '" data-a="' + b[1] + '"' + (b[2] != null ? ' data-v="' + esc(b[2]) + '"' : '') + '>' + b[0] + '</button>';
     }).join('') + '</div>' : '') + '</div>';
@@ -9423,6 +9429,27 @@ function linhaAtencao(n, cor, titulo, sub, chip, chipCls, acao, valor) {
     '<div class="av" style="background:var(--g-coral-soft);color:var(--g-coral-deep)" data-tom="' + cor + '">' + n + '</div><div class="info"><div class="nm">' + titulo + '</div><div class="sb">' + sub + '</div></div>' +
     (chip ? '<span class="pill ' + chipCls + '">' + chip + '</span>' : '') + '</div>';
 }
+/* INICIO-3: peças do Início novo (fila de atenção, atalhos e Próximos). Só apresentação; as regras continuam nas telas. */
+function icoIni(k) { var p = window.G2_NAV && G2_NAV.desenho ? G2_NAV.desenho(k) : ''; return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (p || IC_AGENDA) + '</svg>'; }
+function linhaIni(k, titulo, sub, botao, acao, valor, forte) {
+  return '<button type="button" class="g2-lin" data-a="' + acao + '"' + (valor != null ? ' data-v="' + esc(valor) + '"' : '') + '><span class="g2-lin__ic">' + icoIni(k) + '</span>' +
+    '<span class="g2-lin__t">' + titulo + (sub ? '<small>' + sub + '</small>' : '') + '</span>' +
+    (botao ? '<span class="g-btn g-btn--sm ' + (forte ? 'g-btn--primary' : 'g-btn--outline') + '">' + botao + '</span>' : '<span class="g2-lin__seta" aria-hidden="true">›</span>') + '</button>';
+}
+function listaIni(titulo, linhas) { return linhas.length ? '<h2 class="g-section-title">' + titulo + '</h2><div class="g-card g2-lista">' + linhas.join('') + '</div>' : ''; }
+function atalhosIni() { return '<div class="g2-atalhos">' + blocoModulos() + '</div>'; }
+function proximosEventos(menos) {
+  var hj = hoje();
+  return EVS().filter(function (e) { return e.data >= hj && (!menos || e.id !== menos.id); })
+    .sort(function (a, b) { return (a.data + (a.inicio || '')) < (b.data + (b.inicio || '')) ? -1 : 1; }).slice(0, 3)
+    .map(function (e) { return linhaIni((e.tipo || 'Culto') === 'Culto' ? 'cultos' : 'agenda', esc(e.titulo), quandoTxt(e.data, e.inicio), '', 'aba', 'cultos'); });
+}
+function fotoCulto(e) {
+  if (!e || !e.temImg || !pode('eventos')) return '';   // a mesma imagem da mensagem do evento, para quem já pode vê-la
+  if (!msgImgCache[e.id]) setTimeout(function () { try { carregarImgMsg(e.id); } catch (eF) { /* sem foto */ } }, 0);
+  return '<div class="hero__foto" data-hero-foto="' + esc(e.id) + '"' + (msgImgCache[e.id] ? ' style="background-image:url(\'' + msgImgCache[e.id] + '\')"' : '') + ' aria-hidden="true"></div>';
+}
+function pintarFotoHero(id) { var f = document.querySelector('[data-hero-foto="' + id + '"]'); if (f && msgImgCache[id]) f.style.backgroundImage = "url('" + msgImgCache[id] + "')"; }
 function proximoCulto() {
   var hj = hoje(), agoraM = new Date().getHours() * 60 + new Date().getMinutes();
   return EVS().filter(function (e) {
@@ -9521,35 +9548,27 @@ function inicioGestor() {
     var aberto = eventoAbertoAgora();
     h += heroCard(cu.data === hoje() ? 'HOJE' : 'PRÓXIMO CULTO', esc(cu.titulo), quandoTxt(cu.data, cu.inicio) +
       (cu.liberado ? ' · ' + (aberto && aberto.id === cu.id ? 'cadastro de visitantes aberto' : textoJanela(cu)) : ''),
-      [['Ver culto', 'aba', 'cultos', true]].concat(pode('eventos') && (cu.msgTexto || cu.temImg) ? [['Mensagem', 'evMensagem', cu.id]] : []));
+      [['Abrir culto', 'aba', 'cultos', true]].concat(window.G2_MIN ? [['Escalas', 'aba', 'ministerios']] : []).concat(pode('eventos') && (cu.msgTexto || cu.temImg) ? [['Mensagem', 'evMensagem', cu.id]] : []), fotoCulto(cu));
   } else if (pode('eventos')) {
     h += heroCard('AGENDA', 'Nenhum culto agendado', 'Crie os cultos da semana para liberar o cadastro de visitantes.', [['Abrir cultos', 'aba', 'cultos', true]]);
   }
-  // números
-  var P = typeof periodoBI === 'function' ? periodoBI() : null;
-  var ativos = PES().filter(function (p) { return p.status === 'Ativo'; }).length;
-  var visMes = PES().filter(function (p) { return p.status !== 'Inativo' && p.prim && p.prim.slice(0, 7) === hoje().slice(0, 7) && (p.status === 'Em visita' || p.origem); }).length;
-  var emGC = PES().filter(function (p) { return p.gcId && ids.indexOf(p.gcId) >= 0 && (p.status === 'Ativo' || p.status === 'Em visita'); }).length;
   var atrasadas = PES().filter(lvAtrasada).length;
-  if (!(pode('relFin') || pode('usuarios'))) h += '<div class="stats">' + statCard('Membros ativos', ativos) + statCard('Visitantes no mês', visMes) +
-    statCard('Pessoas em GCs', emGC, gcs.length + ' GC(s) ativos') +
-    statCard('Lar de Vida', PES().filter(function (p) { return p.lvStatus === 'acompanhando'; }).length, atrasadas ? atrasadas + ' visita(s) atrasada(s)' : 'casas em acompanhamento', atrasadas ? 'dn' : '') + '</div>';
-  h += '<h2 class="g-section-title">Módulos</h2>' + blocoModulos();
   // atenção
-  var at = [];
+  var at = [], pl = function (n, um, varios) { return n + ' ' + (n === 1 ? um : varios); };
   var fila = pode('lvDirecionar') ? lvFila() : [];
   var doPastor = fila.filter(function (p) { return p.supRespId === '__pastor__'; }).length;
-  if (ehDecisor() && doPastor) at.push(linhaAtencao(doPastor, 'var(--vermelho)', 'Visitantes na fila do pastor', 'sem GC compatível ou devolvidos', 'decidir', 'p-vermelho', 'aba', 'lv'));
+  if (ehDecisor() && doPastor) at.push(linhaIni('visitantes', pl(doPastor, 'visitante na fila do pastor', 'visitantes na fila do pastor'), 'sem GC compatível ou devolvidos', 'Decidir', 'aba', 'lv', true));
   var meus = fila.length - (ehDecisor() ? doPastor : 0);
-  if (meus > 0) at.push(linhaAtencao(meus, 'var(--pri)', ehDecisor() ? 'Visitantes sem GC' : 'Visitantes encaminhados a você', 'direcionar ao GC', 'direcionar', 'p-dour', 'aba', 'lv'));
-  if (atrasadas) at.push(linhaAtencao(atrasadas, 'var(--amarelo)', 'Visitas do Lar de Vida atrasadas', 'mais de 7 dias sem visita', 'atrasado', 'p-amarelo', 'aba', 'lv'));
-  if (ehAdmin() && db.pendentes) at.push(linhaAtencao(db.pendentes, 'var(--g-ink)', 'Cadastros aguardando aprovação', 'novos usuários', 'aprovar', 'p-cinza', 'aba', 'usuarios'));
+  if (meus > 0) at.push(linhaIni('visitantes', ehDecisor() ? pl(meus, 'visitante sem GC', 'visitantes sem GC') : pl(meus, 'visitante encaminhado a você', 'visitantes encaminhados a você'), 'direcionar ao GC', 'Direcionar', 'aba', 'lv', true));
+  if (atrasadas) at.push(linhaIni('lar', pl(atrasadas, 'visita do Lar de Vida atrasada', 'visitas do Lar de Vida atrasadas'), 'mais de 7 dias sem visita', 'Revisar', 'aba', 'lv'));
+  if (ehAdmin() && db.pendentes) at.push(linhaIni('pessoas', pl(db.pendentes, 'cadastro aguardando aprovação', 'cadastros aguardando aprovação'), 'novos usuários', 'Aprovar', 'aba', 'usuarios'));
   var alN = alertasNaoLidos(null).length;
-  if (alN) at.push(linhaAtencao(alN, 'var(--azul)', 'Avisos não lidos', 'escalas, transferências e visitas', 'ver', 'p-dour', 'nav', 'avisos'));
+  if (alN) at.push(linhaIni('avisos', pl(alN, 'aviso não lido', 'avisos não lidos'), 'escalas, transferências e visitas', 'Ver', 'nav', 'avisos'));
   var semCh = gcs.filter(function (g) { var u = encOrd(g.id).filter(function (e) { return e.data < hoje() && e.data >= isoData(new Date(Date.now() - 8 * 864e5)); }); return u.length && !u.some(marcados); }).length;
-  if (semCh) at.push(linhaAtencao(semCh, 'var(--g-muted)', 'GCs sem chamada na última semana', 'encontro criado sem presença lançada', '', '', 'aba', 'gcs'));
-  h += '<h2 class="g-section-title">Precisa da sua atenção</h2>' + (at.length ? '<div class="g-card" style="padding:4px 16px">' + at.join('') + '</div>'
-    : '<div class="g-card"><div class="g-empty" style="padding:6px">Tudo em dia por aqui. 🙌</div></div>');
+  if (semCh) at.push(linhaIni('gcs', pl(semCh, 'GC sem chamada na última semana', 'GCs sem chamada na última semana'), 'encontro criado sem presença lançada', '', 'aba', 'gcs'));
+  h += '<h2 class="g-section-title">Fila de atenção</h2>' + (at.length ? '<div class="g-card g2-lista">' + at.join('') + '</div>'
+    : '<div class="g-card"><div class="g-empty" style="padding:6px">Tudo em dia por aqui.</div></div>');
+  h += atalhosIni() + listaIni('Próximos', proximosEventos(cu));
   var esc1 = minhasEscalas();
   if (esc1.length) h += blocoMinhasEscalas();
   h += blocoCursosHoje();
@@ -9570,9 +9589,6 @@ function inicioLider(g) {
   } else {
     h += heroCard('ENCONTROS', 'Nenhum encontro criado', podeGC(id, 'abrir') ? 'Crie o próximo encontro para liberar a chamada e montar a escala.' : 'O líder cria os encontros.', podeGC(id, 'abrir') ? [['Criar encontro', 'encAgendar', null, true]] : []);
   }
-  var m = metricas(id);
-  h += '<div class="stats">' + statCard('Pessoas ativas', m.ativos, m.novos ? '▲ ' + m.novos + ' no mês' : '', 'up') +
-    statCard('Presença média', m.pres === null ? '—' : pct(m.pres), num1(m.media) + ' por encontro') + '</div>';
   // cuidar esta semana
   var c = [];
   pes.filter(function (p) { return statusDe(p, encs).s === 'contatar'; }).slice(0, 4).forEach(function (p) {
@@ -9589,11 +9605,18 @@ function inicioLider(g) {
   if (pode('lvLiberar') && lib.length) c.unshift(linhaAtencao(lib.length, 'var(--verde)', 'Lar de Vida para liberar', lib.slice(0, 2).map(function (p) { return esc(nomeChamado(p)); }).join(', ') + (lib.length > 2 ? '…' : ''), 'liberar', 'p-dour', 'aba', 'lar'));
   var atr = pes.filter(lvAtrasada).length;
   if (atr) c.unshift(linhaAtencao(atr, 'var(--amarelo)', 'Visitas atrasadas no Lar de Vida', 'discípulos com prazo vencido', 'ver', 'p-amarelo', 'aba', 'lar'));
-  h += '<h2 class="g-section-title">Cuidar esta semana</h2>' + (c.length ? '<div class="g-card" style="padding:4px 16px">' + c.join('') + '</div>'
+  h += '<h2 class="g-section-title">Fila de atenção</h2>' + (c.length ? '<div class="g-card" style="padding:4px 16px">' + c.join('') + '</div>'
     : '<div class="g-card"><div class="g-empty" style="padding:6px">Ninguém precisando de atenção especial agora. 🙌</div></div>');
+  h += atalhosIni() + listaIni('Próximos', proximosDoGC(id, e));
   h += blocoMinhasEscalas() + blocoAlertas([id], false);
-  h += '<h2 class="g-section-title">Módulos</h2>' + blocoModulos();
   return h;
+}
+
+function proximosDoGC(id, menos) {
+  var hj = hoje();
+  return ENCV(id).filter(function (e) { return e.data >= hj && (!menos || e.id !== menos.id); })
+    .sort(function (a, b) { return a.data < b.data ? -1 : 1; }).slice(0, 3)
+    .map(function (e) { return linhaIni('agenda', esc(e.tema || (e.tipo === 'evento' ? 'Evento do GC' : 'Encontro do GC')), quandoTxt(e.data, e.horario), '', 'encAbrir', e.data); });
 }
 
 /* ── DISCÍPULO ── */
@@ -9625,34 +9648,36 @@ function inicioDiscipulo(g) {
   // meu GC
   var me = PES(id).filter(function (p) { return normalizar(p.nome) === normalizar(eu().nome); })[0], st = me ? statsDe(me) : null;
   var g2 = gcPor(id), px = proximoEncontro(g2);
-  h += '<h2 class="g-section-title">Meu GC</h2><div class="stats">' +
-    statCard('Minha presença', st && st.mar ? pct(st.pct) : '—', st && st.mar ? 'nos encontros lançados' : 'sem chamadas ainda', 'up') +
-    statCard('Próximo encontro', e ? (e.data === hoje() ? 'Hoje' : DIAS[parseData(e.data).getDay()].slice(0, 3) + ' ' + br(e.data)) : (px ? br(px) : '—'),
-      e && e.horario ? 'às ' + esc(e.horario) + (g2 && g2.endereco ? ' · ' + esc(g2.endereco) : '') : (g2 && g2.endereco ? esc(g2.endereco) : '')) + '</div>';
+  h += atalhosIni() + listaIni('Meu GC', [
+    linhaIni('pessoas', 'Minha presença', st && st.mar ? pct(st.pct) + ' nos encontros lançados' : 'sem chamadas ainda', '', 'nav', 'pessoas'),
+    linhaIni('agenda', 'Próximo encontro', (e ? (e.data === hoje() ? 'Hoje' : DIAS[parseData(e.data).getDay()].slice(0, 3) + ' ' + br(e.data)) + (e.horario ? ' às ' + esc(e.horario) : '') : (px ? br(px) : 'a definir')) + (g2 && g2.endereco ? ' · ' + esc(g2.endereco) : ''), '', 'nav', 'chamada')
+  ]);
   if (e && !podeChamada(e)) {
     h += '<div class="g-card" style="display:flex;gap:12px;align-items:center"><div class="hvolta" style="box-shadow:none;background:var(--bg)"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>' +
       '<div><b style="font-size:14px">Chamada fechada</b><div style="font-size:12.5px;color:var(--tx2)">Abre ' + textoJanelaGC(e) + '</div></div></div>';
   }
   h += blocoAlertas([id], false);
-  h += '<h2 class="g-section-title">Atalhos</h2>' + blocoModulos();
   return h;
 }
 
 /* ── VOLUNTÁRIO (recepção do culto) ── */
+function contadoresCulto(doCulto, ev) {
+  var kpi = function (v, rot) { return '<div class="g-card g-kpi"><div class="g-kpi__value">' + v + '</div><div class="g-kpi__label">' + rot + '</div></div>'; };
+  return '<div class="g-grid g-grid--3 g-grid--kpis" style="margin-top:var(--g-s3)">' + kpi(doCulto.length, 'visitantes ' + (ev ? 'neste culto' : 'hoje')) +
+    kpi(doCulto.filter(function (p) { return p.aceitaVisita === 'Sim'; }).length, 'aceitam visita') +
+    kpi(doCulto.filter(function (p) { return +p.visitasIgreja >= 2; }).length, 'voltaram') + '</div>';
+}
 function inicioVoluntario(naTelaCadastro) {
   var ev = eventoAbertoAgora(), st = situacaoCadastro(), hj = hoje(), h = '';
   var meusHoje = PES().filter(function (p) { return meuCadastro(p) && (p.prim === hj || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.d === hj; }))); });
   var doCulto = ev ? PES().filter(function (p) { return p.eventoId === ev.id || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.ev === ev.id; })); }) : meusHoje;
-  h += '<div class="ini-ola">Bom culto' + (pri(eu().nome) ? ', ' + esc(pri(eu().nome)) : '') + '!</div>';
-  h += '<div class="ini-sub">' + (ev ? esc(ev.titulo) + ' · ' + (ev.inicio ? 'hoje ' + esc(ev.inicio) + ' · ' : '') + textoJanela(ev) : st.s === 'aberto' ? 'Cadastro aberto' : 'Nenhum culto com cadastro aberto agora') + '</div>';
+  h += '<div class="ini-ola">' + esc(saudacao()) + '</div>';
+  h += '<div class="ini-sub">' + dataLonga() + ' · ' + (ev ? esc(ev.titulo) + ' · ' + (ev.inicio ? 'hoje ' + esc(ev.inicio) + ' · ' : '') + textoJanela(ev) : st.s === 'aberto' ? 'Cadastro aberto' : 'Nenhum culto com cadastro aberto agora') + '</div>';
   if (st.s === 'aberto' || cadastroForaDaJanela()) {
     h += '<div class="big-cta" data-a="lvIrForm"><div class="bi"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div>' +
       '<div><b>Cadastrar visitante</b><span>toque para começar · leva 1 minuto</span></div></div>';
   }
-  var kpi = function (v, rot) { return '<div class="g-card g-kpi"><div class="g-kpi__value">' + v + '</div><div class="g-kpi__label">' + rot + '</div></div>'; };
-  h += '<div class="g-grid g-grid--3 g-grid--kpis" style="margin-top:var(--g-s3)">' + kpi(doCulto.length, 'visitantes ' + (ev ? 'neste culto' : 'hoje')) +
-    kpi(doCulto.filter(function (p) { return p.aceitaVisita === 'Sim'; }).length, 'aceitam visita') +
-    kpi(doCulto.filter(function (p) { return +p.visitasIgreja >= 2; }).length, 'voltaram') + '</div>';
+  if (naTelaCadastro) h += contadoresCulto(doCulto, ev);   // INICIO-3: no Início, sem números; eles estão em Meus cadastros
   /* DS-5: na tela de cadastro a aba "Membro sem GC" logo abaixo já faz o mesmo; o atalho fica só no Início */
   if (!naTelaCadastro) h += '<div class="g-list" style="margin-top:var(--g-s3)"><button type="button" class="g-list__item" data-a="lvModo" data-v="membro"><span class="g-list__icon"><svg viewBox="0 0 24 24" aria-hidden="true">' + IC_PESSOAS + '</svg></span>' +
     '<span class="g-list__body"><span class="g-list__title">Membro sem GC</span><span class="g-list__meta">já frequenta a igreja e quer entrar num GC</span></span><span class="g-list__chev" aria-hidden="true">›</span></button></div>';
@@ -9685,7 +9710,14 @@ function rRelatorios() {
   var h = '<div class="ini-ola" style="font-size:22px">Relatórios</div><div class="ini-sub">Indicadores da igreja, dos GCs e do Lar de Vida no período escolhido.</div>' + barraPeriodo();
   h += blocoOrganograma();
   if (visaoPastor) h += blocoVisaoIgreja(gcs, false);
-  else h += graficoGCSemanas(ids, 'Presença nos GCs — últimas 8 semanas');
+  else {
+    var atr = PES().filter(lvAtrasada).length;
+    h += '<div class="stats">' + statCard('Membros ativos', PES().filter(function (p) { return p.status === 'Ativo'; }).length) +
+      statCard('Visitantes no mês', PES().filter(function (p) { return p.status !== 'Inativo' && p.prim && p.prim.slice(0, 7) === hoje().slice(0, 7) && (p.status === 'Em visita' || p.origem); }).length) +
+      statCard('Pessoas em GCs', PES().filter(function (p) { return p.gcId && ids.indexOf(p.gcId) >= 0 && (p.status === 'Ativo' || p.status === 'Em visita'); }).length, gcs.length + ' GC(s) ativos') +
+      statCard('Lar de Vida', PES().filter(function (p) { return p.lvStatus === 'acompanhando'; }).length, atr ? atr + ' visita(s) atrasada(s)' : 'casas em acompanhamento', atr ? 'dn' : '') + '</div>' +
+      graficoGCSemanas(ids, 'Presença nos GCs — últimas 8 semanas');
+  }
   var ms = gcs.map(function (g) { return { g: g, m: metricas(g.id) }; });
   var tot = { ativos: 0, media: 0, tp: 0, tm: 0, alertas: 0, novos: 0, vcom: 0, vret: 0, vis: 0 };
   ms.forEach(function (x) {

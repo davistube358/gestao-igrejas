@@ -1,0 +1,23 @@
+/* INICIO-3 · Início novo: fila de atenção, Próximos, atalhos em ícones e foto no cartão do culto (mockup inicio-layout-10). */
+#main .g2-lista { padding: 0; overflow: hidden; }
+.g2-lin { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: none; color: var(--g-ink); text-align: left; cursor: pointer; font: 600 14px 'Manrope', sans-serif; }
+.g2-lin + .g2-lin { border-top: 1px solid var(--g-line); }
+.g2-lin__ic { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 12px; background: var(--g-coral-soft); color: var(--g-coral-deep); }
+.g2-lin__ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.g2-lin__t { flex: 1; min-width: 0; }
+.g2-lin__t small { display: block; font: 400 12.5px 'Inter', sans-serif; color: var(--g-muted); }
+.g2-lin .g-btn { flex: 0 0 auto; pointer-events: none; }
+.g2-lin__seta { font-size: 22px; line-height: 1; color: var(--g-muted); }
+
+.g2-atalhos { margin-top: 16px; }
+#main .g2-atalhos .g-tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+#main .g2-atalhos .g-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 92px; padding: 10px 2px; border-radius: 20px; text-align: center; }
+#main .g2-atalhos .g-tile svg { width: 44px; height: 44px; padding: 10px; border-radius: 14px; }
+#main .g2-atalhos .g-tile__label { font-size: 11.5px; line-height: 14px; }
+@media (max-width: 768px) { #main .g2-atalhos .g-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } }
+
+#main .hero.tem-foto { position: relative; overflow: hidden; min-height: 190px; }
+#main .hero.tem-foto > :not(.hero__foto) { position: relative; z-index: 1; }
+.hero__foto { position: absolute; top: 0; right: 0; bottom: 0; width: 62%; background-size: cover; background-position: center; -webkit-mask-image: linear-gradient(90deg, transparent, var(--g-ink) 70%); mask-image: linear-gradient(90deg, transparent, var(--g-ink) 70%); }
+#main .g2-atalhos + .g-btn, #main .g2-lista + .g-btn { margin-top: 12px; }
+[data-theme="dark"] #main .hero .hbtn:not(.w) { color: var(--g-canvas); }
