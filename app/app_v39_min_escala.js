@@ -8,7 +8,7 @@
    Sem o SQL aplicado, tudo some em silêncio (as telas antigas seguem iguais). */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-ESC-1';
+  var VERSAO = 'MIN-ESC-3';   // MIN-PADRAO-1: aba Hoje; minhas escalas e resumo agora são os mesmos do Kids
   var M = window.G2_MIN;
   if (!M || !M._u) return;
   function U() { return M._u; }
@@ -35,7 +35,7 @@
   function diaHora(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   var RESP = { pending: ['aguardando', 'var(--g-warning-ink)'], confirmed: ['confirmado', 'var(--g-success)'], declined: ['não pode', 'var(--g-danger)'] };
 
-  var S = { off: false, un: {}, team: {}, mes: null, sel: null, res: {}, resCarr: {}, minhas: null, minhasEm: 0, ed: null, tabMode: 'equipe' };
+  var S = { off: false, un: {}, team: {}, mes: null, sel: null, hoje: {}, hojeEv: null, hojeAtual: null, ed: null, tabMode: 'equipe' };
 
   /* ───────── indisponibilidade ───────── */
   function mesAtual() { if (!S.mes) { var h = new Date(); S.mes = { a: h.getFullYear(), m: h.getMonth() }; } return S.mes; }
@@ -124,63 +124,61 @@
     }).catch(function (e) { toast(msg(e), true); });
   }
 
-  /* ───────── escala por evento: resumo nos cards ───────── */
-  function carregarResumo(m) {
-    if (S.off || S.resCarr[m.id] || S.res[m.id] !== undefined) return;
-    S.resCarr[m.id] = true;
-    rpc('v39_min_schedule_summary', { p_ministry_id: m.id }).then(function (l) {
-      var mp = {}; (Array.isArray(l) ? l : []).forEach(function (x) { mp[x.eventoId] = x; }); S.res[m.id] = mp;
-    }).catch(function (e) { if (semFuncao(e)) S.off = true; S.res[m.id] = {}; }).then(function () { S.resCarr[m.id] = false; U().pintar(); });
+  /* ───────── aba "Hoje": evento de ontem a amanhã e quem está servindo (mesmo papel do "Hoje" do Kids) ───────── */
+  function eventosHoje(evs) {
+    var h0 = new Date(); h0.setHours(0, 0, 0, 0);
+    var de = h0.getTime() - 864e5, ate = h0.getTime() + 2 * 864e5;
+    var ativos = (evs || []).filter(function (e) { return e.status !== 'cancelled'; });
+    var perto = ativos.filter(function (e) { var t = new Date(e.inicio).getTime(); return t >= de && t < ate; });
+    if (perto.length) return { perto: true, lista: perto };
+    var prox = ativos.filter(function (e) { return new Date(e.inicio).getTime() >= ate; }).sort(function (a, b) { return new Date(a.inicio) - new Date(b.inicio); });
+    return { perto: false, lista: prox.slice(0, 1) };
+  }
+  function carregarHoje(m, evId) {
+    if (S.off || S.hoje[evId] !== undefined) return;
+    S.hoje[evId] = null;
+    rpc('v39_min_event_staff', { p_ministry_id: m.id, p_event_id: evId }).then(function (r) { S.hoje[evId] = { equipe: (r && r.equipe) || [] }; })
+      .catch(function (e) { S.hoje[evId] = { erro: msg(e) }; }).then(function () { U().pintar(); });
+  }
+  function avatar(x) {
+    var u = U().fotoUrl && U().fotoUrl(x.pessoaId);
+    return '<span class="mn-av"' + (u ? ' style="background:var(--g-cloud) center/cover no-repeat url(\'' + esc(u) + '\')"' : '') + '>' + (u ? '' : esc(ini(x.nome))) + '</span>';
   }
   function ini(nome) { return String(nome || '?').trim().split(/\s+/).map(function (s) { return s[0]; }).slice(0, 2).join('').toUpperCase(); }
-  function linha(m, e) {
-    if (S.off || m.tipo === 'kids' || e.status === 'cancelled') return '';
-    carregarResumo(m);
-    var mp = S.res[m.id]; if (!mp) return '';
-    var x = mp[e.id];
-    if (!x) return '<div class="sb" style="margin-top:8px;color:var(--g-muted)">Equipe ainda não escalada</div>';
-    var es = x.escalados || [], mostra = es.slice(0, 6), mais = es.length - mostra.length;
-    return '<div style="display:flex;align-items:center;margin-top:8px;padding-left:6px;min-height:30px">' + mostra.map(function (p) {
-      var cor = (RESP[p.resposta] || RESP.pending)[1];
-      return '<span title="' + esc(p.nome + ' · ' + p.funcao + ' · ' + (RESP[p.resposta] || RESP.pending)[0]) + '" style="width:30px;height:30px;flex:0 0 30px;border-radius:50%;margin-left:-6px;border:2px solid ' + cor +
-        ';box-shadow:0 0 0 2px var(--g-surface);display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:var(--g-muted);background:var(--g-cloud)">' + esc(ini(p.nome)) + '</span>';
-    }).join('') + (mais > 0 ? '<span style="margin-left:4px;font-size:11.5px;font-weight:800;color:var(--g-muted);background:var(--g-cloud);border-radius:99px;padding:3px 7px">+' + mais + '</span>' : '') + '</div>' +
-      '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;align-items:center"><span class="sb" style="font-weight:700;color:' + (x.semResposta24h ? 'var(--g-danger)' : x.total && x.confirmados === x.total ? 'var(--g-success)' : 'var(--g-muted)') + '" title="Confirmados / escalados">' +
-      x.confirmados + '/' + x.total + ' confirmados</span>' + (x.recusados ? '<span class="sb" style="font-weight:700;color:var(--g-danger)">' + x.recusados + ' não pode(m)</span>' : '') +
-      (x.euEscalado ? '<span class="g-badge g-badge--coral">você está escalado</span>' : '') + '</div>';
+  function selosEsc(x) {
+    var h = x.semResposta24h ? '<div class="sb" style="color:var(--g-danger);margin-top:4px">Sem resposta e o evento é em menos de 24 h.</div>' : '';
+    if (x.whatsappEm) h += '<div class="sb" style="margin-top:4px">WhatsApp enviado em ' + esc(diaHora(x.whatsappEm)) + '</div>';
+    return h;
   }
-
-  /* ───────── minhas escalas (neste ministério) ───────── */
-  function carregarMinhas(forcar) {
-    if (S.off || (!forcar && S.minhas && Date.now() - S.minhasEm < 120000)) return;
-    S.minhasEm = Date.now();
-    rpc('v39_min_my_schedule', {}).then(function (r) { S.minhas = (r && r.escalas) || []; }).catch(function (e) { if (semFuncao(e)) S.off = true; S.minhas = []; }).then(function () { U().pintar(); });
-  }
-  function minhas(m) {
-    if (S.off) return '';
-    carregarMinhas(false);
-    var l = (S.minhas || []).filter(function (x) { return x.ministerioId === m.id; });
-    if (!l.length) return '';
-    return '<div class="nm" style="margin:6px 2px 6px">Minhas escalas neste ministério</div><div class="g-card" style="padding:2px 14px;margin-bottom:12px">' + l.map(function (x) {
+  function telaHoje(m, lid, evs) {
+    if (!evs) return '<div class="g-empty">Carregando agenda…</div>';
+    if (evs.erro) return '<div class="g-alert g-alert--danger">' + esc(evs.erro) + '</div>';
+    var atualizar = '<button class="g-btn g-btn--outline g-btn--sm" data-x="hojeAtualizar">Atualizar</button>';
+    var minhasH = window.G2_ESCALA && G2_ESCALA.blocoMin ? G2_ESCALA.blocoMin(m.id) : '';
+    var h0 = eventosHoje(evs);
+    if (!h0.lista.length) return minhasH + atualizar + '<div class="g-card" style="margin-top:8px"><div class="g-empty">Nenhum evento à frente.' + (m.acompanhaCultos ? ' Os eventos aparecem sozinhos quando o culto é criado.' : '') + '</div></div>';
+    var e = h0.lista.filter(function (x) { return x.id === S.hojeEv; })[0] || h0.lista[0];
+    carregarHoje(m, e.id);
+    var h = minhasH + (h0.perto ? '' : '<div class="ini-sub" style="margin-bottom:6px">Nenhum evento entre ontem e amanhã. Este é o próximo.</div>') +
+      '<div class="kd-topo"><select data-x-hoje="1">' + h0.lista.map(function (x) {
+        return '<option value="' + esc(x.id) + '"' + (x.id === e.id ? ' selected' : '') + '>' + esc(diaHora(x.inicio) + ' · ' + x.nome) + (x.status === 'completed' ? ' (encerrado)' : '') + '</option>'; }).join('') + '</select>' + atualizar + '</div>';
+    var d = S.hoje[e.id];
+    if (e.travado) h += '<div class="g-alert g-alert--warning">Evento travado (encerrado há mais de 24h).</div>';
+    if (!d) return h + '<div class="g-empty">Carregando a escala…</div>';
+    if (d.erro) return h + '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div>';
+    var conf = d.equipe.filter(function (x) { return x.resposta === 'confirmed'; }).length;
+    h += '<div class="kd-sec">Servindo neste evento · ' + d.equipe.length + '<small>' + conf + ' confirmado(s)</small></div>';
+    h += d.equipe.length ? '<div class="g-card" style="padding:4px 16px">' + d.equipe.map(function (x, i) {
       var st = RESP[x.resposta] || RESP.pending;
-      return '<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(x.evento) + '</b>' + pill(st[0], st[1]) + '</div>' +
-        '<div class="sb">' + esc(diaHora(x.inicio)) + ' · função: ' + esc(x.funcao) + (x.local ? ' · ' + esc(x.local) : '') + '</div>' +
-        (x.resposta === 'declined' && x.motivoRecusa ? '<div class="sb">Seu motivo: ' + esc(x.motivoRecusa) + '</div>' : '') +
-        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' +
-        (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary g-btn--sm" data-x="confirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
-        (x.resposta !== 'declined' ? '<button class="g-btn g-btn--outline g-btn--sm" data-x="naoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') + '</div></div>';
-    }).join('') + '</div>';
-  }
-  function responder(staffId, resposta, motivo) {
-    return rpc('v39_min_schedule_respond', { p: { staffId: staffId, resposta: resposta, motivo: motivo || null } }).then(function () {
-      toast(resposta === 'confirmed' ? 'Presença confirmada.' : 'Aviso enviado ao líder.');
-      S.res = {}; S.minhas = null; carregarMinhas(true); U().pintar();
-    }).catch(function (e) { toast(msg(e), true); });
-  }
-  function pedirMotivo(staffId) {
-    var f = function (t) { t = String(t || '').trim(); if (!t) return toast('Informe o motivo.', true); return responder(staffId, 'declined', t); };
-    if (typeof window.gPedirTexto === 'function') { window.gPedirTexto({ texto: 'Motivo de não poder nesta escala (o líder será avisado):', valor: '' }).then(function (t) { if (t != null) f(t); }); return; }
-    var t = window.prompt('Motivo de não poder:'); if (t) f(t);
+      return '<div class="mn-pp">' + avatar(x) + '<div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + esc(x.funcao) + (x.resposta === 'declined' && x.motivoRecusa ? ' · ' + esc(x.motivoRecusa) : '') + '</div>' + selosEsc(x) +
+        (lid && x.whatsapp ? '<button class="g-btn g-btn--outline g-btn--sm" style="margin-top:4px" data-x="hojeWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button>' : '') +
+        '</div>' + pill(st[0], st[1]) + '</div>';
+    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Ninguém escalado ainda.</div></div>';
+    S.hojeAtual = { ev: e, equipe: d.equipe, mid: m.id };
+    var aberto = !e.travado && e.status !== 'completed';
+    if (lid && aberto) h += '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="ajustarEv" data-v="' + esc(e.id) + '">Montar ou ajustar a escala</button>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" style="width:100%;color:var(--g-danger-ink)" data-x="hojeExcluir">Excluir este evento (' + esc(e.nome) + ')</button>';
+    return h;
   }
 
   /* ───────── escala dentro do Editar/Ajustar evento (líder) ───────── */
@@ -197,7 +195,7 @@
   function carregarEd() {
     var ed = S.ed; if (!ed) return;
     Promise.all([rpc('v39_min_event_staff', { p_ministry_id: ed.mid, p_event_id: ed.ev.id }), rpc('v39_min_unavail_team', { p_ministry_id: ed.mid })]).then(function (r) {
-      ed.equipe = ((r[0] && r[0].equipe) || []).map(function (x) { return { pessoaId: x.pessoaId, nome: x.nome, funcaoId: x.funcaoId || '', funcao: x.funcao, resposta: x.resposta, motivo: x.motivoRecusa, whatsapp: x.whatsapp, staffId: x.staffId }; });
+      ed.equipe = ((r[0] && r[0].equipe) || []).map(function (x) { return { pessoaId: x.pessoaId, nome: x.nome, funcaoId: x.funcaoId || '', funcao: x.funcao, resposta: x.resposta, motivo: x.motivoRecusa, whatsapp: x.whatsapp, staffId: x.staffId, semResposta24h: x.semResposta24h, whatsappEm: x.whatsappEm }; });
       S.team[ed.mid] = r[1] || []; pintarEd();
     }).catch(function (e) { var el = $('mx-ed'); if (el) el.innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(e)) + '</div>'; });
   }
@@ -213,13 +211,13 @@
     var h = '<div class="nm" style="margin-bottom:4px">Escala do evento</div><div class="sb" style="margin-bottom:6px">Escolha quem participa e a função. Cada pessoa recebe o aviso e confirma pelo app.</div>';
     h += ed.equipe.length ? '<div class="g-card" style="padding:2px 12px;margin:0 0 8px">' + ed.equipe.map(function (x, i) {
       var st = RESP[x.resposta || 'pending'] || RESP.pending, ind = indisponivel(ed, x.pessoaId);
-      return '<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(x.nome) + '</b>' + (x.staffId ? pill(st[0], st[1]) : pill('novo', 'var(--pri)')) + '</div>' +
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + avatar(x) + '<b>' + esc(x.nome) + '</b>' + (x.staffId ? pill(st[0], st[1]) : pill('novo', 'var(--pri)')) + '</div>' +
         '<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><select data-x-fun="' + i + '" style="flex:1">' +
         '<option value=""' + (!x.funcaoId && x.funcao === 'Voluntário' ? ' selected' : '') + '>Voluntário</option>' + funs.map(function (f) { return '<option value="' + esc(f.id) + '"' + (x.funcaoId === f.id ? ' selected' : '') + '>' + esc(f.nome) + '</option>'; }).join('') + '</select>' +
         '<button class="g-btn g-btn--outline g-btn--sm" style="color:var(--g-danger)" data-x="edTirar" data-v="' + i + '">Tirar</button></div>' +
         (ind ? '<div class="sb" style="color:var(--g-danger);margin-top:4px">Atenção: marcou que não pode neste dia' + (ind.motivo ? ': ' + esc(ind.motivo) : '') + '</div>' : '') +
         (x.resposta === 'declined' && x.motivo ? '<div class="sb">Motivo: ' + esc(x.motivo) + '</div>' : '') +
-        (x.staffId && x.whatsapp ? '<div style="margin-top:4px"><button class="g-btn g-btn--outline g-btn--sm" data-x="edWhats" data-v="' + i + '">Avisar pelo WhatsApp</button></div>' : '') + '</div>';
+        (x.staffId && x.whatsapp ? '<div style="margin-top:4px"><button class="g-btn g-btn--outline g-btn--sm" data-x="edWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button></div>' : '') + selosEsc(x) + '</div>';
     }).join('') + '</div>' : '<div class="g-card" style="margin:0 0 8px"><div class="g-empty">Ninguém escalado ainda.</div></div>';
     h += livres.length ? '<div style="display:flex;gap:6px;align-items:center"><select id="mx-add" style="flex:1"><option value="">+ Escolher pessoa da equipe…</option>' +
       livres.map(function (p) { var ind = indisponivel(ed, p.pessoaId); return '<option value="' + esc(p.pessoaId) + '">' + esc(p.nome) + (ind ? ' (indisponível neste dia)' : '') + '</option>'; }).join('') + '</select>' +
@@ -231,16 +229,15 @@
     var ed = S.ed; if (!ed || !ed.equipe) return;
     var p = { ministerioId: ed.mid, eventoId: ed.ev.id, equipe: ed.equipe.map(function (x) { return { pessoaId: x.pessoaId, funcaoId: x.funcaoId || null, funcao: x.funcaoId ? null : 'Voluntário' }; }) };
     rpc('v39_min_event_staff_set', { p: p }).then(function (r) {
-      ed.equipe = (r.equipe || []).map(function (x) { return { pessoaId: x.pessoaId, nome: x.nome, funcaoId: x.funcaoId || '', funcao: x.funcao, resposta: x.resposta, motivo: x.motivoRecusa, whatsapp: x.whatsapp, staffId: x.staffId }; });
-      ed.sujo = false; S.res = {};
-      toast('Escala salva.' + (r.indisponiveis && r.indisponiveis.length ? ' Atenção: ' + r.indisponiveis.length + ' pessoa(s) marcaram que não podem neste dia.' : ''), !!(r.indisponiveis && r.indisponiveis.length));
-      pintarEd(); U().pintar();
+      ed.equipe = (r.equipe || []).map(function (x) { return { pessoaId: x.pessoaId, nome: x.nome, funcaoId: x.funcaoId || '', funcao: x.funcao, resposta: x.resposta, motivo: x.motivoRecusa, whatsapp: x.whatsapp, staffId: x.staffId, semResposta24h: x.semResposta24h, whatsappEm: x.whatsappEm }; });
+      ed.sujo = false; toast('Escala salva.' + (r.indisponiveis && r.indisponiveis.length ? ' Atenção: ' + r.indisponiveis.length + ' pessoa(s) marcaram que não podem neste dia.' : ''), !!(r.indisponiveis && r.indisponiveis.length));
+      pintarEd(); window.G2_MIN.mudouEscala();
     }).catch(function (e) { toast(msg(e), true); });
   }
-  function wa(x) {
-    var ed = S.ed, m = U().minAtual(); if (!x.whatsapp) return;
+  function wa(x, ev) {
+    var m = U().minAtual(); if (!x.whatsapp || !ev) return;
     var n = String(x.whatsapp).replace(/\D/g, ''); if (n.length <= 11) n = '55' + n;
-    var t = 'Olá, ' + String(x.nome).split(' ')[0] + '! Você está escalado(a) no ' + (m ? m.nome : 'ministério') + ' em ' + diaHora(ed.ev.inicio) + ' (' + x.funcao + '). Confirme pelo app 2Gather em "Minhas escalas". Obrigado!';
+    var t = 'Olá, ' + String(x.nome).split(' ')[0] + '! Você está escalado(a) no ' + (m ? m.nome : 'ministério') + ' em ' + diaHora(ev.inicio) + ' (' + x.funcao + '). Confirme pelo app 2Gather em "Minhas escalas". Obrigado!';
     window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
     rpc('v39_min_schedule_whatsapp_sent', { p: { staffId: x.staffId } }).catch(function () { /* só registro */ });
   }
@@ -251,8 +248,9 @@
     modo: function (v) { S.tabMode = v === 'meus' ? 'meus' : 'equipe'; S.sel = null; U().pintar(); },
     dia: marcarDia,
     diaEq: function (v) { S.sel = S.sel === v ? null : v; U().pintar(); },
-    confirmar: function (v) { responder(v, 'confirmed'); },
-    naoPosso: pedirMotivo,
+    hojeAtualizar: function () { var a = U().minAtual(); S.hoje = {}; if (a) window.G2_MIN.abrir(a.id, 'hoje'); if (window.G2_ESCALA) G2_ESCALA.recarregar(); },
+    hojeWhats: function (v) { var h = S.hojeAtual; if (h && h.equipe[Number(v)]) wa(h.equipe[Number(v)], h.ev); },
+    hojeExcluir: function () { var h = S.hojeAtual; if (h) window.G2_MIN.excluirEventoDireto(h.mid, h.ev.id, function () { S.hoje = {}; }); },
     edAdd: function () {
       var s = $('mx-add'), ed = S.ed; if (!s || !s.value || !ed) return toast('Escolha a pessoa.', true);
       var mb = (U().membros(ed.mid) || []).filter(function (p) { return p.pessoaId === s.value; })[0]; if (!mb) return;
@@ -260,7 +258,7 @@
     },
     edTirar: function (v) { var ed = S.ed; if (!ed) return; ed.equipe.splice(Number(v), 1); ed.sujo = true; pintarEd(); },
     edSalvar: salvarEd,
-    edWhats: function (v) { var ed = S.ed; if (ed && ed.equipe[Number(v)]) wa(ed.equipe[Number(v)]); }
+    edWhats: function (v) { var ed = S.ed; if (ed && ed.equipe[Number(v)]) wa(ed.equipe[Number(v)], ed.ev); }
   };
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-x]'); if (!t) return;
@@ -270,12 +268,13 @@
     try { ACOES[a](t.getAttribute('data-v'), t); } catch (e) { console.warn('[2Gather] min-escala', e); toast('Não foi possível concluir.', true); }
   });
   document.addEventListener('change', function (ev) {
-    var t = ev.target; var i = t && t.getAttribute && t.getAttribute('data-x-fun'); if (i == null || !S.ed || !S.ed.equipe) return;
+    var t = ev.target; if (t && t.getAttribute && t.getAttribute('data-x-hoje')) { S.hojeEv = t.value; U().pintar(); return; }
+    var i = t && t.getAttribute && t.getAttribute('data-x-fun'); if (i == null || !S.ed || !S.ed.equipe) return;
     var x = S.ed.equipe[Number(i)]; if (!x) return;
     x.funcaoId = t.value; x.funcao = t.value ? t.options[t.selectedIndex].textContent : 'Voluntário'; S.ed.sujo = true; pintarEd();
   });
 
-  window.G2_MINESC = { versao: VERSAO, ativo: function () { return !S.off; }, tela: telaIndisp, linha: linha, minhas: minhas, blocoEvento: blocoEvento,
-    limpar: function () { S.un = {}; S.team = {}; S.res = {}; S.resCarr = {}; S.minhas = null; S.ed = null; } };
+  window.G2_MINESC = { versao: VERSAO, ativo: function () { return !S.off; }, tela: telaIndisp, hoje: telaHoje, blocoEvento: blocoEvento, limparHoje: function () { S.hoje = {}; },
+    limpar: function () { S.un = {}; S.team = {}; S.hoje = {}; S.hojeEv = null; S.hojeAtual = null; S.ed = null; } };
   console.info('[2Gather] ministérios ' + VERSAO);
 })();

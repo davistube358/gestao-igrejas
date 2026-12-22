@@ -17,7 +17,7 @@
    O WhatsApp continua pelo wa.me do líder (na sala do culto, módulo Kids); depois vira mensagem automática pela API. */
 (function () {
   'use strict';
-  var VERSAO = 'ESCALA-9';   // ESCALA-9 (AVISOS-LIMPAR-1): botão Limpar lidas nos Avisos. Antes: ESCALA-8 (MIN-ESC-1): aviso min_* abre o ministério. Antes: ESCALA-7
+  var VERSAO = 'ESCALA-10';   // ESCALA-10 (MIN-PADRAO-1): escalas e trocas de todos os ministérios no Início, nos Avisos e no ministério.   // ESCALA-9 (AVISOS-LIMPAR-1): botão Limpar lidas nos Avisos. Antes: ESCALA-8 (MIN-ESC-1): aviso min_* abre o ministério. Antes: ESCALA-7
   if (window.G2_ESCALA) return;
   console.info('[2Gather] escala ' + VERSAO);
 
@@ -43,7 +43,7 @@
     return m < 1 ? 'agora' : m < 60 ? 'há ' + m + ' min' : m < 1440 ? 'há ' + Math.round(m / 60) + ' h' : diaHora(iso);
   }
 
-  var E = { n: 0, itens: [], esc: null, vistos: null, kids: [], kidsEm: 0, tentativas: 0, chave: '', em: 0, carregando: false, desligado: false, inicio: false };
+  var E = { min: null, n: 0, itens: [], esc: null, vistos: null, kids: [], kidsEm: 0, tentativas: 0, chave: '', em: 0, carregando: false, desligado: false, inicio: false };
 
   function carregar() {
     if (!v39() || !U() || E.desligado || E.carregando || !cfg().usuario || !(window.G2_V39 || {}).client) return Promise.resolve();
@@ -51,6 +51,7 @@
     return Promise.all([
       rpc('v39_my_notifications', { p_limite: 30 }).then(function (r) { E.n = (r && r.naoLidas) || 0; E.itens = (r && r.itens) || []; notificarNovos(); }),
       rpc('v39_kids_my_schedule', {}).then(function (r) { E.esc = r || null; }),
+      rpc('v39_min_my_schedule', {}).then(function (r) { E.min = r || null; }).catch(function () { /* sem o recurso no servidor */ }),
       (Date.now() - E.kidsEm < 600000 ? Promise.resolve() : rpc('v39_min_list', {}).then(function (l) {   // ESCALA-2: Kids em que a pessoa tem papel
         E.kids = (Array.isArray(l) ? l : []).filter(function (m) { return m.tipo === 'kids' && m.status === 'active' && m.meuPapel; }); E.kidsEm = Date.now();
       }).catch(function () { /* sem a lista, o card só aparece com escala */ }))
@@ -114,7 +115,7 @@
   }
   function listaAvisos() {
     var l = E.itens || [];
-    var prox = ((E.esc && E.esc.escalas) || []).filter(function (x) { return x.resposta !== 'pending'; });
+    var prox = ((E.esc && E.esc.escalas) || []).concat(escalasMin()).filter(function (x) { return x.resposta !== 'pending'; });
     var perm = typeof Notification !== 'undefined' && Notification.permission === 'default';
     modal('<h2 class="g-h2">Avisos</h2>' +
       (perm ? '<div class="g-card" style="padding:10px 14px;margin:6px 0 10px;display:flex;gap:10px;align-items:center"><span style="flex:1" class="sb">Receba os lembretes da escala (24 h, 12 h e 2 h antes) como notificação neste aparelho.</span><button class="g-btn g-btn--primary g-btn--sm" data-e="permitir">Ativar</button></div>' : '') +
@@ -167,41 +168,60 @@
   /* ───────── Minhas escalas (Início) ───────── */
   var RESP = { pending: ['aguardando sua resposta', 'var(--g-warning-ink)'], confirmed: ['confirmado', 'var(--g-success)'], declined: ['não posso', 'var(--g-danger)'] };
   function rotulo(x) { return esc(x.sala) + ' · ' + esc(x.culto || x.evento) + ' · ' + esc(diaHora(x.inicio)); }
+  /* escalas dos ministérios gerais; "podeTrocar" só quando o servidor já tem a troca (MIN_PADRAO_1) */
+  function escalasMin() { var r = E.min || {}; return (r.escalas || []).map(function (x) { x.min = true; x.podeTrocar = !!r.paraMim; return x; }); }
+  function marcaMin(l) { return (l || []).map(function (t) { t.min = true; return t; }); }
   function card() {
-    var r = E.esc; if (!r) return '';
-    var todas = r.escalas || [], es = todas.filter(function (x) { return x.resposta === 'pending'; }), pm = r.paraMim || [], au = r.autorizar || [];
+    var r = E.esc || {}, rm = E.min || {};
+    var es = (r.escalas || []).concat(escalasMin()).filter(function (x) { return x.resposta === 'pending'; });
+    var pm = (r.paraMim || []).concat(marcaMin(rm.paraMim)), au = (r.autorizar || []).concat(marcaMin(rm.autorizar));
     var vazio = !es.length && !pm.length && !au.length;
     if (vazio) return '';   // ESCALA-7: sem nada para responder, o cartão não aparece (confirmadas e lembretes ficam no sino)
-    var h = '<div class="g-card" style="margin:10px 0 12px;padding:10px 14px"><div class="nm" style="font-size:15px;margin-bottom:4px">Minhas escalas · Kids</div>';
+    return '<div class="g-card" style="margin:10px 0 12px;padding:10px 14px"><div class="nm" style="font-size:15px;margin-bottom:4px">Minhas escalas</div>' + pedidos(au, pm, es) +
+      '<div class="sb" style="margin-top:6px">Depois de confirmar, a escala fica no sino (Avisos), com lembretes 24 h, 12 h e 2 h antes.</div></div>';
+  }
+  /* bloco dentro da tela do ministério (abas Hoje e Escala) */
+  function blocoMin(minId) {
+    var rm = E.min; if (!rm) { if (!E.carregando && Date.now() - E.em > 15000) carregar().then(repintarMin); return ''; }
+    var es = escalasMin().filter(function (x) { return x.ministerioId === minId; });
+    var f = function (t) { return t.ministerioId === minId; };
+    var pm = marcaMin((rm.paraMim || []).filter(f)), au = marcaMin((rm.autorizar || []).filter(f));
+    if (!es.length && !pm.length && !au.length) return '';
+    return '<div class="nm" style="margin:6px 2px">Minhas escalas neste ministério</div><div class="g-card" style="padding:2px 14px;margin-bottom:12px">' + pedidos(au, pm, es) + '</div>';
+  }
+  function repintarMin() { if (window.G2_MIN && G2_MIN.mudouEscala) G2_MIN.mudouEscala(); }
+  function pedidos(au, pm, es) {
+    var h = '';
     au.forEach(function (t) {
       h += '<div style="padding:8px 0;border-top:1px solid var(--ln)">' + pill('troca para autorizar', 'var(--pri)') +
-        '<div style="margin-top:4px"><b>' + esc(t.de) + '</b> → <b>' + esc(t.para) + '</b></div><div class="sb">' + rotulo(t) + (t.motivo ? ' · motivo: ' + esc(t.motivo) : '') + '</div>' +
-        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-e="aprovar" data-v="' + esc(t.id) + '">Autorizar</button>' +
-        '<button class="g-btn g-btn--outline g-btn--sm" data-e="naoAprovar" data-v="' + esc(t.id) + '">Não autorizar</button></div></div>';
+        '<div style="margin-top:4px"><b>' + esc(t.de) + '</b> → <b>' + esc(t.para) + '</b></div><div class="sb">' + rot(t) + (t.motivo ? ' · motivo: ' + esc(t.motivo) : '') + '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-e="' + (t.min ? 'mAprovar' : 'aprovar') + '" data-v="' + esc(t.id) + '">Autorizar</button>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" data-e="' + (t.min ? 'mNaoAprovar' : 'naoAprovar') + '" data-v="' + esc(t.id) + '">Não autorizar</button></div></div>';
     });
     pm.forEach(function (t) {
       h += '<div style="padding:8px 0;border-top:1px solid var(--ln)">' + pill('pedido de troca para você', 'var(--pri)') +
-        '<div style="margin-top:4px"><b>' + esc(t.de) + '</b> quer passar a escala para você</div><div class="sb">' + rotulo(t) + (t.motivo ? ' · motivo: ' + esc(t.motivo) : '') + '</div>' +
-        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-e="aceitar" data-v="' + esc(t.id) + '">Aceitar</button>' +
-        '<button class="g-btn g-btn--outline g-btn--sm" data-e="recusarTroca" data-v="' + esc(t.id) + '">Não posso</button></div>' +
-        '<div class="sb" style="margin-top:4px">Depois de aceitar, o líder do Kids ainda precisa autorizar.</div></div>';
+        '<div style="margin-top:4px"><b>' + esc(t.de) + '</b> quer passar a escala para você</div><div class="sb">' + rot(t) + (t.motivo ? ' · motivo: ' + esc(t.motivo) : '') + '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-e="' + (t.min ? 'mAceitar' : 'aceitar') + '" data-v="' + esc(t.id) + '">Aceitar</button>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" data-e="' + (t.min ? 'mRecusarTroca' : 'recusarTroca') + '" data-v="' + esc(t.id) + '">Não posso</button></div>' +
+        '<div class="sb" style="margin-top:4px">Depois de aceitar, o líder ainda precisa autorizar.</div></div>';
     });
     es.forEach(function (x) { h += blocoEscala(x); });
-    return h + '<div class="sb" style="margin-top:6px">Depois de confirmar, a escala fica no sino (Avisos), com lembretes 24 h, 12 h e 2 h antes.</div></div>';
+    return h;
   }
+  function rot(t) { return t.min ? esc(t.ministerio) + ' · ' + esc(t.evento) + ' · ' + esc(diaHora(t.inicio)) + ' (' + esc(t.funcao) + ')' : rotulo(t); }
   function blocoEscala(x) {
       var st = RESP[x.resposta] || RESP.pending, tr = x.transferencia, h = '';
-      h += '<div style="padding:8px 0;border-top:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(x.sala) + '</b>' +
-        '<span class="sb">(' + esc(x.funcao) + ')</span>' + pill(st[0], st[1]) + '</div><div class="sb">' + esc(x.culto || x.evento) + ' · ' + esc(diaHora(x.inicio)) + '</div>' +
+      h += '<div style="padding:8px 0;border-top:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(x.min ? x.ministerio : x.sala) + '</b>' +
+        '<span class="sb">(' + esc(x.funcao) + ')</span>' + pill(st[0], st[1]) + '</div><div class="sb">' + esc(x.culto || x.evento) + ' · ' + esc(diaHora(x.inicio)) + (x.min && x.local ? ' · ' + esc(x.local) : '') + '</div>' +
         (x.resposta === 'declined' && x.motivoRecusa ? '<div class="sb">Seu motivo: ' + esc(x.motivoRecusa) + '</div>' : '');
       if (tr) {
         h += '<div class="sb" style="margin-top:4px">Troca pedida para <b>' + esc(tr.para) + '</b> · ' + (tr.status === 'pending_leader' ? 'aceita, aguardando o líder' : 'aguardando a resposta') +
-          '. Até a autorização, a escala continua com você.</div><button class="g-btn g-btn--outline g-btn--sm" style="margin-top:6px" data-e="cancelarTroca" data-v="' + esc(tr.id) + '">Cancelar pedido de troca</button>';
+          '. Até a autorização, a escala continua com você.</div><button class="g-btn g-btn--outline g-btn--sm" style="margin-top:6px" data-e="' + (x.min ? 'mCancelarTroca' : 'cancelarTroca') + '" data-v="' + esc(tr.id) + '">Cancelar pedido de troca</button>';
       } else {
         h += '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' +
-          (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary g-btn--sm" data-e="confirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
-          (x.resposta !== 'declined' ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="naoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') +
-          '<button class="g-btn g-btn--outline g-btn--sm" data-e="transferir" data-v="' + esc(x.staffId) + '">Passar para outro</button></div>';
+          (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary g-btn--sm" data-e="' + (x.min ? 'mConfirmar' : 'confirmar') + '" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
+          (x.resposta !== 'declined' ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="' + (x.min ? 'mNaoPosso' : 'naoPosso') + '" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') +
+          (!x.min || x.podeTrocar ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="' + (x.min ? 'mTransferir' : 'transferir') + '" data-v="' + esc(x.staffId) + '">Passar para outro</button>' : '') + '</div>';
       }
       return h + '</div>';
   }
@@ -214,7 +234,7 @@
   }
 
   /* ───────── ações ───────── */
-  function depois(msg) { return function () { fechar(); toast(msg); E.em = 0; return carregar(); }; }
+  function depois(msg) { return function () { fechar(); toast(msg); E.em = 0; return carregar().then(repintarMin); }; }
   function falhou(e) { toast(traduz(e), true); }
   function pedirMotivo(titulo, texto, acao, id, rotuloBt) {
     modal('<h2 class="g-h2">' + esc(titulo) + '</h2>' + (texto ? '<div class="sb">' + esc(texto) + '</div>' : '') +
@@ -222,19 +242,19 @@
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-e="' + acao + '" data-v="' + esc(id) + '">' + esc(rotuloBt || 'Enviar') + '</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Voltar</button>');
   }
   function motivo() { var t = $('g2e-motivo'); var v = t ? t.value.trim() : ''; if (!v) toast('Informe o motivo.', true); return v; }
-  function escala(id) { return ((E.esc && E.esc.escalas) || []).filter(function (x) { return x.staffId === id; })[0] || null; }
+  function escala(id) { return ((E.esc && E.esc.escalas) || []).concat(escalasMin()).filter(function (x) { return x.staffId === id; })[0] || null; }
   function formTransferir(staffId) {
     var x = escala(staffId); if (!x) return;
-    modal('<h2 class="g-h2">Passar a escala</h2><div class="sb">' + rotulo(x) + '</div><div class="g-empty">Carregando a equipe do Kids…</div>');
+    modal('<h2 class="g-h2">Passar a escala</h2><div class="sb">' + rot(x) + '</div><div class="g-empty">Carregando a equipe…</div>');
     rpc('v39_min_members', { p_ministry_id: x.ministerioId, p_incluir_encerrados: false }).then(function (l) {
       var eu = (cfg().usuario || {}).pessoaId;
       l = (Array.isArray(l) ? l : []).filter(function (p) { return p.status === 'active' && p.temLogin && p.pessoaId !== eu; });
-      modal('<h2 class="g-h2">Passar a escala</h2><div class="sb">' + rotulo(x) + '</div>' +
+      modal('<h2 class="g-h2">Passar a escala</h2><div class="sb">' + rot(x) + '</div>' +
         '<div class="sb" style="margin-top:6px">Quem receber precisa aceitar e depois o líder autoriza. Até lá, a escala continua com você.</div>' +
         '<label>Para quem *</label><select id="g2e-para"><option value="">Escolha…</option>' + l.map(function (p) { return '<option value="' + esc(p.pessoaId) + '">' + esc(p.nome) + '</option>'; }).join('') + '</select>' +
-        (l.length ? '' : '<div class="g-alert g-alert--danger">Ninguém da equipe do Kids com acesso ao app para receber.</div>') +
+        (l.length ? '' : '<div class="g-alert g-alert--danger">Ninguém da equipe com acesso ao app para receber.</div>') +
         '<label>Motivo (opcional)</label><textarea id="g2e-motivo" rows="2" maxlength="500"></textarea>' +
-        '<div class="gap"></div><button class="g-btn g-btn--primary" data-e="enviarTroca" data-v="' + esc(staffId) + '">Pedir a troca</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Voltar</button>');
+        '<div class="gap"></div><button class="g-btn g-btn--primary" data-e="' + (x.min ? 'mEnviarTroca' : 'enviarTroca') + '" data-v="' + esc(staffId) + '">Pedir a troca</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Voltar</button>');
     }).catch(falhou);
   }
   var ACOES = {
@@ -261,12 +281,28 @@
     recusarTrocaOk: function (id) { var m = motivo(); if (!m) return; rpc('v39_kids_transfer_respond', { p: { transferenciaId: id, aceita: false, motivo: m } }).then(depois('Resposta enviada.')).catch(falhou); },
     aprovar: function (id) { rpc('v39_kids_transfer_decide', { p: { transferenciaId: id, aprova: true } }).then(depois('Troca autorizada.')).catch(falhou); },
     naoAprovar: function (id) { pedirMotivo('Não autorizar a troca', 'Os dois voluntários serão avisados.', 'naoAprovarOk', id); },
-    naoAprovarOk: function (id) { var m = motivo(); if (!m) return; rpc('v39_kids_transfer_decide', { p: { transferenciaId: id, aprova: false, motivo: m } }).then(depois('Troca não autorizada.')).catch(falhou); }
+    naoAprovarOk: function (id) { var m = motivo(); if (!m) return; rpc('v39_kids_transfer_decide', { p: { transferenciaId: id, aprova: false, motivo: m } }).then(depois('Troca não autorizada.')).catch(falhou); },
+    mConfirmar: function (id) { rpc('v39_min_schedule_respond', { p: { staffId: id, resposta: 'confirmed' } }).then(depois('Escala confirmada. Obrigado!')).catch(falhou); },
+    mNaoPosso: function (id) { var x = escala(id); pedirMotivo('Não posso nesta escala', x ? x.ministerio + ' · ' + diaHora(x.inicio) + '. O líder será avisado.' : '', 'mNaoPossoOk', id); },
+    mNaoPossoOk: function (id) { var m = motivo(); if (!m) return; rpc('v39_min_schedule_respond', { p: { staffId: id, resposta: 'declined', motivo: m } }).then(depois('Resposta enviada ao líder.')).catch(falhou); },
+    mTransferir: formTransferir,
+    mEnviarTroca: function (id) {
+      var s = $('g2e-para'), para = s ? s.value : ''; if (!para) return toast('Escolha para quem passar.', true);
+      var mt = $('g2e-motivo');
+      rpc('v39_min_transfer_request', { p: { staffId: id, paraPessoaId: para, motivo: mt ? mt.value.trim() : '' } }).then(depois('Pedido de troca enviado.')).catch(falhou);
+    },
+    mCancelarTroca: function (id) { rpc('v39_min_transfer_cancel', { p: { transferenciaId: id } }).then(depois('Pedido de troca cancelado.')).catch(falhou); },
+    mAceitar: function (id) { rpc('v39_min_transfer_respond', { p: { transferenciaId: id, aceita: true } }).then(depois('Troca aceita. Falta o líder autorizar.')).catch(falhou); },
+    mRecusarTroca: function (id) { pedirMotivo('Não posso assumir', 'Quem pediu a troca será avisado.', 'mRecusarTrocaOk', id); },
+    mRecusarTrocaOk: function (id) { var m = motivo(); if (!m) return; rpc('v39_min_transfer_respond', { p: { transferenciaId: id, aceita: false, motivo: m } }).then(depois('Resposta enviada.')).catch(falhou); },
+    mAprovar: function (id) { rpc('v39_min_transfer_decide', { p: { transferenciaId: id, aprova: true } }).then(depois('Troca autorizada.')).catch(falhou); },
+    mNaoAprovar: function (id) { pedirMotivo('Não autorizar a troca', 'Os dois voluntários serão avisados.', 'mNaoAprovarOk', id); },
+    mNaoAprovarOk: function (id) { var m = motivo(); if (!m) return; rpc('v39_min_transfer_decide', { p: { transferenciaId: id, aprova: false, motivo: m } }).then(depois('Troca não autorizada.')).catch(falhou); }
   };
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest && ev.target.closest('[data-e]'); if (!t) return;
     var a = t.getAttribute('data-e'); if (!ACOES[a]) return;
-    if (!t.closest('#g2esc') && !t.closest('#modal') && t.id !== 'g2-sino') return;
+    if (!t.closest('#g2esc') && !t.closest('#g2min') && !t.closest('#modal') && t.id !== 'g2-sino') return;
     ev.preventDefault(); ev.stopPropagation();
     if (t.disabled) return;
     try { ACOES[a](t.getAttribute('data-v'), t); } catch (e) { console.warn('[2Gather] escala', e); toast('Não foi possível concluir.', true); }
@@ -275,9 +311,10 @@
   /* chamado no fim do render() do app.js */
   window.G2_ESCALA = {
     versao: VERSAO,
+    blocoMin: blocoMin,
     aposRender: function (ehInicio) {
       var u = cfg().usuario || {}, ch = v39() ? [u.igrejaId, u.pessoaId || u.id || u.email || u.nome].join('|') : '';
-      if (ch !== E.chave) { E.chave = ch; E.n = 0; E.itens = []; E.esc = null; E.kids = []; E.kidsEm = 0; E.em = 0; E.tentativas = 0; }   // ESCALA-4: entrou/trocou de conta ou igreja
+      if (ch !== E.chave) { E.chave = ch; E.n = 0; E.itens = []; E.esc = null; E.min = null; E.kids = []; E.kidsEm = 0; E.em = 0; E.tentativas = 0; }   // ESCALA-4: entrou/trocou de conta ou igreja
       E.inicio = !!ehInicio && v39();
       pintarSino(); pintarCard();
       if (Date.now() - E.em > 15000) carregar();
