@@ -142,7 +142,8 @@
   function abrirAviso(id) {
     var n = (E.itens || []).filter(function (x) { return x.id === id; })[0]; if (!n) return;
     (n.status === 'unread' ? lerAviso(id) : Promise.resolve()).then(function () {
-      if (/^kids_/.test(n.tipo || '')) { fechar(); irInicio(); }
+      if (n.tipo === 'gc_conhecer' && window.G2_PUBLICO) { fechar(); G2_PUBLICO.pedidos(); }   // PUBLICO-2: abre os pedidos "Quero conhecer"
+      else if (/^kids_/.test(n.tipo || '')) { fechar(); irInicio(); }
       else if (/^min_/.test(n.tipo || '') && n.meta && n.meta.ministry_id && window.G2_MIN && G2_MIN.abrir) { fechar(); G2_MIN.abrir(n.meta.ministry_id, 'agenda'); }   // MIN-ESC-1: escala dos outros ministérios
       else listaAvisos();
     });

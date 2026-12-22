@@ -43,10 +43,11 @@
         campo('px-chave', 'Chave Pix', pix.chave, 'maxlength="77"') + campo('px-nome', 'Nome do recebedor (como no banco)', pix.nome, 'maxlength="25"') + campo('px-cidade', 'Cidade', pix.cidade, 'maxlength="15"')) +
       cartao('Pastores', '<div id="pb-pastores">' + (c.pastores || []).map(pastorLinha).join('') + '</div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="maispastor">Adicionar pastor</button>') +
       cartao('Ministérios que aparecem', '<p class="g-help">Todos os ativos aparecem. Desmarque o que quiser esconder.</p>' + (d.ministerios || []).map(function (x) { return '<div class="pub-min">' + marca('pm-on', x.id, '<b>' + esc(x.nome) + '</b>', ocultos.indexOf(x.id) < 0) + (x.lider ? marca('pm-lider', x.id, 'Mostrar o líder: ' + esc(x.lider) + ' (com autorização)', lideres[x.id]) : '') + '</div>'; }).join('') || '<p class="g-muted">Nenhum ministério ativo.</p>') +
+      cartao('GCs perto de você', marca('pub-gcs', '1', '<b>Mostrar os GCs na página</b> (só nome, bairro, dia e distância aproximada)', c.gcs !== false) + '<p class="g-help">Desmarque o GC que não deve aparecer.</p>' + (d.grupos || []).map(function (x) { return marca('pg-on', x.id, esc(x.nome) + (x.bairro ? ' · ' + esc(x.bairro) : ''), ocultos.indexOf(x.id) < 0); }).join('')) +
       cartao('Eventos que aparecem', '<p class="g-help">Os eventos da igreja toda aparecem sozinhos. Desmarque o que quiser esconder.</p>' + ((d.eventos || []).map(function (e) { return marca('pe-on', e.id, esc(e.nome) + ' · ' + new Date(e.inicio).toLocaleDateString('pt-BR'), ocultos.indexOf(e.id) < 0); }).join('') || '<p class="g-muted">Nenhum evento próximo.</p>')) +
       '<div class="g-actions g-actions--sticky" style="bottom:0"><button type="button" class="g-btn g-btn--primary" data-pub="salvar">Salvar página</button></div>';
 
-    el.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Página pública"><div class="g-modal__head"><h2 class="g-h3">Página pública</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pub="fechar">Fechar</button></div><div class="g-modal__body">' + gerar + qrCard + conf + palavra + '</div></div>';
+    el.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Página pública"><div class="g-modal__head"><h2 class="g-h3">Página pública</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pub="fechar">Fechar</button></div><div class="g-modal__body"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="pedidos" style="margin-bottom:12px">Pedidos para conhecer um GC</button>' + gerar + qrCard + conf + palavra + '</div></div>';
     if (qrCard) qr();
   }
 
@@ -92,7 +93,8 @@
       capaPath: capaNova || (semCapa ? '' : c.capaPath || ''),
       pix: { chave: v('px-chave'), nome: v('px-nome'), cidade: v('px-cidade') },
       pastores: todos('.pub-pastor').map(function (l) { return { nome: l.querySelector('.pp-nome').value.trim(), cargo: l.querySelector('.pp-cargo').value.trim(), instagram: l.querySelector('.pp-insta').value.trim() }; }).filter(function (x) { return x.nome; }),
-      ocultos: todos('.pe-on:not(:checked),.pm-on:not(:checked)').map(function (x) { return x.value; }),
+      ocultos: todos('.pe-on:not(:checked),.pm-on:not(:checked),.pg-on:not(:checked)').map(function (x) { return x.value; }),
+      gcs: !!el.querySelector('.pub-gcs:checked'),
       ministerios: lider.map(function (id) { return { id: id, lider: true }; })
     };
     var mudouPix = ((c.pix || {}).chave || '') !== p.pix.chave;
@@ -121,6 +123,7 @@
     var a = b.dataset.pub;
     if (a === 'fechar') el.remove();
     else if (a === 'gerar') gerar(b);
+    else if (a === 'pedidos') pedidos();
     else if (a === 'salvar') salvar();
     else if (a === 'baixar') baixar();
     else if (a === 'copiar') navigator.clipboard.writeText(url()).then(function () { toast('Link copiado.'); });
@@ -153,6 +156,39 @@
     if (pastores) d.config.pastores = tinha;
     todos('input:not([type=file]),textarea').filter(function (x) { return !/^pw-/.test(x.id); }).forEach(function (x, i) { if (i < guard.length) { if (x.type === 'checkbox') x.checked = guard[i]; else x.value = guard[i]; } });
   }
+
+  /* PUBLICO-2: pedidos "Quero conhecer". O banco so devolve os que a pessoa pode ver (lider do GC, supervisor, pastor, master). */
+  var pd = null, itens = [];
+  var SIT = { novo: 'Novo', contatado: 'Contatado', encerrado: 'Encerrado' };
+  function pintarPedidos() {
+    pd.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Pedidos para conhecer um GC"><div class="g-modal__head"><h2 class="g-h3">Quero conhecer um GC</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-ped="fechar">Fechar</button></div><div class="g-modal__body">' +
+      (itens.length ? itens.map(function (x) {
+        var zap = 'https://wa.me/' + (x.celular.length <= 11 ? '55' : '') + x.celular;
+        return cartao(esc(x.nome) + ' · ' + SIT[x.situacao], '<p class="g-help">' + esc(x.gc) + ' · ' + new Date(x.em).toLocaleDateString('pt-BR') + (x.nota ? ' · ' + esc(x.nota) : '') + '</p><div class="g-actions"><a class="g-btn g-btn--secondary g-btn--sm" target="_blank" rel="noopener" href="' + zap + '">WhatsApp ' + esc(x.celular) + '</a>' +
+          (x.situacao === 'novo' ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-ped="contatado" data-id="' + x.id + '">Já falei</button>' : '') +
+          (x.situacao !== 'encerrado' ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-ped="encerrado" data-id="' + x.id + '">Encerrar</button>' : '') + '</div>');
+      }).join('') : '<div class="g-empty">Nenhum pedido.</div>') + '</div></div>';
+  }
+  function pedidos() {
+    if (!ig() || cfg().token !== 'supabase-v39') { toast('Entre no app para ver os pedidos.'); return; }
+    rpc('v39_public_requests_list', { p_church_id: ig() }).then(function (r) {
+      itens = r.itens || [];
+      if (!pd) { pd = document.createElement('div'); pd.className = 'g-overlay g-overlay--sheet'; pd.style.zIndex = '1250'; pd.addEventListener('click', cliquePedido); }
+      document.body.appendChild(pd); pintarPedidos();
+    }).catch(erro);
+  }
+  function situacao(id, s, nota) {
+    return rpc('v39_public_request_update', { p_church_id: ig(), p_id: id, p_status: s, p_note: nota || null }).then(function () {
+      itens.forEach(function (x) { if (x.id === id) { x.situacao = s; if (nota) x.nota = nota; } }); pintarPedidos();
+    });
+  }
+  function cliquePedido(e) {
+    var b = e.target.closest('[data-ped]'); if (!b) return;
+    if (b.dataset.ped === 'fechar') pd.remove();
+    else if (b.dataset.ped === 'contatado') situacao(b.dataset.id, 'contatado').catch(erro);
+    else window.gPedirTexto({ titulo: 'Encerrar pedido', texto: 'Motivo (ex.: já participa, não quis):', ok: 'Encerrar', erro: function (x) { return String(x || '').trim() ? '' : 'Informe o motivo.'; } }).then(function (m) { if (m) return situacao(b.dataset.id, 'encerrado', m); }).catch(erro);
+  }
+  window.G2_PUBLICO = { pedidos: pedidos };
 
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-publico]')) abrir(); });
 })();
