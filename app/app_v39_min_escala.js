@@ -60,18 +60,21 @@
       '<button class="g-btn g-btn--outline g-btn--sm" data-x="mes" data-v="1" aria-label="Próximo mês">›</button></div>' +
       '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">' +
       DSEM.map(function (d) { return '<div class="sb" style="font-weight:700">' + d + '</div>'; }).join('');
+    var feriados = [];
     for (var i = 0; i < prim.getDay(); i++) h += '<div></div>';
     for (var d = 1; d <= dias; d++) {
       var k = c.a + '-' + p2(c.m + 1) + '-' + p2(d), passado = k < hoje || k > lim, marc = marcados && marcados[k], n = contagem && contagem[k] || 0, sel = S.sel === k;
       var estilo = 'min-height:42px;border-radius:10px;font-weight:700;font-size:14px;position:relative;cursor:' + (passado ? 'default' : 'pointer') + ';' +
         'border:' + (marc ? '2px solid var(--g-danger)' : sel ? '2px solid var(--pri)' : '1px solid var(--ln)') + ';' +
         'background:' + (marc ? 'var(--g-cloud)' : 'var(--g-surface)') + ';color:' + (passado ? 'var(--g-muted)' : 'var(--g-ink)') + ';' + (k === hoje ? 'text-decoration:underline;' : '');
+      var fd = window.G2_FERIADOS ? G2_FERIADOS.dica(k) : '';   // FERIADOS-1
+      if (fd) { feriados.push(dm(k) + ' · ' + fd); estilo += 'background:var(--g-warning-soft);' + (marc || sel ? '' : 'border-color:var(--g-warning);'); }
       h += '<button type="button" ' + (passado ? 'disabled ' : 'data-x="' + onAttr + '" data-v="' + k + '" ') + 'style="' + estilo + '"' +
-        (marc ? ' title="Indisponível' + (marc.motivo ? ': ' + esc(marc.motivo) : '') + '"' : '') + '>' + d +
+        (marc ? ' title="Indisponível' + (marc.motivo ? ': ' + esc(marc.motivo) : '') + (fd ? ' · ' + esc(fd) : '') + '"' : fd ? ' title="' + esc(fd) + '"' : '') + '>' + d +
         (n ? '<span style="position:absolute;top:2px;right:4px;font-size:10px;font-weight:800;color:var(--g-danger)">' + n + '</span>' : '') +
         (marc ? '<span style="position:absolute;bottom:1px;left:0;right:0;font-size:9px;color:var(--g-danger);font-weight:800">não posso</span>' : '') + '</button>';
     }
-    return h + '</div></div>';
+    return h + '</div>' + feriados.map(function (t) { return '<div style="margin-top:6px"><span class="fer-selo">' + esc(t) + '</span></div>'; }).join('') + '</div>';
   }
   function painelMeus(m) {
     var o = S.un[m.id];

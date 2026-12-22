@@ -5903,7 +5903,7 @@ function cardEventoCulto(e, ab, agoraMs) {
       '<div class="g-card__head" style="margin-bottom:0' + (e.feitoEm ? ';opacity:.6' : '') + '"><div style="min-width:0">' +
       '<div class="g-eyebrow">' + esc((e.tipo || 'Culto').toUpperCase()) + ' · ' + DIAS[d.getDay()].toUpperCase() + ', ' + brCompleto(e.data) +
       (e.dataFim ? (e.inicio ? ' · ' + esc(e.inicio) : '') + ' ATÉ ' + DIAS[parseData(e.dataFim).getDay()].toUpperCase() + ', ' + brCompleto(e.dataFim) + (e.fim ? ' · ' + esc(e.fim) : '') :   // AGENDA-PERIODO-1
-      (e.inicio ? ' · ' + esc(e.inicio) + (e.fim ? '–' + esc(e.fim) : '') : '')) + '</div>' +
+      (e.inicio ? ' · ' + esc(e.inicio) + (e.fim ? '–' + esc(e.fim) : '') : '')) + ' ' + ferSelo(e.data) + '</div>' +
       '<h3 class="g-h3" style="margin:4px 0 0">' + esc(e.titulo) + '</h3></div>' +
       '<span class="g-badge ' + st[0] + '">' + st[1] + '</span></div>' +
       '<div class="g-card__body">' +
@@ -9385,7 +9385,7 @@ function linhaEvtGC(e) {
   return '<div class="row cl" data-a="evtAbrir" data-v="' + esc(k) + '" style="' + (on ? 'background:var(--g-warning-soft);border-radius:10px;padding-left:6px;padding-right:6px' : '') + '">' +
     '<div class="av" style="flex-direction:column;font-size:10.5px;line-height:1.1;background:var(--g-coral-soft, #FCE3DC)"><b style="font-size:14px">' + e.data.slice(8, 10) + '</b>' + MESES[d.getMonth()] + '</div>' +
     '<div class="info"><div class="nm"><span class="g-badge g-badge--coral" style="margin-right:6px">Evento</span>' + esc(e.titulo || 'Evento do GC') + '</div>' +
-    '<div class="sb">' + DIAS[d.getDay()] + (e.horario ? ' · ' + esc(e.horario) + (e.fim ? '–' + esc(e.fim) : '') : '') + (e.local ? ' · ' + esc(e.local) : '') + (nVis ? ' · ' + nVis + ' visita(s)' : '') + '</div></div>' +
+    '<div class="sb">' + DIAS[d.getDay()] + (e.horario ? ' · ' + esc(e.horario) + (e.fim ? '–' + esc(e.fim) : '') : '') + (e.local ? ' · ' + esc(e.local) : '') + (nVis ? ' · ' + nVis + ' visita(s)' : '') + ' ' + ferSelo(e.data) + '</div></div>' +
     '<span class="pill ' + st[0] + '">' + st[1] + '</span></div>';
 }
 var K_EVTVIS = 'gcbv5_evtvis';   // GC-EVT-3: hora e quem cadastrou cada visita feita neste aparelho (o banco ainda não devolve)
@@ -10617,6 +10617,10 @@ function linhaAtend(a, destaque) {
 }
 
 /* ═════ detalhe de uma agenda (dias e horários) ═════ */
+/* FERIADOS-1: se o módulo de feriados não carregar, as telas seguem como antes */
+function ferCls(d) { return window.G2_FERIADOS ? G2_FERIADOS.classe(d) : ''; }
+function ferDica(d) { return window.G2_FERIADOS ? G2_FERIADOS.dica(d) : ''; }
+function ferSelo(d) { return window.G2_FERIADOS ? G2_FERIADOS.selo(d) : ''; }
 function rInstAgenda() {
   if (!temInst()) return '<div class="g-empty">Sem acesso.</div>';
   carregarInst();
@@ -10641,10 +10645,10 @@ function rInstAgenda() {
   h += '<div class="dstrip sem">' + dias.map(function (d) {
     var n = slotsDoDia(ag, d).length, l = livresDoDia(ag, d).length, nAt = atendDe(ag.id, d).filter(function (a) { return a.status !== 'cancelado'; }).length;
     var info = d < hjA ? (nAt ? nAt + ' atend.' : (n ? 'passou' : '—')) : (n ? (l ? l + ' livre' + (l > 1 ? 's' : '') : 'lotado') : '—');
-    return '<button class="dch' + (d === sel ? ' on' : '') + (n || nAt ? '' : ' off') + (d === hjA ? ' hj' : '') + '" data-a="instDia" data-v="' + d + '"><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + info + '</i></button>';
+    return '<button class="dch' + (d === sel ? ' on' : '') + (n || nAt ? '' : ' off') + (d === hjA ? ' hj' : '') + ferCls(d) + '" title="' + esc(ferDica(d)) + '" data-a="instDia" data-v="' + d + '"><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + info + '</i></button>';
   }).join('') + '</div>';
   var slots = slotsDoDia(ag, sel), ags = atendDe(ag.id, sel), fora = ags.filter(function (a) { return a.status !== 'cancelado' && slots.indexOf(a.hora) < 0; }), canc = ags.filter(function (a) { return a.status === 'cancelado'; });
-  h += '<h2 class="g-section-title">' + DIAS[parseData(sel).getDay()] + ', ' + brCompleto(sel) + '</h2>';
+  h += '<h2 class="g-section-title">' + DIAS[parseData(sel).getDay()] + ', ' + brCompleto(sel) + ' ' + ferSelo(sel) + '</h2>';
   if (!slots.length && !fora.length) h += '<div class="g-card"><div class="g-empty">' + ((ag.bloqueios || []).indexOf(sel) >= 0 ? 'Dia sem atendimento (folga/feriado).' : 'Sem atendimento neste dia da semana.') + '</div></div>';
   else {
     h += '<div class="g-card lp">' + slots.map(function (hr) {
@@ -10711,7 +10715,7 @@ function instFluxo() {
   } else if (!f.data) {
     h += '<div class="sb" style="font-size:13px;margin:6px 0">3. Qual dia?</div><div class="dstrip" style="flex-wrap:wrap">' + proximosDias(28).filter(function (d) { return slotsDoDia(ag, d).length; }).map(function (d) {
       var l = livresDoDia(ag, d).length;
-      return '<button class="dch' + (l ? '' : ' off') + '" ' + (l ? 'data-a="instFlDia" data-v="' + d + '"' : 'disabled') + '><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + (l ? l + ' livre' + (l > 1 ? 's' : '') : 'lotado') + '</i></button>';
+      return '<button class="dch' + (l ? '' : ' off') + ferCls(d) + '" title="' + esc(ferDica(d)) + '" ' + (l ? 'data-a="instFlDia" data-v="' + d + '"' : 'disabled') + '><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + (l ? l + ' livre' + (l > 1 ? 's' : '') : 'lotado') + '</i></button>';
     }).join('') + '</div>';
   } else if (!f.hora) {
     var lv = livresDoDia(ag, f.data);
@@ -10802,8 +10806,8 @@ function instRemarcarAbrir(id) {
 function instRemFluxo() {
   var f = instFl, ag = agendaPor(f.agenda), h = '<h2>Remarcar</h2><div class="sb" style="font-size:12.5px;color:var(--tx2)">' + esc(ag.nome) + '</div>';
   if (!f.data) h += '<div class="sb" style="font-size:13px;margin:10px 0 6px">Escolha o novo dia</div><div class="dstrip" style="flex-wrap:wrap">' + proximosDias(28).filter(function (d) { return livresDoDia(ag, d).length; }).map(function (d) {
-    return '<button class="dch" data-a="instRemDia" data-v="' + d + '"><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + livresDoDia(ag, d).length + ' livres</i></button>'; }).join('') + '</div>';
-  else h += '<div class="sb" style="font-size:13px;margin:10px 0 6px">' + DIAS[parseData(f.data).getDay()] + ', ' + brCompleto(f.data) + ' — escolha o horário</div><div class="hgrid">' + livresDoDia(ag, f.data).map(function (x) { return '<button data-a="instRemHora" data-v="' + x + '">' + x + '</button>'; }).join('') + '</div>' +
+    return '<button class="dch' + ferCls(d) + '" title="' + esc(ferDica(d)) + '" data-a="instRemDia" data-v="' + d + '"><small>' + DIAS[parseData(d).getDay()].slice(0, 3) + '</small><b>' + pad(parseData(d).getDate()) + '</b><i>' + livresDoDia(ag, d).length + ' livres</i></button>'; }).join('') + '</div>';
+  else h += '<div class="sb" style="font-size:13px;margin:10px 0 6px">' + DIAS[parseData(f.data).getDay()] + ', ' + brCompleto(f.data) + ' — escolha o horário ' + ferSelo(f.data) + '</div><div class="hgrid">' + livresDoDia(ag, f.data).map(function (x) { return '<button data-a="instRemHora" data-v="' + x + '">' + x + '</button>'; }).join('') + '</div>' +
     '<button class="g-btn g-btn--outline g-btn--sm" data-a="instRemDia" data-v="" style="margin-top:8px">‹ outro dia</button>';
   abrirModal(h + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
