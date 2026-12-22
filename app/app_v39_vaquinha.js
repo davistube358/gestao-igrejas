@@ -1,9 +1,9 @@
-/* 2Gather v39 · Vaquinha do ministério e pedido ao pastor · VAQ-2
+/* 2Gather v39 · Vaquinha do ministério e pedido ao pastor · VAQ-3
    Carregar DEPOIS do app_v39_ministerios.js (usa G2_MIN._u). Requer no Supabase: sql/VAQ_1_aplicar.sql.
    A vaquinha é separada do Financeiro (não gera lançamento). O pedido ao pastor é uma despesa e segue a aprovação do Financeiro. */
 (function () {
   'use strict';
-  var VERSAO = 'VAQ-2';
+  var VERSAO = 'VAQ-3';
   if (window.G2_VAQ) return;
   var K = window.G2_VAQ = { versao: VERSAO };
   console.info('[2Gather] vaquinha ' + VERSAO);
@@ -101,7 +101,7 @@
   function cardPed(q) {
     var st = ST_PED[q.status] || [q.status, 'neutral'], a = [];
     if (q.status === 'correction_requested') a.push(bt('ajustar', q.id, 'Ajustar e reenviar', 'primary'));
-    if (q.status === 'pending_approval' || q.status === 'correction_requested') a.push(bt('cancelarPed', q.id, 'Cancelar pedido', 'ghost'));
+    if (q.status === 'pending_approval' || q.status === 'correction_requested' || q.status === 'approved') a.push(bt('cancelarPed', q.id, 'Cancelar pedido', 'ghost'));
     return '<div class="g-card vq-card"><div class="vq-row"><b>' + esc(q.oQue) + '</b>' + badge(st[0], st[1]) + '</div><div class="sb">' + brl(q.aprovado || q.valor) + ' · pedido em ' + dataBr(q.data) + '</div>' +
       '<div class="sb">' + esc(q.porque) + '</div>' + (/^https?:\/\//i.test(q.link || '') ? '<div class="sb"><a href="' + esc(q.link) + '" target="_blank" rel="noopener noreferrer">Abrir o link</a></div>' : '') +
       (q.motivo ? '<div class="sb"><b>Motivo:</b> ' + esc(q.motivo) + '</div>' : '') + (a.length ? '<div class="vq-acts">' + a.join('') + '</div>' : '') + '</div>';

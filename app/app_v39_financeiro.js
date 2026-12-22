@@ -1853,7 +1853,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
     }
     if ((st === 'approved' || st === 'partially_paid') && tes() && pode('financial.expenses.pay')) { if (!naFatura) a.push(noCartao ? bt('pagarDesp', e.id, 'Lançar na fatura') : bt('pagarDesp', e.id, cron.length ? 'Pagar parcela' : 'Pagar')); }
     if (['approved', 'partially_paid', 'paid'].indexOf(st) >= 0 && pode('financial.expenses.create') && (e.meu || tes())) a.push(bt('corrDesp', e.id, 'Corrigir', 'sec'));
-    if ((['draft', 'correction_requested', 'pending_approval'].indexOf(st) >= 0 && e.meu) || (['draft', 'correction_requested', 'pending_approval', 'approved'].indexOf(st) >= 0 && tes())) a.push(bt('cancDesp', e.id, 'Cancelar', 'red'));
+    if ((['draft', 'correction_requested', 'pending_approval'].indexOf(st) >= 0 && e.meu) || (['draft', 'correction_requested', 'pending_approval', 'approved'].indexOf(st) >= 0 && (tes() || (pedidoMin(e) && pode('financial.expenses.approve'))))) a.push(bt('cancDesp', e.id, 'Cancelar', 'red'));
     if (tes() && pode('financial.expenses.reverse')) (e.pagamentos || []).forEach(function (p) { if (p.status === 'posted') a.push(bt('estPag', p.id, 'Estornar pgto ' + dataBR(p.data), 'red')); });
     if (e.comprovantePath) a.push(bt('verComp', e.comprovantePath, 'Documento', 'sec'));
     var gConv = convPor(convDe('desp', e.id));
