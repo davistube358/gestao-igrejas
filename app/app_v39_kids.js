@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-23';   // KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-24';   // KIDS-24: funções à vista (salas e excluir na tela Hoje, Editar família na ficha; o menu ⋯ virou a aba Mais). Antes: KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -669,6 +669,8 @@
       (ad.length ? ad.map(function (p) { return linhaMembro(m, f, p); }).join('') : '<div class="sb" style="padding:8px 0">Nenhum responsável ainda.</div>') +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><button class="g-btn g-btn--secondary g-btn--sm" data-k="addVinculo" data-v="responsavel">+ Responsável</button>' +
       '<button class="g-btn g-btn--secondary g-btn--sm" data-k="addVinculo" data-v="outro">+ Outra pessoa que retira</button></div></div>';
+    // KIDS-24: a edição da família tinha ficado só na tela antiga por família, sem caminho até ela
+    x.familias.forEach(function (fa) { h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-k="editarFamilia" data-v="' + esc(fa.id) + '" style="width:100%">Editar família (' + esc(fa.nome) + ')</button>'; });
     if (irmaos.length) h += '<div class="g-card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Irmãos no Kids</div>' + irmaos.map(function (p) {
       return '<div class="row cl" data-k="abrirCrianca" data-v="' + esc(p.pessoaId) + '" style="cursor:pointer;gap:10px">' + foto(p, 32) + '<div class="info"><div class="nm">' + esc(p.nome) + ' <span class="sb">' + esc(p.idade) + ' anos</span></div></div></div>';
     }).join('') + '</div>';
@@ -1118,12 +1120,12 @@
   function telaSala(m) {
     if (!U()) return '';
     var evs = eventosSala(m);
-    if (!evs.length) return '<div class="g-card" style="margin-top:8px"><div class="g-empty">Nenhum evento do Kids entre ontem e amanhã. Os eventos aparecem sozinhos quando o culto é criado.</div></div>';
+    if (!evs.length) return botaoAtualizar() + '<div class="g-card" style="margin-top:8px"><div class="g-empty">Nenhum evento do Kids entre ontem e amanhã. Os eventos aparecem sozinhos quando o culto é criado.</div></div>';
     if (!SALA.ev || !evs.some(function (e) { return e.id === SALA.ev; })) { SALA.ev = (eventoPadrao(m) || evs[0]).id; SALA.board = null; }
     if (!SALA.board || !SALA.board.evento || SALA.board.evento.id !== SALA.ev) setTimeout(function () { carregarSala(m, false); }, 0);
     var b = SALA.board && SALA.board.evento && SALA.board.evento.id === SALA.ev ? SALA.board : null;
-    var h = '<select data-k-evento="1" style="margin-top:4px">' + evs.map(function (e) {
-      return '<option value="' + esc(e.id) + '"' + (e.id === SALA.ev ? ' selected' : '') + '>' + esc(diaHora(e.inicio) + ' · ' + e.nome) + (e.status === 'completed' ? ' (encerrado)' : '') + '</option>'; }).join('') + '</select>';
+    var h = '<div class="kd-topo"><select data-k-evento="1">' + evs.map(function (e) {
+      return '<option value="' + esc(e.id) + '"' + (e.id === SALA.ev ? ' selected' : '') + '>' + esc(diaHora(e.inicio) + ' · ' + e.nome) + (e.status === 'completed' ? ' (encerrado)' : '') + '</option>'; }).join('') + '</select>' + botaoAtualizar() + '</div>';
     if (SALA.erro) h += '<div class="g-alert g-alert--danger">' + esc(SALA.erro) + '</div>';
     if (!b) return h + '<div class="g-empty">Carregando a sala…</div>';
     var fechado = b.evento.status === 'completed' || b.evento.travado;
@@ -1132,18 +1134,27 @@
       '<button class="kd-big kd-out" data-k="retirarCodigo">' + IC_OUT + 'Saída</button></div>';
     var pres = (b.entradas || []).filter(function (x) { return x.status === 'present'; }), sai = (b.entradas || []).filter(function (x) { return x.status === 'picked_up'; });
     h += '<div class="kd-sec">Na sala agora · ' + b.presentes + '<small>' + b.retiradas + ' já saíram · ' + b.visitantes + ' visitante(s)</small></div>' +
+      (pres.length && !b.evento.travado ? '<div class="sb">Toque na criança para enviar mensagem, trocar de sala ou entregar sem código.</div>' : '') +
       (pres.length ? pres.map(function (x) {
         var tag = b.evento.travado ? 'div' : 'button';
         return '<' + tag + ' class="kd-row"' + (b.evento.travado ? '' : ' data-k="acoesCrianca" data-v="' + esc(x.id) + '"') + '><span class="info"><span class="nm">' + esc(x.crianca) + '</span> ' + selos(x) +
           '<span class="sb" style="display:block">' + (x.sala ? esc(x.sala) : '<b style="color:var(--g-warning-ink)">sem sala</b>') + ' · ' + esc(x.idade) + ' anos</span></span>' + (b.evento.travado ? '' : '<span class="chev">›</span>') + '</' + tag + '>';
       }).join('') : '<div class="g-empty">Nenhuma criança na sala.</div>');
     var salasAb = (SALA.salas || []).filter(function (r) { return r.status === 'open'; });
-    if (salasAb.length) h += '<div class="kd-sec">Salas<small>ajuste em Escala, ao abrir o culto</small></div>' + salasAb.map(function (r) { return '<div class="kd-row"><div class="info"><div class="nm">' + esc(r.nome) + ' <span class="sb">' + esc(faixa(r)) + (r.genero ? ' · ' + esc(GEN[r.genero]) : '') + '</span></div><div class="sb">' + (r.professores.length ? r.professores.map(function (x) { return esc(x.nome); }).join(', ') : 'sem professor') + '</div></div><b>' + r.presentes + (r.capacidade ? '/' + r.capacidade : '') + '</b></div>'; }).join('');
+    if (salasAb.length) h += '<div class="kd-sec">Salas deste culto</div>' + salasAb.map(function (r) { return '<div class="kd-row"><div class="info"><div class="nm">' + esc(r.nome) + ' <span class="sb">' + esc(faixa(r)) + (r.genero ? ' · ' + esc(GEN[r.genero]) : '') + '</span></div><div class="sb">' + (r.professores.length ? r.professores.map(function (x) { return esc(x.nome); }).join(', ') : 'sem professor') + '</div></div><b>' + r.presentes + (r.capacidade ? '/' + r.capacidade : '') + '</b></div>'; }).join('');
+    if (!b.evento.travado) h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-k="salasEvento" style="width:100%">' + (lider(m) ? 'Ajustar salas e professores' : 'Ver salas e professores') + '</button>';
     if (sai.length) h += '<div class="kd-sec">Já saíram · ' + sai.length + '</div>' + sai.map(function (x) {
       return '<div class="kd-row"><div class="info"><div class="nm">' + esc(x.crianca) + '</div><div class="sb">retirada às ' + hora(x.retirada) + ' por ' + esc(x.retiradoPor) +
         (x.metodo === 'photo' ? ' · <b>sem código</b>: ' + esc(x.motivoFoto) : ' · com código') + '</div></div></div>';
     }).join('');
+    if (lider(m)) h += botaoExcluir();
     return h;
+  }
+  function botaoAtualizar() { return '<button class="g-btn g-btn--outline g-btn--sm" data-k="atualizarSala">Atualizar</button>'; }
+  function botaoExcluir() {
+    var b = SALA.board;
+    return b && b.evento && b.evento.id === SALA.ev && b.evento.status !== 'completed' && !b.evento.travado
+      ? '<div class="gap"></div><button class="g-btn g-btn--outline" data-k="excluirEvento" style="width:100%;color:var(--g-danger-ink)">Excluir este evento (' + esc(b.evento.nome || 'selecionado') + ')</button>' : '';
   }
   var IC_IN = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>';
   var IC_OUT = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>';
@@ -1565,17 +1576,17 @@
       '.kd-sec{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin:16px 0 4px;font:700 16px var(--g-font-display);color:var(--g-ink)}.kd-sec small{font:500 13px var(--g-font-ui);color:var(--g-muted)}' +
       '.kd-row{display:flex;gap:12px;align-items:center;width:100%;min-height:64px;padding:10px 0;border:0;border-bottom:1px solid var(--g-line);background:none;text-align:left;color:var(--g-graphite);font:14px var(--g-font-ui)}button.kd-row{cursor:pointer}.kd-row .info{flex:1;min-width:0}.kd-row .chev{color:var(--g-muted);font-size:20px}' +
       '.kd-act{display:block;width:100%;min-height:52px;border:0;border-bottom:1px solid var(--g-line);background:none;text-align:left;font:600 16px var(--g-font-ui);color:var(--g-ink);cursor:pointer}.kd-act--d{color:var(--g-danger-ink)}' +
+      '.kd-topo{display:flex;gap:8px;align-items:center;margin-top:4px}.kd-topo select{flex:1;min-width:0;margin:0}' +
+      '.kd-cards{display:grid;gap:8px;margin:12px 0}.kd-card{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;border:1px solid var(--g-line);border-radius:var(--g-r-lg);background:var(--g-surface);text-align:left;cursor:pointer;font:14px var(--g-font-ui);color:var(--g-muted)}' +
+      '.kd-card b{display:block;font:700 16px var(--g-font-ui);color:var(--g-ink)}.kd-card .sb{display:block}.kd-card .chev{font-size:20px}' +
       '.kd-menu{margin-top:10px}.mn-volta{display:flex;align-items:center;gap:12px;margin:12px 0;font:800 18px var(--g-font-display);color:var(--g-ink)}' +
       '.kd-faces{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kd-face{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:14px 8px;border:2px solid var(--g-line);border-radius:var(--g-r-lg);cursor:pointer;margin:0}' +
       '.kd-face input{position:absolute;opacity:0;width:1px;height:1px}.kd-face:has(input:checked){border-color:var(--g-coral);background:var(--g-coral-soft)}.kd-face:has(input:focus-visible){box-shadow:var(--g-focus)}.kd-face:has(input:disabled){opacity:.5;cursor:default}' +
       '.kd-code{font:800 34px var(--g-font-display);letter-spacing:14px;text-align:center}.kd-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.kd-keys button{min-height:56px;border:0;border-radius:var(--g-r-md);background:var(--g-cloud);color:var(--g-ink);font:700 22px var(--g-font-display);cursor:pointer}';
     (document.head || document.documentElement).appendChild(st);
   })();
-  K.menuItens = function () {
-    var b = SALA.board;
-    return '<button class="kd-act" data-k="atualizarSala">Atualizar</button>' +
-      (b && b.evento && b.evento.id === SALA.ev && b.evento.status !== 'completed' && !b.evento.travado ? '<button class="kd-act kd-act--d" data-k="excluirEvento">Excluir este evento (' + esc(b.evento.nome || 'selecionado') + ')</button>' : '');
-  };
+  /* KIDS-24: quem lidera vê "Excluir" na tela Hoje; para os demais continua na aba Mais (o banco confere a permissão) */
+  K.menuItens = function (m) { return lider(m) ? '' : botaoExcluir(); };
   K.tela = telaCriancas;   // KIDS-5: lista por criança (a tela por família saiu)
   K.telaSala = telaSala;
   K.telaSalas = telaSalas;
