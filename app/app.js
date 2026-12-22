@@ -1706,7 +1706,7 @@ function render() {
   validarContexto();
   var g = cfg.modo === 'gc' ? gcPor(cfg.gcAtual) : null;
   pintarHImg(g ? iconeGC(g.id) : LOGO);
-  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', atendimento: 'Atendimento', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', conta: 'Configurações', mais: 'Configurações' };
+  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', atendimento: 'Atendimento', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', conta: 'Configurações', mais: 'Configurações' };
   $('h-tit').textContent = TIT[cfg.aba] ? TIT[cfg.aba] : cfg.modo === 'lv' ? igrNome() : cfg.aba === 'config' ? 'Configurações' : cfg.aba === 'cultos' ? 'Cultos e eventos' : cfg.aba === 'membros' ? 'Cadastro de pessoas' : cfg.aba === 'cursos' ? 'Treinamentos/Reuniões' : cfg.modo === 'ger' ? igrNome() : (g ? g.nome : 'Meu GC');
   $('h-papel').textContent = PAPEL_NOME[papel()] || '';
   var raizes = abasAtuais().map(function (a) { return a.id; }), naRaiz = raizes.indexOf(cfg.aba) >= 0 && !cursoAberto;
@@ -1731,7 +1731,7 @@ function render() {
   var f = {
     bi: rBI, gcs: rGCs, novo: rNovoGC, usuarios: rUsuarios, conta: rConta,
     painel: rPainel, pessoas: rPessoas, chamada: rChamada, alertas: rAlertas, mais: rMaisGC,
-    lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, instpac: rInstPac, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, inicio: rInicio, lvmeus: rLVMeus, semvisita: rSemVisita, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos, ministerios: rMinisterios, atendimento: rAtend, mensagens: rMsgs
+    planejamento: function () { return window.G2_PLAN ? G2_PLAN.html() : ''; }, lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, instpac: rInstPac, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, inicio: rInicio, lvmeus: rLVMeus, semvisita: rSemVisita, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos, ministerios: rMinisterios, atendimento: rAtend, mensagens: rMsgs
   }[cfg.aba];
   if (cfg.modo === 'gc' && !g) {
     $('main').innerHTML = '<div class="g-empty">' + (db.gcs.length ? 'Você ainda não está vinculado a um GC. Fale com a liderança.' : 'Carregando dados do GC...') + '</div>';
@@ -1739,6 +1739,7 @@ function render() {
   if (cfg.aba === 'lvnovo') lvRestaurarRascunho();   // LV-RASC-1: o redesenho não apaga o que foi digitado
   if (cfg.aba === 'usuarios') carregarUsuarios();
   if (cfg.aba === 'ministerios' && window.G2_MIN) setTimeout(function () { G2_MIN.montar(); }, 0);   // MIN-1
+  if (cfg.aba === 'planejamento' && window.G2_PLAN) setTimeout(function () { G2_PLAN.montar(); }, 0);   // PLAN-1
   if (cfg.aba === 'atendimento' && window.G2_ATEND) setTimeout(function () { G2_ATEND.montar(); }, 0);   // ATEND-1
   if (cfg.aba === 'mensagens' && window.G2_MSGS) setTimeout(function () { G2_MSGS.montar(); }, 0);   // ATEND-2: módulo Mensagens
   if (cfg.aba !== 'config') { if (cfgDraft) aplicarCor(igr.config && igr.config.cor); cfgDraft = null; jorDraft = null; logoNovo = null; iconeNovo = null; }
@@ -1853,6 +1854,7 @@ function modulosDisponiveis() {
   if (temCursos()) m.push({ id: 'cursos', nome: 'Treinamentos', ic: IC_CURSO });
   if (ger || podeVerValCulto()) m.push({ id: 'relatorios', nome: 'Relatórios', ic: IC_REL });   // CULTO-FIN-1: Tesouraria/Secretaria fora do modo gestor veem só o financeiro dos cultos
   m.push(window.G2_MIN ? { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN } : { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, breve: true });   // MIN-1
+  if (window.G2_PLAN && G2_PLAN.pode()) m.push({ id: 'planejamento', nome: 'Planejamento', ic: IC_PLAN });   // PLAN-1: acesso conferido no banco
   if (window.G2_ATEND && G2_ATEND.pode()) m.push({ id: 'atendimento', nome: 'Atendimento', ic: IC_ATEND, n: G2_ATEND.aguardando() });   // ATEND-1: acesso conferido no banco
   if (window.G2_MSGS && G2_MSGS.pode()) m.push({ id: 'mensagens', nome: 'Mensagens', ic: IC_MSGS });   // ATEND-2: disparos (atend.manage, conferido no banco)
   m.forEach(function (x) {
@@ -1861,6 +1863,7 @@ function modulosDisponiveis() {
   });
   return m;
 }
+var IC_PLAN = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>';   // PLAN-1
 var IC_VIS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>';   // INICIO-1
 /* INICIO-1: tela Início do modo voluntário. Topo: o resumo do culto e o botão "Cadastrar visitante" (quem cadastra visitantes);
    depois, os módulos que a pessoa pode usar (Ministérios, Cultos, Instituto, Lar de Vida, Pessoas...). */
@@ -1868,7 +1871,7 @@ function rInicio() {
   /* DS-1 · Início no padrão do kit (mobile.html): saudação + grade de tiles com os módulos que o perfil pode abrir */
   var h = pode('visitantes') ? inicioVoluntario()
     : '<h2 class="g-greet">Olá' + (pri(eu().nome) ? ', ' + esc(pri(eu().nome)) : '') + '!</h2><p class="g-muted">Que bom te ver por aqui. Escolha um módulo para começar.</p>';
-  return h + blocoConvites() + '<div class="g-section-head" style="margin-top:24px"><h3 class="g-card__title">Módulos</h3></div>' + blocoModulos();   // CONVITE-1: Seus convites
+  return h + blocoConvites() + (window.__gComResp ? window.__gComResp.bloco() : '') + '<div class="g-section-head" style="margin-top:24px"><h3 class="g-card__title">Módulos</h3></div>' + blocoModulos();   // CONVITE-1: Seus convites
 }
 function blocoModulos() {
   return '<div class="g-tiles g-tiles--auto">' + modulosDisponiveis().map(function (x) {
@@ -5616,6 +5619,7 @@ function abasExtras() {
   if (cfg.modo === 'lv' && pode('visitantes')) x.push('lvnovo', 'lvmeus');
   if (cfg.modo === 'lv' && pode('lvVisitas')) x.push('lvcasas');
   x.push('avisos', 'ministerios');   // MIN-1
+  if (window.G2_PLAN && G2_PLAN.pode()) x.push('planejamento');   // PLAN-1
   if (temInst()) x.push('instituto', 'instagenda', 'instpac'); if (temInstCursos()) x.push('instcursos'); if (temEstMercado()) x.push('instmercado'); if (temEstFarmacia()) x.push('instfarmacia');
   if (pode('rede')) x.push('novo');
   if (pode('config')) x.push('config');
