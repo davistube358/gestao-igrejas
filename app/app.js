@@ -3291,26 +3291,55 @@ function v39JuntarEscala(e, mapa) {
   var loc = (db.encontros || []).filter(function (o) { return o && (o.id === e.id || o.meetingId === e.id); })[0];
   if (loc && loc.escala) e.escala = loc.escala;
 }
+/* SYNC-LOTE-1: os encontros de vários GCs vêm numa chamada só (app.v39_gc_sync, 5 GCs por vez). Sem a função no
+   banco, ou se o lote falhar, lê GC por GC como antes. */
+var v39SemLote = false;
 function v39CarregarEncontrosGC(gcs) {
   if (cfg.token !== 'supabase-v39') return Promise.resolve(null);
   var grupos = (gcs || db.gcs || []).filter(function (g) { return g && v39Uuid(g.id) && !g.deleted; });
-  return Promise.all(grupos.map(function (g) {
-    // GC_ESCALA_1B: a escala vem de app.v39_gc_escalas; se a leitura falhar, mantém a que está no aparelho
-    var pEsc = v39RpcApp('v39_gc_escalas', { p_growth_group_id: g.id }).then(function (l) {
-      var mapa = {}; (Array.isArray(l) ? l : []).forEach(function (x) { mapa[x.meetingId] = x; }); return mapa;
-    }).catch(function (err) { console.warn('[2Gather][GC] escala nao carregada', g.id, err); return null; });
-    return v39RpcApp('list_gc_meetings', { p_growth_group_id:g.id, p_date_from:null, p_date_to:null }).then(function (rows) {
-      rows = v39Lista(rows);
-      return Promise.all([pEsc].concat(rows.map(function (m) { return v39RpcApp('get_gc_meeting', {p_meeting_id:m.id}).then(v39EncontroLegado).catch(function () { return null; }); })));
-    }).then(function (r) {
-      var mapa = r[0], encs = r.slice(1);
-      encs.forEach(function (e) { if (e) v39JuntarEscala(e, mapa); });
-      return encs;
-    }).catch(function (err) { console.warn('[2Gather][GC] encontros nao carregados', g.id, err); return null; });
-  })).then(function (listas) {
+  var blocos = []; for (var i = 0; i < grupos.length; i += 5) blocos.push(grupos.slice(i, i + 5));
+  return Promise.all(blocos.map(v39EncontrosBloco)).then(function (partes) {
+    var listas = [].concat.apply([], partes);
     if (listas.some(function (l) { return l === null; })) return null;   // leitura parcial: mantém os encontros locais
     return [].concat.apply([], listas).filter(Boolean);
   }).catch(function () { return null; });
+}
+/* Devolve uma lista de encontros por GC do bloco (null = GC não lido). */
+function v39EncontrosBloco(bloco) {
+  function umPorUm() { return Promise.all(bloco.map(v39EncontrosDeUmGC)); }
+  if (v39SemLote) return umPorUm();
+  return v39RpcApp('v39_gc_sync', { p_gc_ids: bloco.map(function (g) { return g.id; }) }).then(function (l) {
+    var porGc = {}; v39Lista(l).forEach(function (x) { porGc[x.gcId] = x; });
+    return bloco.map(function (g) {
+      var x = porGc[g.id];
+      if (!x || x.erro) { console.warn('[2Gather][GC] encontros nao carregados', g.id); return null; }
+      var encs = (x.meetings || []).map(function (d) { try { return v39EncontroLegado(d); } catch (err) { return null; } });
+      var mapa = v39MapaEscalas(x.escalas);
+      encs.forEach(function (e) { if (e) v39JuntarEscala(e, mapa); });
+      return encs;
+    });
+  }).catch(function (err) {
+    if (err && err.code === 'PGRST202') v39SemLote = true;   // função ainda não criada no banco
+    else console.warn('[2Gather][GC] leitura em lote falhou', err);
+    return umPorUm();
+  });
+}
+function v39MapaEscalas(l) {
+  if (!Array.isArray(l)) return null;
+  var mapa = {}; l.forEach(function (x) { mapa[x.meetingId] = x; }); return mapa;
+}
+function v39EncontrosDeUmGC(g) {
+  // GC_ESCALA_1B: a escala vem de app.v39_gc_escalas; se a leitura falhar, mantém a que está no aparelho
+  var pEsc = v39RpcApp('v39_gc_escalas', { p_growth_group_id: g.id }).then(v39MapaEscalas)
+    .catch(function (err) { console.warn('[2Gather][GC] escala nao carregada', g.id, err); return null; });
+  return v39RpcApp('list_gc_meetings', { p_growth_group_id:g.id, p_date_from:null, p_date_to:null }).then(function (rows) {
+    rows = v39Lista(rows);
+    return Promise.all([pEsc].concat(rows.map(function (m) { return v39RpcApp('get_gc_meeting', {p_meeting_id:m.id}).then(v39EncontroLegado).catch(function () { return null; }); })));
+  }).then(function (r) {
+    var mapa = r[0], encs = r.slice(1);
+    encs.forEach(function (e) { if (e) v39JuntarEscala(e, mapa); });
+    return encs;
+  }).catch(function (err) { console.warn('[2Gather][GC] encontros nao carregados', g.id, err); return null; });
 }
 function v39Lista(x) {
   if (Array.isArray(x)) return x;
@@ -12201,7 +12230,13 @@ $('c-vpol').addEventListener('click', function (e) { e.preventDefault(); verPoli
 $('b-voltar-ger').addEventListener('click', voltarRede);
 $('b-voltar').addEventListener('click', voltar);
 window.addEventListener('online', function () { if (cfg.token) sincronizar(false); });
-setInterval(function () { if (cfg.token && (document.visibilityState === 'visible' || notifStatus() === 'granted')) sincronizar(false); }, 120000);
+/* SYNC-LOTE-1: com o app escondido, só sincroniza se houver o que enviar. O aviso local com o app escondido é só do caminho antigo
+   (no Supabase o aviso no celular vem do servidor); ao voltar para o app, o visibilitychange atualiza tudo. */
+setInterval(function () {
+  if (!cfg.token) return;
+  var pend = function (x) { return x._pend; };
+  if (document.visibilityState === 'visible' || (cfg.token !== 'supabase-v39' && notifStatus() === 'granted') || (db.pessoas || []).some(pend) || (db.encontros || []).some(pend)) sincronizar(false);
+}, 120000);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && cfg.token) sincronizar(false); });
 /* SAIR-1: (a) sem uso por SAIR_INATIVO_MS, o app sai sozinho neste aparelho; (b) se a pessoa saiu em outro aparelho (sessão revogada no
    servidor), este aparelho percebe em até 5 min com a tela aberta, ou ao voltar ao app, e volta ao login. Alterações não enviadas ficam guardadas. */
@@ -13125,7 +13160,7 @@ window.__gcConvite = {
     }).catch(function () {}).then(function () { carregando = false; });
   }
   setInterval(function () { if (window.G2_V39 && igrejaCarregada !== igrejaId()) carregarTudo(); }, 700);
-  setInterval(carregarTudo, 120000);
+  setInterval(function () { if (!document.hidden) carregarTudo(); }, 120000);   // SYNC-LOTE-1: ao voltar, a sincronização relê
   setInterval(function () {                                  // reaplica depois de cada sincronização do app
     var d = db(); if (!d || !v39()) return;
     if (mesclarEventos(d.eventos) | mesclarEncontros(d.encontros)) redesenhar();
