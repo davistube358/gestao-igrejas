@@ -39,6 +39,7 @@
   function num(t) {
     var s = String(t == null ? '' : t).trim(); if (!s) return NaN;
     if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');   // VALOR-1: 1.000 = mil
     var n = Number(s); return isFinite(n) ? n : NaN;
   }
   function fq(n) { return String(Math.round(Number(n || 0) * 1000) / 1000).replace('.', ','); }
