@@ -116,7 +116,7 @@
         return '<div class="row cl" data-e="abrirAviso" data-v="' + esc(n.id) + '" style="cursor:pointer;padding:9px 0;align-items:flex-start;border-bottom:1px solid var(--ln)">' +
           '<div class="info"><div class="nm">' + (nova ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g-danger);margin-right:6px"></span>' : '') + esc(n.titulo) + '</div>' +
           '<div class="sb" style="white-space:normal">' + esc(n.texto || '') + '</div><div class="sb">' + esc(quando(n.em)) + '</div></div></div>' +
-          (n.tipo === 'gc_conhecer' && window.G2_PUBLICO && G2_PUBLICO.acoesAviso ? G2_PUBLICO.acoesAviso(n.origemId, listaAvisos) : '');
+          (/^(gc_conhecer|servir_pedido|oracao_pedido)$/.test(n.tipo || '') && window.G2_PUBLICO && G2_PUBLICO.acoesAviso ? G2_PUBLICO.acoesAviso(n.origemId, listaAvisos) : '');
       }).join('') : '<div class="g-empty">Nenhum aviso.</div>') + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   /* AVISOS-LIMPAR-1: "Limpar lidas" tira da lista os avisos já lidos (no banco viram dispensados; nada é apagado) */

@@ -44,8 +44,9 @@
       cartao('Pastores', '<div id="pb-pastores">' + (c.pastores || []).map(pastorLinha).join('') + '</div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="maispastor">Adicionar pastor</button>') +
       cartao('Ministérios que aparecem', '<p class="g-help">Todos os ativos aparecem. Desmarque o que quiser esconder.</p>' + (d.ministerios || []).map(function (x) { return '<div class="pub-min">' + marca('pm-on', x.id, '<b>' + esc(x.nome) + '</b>', ocultos.indexOf(x.id) < 0) + (x.lider ? marca('pm-lider', x.id, 'Mostrar o líder: ' + esc(x.lider) + ' (com autorização)', lideres[x.id]) : '') + '</div>'; }).join('') || '<p class="g-muted">Nenhum ministério ativo.</p>') +
       cartao('Quero ser membro', marca('pub-membro', '1', '<b>Mostrar o botão na página</b> (o pedido vai para a secretaria, o pastor e o Master)', c.membro !== false)) +
+      cartao('Oração e servir', marca('pub-oracao', '1', '<b>Receber pedidos de oração</b> (só pastor e Master leem)', c.oracao !== false) + marca('pub-servir', '1', '<b>Mostrar "Quero servir"</b> nos ministérios (o líder é avisado; sem líder com acesso, pastor e Master)', c.servir !== false)) +
       cartao('GCs perto de você', marca('pub-gcs', '1', '<b>Mostrar os GCs na página</b> (só nome, bairro, dia e distância aproximada)', c.gcs !== false) + '<p class="g-help">Desmarque o GC que não deve aparecer.</p>' + (d.grupos || []).map(function (x) { return marca('pg-on', x.id, esc(x.nome) + (x.bairro ? ' · ' + esc(x.bairro) : ''), ocultos.indexOf(x.id) < 0); }).join('')) +
-      cartao('Eventos que aparecem', '<p class="g-help">Os eventos da igreja toda aparecem sozinhos. Desmarque o que quiser esconder.</p>' + ((d.eventos || []).map(function (e) { return marca('pe-on', e.id, esc(e.nome) + ' · ' + new Date(e.inicio).toLocaleDateString('pt-BR'), ocultos.indexOf(e.id) < 0); }).join('') || '<p class="g-muted">Nenhum evento próximo.</p>')) +
+      cartao('Eventos que aparecem', '<p class="g-help">Os eventos da igreja toda aparecem sozinhos. Desmarque o que quiser esconder.</p>' + ((d.eventos || []).map(function (e) { return marca('pe-on', e.id, esc(e.nome) + ' · ' + new Date(e.inicio).toLocaleDateString('pt-BR') + (e.vao ? ' · ' + e.vao + ' vão' : ''), ocultos.indexOf(e.id) < 0); }).join('') || '<p class="g-muted">Nenhum evento próximo.</p>')) +
       '<div class="g-actions g-actions--sticky" style="bottom:0"><button type="button" class="g-btn g-btn--primary" data-pub="salvar">Salvar página</button></div>';
 
     el.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Página pública"><div class="g-modal__head"><h2 class="g-h3">Página pública</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pub="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="pedidos" style="margin-bottom:12px">Pedidos recebidos</button>' + gerar + qrCard + conf + palavra + '</div></div>';
@@ -97,6 +98,8 @@
       ocultos: todos('.pe-on:not(:checked),.pm-on:not(:checked),.pg-on:not(:checked)').map(function (x) { return x.value; }),
       gcs: !!el.querySelector('.pub-gcs:checked'),
       membro: !!el.querySelector('.pub-membro:checked'),
+      oracao: !!el.querySelector('.pub-oracao:checked'),
+      servir: !!el.querySelector('.pub-servir:checked'),
       ministerios: lider.map(function (id) { return { id: id, lider: true }; })
     };
     var mudouPix = ((c.pix || {}).chave || '') !== p.pix.chave;
@@ -167,6 +170,9 @@
     ['canal', 'Como conheceu'], ['canalOutro', 'Qual'], ['frequentaIgreja', 'Frequenta alguma igreja'], ['igrejaQual', 'Qual igreja'], ['aceitaVisita', 'Aceita visita em casa'], ['conv', 'Convidado por'], ['obs', 'Observações']];
   var soTipo = '';
   function aberto(x) { return x.situacao === 'novo' || x.situacao === 'contatado'; }
+  function temFone(x) { return !!x.celular && x.celular !== '0000000000'; }
+  function oQue(x) { return x.tipo === 'membro' ? '<b>Quer ser membro</b>' : x.tipo === 'oracao' ? '<b>Pedido de oração</b>' : x.tipo === 'servir' ? 'Quer servir em ' + esc(x.ministerio) : 'Quer conhecer o ' + esc(x.gc); }
+  function textoOracao(x) { return x.tipo === 'oracao' && x.ficha && x.ficha.texto ? '<div class="g-note">' + esc(x.ficha.texto) + '</div>' : ''; }
   function zapDe(x) { return 'https://wa.me/' + (x.celular.length <= 11 ? '55' : '') + x.celular; }
   function ficha(x) {
     var f = x.ficha || (x.bairro ? { bairro: x.bairro } : {});
@@ -179,9 +185,9 @@
     pd.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="' + titulo + '"><div class="g-modal__head"><h2 class="g-h2">' + titulo + '</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-ped="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body">' +
       (l.length ? l.map(function (x) {
         var m = x.tipo === 'membro';
-        return cartao(esc(x.nome) + ' · ' + SIT[x.situacao], '<p class="g-help">' + (m ? '<b>Quer ser membro</b>' : 'Quer conhecer o ' + esc(x.gc)) + ' · ' + new Date(x.em).toLocaleDateString('pt-BR') + (x.nota ? ' · ' + esc(x.nota) : '') + '</p>' + (m && aberto(x) ? ficha(x) : '') +
-          '<div class="g-actions" style="flex-wrap:wrap"><a class="g-btn g-btn--secondary g-btn--sm" target="_blank" rel="noopener" href="' + zapDe(x) + '">WhatsApp ' + esc(x.celular) + '</a>' +
-          (x.situacao === 'novo' ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-ped="contatado" data-id="' + x.id + '">Já falei</button>' : '') +
+        return cartao(esc(x.nome) + ' · ' + SIT[x.situacao], '<p class="g-help">' + oQue(x) + ' · ' + new Date(x.em).toLocaleDateString('pt-BR') + (x.nota ? ' · ' + esc(x.nota) : '') + '</p>' + textoOracao(x) + (m && aberto(x) ? ficha(x) : '') +
+          '<div class="g-actions" style="flex-wrap:wrap">' + (temFone(x) ? '<a class="g-btn g-btn--secondary g-btn--sm" target="_blank" rel="noopener" href="' + zapDe(x) + '">WhatsApp ' + esc(x.celular) + '</a>' : '') +
+          (x.situacao === 'novo' ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-ped="contatado" data-id="' + x.id + '">' + (x.tipo === 'oracao' ? 'Já orei' : 'Já falei') + '</button>' : '') +
           (m && aberto(x) ? '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-ped="aprovar" data-v="Membro" data-id="' + x.id + '">Aprovar como membro</button><button type="button" class="g-btn g-btn--outline g-btn--sm" data-ped="aprovar" data-v="Visitante" data-id="' + x.id + '">Aprovar como visitante</button>' : '') +
           (aberto(x) ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-ped="encerrado" data-id="' + x.id + '">' + (m ? 'Recusar' : 'Encerrar') + '</button>' : '') + '</div>');
       }).join('') : '<div class="g-empty">' + (soTipo === 'membro' ? 'Nenhum cadastro para aprovar.' : 'Nenhum pedido.') + '</div>') + '</div></div>';
@@ -227,10 +233,10 @@
       rpc('v39_public_requests_list', { p_church_id: ig() }).then(function (r) { av.itens = r.itens || []; redesenharAvisos(); }).catch(function () { av.em = 0; });
     }
     var x = av.itens.filter(function (i) { return i.id === id; })[0];
-    if (!x || x.tipo !== 'gc' || x.celular === '0000000000') return '';
-    return '<div style="padding:8px 0 12px;border-bottom:1px solid var(--ln)"><div class="sb"><b>' + esc(x.nome) + '</b> · ' + esc(x.celular) + (x.bairro ? ' · ' + esc(x.bairro) : '') + ' · ' + SIT[x.situacao] + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' +
-      '<a class="g-btn g-btn--secondary g-btn--sm" target="_blank" rel="noopener" href="' + zapDe(x) + '">Chamar no WhatsApp</a>' +
-      (x.situacao === 'novo' ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-avp="contatado" data-id="' + x.id + '">Já falei</button>' : '') +
+    if (!x || x.tipo === 'membro' || x.nome === 'Removido') return '';
+    return '<div style="padding:8px 0 12px;border-bottom:1px solid var(--ln)"><div class="sb"><b>' + esc(x.nome) + '</b>' + (temFone(x) ? ' · ' + esc(x.celular) : '') + (x.bairro ? ' · ' + esc(x.bairro) : '') + ' · ' + SIT[x.situacao] + '</div>' + textoOracao(x) + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' +
+      (temFone(x) ? '<a class="g-btn g-btn--secondary g-btn--sm" target="_blank" rel="noopener" href="' + zapDe(x) + '">Chamar no WhatsApp</a>' : '') +
+      (x.situacao === 'novo' ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-avp="contatado" data-id="' + x.id + '">' + (x.tipo === 'oracao' ? 'Já orei' : 'Já falei') + '</button>' : '') +
       (aberto(x) ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-avp="encerrado" data-id="' + x.id + '">Encerrar</button>' : '') + '</div></div>';
   }
   function redesenharAvisos() { if (av.redesenhar && document.querySelector('#modal [data-e="abrirAviso"]')) av.redesenhar(); }

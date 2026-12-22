@@ -50,8 +50,9 @@
   var d = null, tAviso, $ = function (id) { return document.getElementById(id); };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function todos(s) { return [].slice.call(document.querySelectorAll(s)); }
   function ic(n) { return '<svg class="i" aria-hidden="true"><use href="#' + n + '"/></svg>'; }
-  function iniciais(n) { return esc(String(n || '?').replace(/^(pr|pra|pastor|pastora)\.?\s+/i, '').split(/\s+/).slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase()); }
+  function iniciais(n) { return esc(String(n || '?').replace(/^(pr|pra|pastor|pastora)\.?\s+/i, '').split(/\s+/).filter(function (p) { return !/^(de|da|do|das|dos|e)$/i.test(p); }).slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase()); }
   function aviso(m) { var a = $('toast'); a.textContent = m; a.classList.add('on'); clearTimeout(tAviso); tAviso = setTimeout(function () { a.classList.remove('on'); }, 2800); }
   function insta(u, rot) { return '<a class="pb-btn white" target="_blank" rel="noopener" href="https://instagram.com/' + encodeURIComponent(u) + '">' + ic('insta') + rot + '</a>'; }
   function quando(iso) { var x = new Date(iso); return { dia: x.getDate(), mes: MES[x.getMonth()], txt: DIAS[x.getDay()] + ', ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }; }
@@ -78,8 +79,10 @@
   function campo(id, v) { return id + String(v.length).padStart(2, '0') + v; }
   function limpo(s, n) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 .-]/g, '').toUpperCase().slice(0, n); }
   function crc16(s) { var c = 0xFFFF; for (var i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (var j = 0; j < 8; j++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
-  function brcode(p) {
-    var s = campo('00', '01') + campo('26', campo('00', 'br.gov.bcb.pix') + campo('01', p.chave)) + campo('52', '0000') + campo('53', '986') +
+  function brcode(p, desc) {
+    var conta = campo('00', 'br.gov.bcb.pix') + campo('01', p.chave), extra = desc ? campo('02', limpo(desc, 20)) : '';
+    if (conta.length + extra.length <= 99) conta += extra;
+    var s = campo('00', '01') + campo('26', conta) + campo('52', '0000') + campo('53', '986') +
       campo('58', 'BR') + campo('59', limpo(p.nome, 25)) + campo('60', limpo(p.cidade, 15)) + campo('62', campo('05', '***')) + '6304';
     return s + crc16(s);
   }
@@ -93,13 +96,18 @@
   function gcCard(g) {
     var quando = g.dia == null ? '' : DIAS[g.dia] + (g.hora ? ', ' + g.hora : '');
     var faixa = [g.tipo, g.idadeMin != null && g.idadeMax != null && g.idadeMax < 99 ? g.idadeMin + ' a ' + g.idadeMax + ' anos' : ''].filter(Boolean).join(' · ');
-    return '<div class="gc"><div class="who"><span class="av">' + iniciais(String(g.nome).replace(/^gc\s+/i, '')) + '</span><div><b>' + esc(g.nome) + '</b><div class="mut">' + esc(g.bairro || '') + '</div></div></div>' +
+    return '<div class="gc"><div class="who"><span class="av">' + iniciais(g.nome) + '</span><div><b>' + esc(g.nome) + '</b><div class="mut">' + esc(g.bairro || '') + '</div></div></div>' +
       (g.km != null ? '<span class="tag near">cerca de ' + g.km + ' km</span>' : '') + (quando ? '<span class="tag">' + esc(quando) + '</span>' : '') + (faixa ? '<span class="tag">' + esc(faixa) + '</span>' : '') +
       '<a class="pb-btn coral wide" data-conhecer="' + esc(g.id) + '">Quero conhecer</a></div>';
   }
+  var gcTipo = '';
   function listarGcs() {
     var el = $('gclista'); if (!el) return;
-    el.innerHTML = gcs.length ? gcs.map(gcCard).join('') : '<p class="mut">Nenhum GC disponível por enquanto.</p>';
+    var tipos = gcs.map(function (g) { return g.tipo; }).filter(function (x, i, l) { return x && l.indexOf(x) === i; }).sort();
+    if (tipos.indexOf(gcTipo) < 0) gcTipo = '';
+    $('gcchips').innerHTML = tipos.length > 1 ? [''].concat(tipos).map(function (x) { return '<button type="button" class="chip' + (x === gcTipo ? ' on' : '') + '" data-gctipo="' + esc(x) + '">' + esc(x || 'Todos') + '</button>'; }).join('') : '';
+    var lista = gcTipo ? gcs.filter(function (g) { return g.tipo === gcTipo; }) : gcs;
+    el.innerHTML = lista.length ? lista.map(gcCard).join('') : '<p class="mut">Nenhum GC disponível por enquanto.</p>';
   }
   function carregarGcs() {
     var el = $('gclista'); if (!el) return;
@@ -113,17 +121,22 @@
     navigator.geolocation.getCurrentPosition(function (p) { posicao = { lat: Math.round(p.coords.latitude * 1000) / 1000, lng: Math.round(p.coords.longitude * 1000) / 1000 }; b.hidden = true; carregarGcs(); },
       function () { b.textContent = 'Ordenar pelos mais perto de mim'; aviso('Sem a localização, mostro todos pelo bairro.'); }, { timeout: 10000, maximumAge: 300000 });
   }
-  function abrirPedido(id) {
+  function armadilha(id) { return '<input class="armadilha" id="' + id + '" tabindex="-1" autocomplete="off" aria-hidden="true">'; }
+  function aceite(id, texto) { return '<label class="ck"><input type="checkbox" id="' + id + '"> <span>' + texto + ' <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></span></label>'; }
+  function falhou(b) { return function (x) { b.disabled = false; aviso(x && x.message && !/fetch/i.test(x.message) ? x.message : 'Não consegui enviar. Confira a internet.'); }; }
+  function enviado(titulo, texto) {
+    var w = (d.palavras || [])[0];
+    $('enviado').innerHTML = '<div class="done"><div class="ring">' + ic('check') + '</div><h2>' + titulo + '</h2><p class="mut" style="margin:10px 0 24px">' + texto + '</p>' +
+      (w ? '<a class="pb-btn ink wide" data-go="palavra">Ler a palavra</a>' : '') + '<p style="margin-top:14px"><a data-go="inicio"><u>Voltar ao início</u></a></p></div>';
+    ir('enviado');
+  }
+  function telaConhecer(id) {
     gcSel = (gcs || []).filter(function (g) { return g.id === id; })[0]; if (!gcSel) return;
-    var f = document.createElement('div'); f.className = 'folha'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', 'Quero conhecer');
-    f.innerHTML = '<form id="pedido" novalidate><h2>' + esc(gcSel.nome) + '</h2><p class="mut">O líder recebe seu pedido e chama você no WhatsApp.</p>' +
-      '<input class="in-f" id="pn" placeholder="Seu nome" aria-label="Seu nome" autocomplete="name" maxlength="80">' +
-      '<input class="in-f" id="pc" placeholder="Celular com DDD" aria-label="Celular com DDD" inputmode="tel" autocomplete="tel" maxlength="20">' +
-      '<input class="armadilha" id="ps" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-      '<label class="ck"><input type="checkbox" id="pa"> <span>Autorizo ' + esc(d.nome) + ' a usar meu nome e celular para o contato sobre este GC. Os dados são guardados por até 6 meses. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></span></label>' +
-      '<button class="pb-btn coral wide" type="submit" id="pb-enviar">Enviar pedido</button><a class="pb-btn soft wide" style="margin-top:8px" data-fechar>Cancelar</a></form>';
-    document.querySelector('.app').appendChild(f);
-    $('pedido').addEventListener('submit', enviarPedido);
+    $('conhecer').innerHTML = cabeca(esc(gcSel.nome), 'gcs') + '<div class="pad"><div class="pb-card peach"><p><b>Falta pouco!</b></p><p>Diga quem é você e o líder chama no WhatsApp.</p></div><form id="pedido" novalidate>' +
+      entrada('pn', 'Como podemos te chamar?', 'autocomplete="name" maxlength="80"') + entrada('pc', 'Seu WhatsApp', 'inputmode="tel" autocomplete="tel" maxlength="20"') + armadilha('ps') +
+      aceite('pa', 'Autorizo ' + esc(d.nome) + ' a usar meu nome e celular para o contato sobre este GC. Os dados são guardados por até 6 meses.') +
+      '<button class="pb-btn coral wide" type="submit" id="pb-enviar">Avisar o líder</button></form></div>';
+    $('pedido').addEventListener('submit', enviarPedido); ir('conhecer');
   }
   function enviarPedido(e) {
     e.preventDefault();
@@ -133,8 +146,72 @@
     if (!$('pa').checked) return aviso('Marque a autorização para continuar.');
     b.disabled = true;
     pedir({ acao: 'conhecer', gcId: gcSel.id, nome: n, celular: c, aceite: true, site: $('ps').value }).then(function () {
-      $('pedido').innerHTML = '<h2>Pedido enviado!</h2><p class="mut" style="margin:8px 0 18px">Logo alguém do ' + esc(gcSel.nome) + ' vai falar com você.</p><a class="pb-btn ink wide" data-fechar>Entendi</a>';
-    }).catch(function (x) { b.disabled = false; aviso(x && x.message && !/fetch/i.test(x.message) ? x.message : 'Não consegui enviar. Confira a internet.'); });
+      enviado('Pronto! O líder já sabe.', 'Logo alguém do ' + esc(gcSel.nome) + ' vai falar com você.');
+    }).catch(falhou(b));
+  }
+  function enviarOracao(e) {
+    e.preventDefault();
+    var t = $('or-texto').value.trim(), b = $('or-enviar');
+    if (t.length < 5) return aviso('Escreva seu pedido.');
+    b.disabled = true;
+    pedir({ acao: 'oracao', texto: t, nome: $('or-nome').value.trim(), site: $('or-site').value }).then(function () {
+      $('oracaoform').reset(); b.disabled = false; enviado('Recebemos o seu pedido.', 'Vamos orar por você.');
+    }).catch(falhou(b));
+  }
+  function abrirServir(id) {
+    var m = (d.ministerios || []).filter(function (x) { return x.id === id; })[0]; if (!m) return;
+    var f = document.createElement('div'); f.className = 'folha'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', 'Quero servir');
+    f.innerHTML = '<form id="servir" novalidate><h2>Servir em ' + esc(m.nome) + '</h2><p class="mut">O líder recebe seu pedido e chama você no WhatsApp.</p>' +
+      entrada('sn', 'Seu nome', 'autocomplete="name" maxlength="80"') + entrada('sc', 'Seu WhatsApp', 'inputmode="tel" autocomplete="tel" maxlength="20"') + armadilha('ss') +
+      aceite('sa', 'Autorizo ' + esc(d.nome) + ' a usar meu nome e celular para falar comigo sobre este ministério. Os dados são guardados por até 6 meses.') +
+      '<button class="pb-btn coral wide" type="submit" id="sv-enviar">Quero servir</button><a class="pb-btn soft wide" style="margin-top:8px" data-fechar>Cancelar</a></form>';
+    document.querySelector('.app').appendChild(f);
+    $('servir').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var n = $('sn').value.trim(), c = $('sc').value.replace(/\D/g, ''), b = $('sv-enviar');
+      if (n.length < 2) return aviso('Informe seu nome.');
+      if (c.length < 10) return aviso('Informe o celular com DDD.');
+      if (!$('sa').checked) return aviso('Marque a autorização para continuar.');
+      b.disabled = true;
+      pedir({ acao: 'servir', ministerioId: id, nome: n, celular: c, aceite: true, site: $('ss').value }).then(function () { f.remove(); enviado('Pronto! Recebemos.', 'Alguém de ' + esc(m.nome) + ' vai falar com você.'); }).catch(falhou(b));
+    });
+  }
+
+  /* "Eu vou" e "Amém": so um codigo do aparelho, sem nome nem telefone. */
+  function guardado(k) { try { return JSON.parse(localStorage.getItem('g2.' + k) || '[]'); } catch (e) { return []; } }
+  function aparelho() {
+    var a = ''; try { a = localStorage.getItem('g2.aparelho') || ''; } catch (e) { /* sem armazenamento */ }
+    if (!a) { a = 'ap-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8); try { localStorage.setItem('g2.aparelho', a); } catch (e) { /* idem */ } }
+    return a;
+  }
+  function rotuloVou(on) { return on ? 'Você vai' : 'Eu vou'; }
+  function botaoVou(e) { if (!e.id) return ''; var on = guardado('vou').indexOf(e.id) >= 0; return '<button type="button" class="pb-btn soft go' + (on ? ' ok' : '') + '" data-reagir="vou" data-alvo="' + esc(e.id) + '">' + rotuloVou(on) + '</button>'; }
+  function botaoAmem(w) { if (!w.id) return ''; var on = guardado('amem').indexOf(w.id) >= 0; return '<button type="button" class="pb-btn soft' + (on ? ' ok' : '') + '" data-reagir="amem" data-alvo="' + esc(w.id) + '">Amém · <span>' + (w.amens || 0) + '</span></button>'; }
+  function reagir(b) {
+    var tipo = b.dataset.reagir, alvo = b.dataset.alvo, l = guardado(tipo), on = l.indexOf(alvo) < 0;
+    b.disabled = true;
+    pedir({ acao: 'reagir', tipo: tipo, alvo: alvo, aparelho: aparelho(), marcado: on }).then(function (r) {
+      l = l.filter(function (x) { return x !== alvo; }); if (on) l.push(alvo);
+      try { localStorage.setItem('g2.' + tipo, JSON.stringify(l.slice(-100))); } catch (e) { /* idem */ }
+      todos('[data-reagir="' + tipo + '"][data-alvo="' + alvo + '"]').forEach(function (x) {
+        x.classList.toggle('ok', on);
+        if (tipo === 'vou') x.textContent = rotuloVou(on); else x.querySelector('span').textContent = r.total;
+      });
+      if (tipo === 'amem') d.palavras.forEach(function (w) { if (w.id === alvo) w.amens = r.total; });
+      b.disabled = false;
+    }).catch(falhou(b));
+  }
+
+  /* "Me lembre": arquivo de calendario com o culto toda semana e alarme 1 hora antes. Nada e enviado. */
+  function lembrar() {
+    var p = proximoCulto(); if (!p) return;
+    var z = function (x) { return x.getFullYear() + String(x.getMonth() + 1).padStart(2, '0') + String(x.getDate()).padStart(2, '0') + 'T' + String(x.getHours()).padStart(2, '0') + String(x.getMinutes()).padStart(2, '0') + '00'; };
+    var t = function (x) { return String(x || '').replace(/[\\;,]/g, ' ').replace(/\s+/g, ' ').trim(); };
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//2Gather//pagina-publica//PT', 'BEGIN:VEVENT', 'UID:culto-' + slug + '-' + p.data.getDay() + '@2gather.app.br', 'DTSTAMP:' + z(new Date()),
+      'DTSTART:' + z(p.data), 'DURATION:PT1H30M', 'RRULE:FREQ=WEEKLY', 'SUMMARY:' + t((p.nome || 'Culto') + ' - ' + d.nome), 'LOCATION:' + t(endereco()),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Culto em 1 hora', 'TRIGGER:-PT1H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'culto.ics'; document.body.appendChild(a); a.click(); a.remove();
+    aviso('Abra o arquivo e salve no calendário. Ele avisa 1 hora antes.');
   }
 
   /* PUBLICO-5: Quero ser membro. O pedido vai para a secretaria; o cadastro e feito por ela, na base unica. */
@@ -149,40 +226,51 @@
     if (f.fone.replace(/\D/g, '').length < 10) return falta('mc', 'Informe o celular com DDD.');
     if (!f.nasc) return falta('md', 'Informe a data de nascimento.');
     if (!f.sexo) return falta('msx', 'Informe o sexo.');
+    if (passo === 1) return irPasso(2);
     if (!f.bairro) return falta('mba', 'Informe o bairro.');
     if (!f.cidade) return falta('mci', 'Informe a cidade.');
-    if (f.aceitaVisita === 'Sim' && !f.endereco) return falta('mru', 'Para receber visita, informe a rua.');
-    if (f.aceitaVisita === 'Sim' && !f.numero) return falta('mnu', 'Informe o número (sem número, escreva S/N).');
+    if (passo === 2) return irPasso(3);
+    if (f.aceitaVisita === 'Sim' && !f.endereco) { irPasso(2); return falta('mru', 'Para receber visita, informe a rua.'); }
+    if (f.aceitaVisita === 'Sim' && !f.numero) { irPasso(2); return falta('mnu', 'Informe o número (sem número, escreva S/N).'); }
     if (f.canal !== 'Outros') f.canalOutro = '';
     if (f.frequentaIgreja !== 'Sim') f.igrejaQual = '';
     if (!$('ma').checked) return aviso('Marque a autorização para continuar.');
     b.disabled = true;
     pedir({ acao: 'membro', nome: f.nome, celular: f.fone, ficha: f, aceite: true, site: $('ms').value }).then(function () {
       $('membroform').innerHTML = '<h2>Recebemos sua ficha!</h2><p class="mut" style="margin:8px 0 18px">A secretaria vai conferir e falar com você pelo WhatsApp.</p><a class="pb-btn ink wide" data-go="inicio">Voltar ao início</a>';
-      $('view').scrollTop = 0;
+      $('mb-barra').hidden = true; $('view').scrollTop = 0;
     }).catch(function (x) { b.disabled = false; aviso(x && x.message && !/fetch/i.test(x.message) ? x.message : 'Não consegui enviar. Confira a internet.'); });
   }
   function entrada(id, rot, extra) { return '<input class="in-f" id="' + id + '" placeholder="' + rot + '" aria-label="' + rot + '" ' + (extra || '') + '>'; }
   function escolha(id, rot, lista) { return '<label class="mut lb" for="' + id + '">' + rot + '</label><select class="in-f" id="' + id + '">' + lista.map(function (o) { return '<option value="' + (o === '— selecionar —' ? '' : o) + '">' + o + '</option>'; }).join('') + '</select>'; }
+  var passo = 1;
   function telaMembro() {
     var SN = ['Não', 'Sim'];
-    return cabeca('Fazer parte') + '<div class="pad"><form id="membroform" novalidate><p class="mut">Preencha sua ficha. A secretaria confere e aprova. Com * é obrigatório.</p>' +
-      '<h3>Sobre você</h3>' + entrada('mn', 'Nome completo *', 'autocomplete="name" maxlength="80"') + entrada('map', 'Como gosta de ser chamado(a)', 'autocomplete="nickname" maxlength="60"') +
-      entrada('mc', 'WhatsApp com DDD *', 'inputmode="tel" autocomplete="tel" maxlength="20"') +
-      '<label class="mut lb" for="md">Data de nascimento *</label><input class="in-f" id="md" type="date" autocomplete="bday">' +
-      escolha('msx', 'Sexo *', ['— selecionar —', 'Masculino', 'Feminino']) +
-      '<h3>Onde você mora</h3>' + entrada('mcep', 'CEP (preenche o endereço)', 'inputmode="numeric" autocomplete="postal-code" maxlength="9"') +
+    return '<div class="head"><a class="back" data-voltar aria-label="Voltar">' + ic('next') + '</a><h2>Fazer parte</h2></div><div class="steps" id="mb-barra"><i class="f"></i><i></i><i></i></div>' +
+      '<div class="pad"><form id="membroform" novalidate><p class="mut" id="mb-passo">Passo 1 de 3</p>' +
+      '<fieldset class="passof" data-passo="1"><h2>Como você se chama?</h2>' + entrada('mn', 'Nome completo *', 'autocomplete="name" maxlength="80"') + entrada('map', 'Como gosta de ser chamado(a)', 'autocomplete="nickname" maxlength="60"') +
+      entrada('mc', 'Seu WhatsApp com DDD *', 'inputmode="tel" autocomplete="tel" maxlength="20"') +
+      '<label class="mut lb" for="md">Data de nascimento *</label><input class="in-f" id="md" type="date" autocomplete="bday">' + escolha('msx', 'Sexo *', ['— selecionar —', 'Masculino', 'Feminino']) + '</fieldset>' +
+      '<fieldset class="passof" data-passo="2" hidden><h2>Onde você mora?</h2>' + entrada('mcep', 'CEP (preenche o endereço)', 'inputmode="numeric" autocomplete="postal-code" maxlength="9"') +
       entrada('mru', 'Rua', 'autocomplete="address-line1" maxlength="120"') + entrada('mnu', 'Número', 'maxlength="12"') + entrada('mco', 'Complemento', 'maxlength="60"') +
-      entrada('mba', 'Bairro *', 'maxlength="80"') + entrada('mci', 'Cidade *', 'maxlength="80" value="' + esc((d.endereco || {}).cidade || '') + '"') +
-      '<h3>Você e a igreja</h3>' + escolha('mca', 'Como conheceu a igreja', ['— selecionar —', 'Evangelismo', 'Convite de membros', 'GC', 'Redes sociais', 'Outros']) +
+      entrada('mba', 'Bairro *', 'maxlength="80"') + entrada('mci', 'Cidade *', 'maxlength="80" value="' + esc((d.endereco || {}).cidade || '') + '"') + '</fieldset>' +
+      '<fieldset class="passof" data-passo="3" hidden><h2>Você e a igreja</h2>' + escolha('mca', 'Como conheceu a igreja', ['— selecionar —', 'Evangelismo', 'Convite de membros', 'GC', 'Redes sociais', 'Outros']) +
       '<div id="mcaow" hidden>' + entrada('mcao', 'Qual? (informe)', 'maxlength="80"') + '</div>' + entrada('mcv', 'Quem convidou você', 'maxlength="80"') +
       escolha('mfi', 'Frequenta outra igreja?', SN) + '<div id="miqw" hidden>' + entrada('miq', 'Qual igreja?', 'maxlength="80"') + '</div>' +
       escolha('mav', 'Aceita receber uma visita em casa?', SN) +
-      '<textarea class="in-f" id="mob" rows="3" maxlength="500" placeholder="Algo que queira nos contar (opcional)" aria-label="Observações" style="padding-top:14px"></textarea>' +
-      '<input class="armadilha" id="ms" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-      '<label class="ck"><input type="checkbox" id="ma"> <span>Autorizo ' + esc(d.nome) + ' a usar estes dados para o meu cadastro e para falar comigo. Enquanto não for aprovado, o pedido fica guardado por até 6 meses. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></span></label>' +
-      '<button class="pb-btn coral wide" type="submit" id="mb-enviar">Enviar ficha</button></form></div>';
+      '<textarea class="in-f" id="mob" rows="3" maxlength="500" placeholder="Algo que queira nos contar (opcional)" aria-label="Observações" style="padding-top:14px"></textarea>' + armadilha('ms') +
+      aceite('ma', 'Autorizo ' + esc(d.nome) + ' a usar estes dados para o meu cadastro e para falar comigo. Enquanto não for aprovado, o pedido fica guardado por até 6 meses.') + '</fieldset>' +
+      '<button class="pb-btn coral wide" type="submit" id="mb-enviar" style="margin-top:16px">Continuar</button></form></div>';
   }
+  function irPasso(n) {
+    passo = n;
+    todos('.passof').forEach(function (x) { x.hidden = +x.dataset.passo !== n; });
+    todos('#mb-barra i').forEach(function (x, i) { x.classList.toggle('f', i < n); });
+    $('mb-passo').textContent = 'Passo ' + n + ' de 3';
+    $('mb-enviar').textContent = n < 3 ? 'Continuar' : 'Enviar ficha';
+    $('view').scrollTop = 0;
+  }
+
   /* CEP preenche rua, bairro e cidade; telefone ganha a mascara; "Outros" e "Sim" abrem o campo "Qual?" */
   function ajudaFicha(e) {
     var t = e.target;
@@ -202,15 +290,40 @@
     }
   }
 
-  function cabeca(titulo) { return '<div class="head"><a class="back" data-go="inicio" aria-label="Voltar">' + ic('next') + '</a><h2>' + titulo + '</h2></div>'; }
-  function palavraCard(w) { return '<div class="pb-card lav"><span class="mut">Palavra de ' + esc(w.autor) + '</span><p class="quote">“' + esc(w.titulo) + '”</p><div class="row"><a class="pb-btn ink" data-go="palavra">Ler agora</a><a class="pb-btn white" data-enviar>' + ic('share') + 'Enviar</a></div></div>'; }
-  function eventoCard(e) { var q = quando(e.inicio); return '<div class="gc"><div class="who"><span class="av">' + q.dia + '</span><div><b>' + esc(e.nome) + '</b><div class="mut">' + q.dia + ' ' + q.mes.toLowerCase() + ' · ' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</div></div></div></div>'; }
+  function cabeca(titulo, volta) { return '<div class="head">' + (volta === false ? '' : '<a class="back" data-go="' + (volta || 'inicio') + '" aria-label="Voltar">' + ic('next') + '</a>') + '<h2>' + titulo + '</h2></div>'; }
+  function palavraCard(w) {
+    if (!w) return '<div class="pb-card lav"><span class="mut">Palavra do pastor</span><p class="quote">A próxima mensagem chega aqui.</p><a class="pb-btn ink wide" data-go="palavra">Abrir</a></div>';
+    var min = Math.max(1, Math.round(String(w.texto || '').split(/\s+/).length / 180));
+    return '<div class="pb-card lav"><span class="mut">Palavra do pastor · ' + min + ' min de leitura</span><p class="quote">“' + esc(w.titulo) + '”</p><div class="row"><a class="pb-btn ink" data-go="palavra">Ler agora</a><a class="pb-btn white" data-enviar>' + ic('share') + 'Enviar</a></div></div>';
+  }
   function endereco() { var e = d.endereco || {}; return [[e.rua, e.numero].filter(Boolean).join(', '), e.bairro, e.cidade].filter(Boolean).join(' · '); }
+  /* eventos marcados e, para cada culto da semana, a proxima data */
+  function itensAgenda() {
+    var agora = new Date();
+    var cultos = (d.cultos || []).map(function (c) {
+      var h = /^(\d{1,2}):(\d{2})/.exec(c.horario || ''); if (!h || c.dia === '' || c.dia == null) return null;
+      var x = new Date(agora); x.setHours(+h[1], +h[2], 0, 0); x.setDate(x.getDate() + ((+c.dia - x.getDay() + 7) % 7)); if (x <= agora) x.setDate(x.getDate() + 7);
+      return { nome: c.nome, inicio: x.toISOString(), culto: true };
+    }).filter(Boolean);
+    return (d.eventos || []).concat(cultos).sort(function (a, b) { return new Date(a.inicio) - new Date(b.inicio); });
+  }
+  function arte(i) { var c = i % 2 ? ['var(--g-ink)', 'var(--g-lavender)', 60] : ['var(--g-coral)', 'var(--g-coral-600)', 170]; return '<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><rect width="220" height="110" fill="' + c[0] + '"/><circle cx="' + c[2] + '" cy="105" r="70" fill="' + c[1] + '"/></svg>'; }
+  function cartaoEvento(e, i) {
+    var q = quando(e.inicio);
+    return '<div class="ev"><div class="art">' + arte(i) + '<span class="date">' + q.dia + '<small>' + q.mes + '</small></span></div><div class="tx"><b>' + esc(e.nome) + '</b><span class="mut">' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</span>' + botaoVou(e) + '</div></div>';
+  }
+  function linhaAgenda(e) {
+    var q = quando(e.inicio);
+    return '<div class="gc" data-cat="' + (e.culto ? 'culto' : 'evento') + '"><div class="who"><span class="av">' + q.dia + '</span><div><b>' + esc(e.nome) + '</b><div class="mut">' + q.dia + ' ' + q.mes.toLowerCase() + ' · ' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</div></div></div>' + botaoVou(e) + '</div>';
+  }
+  var MAPA = '<div class="map" aria-hidden="true"><svg viewBox="0 0 360 150" preserveAspectRatio="xMidYMid slice"><rect width="360" height="150" fill="var(--g-lavender-soft)"/><path d="M-10 110 L370 40M90 -10 L150 160M250 -10 L230 160M-10 30 L370 130" stroke="var(--g-surface)" stroke-width="9" fill="none"/><circle cx="180" cy="80" r="34" fill="var(--g-coral-soft)"/><circle cx="180" cy="80" r="9" fill="var(--g-ink)"/><circle cx="120" cy="50" r="11" fill="var(--g-coral)"/><circle cx="265" cy="105" r="11" fill="var(--g-coral)"/></svg></div>';
+  var DESTINOS = ['Dízimo', 'Oferta', 'Campanha'], destino = 'Dízimo';
 
   function telas() {
-    var w = (d.palavras || [])[0], ev = d.eventos || [], px = d.pix && d.pix.chave ? d.pix : null, p = proximoCulto(), t = {};
-    var temGente = (d.pastores || []).length || (d.ministerios || []).length, temPrimeira = d.primeiraVez || endereco() || (d.cultos || []).length;
-    var temGcs = !!d.temGcs;
+    var w = (d.palavras || [])[0], px = d.pix && d.pix.chave ? d.pix : null, p = proximoCulto(), t = {};
+    var mins = d.ministerios || [], temGente = (d.pastores || []).length || mins.length, temPrimeira = d.primeiraVez || endereco() || (d.cultos || []).length;
+    var temGcs = !!d.temGcs, podeServir = d.temServir && mins.some(function (m) { return m.id; }), ag = itensAgenda();
+    var proximos = (d.eventos || []).length ? d.eventos.slice(0, 6) : ag.slice(0, 4);
     var atalho = function (go, icone, nome) { return '<a class="st" data-go="' + go + '"><span><i>' + ic(icone) + '</i></span>' + nome + '</a>'; };
 
     t.inicio = '<div class="hero">' + (d.capa ? '<img class="foto" alt="" src="' + esc(d.capa) + '"><div class="veu"></div>' : '<svg viewBox="0 0 400 330" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="330" cy="70" r="90" fill="var(--g-ink-700)"/><circle cx="330" cy="70" r="44" fill="var(--g-coral)"/><path d="M0 250 Q110 180 220 235 T400 215 V330 H0z" fill="var(--g-ink-700)"/></svg>') +
@@ -219,49 +332,69 @@
       (d.instagram ? '<a class="round" target="_blank" rel="noopener" aria-label="Instagram da igreja" href="https://instagram.com/' + encodeURIComponent(d.instagram) + '">' + ic('insta') + '</a>' : '') + '</div>' +
       '<h1>' + esc(d.boasVindas || 'Que bom que você veio.') + '</h1>' +
       (p ? '<p>Próximo culto: ' + DIAS[p.data.getDay()] + ', ' + p.data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</p><div class="count" id="count"></div>' : '<p></p>') +
-      (temPrimeira ? '<div class="row"><a class="pb-btn coral" data-go="primeira">Primeira vez aqui?</a></div>' : '') + '</div></div>' +
-      '<div class="stories">' + (w ? atalho('palavra', 'book', 'Palavra') : '') + atalho('agenda', 'cal', 'Agenda') + (temGcs ? atalho('gcs', 'pin', 'GCs') : '') + (temGente ? atalho('igreja', 'people', 'Nossa gente') : '') + (px ? atalho('contribuir', 'heart', 'Contribuir') : '') + '</div>' +
-      '<div class="pad">' + (INSTALADO ? '' : cartaoInstalar()) + (w ? '<h3>Para você hoje</h3>' + palavraCard(w) : '') +
-      (temGcs ? '<div class="pb-card peach"><p><b>Tem um GC pertinho de você</b></p><p class="mut" style="margin:6px 0 14px">Grupos pequenos que se encontram durante a semana.</p><a class="pb-btn coral wide" data-go="gcs">Achar meu GC</a></div>' : '') +
-      (d.temMembro ? '<div class="pb-card lav"><p><b>Quer fazer parte?</b></p><p class="mut" style="margin:6px 0 14px">Preencha sua ficha e a secretaria fala com você.</p><a class="pb-btn ink wide" data-go="membro">Quero ser membro</a></div>' : '') +
-      (ev.length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3>' + ev.slice(0, 3).map(eventoCard).join('') : '') +
-      (INSTALADO ? cartaoInstalar() : '') +
-      '<p class="mut" style="text-align:center;margin-top:20px">Já é da igreja? <a href="' + urlEntrar() + '"><u>Entrar no app</u></a> · <a href="../privacidade.html"><u>Privacidade</u></a></p></div>';
+      '<div class="row">' + (temPrimeira ? '<a class="pb-btn coral" data-go="primeira">Primeira vez aqui?</a>' : '') + (p ? '<a class="pb-btn white" data-lembrar>Me lembre</a>' : '') + '</div></div></div>' +
+      '<div class="stories">' + atalho('palavra', 'book', 'Palavra') + (temGcs ? atalho('gcs', 'pin', 'GCs') : '') + (temGente ? atalho('igreja', 'people', 'Pastores') : '') + (d.temOracao ? atalho('oracao', 'heart', 'Oração') : '') + (d.temMembro ? atalho('membro', 'star', 'Ser membro') : '') + '</div>' +
+      '<div class="pad"><h3>Para você hoje</h3>' + palavraCard(w) +
+      (proximos.length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3><div class="rail">' + proximos.map(cartaoEvento).join('') + '</div>' : '') +
+      (temGcs ? '<h3>Encontre sua turma</h3><div class="pb-card peach"><h2>Tem um GC pertinho de você</h2><p style="margin:8px 0 16px">Grupos pequenos, em casas, durante a semana.</p><a class="pb-btn coral wide" data-go="gcs">' + ic('pin') + 'Achar meu GC</a></div>' : '') +
+      '<h3>Faça parte</h3><div class="grid">' + (mins.length ? '<a class="box lav" data-go="igreja">' + ic('people') + '<span>Quero servir<small>Ministérios</small></span></a>' : '') +
+      '<a class="box dark" data-go="contribuir">' + ic('heart') + '<span>Contribuir<small>' + (px ? 'Pix em 2 toques' : 'Em breve') + '</small></span></a></div>' +
+      cartaoInstalar() +
+      '<p class="mut" style="text-align:center;margin-top:24px">Já é da igreja? <a href="' + urlEntrar() + '"><u>Entrar no app</u></a> · <a href="../privacidade.html"><u>Privacidade</u></a></p></div>';
 
-    if (temGcs) t.gcs = cabeca('GCs perto de você') + '<div class="pad"><a class="pb-btn soft wide" style="margin:6px 0 14px" data-local>Ordenar pelos mais perto de mim</a><div id="gclista"></div></div>';
+    if (temGcs) t.gcs = cabeca('GCs perto de você', false) + '<div class="pad">' + MAPA + '<a class="pb-btn soft wide" style="margin-top:12px" data-local>Ordenar pelos mais perto de mim</a><div class="chips" id="gcchips"></div><div id="gclista"></div></div>';
+    if (temGcs) { t.conhecer = ''; }
+    t.enviado = '';
 
     if (d.temMembro) t.membro = telaMembro();
 
-    if (temPrimeira) t.primeira = cabeca('Primeira visita') + '<div class="pad">' +
-      ((d.cultos || []).length ? '<div class="gc"><b>Quando</b>' + d.cultos.map(function (c) { return '<p class="mut">' + DIAS[+c.dia] + ', ' + esc(c.horario) + ' · ' + esc(c.nome) + '</p>'; }).join('') + '</div>' : '') +
-      (endereco() ? '<div class="gc"><b>Onde</b><p class="mut">' + esc(endereco()) + '</p><a class="pb-btn soft wide" style="margin-top:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.nome + ' ' + endereco()) + '">Abrir no mapa</a></div>' : '') +
-      (d.primeiraVez ? '<div class="gc"><p class="pre">' + esc(d.primeiraVez) + '</p></div>' : '') + '</div>';
+    if (temPrimeira) t.primeira = cabeca('Primeira visita') + '<div class="pad"><p>Sem pressa e sem vergonha. Veja o que esperar.</p>' +
+      '<div class="gc" style="margin-top:16px"><b>Quando e onde</b>' + (d.cultos || []).map(function (c) { return '<p class="mut">' + DIAS[+c.dia] + ', ' + esc(c.horario) + ' · ' + esc(c.nome) + '</p>'; }).join('') +
+      (endereco() ? '<p class="mut">' + esc(endereco()) + '</p><a class="pb-btn soft wide" style="margin-top:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.nome + ' ' + endereco()) + '">Abrir no mapa</a>' : '') + '</div>' +
+      '<div class="gc"><b>Como é o culto</b><p class="mut pre">' + esc(d.primeiraVez || 'Música, palavra e oração.') + '</p></div>' +
+      (mins.some(function (m) { return /kids|infantil|crian/i.test(m.nome); }) ? '<div class="gc"><b>Levando crianças?</b><p class="mut">O ministério Kids recebe as crianças.</p></div>' : '') +
+      (temGcs ? '<a class="pb-btn coral wide" data-go="gcs">Conhecer um GC</a>' : '') + '</div>';
 
-    if (w) t.palavra = cabeca('Palavra do pastor') + '<div class="pad">' + d.palavras.map(function (x, i) {
-      var corpo = '<p class="pre">' + esc(x.texto) + '</p>' + (link(x.video) ? '<a class="pb-btn soft wide" style="margin-top:14px" target="_blank" rel="noopener" href="' + esc(x.video) + '">Assistir</a>' : '');
-      var quem = '<div class="mut">' + esc(x.autor) + ' · ' + new Date(x.publicadoEm).toLocaleDateString('pt-BR') + '</div>';
-      return i ? '<details class="gc"><summary><b>' + esc(x.titulo) + '</b>' + quem + '</summary>' + corpo + '</details>'
-        : '<div class="pb-card dark"><span>' + esc(x.versiculo || '') + '</span><p class="quote">' + esc(x.titulo) + '</p></div><div style="margin:16px 0">' + quem + '</div>' + corpo + '<a class="pb-btn coral wide" style="margin-top:14px" data-enviar>' + ic('share') + 'Enviar para alguém</a>' + (d.palavras.length > 1 ? '<h3>Anteriores</h3>' : '');
-    }).join('') + '</div>';
+    t.palavra = cabeca('Palavra do pastor') + '<div class="pad">' + (!w ? '<div class="pb-card dark"><p class="quote">A próxima mensagem chega aqui.</p></div><p class="mut" style="margin-top:14px">Volte durante a semana.</p>' : d.palavras.map(function (x, i) {
+      var corpo = '<p class="pre">' + esc(x.texto) + '</p>';
+      var video = link(x.video) ? '<a class="pb-btn coral wide" target="_blank" rel="noopener" href="' + esc(x.video) + '">Assistir</a>' : '';
+      var data = new Date(x.publicadoEm).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+      if (i) return '<details class="gc"><summary><b>' + esc(x.titulo) + '</b><div class="mut">' + data + '</div></summary>' + corpo + (video ? '<div style="margin-top:12px">' + video + '</div>' : '') + '</details>';
+      return '<div class="pb-card dark"><span>' + esc(x.versiculo || '') + '</span><p class="quote">' + esc(x.titulo) + '</p>' + video + '</div>' +
+        '<div class="who" style="margin:18px 0"><span class="av">' + iniciais(x.autor) + '</span><div><b>' + esc(x.autor) + '</b><div class="mut">Publicado ' + data + '</div></div></div>' + corpo +
+        '<div class="row" style="margin-top:18px">' + botaoAmem(x) + '<a class="pb-btn soft" data-enviar>Compartilhar</a></div>' + (d.palavras.length > 1 ? '<h3>Anteriores</h3>' : '');
+    }).join('')) + '</div>';
 
-    t.agenda = cabeca('Agenda') + '<div class="pad">' + ((d.cultos || []).length ? '<h3>Toda semana</h3>' + d.cultos.map(function (c) { return '<div class="gc"><b>' + esc(c.nome) + '</b><div class="mut">' + DIAS[+c.dia] + ', ' + esc(c.horario) + '</div></div>'; }).join('') : '') +
-      (ev.length ? '<h3>Próximos eventos</h3>' + ev.map(eventoCard).join('') : '') + (!ev.length && !(d.cultos || []).length ? '<p class="mut">Nada marcado por enquanto.</p>' : '') + '</div>';
+    t.agenda = cabeca('Agenda', false) + '<div class="pad">' + ((d.eventos || []).length && (d.cultos || []).length ? '<div class="chips">' + [['', 'Tudo'], ['culto', 'Cultos'], ['evento', 'Eventos']].map(function (c, i) { return '<button type="button" class="chip' + (i ? '' : ' on') + '" data-filtro="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' : '') +
+      (ag.length ? ag.map(linhaAgenda).join('') : '<p class="mut">Nada marcado por enquanto.</p>') + '</div>';
+
+    if (d.temOracao) t.oracao = cabeca('Podemos orar por você?') + '<div class="pad"><form id="oracaoform" novalidate><p>Só o pastor e o administrador da igreja leem o seu pedido.</p>' +
+      '<textarea class="in-f" id="or-texto" maxlength="600" style="height:130px;padding-top:14px" placeholder="Escreva aqui" aria-label="Seu pedido"></textarea>' + entrada('or-nome', 'Seu nome (opcional)', 'maxlength="80"') + armadilha('or-site') +
+      '<p class="mut" style="margin-top:10px">O pedido é apagado depois de 6 meses. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></p><button class="pb-btn coral wide" type="submit" id="or-enviar" style="margin-top:14px">Enviar pedido</button></form></div>';
 
     if (temGente) t.igreja = cabeca('Nossa gente') + '<div class="pad">' + (d.pastores || []).map(function (x) {
-      return '<div class="pb-card lav" style="text-align:center;margin-bottom:12px"><span class="av" style="width:80px;height:80px;margin:0 auto 10px;font-size:24px">' + iniciais(x.nome) + '</span><h2>' + esc(x.nome) + '</h2><p class="mut">' + esc(x.cargo) + '</p>' + (x.instagram ? '<div style="margin-top:12px">' + insta(x.instagram, 'Seguir') + '</div>' : '') + '</div>'; }).join('') +
-      ((d.ministerios || []).length ? '<h3>Ministérios</h3>' + d.ministerios.map(function (m) { return '<div class="gc"><div class="who"><span class="av">' + iniciais(m.nome) + '</span><div><b>' + esc(m.nome) + '</b>' + (m.descricao ? '<div class="mut">' + esc(m.descricao) + '</div>' : '') + (m.lider ? '<div class="mut">Líder: ' + esc(m.lider) + '</div>' : '') + '</div></div></div>'; }).join('') : '') + '</div>';
+      return '<div class="pb-card lav" style="text-align:center;margin-bottom:12px"><span class="av" style="width:88px;height:88px;margin:0 auto 10px;font-size:26px">' + iniciais(x.nome) + '</span><h2>' + esc(x.nome) + '</h2><p class="mut">' + esc(x.cargo) + '</p>' + (x.instagram ? '<div style="margin-top:12px">' + insta(x.instagram, 'Seguir') + '</div>' : '') + '</div>'; }).join('') +
+      (mins.length ? '<h3>' + (podeServir ? 'Onde você pode servir' : 'Ministérios') + '</h3>' + mins.map(function (m) { return '<div class="gc"><div class="who"><span class="av">' + iniciais(m.nome) + '</span><div><b>' + esc(m.nome) + '</b>' + (m.descricao ? '<div class="mut">' + esc(m.descricao) + '</div>' : '') + (m.lider ? '<div class="mut">Líder: ' + esc(m.lider) + '</div>' : '') + '</div></div>' + (podeServir && m.id ? '<a class="pb-btn soft wide" data-servir="' + esc(m.id) + '">Quero servir</a>' : '') + '</div>'; }).join('') : '') + '</div>';
 
-    if (px) t.contribuir = cabeca('Contribuir') + '<div class="pad"><div class="pb-card peach" style="text-align:center"><p><b>Obrigado por semear com a gente.</b></p><div class="qr" id="pixqr"></div><p><b>' + esc(px.nome) + '</b></p><p class="mut pre">Chave: ' + esc(px.chave) + '</p>' +
-      '<a class="pb-btn coral wide" style="margin-top:14px" data-copiar="chave">Copiar chave Pix</a><a class="pb-btn white wide" style="margin-top:8px" data-copiar="codigo">Copiar Pix copia e cola</a></div><p class="mut" style="margin-top:12px">Confira o nome do recebedor no seu banco antes de confirmar. O pagamento acontece lá, não aqui.</p></div>';
+    t.contribuir = cabeca('Contribuir', false) + '<div class="pad">' + (px ? '<div class="pb-card peach" style="text-align:center"><p><b>Obrigado por semear com a gente.</b></p><div class="vals">' + DESTINOS.map(function (x) { return '<button type="button" class="chip' + (x === destino ? ' on' : '') + '" data-destino="' + x + '">' + x + '</button>'; }).join('') + '</div><div class="qr" id="pixqr"></div><p><b>' + esc(px.nome) + '</b></p><p class="mut pre">Chave: ' + esc(px.chave) + '</p>' +
+      '<a class="pb-btn coral wide" style="margin-top:14px" data-copiar="chave">Copiar chave Pix</a><a class="pb-btn white wide" style="margin-top:8px" data-copiar="codigo">Copiar Pix copia e cola</a></div><p class="mut" style="margin-top:12px">Confira o nome do recebedor no seu banco. O pagamento acontece lá, não aqui.</p>'
+      : '<div class="pb-card peach" style="text-align:center"><p><b>Obrigado por semear com a gente.</b></p><p class="mut" style="margin-top:8px">A contribuição pelo app ainda não está disponível. Fale com a equipe da igreja.</p></div>') + '</div>';
     return t;
   }
 
   function ir(id) {
     var alvo = $(id) || $('inicio'); if (!alvo) return;
-    document.querySelectorAll('.scr').forEach(function (s) { s.classList.toggle('on', s === alvo); });
-    document.querySelectorAll('.nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.go === alvo.id); });
+    todos('.scr').forEach(function (s) { s.classList.toggle('on', s === alvo); });
+    var aba = alvo.id === 'conhecer' ? 'gcs' : alvo.id;
+    todos('.nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.go === aba); });
     $('view').scrollTop = 0;
     if (alvo.id === 'gcs' && !gcs) carregarGcs();
+    if (alvo.id === 'membro' && passo !== 1 && $('mb-enviar')) irPasso(1);
+  }
+  function qrPix() {
+    var q = $('pixqr'); if (!q) return;
+    if (!window.qrcode) { q.hidden = true; return; }
+    try { var g = window.qrcode(0, 'M'); g.addData(brcode(d.pix, destino)); g.make(); q.innerHTML = g.createSvgTag({ scalable: true }); } catch (e) { q.hidden = true; }
   }
 
   function desenhar() {
@@ -271,11 +404,11 @@
     try { localStorage.setItem('g2.igreja', slug); if (!logado) localStorage.setItem('g2.visitante', slug); } catch (e) { /* sem armazenamento */ }
     $('view').innerHTML = Object.keys(t).map(function (k) { return '<section class="scr" id="' + k + '">' + t[k] + '</section>'; }).join('');
     if ($('membroform')) { $('membroform').addEventListener('submit', enviarMembro); $('membroform').addEventListener('input', ajudaFicha); $('membroform').addEventListener('change', ajudaFicha); }
-    $('nav').innerHTML = [['inicio', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['gcs', 'pin', 'GCs'], ['palavra', 'book', 'Palavra'], ['igreja', 'people', 'Igreja'], ['contribuir', 'heart', 'Contribuir']]
-      .filter(function (x) { return t[x[0]]; }).map(function (x) { return '<a data-go="' + x[0] + '">' + ic(x[1]) + x[2] + '</a>'; }).join('');
+    if ($('oracaoform')) $('oracaoform').addEventListener('submit', enviarOracao);
+    $('nav').innerHTML = [['inicio', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['gcs', 'pin', 'Meu GC'], ['palavra', 'book', 'Palavra'], ['contribuir', 'heart', 'Contribuir']]
+      .filter(function (x) { return x[0] in t; }).map(function (x) { return x[0] === 'gcs' ? '<a class="mid" data-go="gcs"><i>' + ic(x[1]) + '</i>' + x[2] + '</a>' : '<a data-go="' + x[0] + '">' + ic(x[1]) + x[2] + '</a>'; }).join('');
     $('nav').hidden = false;
-    var q = $('pixqr');
-    if (q && window.qrcode) { try { var g = window.qrcode(0, 'M'); g.addData(brcode(d.pix)); g.make(); q.innerHTML = g.createSvgTag({ scalable: true }); } catch (e) { q.hidden = true; } } else if (q) q.hidden = true;
+    qrPix();
     ir('inicio'); contagem(); setInterval(contagem, 30000);
   }
 
@@ -285,12 +418,20 @@
     if (go) ir(go.dataset.go);
     if (cp) {
       if (cp.dataset.copiar === 'pagina') copiar(endPagina(), 'Link copiado.');
-      else copiar(cp.dataset.copiar === 'chave' ? d.pix.chave : brcode(d.pix), 'Copiado. Cole no app do seu banco.');
+      else copiar(cp.dataset.copiar === 'chave' ? d.pix.chave : brcode(d.pix, destino), 'Copiado. Cole no app do seu banco.');
     }
+    var rg = e.target.closest('[data-reagir]'), fl = e.target.closest('[data-filtro]'), gt = e.target.closest('[data-gctipo]'), de = e.target.closest('[data-destino]'), sv = e.target.closest('[data-servir]');
+    if (rg) reagir(rg);
+    if (sv) abrirServir(sv.dataset.servir);
+    if (gt) { gcTipo = gt.dataset.gctipo; listarGcs(); }
+    if (fl) { todos('[data-filtro]').forEach(function (x) { x.classList.toggle('on', x === fl); }); todos('[data-cat]').forEach(function (x) { x.hidden = !!fl.dataset.filtro && x.dataset.cat !== fl.dataset.filtro; }); }
+    if (de) { destino = de.dataset.destino; todos('[data-destino]').forEach(function (x) { x.classList.toggle('on', x === de); }); qrPix(); }
+    if (e.target.closest('[data-lembrar]')) lembrar();
+    if (e.target.closest('[data-voltar]')) { if (passo > 1 && $('mb-enviar')) irPasso(passo - 1); else ir('inicio'); }
     if (e.target.closest('[data-instalar]')) instalar();
     if (e.target.closest('[data-local]')) localizar(e.target.closest('[data-local]'));
     if (e.target.closest('[data-recarregar]')) carregarGcs();
-    if (e.target.closest('[data-conhecer]')) abrirPedido(e.target.closest('[data-conhecer]').dataset.conhecer);
+    if (e.target.closest('[data-conhecer]')) telaConhecer(e.target.closest('[data-conhecer]').dataset.conhecer);
     if (e.target.closest('[data-link]')) compartilhar(d.nome + '\n' + endPagina());
     if (e.target.closest('[data-fechar]') || e.target.classList.contains('folha')) { var fo = document.querySelector('.folha'); if (fo) fo.remove(); }
     if (e.target.closest('[data-enviar]')) {

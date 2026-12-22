@@ -3,6 +3,7 @@
 // PUBLICO-2: {acao:"gcs"} devolve os GCs por distancia (a posicao nao e guardada); {acao:"conhecer"} grava o pedido e avisa o lider.
 // PUBLICO-5: {acao:"membro"} grava o "Quero ser membro" e avisa secretaria, pastor e master.
 // PUBLICO-7: o "membro" agora manda a ficha completa (app.edge_public_member_full), que vai para a aprovacao da secretaria.
+// PUBLICO-8: {acao:"reagir"} "Eu vou"/"Amem" (codigo do aparelho, sem dado pessoal), "oracao" e "servir".
 // Logo e capa saem como links assinados de 1 hora (bucket privado). Nunca devolve ids de pessoas.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -35,14 +36,23 @@ Deno.serve(async (req: Request) => {
       const r = await admin.rpc("edge_public_gcs", { p_slug: slug, p_lat: num(b.lat), p_lng: num(b.lng) });
       return r.error ? out(500, { ok: false, erro: "Não foi possível carregar agora." }) : out(200, r.data);
     }
-    if (b.acao === "conhecer" || b.acao === "membro") {
+    if (["conhecer", "membro", "reagir", "oracao", "servir"].includes(b.acao)) {
       if (String(b.site ?? "")) return out(200, { ok: true });   // campo armadilha: robo preenche, pessoa nao ve
+      const uuid = (x: unknown) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(x ?? ""));
       const ip = String(req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
       const sal = env("SUPABASE_URL") + env("SUPABASE_SERVICE_ROLE_KEY", "APP_SECRET_KEY");
       const h256 = ip ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + ip)))).map((x) => x.toString(16).padStart(2, "0")).join("") : null;
       const comum = { p_slug: slug, p_nome: String(b.nome ?? "").slice(0, 120), p_fone: String(b.celular ?? "").slice(0, 30), p_bairro: String(b.bairro ?? "").slice(0, 80), p_aceite: b.aceite === true, p_ip_hash: h256 };
       let r;
-      if (b.acao === "membro" && b.ficha && typeof b.ficha === "object" && !Array.isArray(b.ficha)) {
+      if (b.acao === "reagir") {
+        if (!uuid(b.alvo) || !["vou", "amem"].includes(b.tipo)) return out(200, { ok: false, erro: "Este item não está mais disponível." });
+        r = await admin.rpc("edge_public_react", { p_slug: slug, p_kind: b.tipo, p_target: b.alvo, p_device: String(b.aparelho ?? "").slice(0, 64), p_on: b.marcado !== false, p_ip_hash: h256 });
+      } else if (b.acao === "oracao") {
+        r = await admin.rpc("edge_public_prayer", { p_slug: slug, p_texto: String(b.texto ?? "").slice(0, 700), p_nome: comum.p_nome, p_ip_hash: h256 });
+      } else if (b.acao === "servir") {
+        if (!uuid(b.ministerioId)) return out(200, { ok: false, erro: "Este ministério não está disponível." });
+        r = await admin.rpc("edge_public_serve", { p_slug: slug, p_ministry: b.ministerioId, p_nome: comum.p_nome, p_fone: comum.p_fone, p_aceite: comum.p_aceite, p_ip_hash: h256 });
+      } else if (b.acao === "membro" && b.ficha && typeof b.ficha === "object" && !Array.isArray(b.ficha)) {
         // PUBLICO-7: ficha completa; o banco só lê os campos da lista dele e limita cada um
         const ficha = { ...b.ficha, nome: comum.p_nome, fone: comum.p_fone };
         if (JSON.stringify(ficha).length > 4000) return out(200, { ok: false, erro: "Texto grande demais. Resuma as observações." });
