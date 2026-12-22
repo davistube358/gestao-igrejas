@@ -48,7 +48,7 @@
       cartao('Eventos que aparecem', '<p class="g-help">Os eventos da igreja toda aparecem sozinhos. Desmarque o que quiser esconder.</p>' + ((d.eventos || []).map(function (e) { return marca('pe-on', e.id, esc(e.nome) + ' · ' + new Date(e.inicio).toLocaleDateString('pt-BR'), ocultos.indexOf(e.id) < 0); }).join('') || '<p class="g-muted">Nenhum evento próximo.</p>')) +
       '<div class="g-actions g-actions--sticky" style="bottom:0"><button type="button" class="g-btn g-btn--primary" data-pub="salvar">Salvar página</button></div>';
 
-    el.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Página pública"><div class="g-modal__head"><h2 class="g-h3">Página pública</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pub="fechar">Fechar</button></div><div class="g-modal__body"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="pedidos" style="margin-bottom:12px">Pedidos recebidos</button>' + gerar + qrCard + conf + palavra + '</div></div>';
+    el.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Página pública"><div class="g-modal__head"><h2 class="g-h3">Página pública</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pub="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="pedidos" style="margin-bottom:12px">Pedidos recebidos</button>' + gerar + qrCard + conf + palavra + '</div></div>';
     if (qrCard) qr();
   }
 
@@ -176,7 +176,7 @@
   function pintarPedidos() {
     var l = soTipo ? itens.filter(function (x) { return x.tipo === soTipo; }) : itens;
     var titulo = soTipo === 'membro' ? 'Cadastros para aprovar' : 'Pedidos da página pública';
-    pd.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="' + titulo + '"><div class="g-modal__head"><h2 class="g-h2">' + titulo + '</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-ped="fechar">Fechar</button></div><div class="g-modal__body">' +
+    pd.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="' + titulo + '"><div class="g-modal__head"><h2 class="g-h2">' + titulo + '</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-ped="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body">' +
       (l.length ? l.map(function (x) {
         var m = x.tipo === 'membro';
         return cartao(esc(x.nome) + ' · ' + SIT[x.situacao], '<p class="g-help">' + (m ? '<b>Quer ser membro</b>' : 'Quer conhecer o ' + esc(x.gc)) + ' · ' + new Date(x.em).toLocaleDateString('pt-BR') + (x.nota ? ' · ' + esc(x.nota) : '') + '</p>' + (m && aberto(x) ? ficha(x) : '') +
@@ -285,12 +285,13 @@
   }
   function pintarPalavra() {
     var u = cfg().usuario || {};
-    pl.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Palavra do pastor"><div class="g-modal__head"><h2 class="g-h2">Palavra do pastor</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pal="fechar">Fechar</button></div><div class="g-modal__body">' +
+    pl.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Palavra do pastor"><div class="g-modal__head"><h2 class="g-h2">Palavra do pastor</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pal="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body">' +
       (paginaNoAr ? '' : '<div class="g-alert g-alert--warning">A página pública está desligada: a palavra aparece quando o Master ligar a página.</div>') +
       '<input type="hidden" id="pl-id"><div class="g-field"><label class="g-field-label" for="pl-texto">Mensagem</label><textarea class="g-textarea" id="pl-texto" rows="11" maxlength="6000" placeholder="Escreva ou cole aqui. Se deixar o título em branco, a primeira linha vira o título."></textarea></div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 10px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pal="colar">Colar</button><span class="g-help" id="pl-conta">0 de 6000</span></div>' +
       campo('pl-titulo', 'Título (opcional)', '', 'maxlength="120"') +
       '<details style="margin-bottom:12px"><summary class="g-help">Versículo, vídeo e autor</summary>' + campo('pl-vers', 'Versículo', '', 'maxlength="80"') + campo('pl-video', 'Link do vídeo', '', 'maxlength="300" placeholder="https://"') + campo('pl-autor', 'Autor', u.nome || '', 'maxlength="80"') + '</details>' +
+      '<div class="g-alert g-alert--danger" id="pl-erro" role="alert" hidden></div>' +
       '<button type="button" class="g-btn g-btn--primary" data-pal="publicar">Publicar</button>' +
       (palavras.length ? '<h3 class="g-card__title" style="margin-top:18px">Já publicadas</h3>' + palavras.map(function (w) { return '<div class="g-list__item"><div class="g-list__body"><div class="g-list__title">' + esc(w.titulo) + '</div><div class="g-list__meta">' + esc(w.autor) + ' · ' + new Date(w.publicadoEm).toLocaleDateString('pt-BR') + '</div></div><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pal="editar" data-id="' + w.id + '">Editar</button></div>'; }).join('') : '') +
       '</div></div>';
@@ -318,12 +319,17 @@
       na('pl-id').value = w.id; na('pl-texto').value = w.texto; na('pl-titulo').value = w.titulo; na('pl-vers').value = w.versiculo || ''; na('pl-video').value = w.video || ''; na('pl-autor').value = w.autor; contarLetras(); na('pl-texto').focus();
     } else if (a === 'publicar') {
       var txt = na('pl-texto').value.trim(), tit = na('pl-titulo').value.trim();
-      if (!txt) { toast('Escreva ou cole a mensagem.'); return; }
+      var av = na('pl-erro'); av.hidden = true;
+      if (!txt) { av.textContent = 'Escreva ou cole a mensagem.'; av.hidden = false; return; }
       var partes = tit ? { titulo: tit, texto: txt } : primeiraLinha(txt);
-      b.disabled = true;
+      b.disabled = true; b.textContent = 'Publicando…';
       rpc('v39_public_word_save', { p_church_id: ig(), p: { id: na('pl-id').value, autor: na('pl-autor').value.trim(), titulo: partes.titulo, versiculo: na('pl-vers').value.trim(), texto: partes.texto, video: na('pl-video').value.trim() } })
         .then(function () { pl.remove(); toast('Palavra publicada.'); })
-        .catch(function (err) { b.disabled = false; erro(err); });
+        .catch(function (err) {
+          b.disabled = false; b.textContent = 'Publicar';
+          var m = String((err && (err.message || err.details)) || err);
+          av.textContent = 'Não publicou: ' + (/PERMISSION|ACCESS/.test(m) ? 'seu perfil não permite esta ação.' : m.replace(/^[A-Z_]+:\s*/, '')); av.hidden = false;
+        });
     }
   }
   window.G2_PUBLICO = { pedidos: pedidos, blocoIni: blocoIni, acoesAviso: acoesAviso, palavra: palavra };
