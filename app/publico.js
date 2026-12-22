@@ -84,6 +84,59 @@
     return s + crc16(s);
   }
 
+  /* PUBLICO-2: GCs proximos. A posicao do aparelho vai so para ordenar e nao e guardada; aparece bairro e distancia aproximada. */
+  var gcs = null, gcSel = null, posicao = null;
+  function pedir(corpo) {
+    corpo.slug = slug;
+    return fetch(URL_EDGE, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CHAVE, Authorization: 'Bearer ' + CHAVE }, body: JSON.stringify(corpo) }).then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.erro || ''); return r; });
+  }
+  function gcCard(g) {
+    var quando = g.dia == null ? '' : DIAS[g.dia] + (g.hora ? ', ' + g.hora : '');
+    var faixa = [g.tipo, g.idadeMin != null && g.idadeMax != null && g.idadeMax < 99 ? g.idadeMin + ' a ' + g.idadeMax + ' anos' : ''].filter(Boolean).join(' · ');
+    return '<div class="gc"><div class="who"><span class="av">' + iniciais(String(g.nome).replace(/^gc\s+/i, '')) + '</span><div><b>' + esc(g.nome) + '</b><div class="mut">' + esc(g.bairro || '') + '</div></div></div>' +
+      (g.km != null ? '<span class="tag near">cerca de ' + g.km + ' km</span>' : '') + (quando ? '<span class="tag">' + esc(quando) + '</span>' : '') + (faixa ? '<span class="tag">' + esc(faixa) + '</span>' : '') +
+      '<a class="pb-btn coral wide" data-conhecer="' + esc(g.id) + '">Quero conhecer</a></div>';
+  }
+  function listarGcs() {
+    var el = $('gclista'); if (!el) return;
+    el.innerHTML = gcs.length ? gcs.map(gcCard).join('') : '<p class="mut">Nenhum GC disponível por enquanto.</p>';
+  }
+  function carregarGcs() {
+    var el = $('gclista'); if (!el) return;
+    el.innerHTML = '<p class="mut">Carregando…</p>';
+    pedir(posicao ? { acao: 'gcs', lat: posicao.lat, lng: posicao.lng } : { acao: 'gcs' }).then(function (r) { gcs = r.gcs || []; listarGcs(); })
+      .catch(function () { el.innerHTML = '<p class="mut">Não consegui carregar os GCs.</p><a class="pb-btn soft wide" data-recarregar>Tentar de novo</a>'; });
+  }
+  function localizar(b) {
+    if (!navigator.geolocation) return aviso('Este aparelho não informa a localização.');
+    b.textContent = 'Procurando…';
+    navigator.geolocation.getCurrentPosition(function (p) { posicao = { lat: Math.round(p.coords.latitude * 1000) / 1000, lng: Math.round(p.coords.longitude * 1000) / 1000 }; b.hidden = true; carregarGcs(); },
+      function () { b.textContent = 'Ordenar pelos mais perto de mim'; aviso('Sem a localização, mostro todos pelo bairro.'); }, { timeout: 10000, maximumAge: 300000 });
+  }
+  function abrirPedido(id) {
+    gcSel = (gcs || []).filter(function (g) { return g.id === id; })[0]; if (!gcSel) return;
+    var f = document.createElement('div'); f.className = 'folha'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', 'Quero conhecer');
+    f.innerHTML = '<form id="pedido" novalidate><h2>' + esc(gcSel.nome) + '</h2><p class="mut">O líder recebe seu pedido e chama você no WhatsApp.</p>' +
+      '<input class="in-f" id="pn" placeholder="Seu nome" aria-label="Seu nome" autocomplete="name" maxlength="80">' +
+      '<input class="in-f" id="pc" placeholder="Celular com DDD" aria-label="Celular com DDD" inputmode="tel" autocomplete="tel" maxlength="20">' +
+      '<input class="armadilha" id="ps" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      '<label class="ck"><input type="checkbox" id="pa"> <span>Autorizo ' + esc(d.nome) + ' a usar meu nome e celular para o contato sobre este GC. Os dados são guardados por até 6 meses. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></span></label>' +
+      '<button class="pb-btn coral wide" type="submit" id="pb-enviar">Enviar pedido</button><a class="pb-btn soft wide" style="margin-top:8px" data-fechar>Cancelar</a></form>';
+    document.querySelector('.app').appendChild(f);
+    $('pedido').addEventListener('submit', enviarPedido);
+  }
+  function enviarPedido(e) {
+    e.preventDefault();
+    var n = $('pn').value.trim(), c = $('pc').value.replace(/\D/g, ''), b = $('pb-enviar');
+    if (n.length < 2) return aviso('Informe seu nome.');
+    if (c.length < 10) return aviso('Informe o celular com DDD.');
+    if (!$('pa').checked) return aviso('Marque a autorização para continuar.');
+    b.disabled = true;
+    pedir({ acao: 'conhecer', gcId: gcSel.id, nome: n, celular: c, aceite: true, site: $('ps').value }).then(function () {
+      $('pedido').innerHTML = '<h2>Pedido enviado!</h2><p class="mut" style="margin:8px 0 18px">Logo alguém do ' + esc(gcSel.nome) + ' vai falar com você.</p><a class="pb-btn ink wide" data-fechar>Entendi</a>';
+    }).catch(function (x) { b.disabled = false; aviso(x && x.message && !/fetch/i.test(x.message) ? x.message : 'Não consegui enviar. Confira a internet.'); });
+  }
+
   function cabeca(titulo) { return '<div class="head"><a class="back" data-go="inicio" aria-label="Voltar">' + ic('next') + '</a><h2>' + titulo + '</h2></div>'; }
   function palavraCard(w) { return '<div class="pb-card lav"><span class="mut">Palavra de ' + esc(w.autor) + '</span><p class="quote">“' + esc(w.titulo) + '”</p><div class="row"><a class="pb-btn ink" data-go="palavra">Ler agora</a><a class="pb-btn white" data-enviar>' + ic('share') + 'Enviar</a></div></div>'; }
   function eventoCard(e) { var q = quando(e.inicio); return '<div class="gc"><div class="who"><span class="av">' + q.dia + '</span><div><b>' + esc(e.nome) + '</b><div class="mut">' + q.dia + ' ' + q.mes.toLowerCase() + ' · ' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</div></div></div></div>'; }
@@ -92,6 +145,7 @@
   function telas() {
     var w = (d.palavras || [])[0], ev = d.eventos || [], px = d.pix && d.pix.chave ? d.pix : null, p = proximoCulto(), t = {};
     var temGente = (d.pastores || []).length || (d.ministerios || []).length, temPrimeira = d.primeiraVez || endereco() || (d.cultos || []).length;
+    var temGcs = !!d.temGcs;
     var atalho = function (go, icone, nome) { return '<a class="st" data-go="' + go + '"><span><i>' + ic(icone) + '</i></span>' + nome + '</a>'; };
 
     t.inicio = '<div class="hero">' + (d.capa ? '<img class="foto" alt="" src="' + esc(d.capa) + '"><div class="veu"></div>' : '<svg viewBox="0 0 400 330" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="330" cy="70" r="90" fill="var(--g-ink-700)"/><circle cx="330" cy="70" r="44" fill="var(--g-coral)"/><path d="M0 250 Q110 180 220 235 T400 215 V330 H0z" fill="var(--g-ink-700)"/></svg>') +
@@ -101,11 +155,14 @@
       '<h1>' + esc(d.boasVindas || 'Que bom que você veio.') + '</h1>' +
       (p ? '<p>Próximo culto: ' + DIAS[p.data.getDay()] + ', ' + p.data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</p><div class="count" id="count"></div>' : '<p></p>') +
       (temPrimeira ? '<div class="row"><a class="pb-btn coral" data-go="primeira">Primeira vez aqui?</a></div>' : '') + '</div></div>' +
-      '<div class="stories">' + (w ? atalho('palavra', 'book', 'Palavra') : '') + atalho('agenda', 'cal', 'Agenda') + (temGente ? atalho('igreja', 'people', 'Nossa gente') : '') + (px ? atalho('contribuir', 'heart', 'Contribuir') : '') + '</div>' +
+      '<div class="stories">' + (w ? atalho('palavra', 'book', 'Palavra') : '') + atalho('agenda', 'cal', 'Agenda') + (temGcs ? atalho('gcs', 'pin', 'GCs') : '') + (temGente ? atalho('igreja', 'people', 'Nossa gente') : '') + (px ? atalho('contribuir', 'heart', 'Contribuir') : '') + '</div>' +
       '<div class="pad">' + (INSTALADO ? '' : cartaoInstalar()) + (w ? '<h3>Para você hoje</h3>' + palavraCard(w) : '') +
+      (temGcs ? '<div class="pb-card peach"><p><b>Tem um GC pertinho de você</b></p><p class="mut" style="margin:6px 0 14px">Grupos pequenos que se encontram durante a semana.</p><a class="pb-btn coral wide" data-go="gcs">Achar meu GC</a></div>' : '') +
       (ev.length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3>' + ev.slice(0, 3).map(eventoCard).join('') : '') +
       (INSTALADO ? cartaoInstalar() : '') + '<h3>Faça parte</h3><a class="pb-btn coral wide" href="' + urlEntrar() + '">Criar meu cadastro</a>' +
       '<p class="mut" style="text-align:center;margin-top:20px">Já é da igreja? <a href="' + urlEntrar() + '"><u>Entrar no app</u></a> · <a href="../privacidade.html"><u>Privacidade</u></a></p></div>';
+
+    if (temGcs) t.gcs = cabeca('GCs perto de você') + '<div class="pad"><a class="pb-btn soft wide" style="margin:6px 0 14px" data-local>Ordenar pelos mais perto de mim</a><div id="gclista"></div></div>';
 
     if (temPrimeira) t.primeira = cabeca('Primeira visita') + '<div class="pad">' +
       ((d.cultos || []).length ? '<div class="gc"><b>Quando</b>' + d.cultos.map(function (c) { return '<p class="mut">' + DIAS[+c.dia] + ', ' + esc(c.horario) + ' · ' + esc(c.nome) + '</p>'; }).join('') + '</div>' : '') +
@@ -136,6 +193,7 @@
     document.querySelectorAll('.scr').forEach(function (s) { s.classList.toggle('on', s === alvo); });
     document.querySelectorAll('.nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.go === alvo.id); });
     $('view').scrollTop = 0;
+    if (alvo.id === 'gcs' && !gcs) carregarGcs();
   }
 
   function desenhar() {
@@ -144,7 +202,7 @@
     var mt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (mt) mt.content = d.nome;   // nome do icone no iPhone
     try { localStorage.setItem('g2.igreja', slug); if (!logado) localStorage.setItem('g2.visitante', slug); } catch (e) { /* sem armazenamento */ }
     $('view').innerHTML = Object.keys(t).map(function (k) { return '<section class="scr" id="' + k + '">' + t[k] + '</section>'; }).join('');
-    $('nav').innerHTML = [['inicio', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['palavra', 'book', 'Palavra'], ['igreja', 'people', 'Igreja'], ['contribuir', 'heart', 'Contribuir']]
+    $('nav').innerHTML = [['inicio', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['gcs', 'pin', 'GCs'], ['palavra', 'book', 'Palavra'], ['igreja', 'people', 'Igreja'], ['contribuir', 'heart', 'Contribuir']]
       .filter(function (x) { return t[x[0]]; }).map(function (x) { return '<a data-go="' + x[0] + '">' + ic(x[1]) + x[2] + '</a>'; }).join('');
     $('nav').hidden = false;
     var q = $('pixqr');
@@ -161,6 +219,9 @@
       else copiar(cp.dataset.copiar === 'chave' ? d.pix.chave : brcode(d.pix), 'Copiado. Cole no app do seu banco.');
     }
     if (e.target.closest('[data-instalar]')) instalar();
+    if (e.target.closest('[data-local]')) localizar(e.target.closest('[data-local]'));
+    if (e.target.closest('[data-recarregar]')) carregarGcs();
+    if (e.target.closest('[data-conhecer]')) abrirPedido(e.target.closest('[data-conhecer]').dataset.conhecer);
     if (e.target.closest('[data-link]')) compartilhar(d.nome + '\n' + endPagina());
     if (e.target.closest('[data-fechar]') || e.target.classList.contains('folha')) { var fo = document.querySelector('.folha'); if (fo) fo.remove(); }
     if (e.target.closest('[data-enviar]')) {
