@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-21';   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-23';   // KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -72,7 +72,9 @@
     KIDS_EVENT_CLOSED: 'Evento encerrado ou cancelado.', KIDS_PICKUP_NOT_AUTHORIZED: 'Esta pessoa não está autorizada a retirar a criança.', KIDS_NOT_PRESENT: 'A criança não está mais na sala.',
     KIDS_BROUGHT_BY_INVALID: 'Quem trouxe precisa ser responsável ou autorizado na família.', KIDS_BROUGHT_BY_REQUIRED: 'Informe quem trouxe a criança.', KIDS_CODE_EXHAUSTED: 'Não foi possível gerar um código livre. Tente de novo.',
     KIDS_CHECKIN_NOT_FOUND: 'Entrada não encontrada.', REGISTRO_TRAVADO: 'Evento encerrado há mais de 24h: travado. Peça ao pastor para reabrir.',
-    PHOTO_SIZE_INVALID: 'A foto deve ter até 5 MB.', PHOTO_OWNED_BY_OTHER_CHURCH: 'A foto desta pessoa pertence a outra igreja.'
+    PHOTO_SIZE_INVALID: 'A foto deve ter até 5 MB.',
+    KIDS_BIRTH_REQUIRED: 'Informe antes a data de nascimento da criança (Editar dados).', KIDS_LINK_NOTHING: 'Este responsável não tem nada para atualizar.',
+    KIDS_LINK_CLOSED: 'Este link já foi encerrado.', KIDS_LINK_PENDING: 'Ainda falta salvar a foto ou a autorização.', KIDS_LINK_STATE: 'O responsável ainda não enviou.', PHOTO_OWNED_BY_OTHER_CHURCH: 'A foto desta pessoa pertence a outra igreja.'
   };
   function traduz(e) {
     var t = String((e && (e.message || e.code)) || e || '');
@@ -538,14 +540,131 @@
     }).join('') + '</div>';
     return h;
   }
+  /* ═════════ KIDS-23: o responsável confirma pelo QR code; a equipe confere antes de liberar ═════════ */
+  function adultosQr(x) { return adultosDa(x).filter(function (a) { return a.papel === 'responsavel' || a.podeRetirar; }); }
+  function carregarLinks(x) {
+    var id = x.p.pessoaId; S.links = S.links || {};
+    if (S.links[id] !== undefined) return;
+    S.links[id] = null;   // null = sem resposta (ou sem permissão / servidor sem KIDS_23): o botão não aparece
+    rpc('v39_kids_link_list', { p: { ministerioId: S.min, pessoas: adultosQr(x).map(function (a) { return a.pessoaId; }) } })
+      .then(function (l) { S.links[id] = l || []; pintar(); }).catch(function () {});
+  }
+  function blocoQr(x) {
+    carregarLinks(x);
+    var l = S.links[x.p.pessoaId], h = ''; if (!l) return '';
+    l.filter(function (k) { return k.status === 'sent'; }).forEach(function (k) {
+      h += '<div class="g-alert g-alert--warning"><b>' + esc(k.nome) + ' enviou pelo celular.</b> Confira antes de liberar.</div>' +
+        '<button class="g-btn g-btn--primary" data-k="qrConferir" data-v="' + esc(k.id) + '" style="width:100%;margin-bottom:8px">Conferir</button>';
+    });
+    var falta = faltasDe(x.p, true).length || adultosQr(x).some(function (a) { return faltasDe(a, true).length; });
+    if (!h && falta && adultosQr(x).length) h = '<button class="g-btn g-btn--secondary" data-k="qrAbrir" data-v="' + esc(x.p.pessoaId) + '" style="width:100%;margin-bottom:8px">Atualizar pelo QR code</button>';
+    return h;
+  }
+  function qrAbrir() {
+    var x = S.qrCrianca; if (!x) return;
+    modal('<h2 class="g-h2">Quem vai atualizar?</h2><div class="sb">O link é só dessa pessoa.</div><div class="gap"></div>' + adultosQr(x).map(function (a) {
+      return '<button class="g-btn g-btn--secondary" data-k="qrGerar" data-v="' + esc(a.pessoaId) + '" style="width:100%;margin-bottom:8px">' + esc(a.nome) + (a.parentesco ? ' (' + esc(a.parentesco) + ')' : '') + '</button>';
+    }).join('') + '<button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+  }
+  function urlQr(token) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'confirmar.html#' + token; }
+  function libQr() {
+    if (window.qrcode) return Promise.resolve();
+    return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  }
+  function criarLink(gid, canal) {
+    return rpc('v39_kids_link_create', { p: { ministerioId: S.min, responsavelId: gid, canal: canal } });
+  }
+  function qrGerar(gid) {
+    var x = S.qrCrianca, a = x && adultosQr(x).filter(function (y) { return y.pessoaId === gid; })[0]; if (!a) return;
+    criarLink(gid, 'presencial').then(function (r) {
+      S.qr = { id: r.id, resp: a, ate: new Date(r.expiraEm).getTime(), crianca: x.p.pessoaId };
+      delete S.links[x.p.pessoaId];
+      modal('<h2 class="g-h2">Peça para ' + esc(a.nome) + ' apontar a câmera</h2>' +
+        '<div id="qr-img" style="width:220px;height:220px;margin:12px auto"></div>' +
+        '<div class="sb" id="qr-tempo" style="text-align:center"></div>' +
+        '<div class="g-alert g-alert--warning" id="qr-espera">Aguardando ' + esc(a.nome) + ' enviar. Esta tela atualiza sozinha.</div>' +
+        '<div id="qr-wa">' + (a.whatsapp ? '<button class="g-btn g-btn--secondary" data-k="qrWhats" style="width:100%">Enviar por WhatsApp (vale 7 dias)</button>' : '') + '</div>' +
+        '<div class="gap"></div><button class="g-btn g-btn--outline" data-k="qrCancelar">Cancelar este link</button> <button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+      libQr().then(function () { var el = $('qr-img'); if (!el) return; var g = window.qrcode(0, 'M'); g.addData(urlQr(r.token)); g.make(); el.innerHTML = g.createSvgTag({ scalable: true }); })
+        .catch(function () { var el = $('qr-img'); if (el) el.textContent = 'Não foi possível desenhar o QR code.'; });
+      vigiarQr();
+    }).catch(function (e) { toast(traduz(e), true); });
+  }
+  function vigiarQr() {
+    clearInterval(S.qrTimer);
+    var n = 0;
+    S.qrTimer = setInterval(function () {
+      var el = $('qr-tempo'); if (!el || !S.qr) return clearInterval(S.qrTimer);
+      var seg = Math.max(0, Math.round((S.qr.ate - Date.now()) / 1000));
+      el.textContent = seg ? 'Restam ' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + ' · um envio só' : 'Link vencido. Feche e gere outro.';
+      if (++n % 5) return;
+      var q = S.qr;
+      rpc('v39_kids_link_list', { p: { ministerioId: S.min, pessoas: [q.resp.pessoaId] } }).then(function (l) {
+        var k = (l || []).filter(function (y) { return y.id === q.id && y.status === 'sent'; })[0];
+        if (!k || S.qr !== q || !$('qr-tempo')) return;
+        clearInterval(S.qrTimer); S.links[q.crianca] = l; conferir(k); pintar();
+      }).catch(function () {});
+    }, 1000);
+  }
+  function qrWhats() {
+    var q = S.qr; if (!q) return;
+    criarLink(q.resp.pessoaId, 'whatsapp').then(function (r) {
+      clearInterval(S.qrTimer); S.qr = null;
+      var texto = 'Olá, ' + q.resp.nome + '! Para atualizar o cadastro do Kids, abra o link (vale 7 dias, só para você): ' + urlQr(r.token);
+      modal('<h2 class="g-h2">Link pronto</h2><div class="sb">O QR code anterior deixou de valer.</div><div class="gap"></div>' +
+        '<a class="g-btn g-btn--primary" style="width:100%" target="_blank" rel="noopener" href="https://wa.me/55' + esc(String(q.resp.whatsapp).replace(/\D/g, '')) + '?text=' + encodeURIComponent(texto) + '">Abrir o WhatsApp</a>' +
+        '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+    }).catch(function (e) { toast(traduz(e), true); });
+  }
+  function fecharLink(id, acao) { return rpc('v39_kids_link_close', { p: { ministerioId: S.min, id: id, acao: acao } }); }
+  function qrCancelar() {
+    if (!S.qr) return; var q = S.qr; clearInterval(S.qrTimer);
+    fecharLink(q.id, 'cancelar').then(function () { delete S.links[q.crianca]; S.qr = null; fechar(); toast('Link cancelado.'); pintar(); }).catch(function (e) { toast(traduz(e), true); });
+  }
+  function conferir(k) {
+    S.conf = k;
+    modal('<h2 class="g-h2">Conferir o envio de ' + esc(k.nome) + '</h2>' + (k.itens || []).map(function (i) {
+      return (i.autorizacao ? '<div class="g-alert g-alert--success">Autorização aceita' + (i.quem === 'crianca' ? ' para ' + esc(i.nome) : '') + ', pelo celular.</div>' : '') +
+        (i.foto ? '<div style="font-weight:700;margin:8px 0 4px">Foto de ' + esc(i.nome) + '</div><img src="' + esc(i.imagem || '') + '" alt="Foto enviada" style="width:100%;max-height:300px;object-fit:contain">' : '');
+    }).join('') + '<div class="gap"></div><b>A foto é mesmo de quem está na sua frente?</b><div class="gap"></div>' +
+      '<button class="g-btn g-btn--primary" data-k="qrAprovar" style="width:100%">Sim, aprovar e liberar</button><div class="gap"></div>' +
+      '<button class="g-btn g-btn--outline" data-k="qrRecusar">Não, recusar</button> <button class="g-btn g-btn--outline" data-a="fechar">Depois</button>');
+  }
+  function qrConferir(id) {
+    var x = S.qrCrianca, k = x && (S.links[x.p.pessoaId] || []).filter(function (y) { return y.id === id; })[0]; if (k) conferir(k);
+  }
+  function blobDe(dataUrl) {
+    var bin = atob(String(dataUrl).split(',')[1] || ''), a = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new Blob([a], { type: 'image/jpeg' });
+  }
+  function salvarFotoQr(f) {
+    var caminho = U().igrejaId() + '/people/' + f.pessoaId + '/' + uuid4().toLowerCase() + '.jpg';
+    return U().cliente().then(function (cl) { return cl.storage.from('person-photos').upload(caminho, blobDe(f.imagem), { contentType: 'image/jpeg', upsert: false }); })
+      .then(function (u) { if (u && u.error) throw u.error; return rpc('v39_inst_register_photo', { p_person_id: f.pessoaId, p_storage_path: caminho, p_original_file_name: 'kids-qr.jpg', p_checksum_sha256: null }); })
+      .then(function () { delete S.fotos[f.pessoaId]; delete S.fotoPedida[f.pessoaId]; });
+  }
+  function qrAprovar(v, botao) {
+    var k = S.conf; if (!k) return; if (botao) botao.disabled = true;
+    fecharLink(k.id, 'autorizar')
+      .then(function (r) { return (r.fotos || []).reduce(function (p, f) { return p.then(function () { return salvarFotoQr(f); }); }, Promise.resolve()); })
+      .then(function () { return fecharLink(k.id, 'concluir'); })
+      .then(function () { S.conf = null; S.links = {}; fechar(); toast('Cadastro atualizado.'); return recarregar(); })
+      .catch(function (e) { if (botao) botao.disabled = false; toast(traduz(e), true); });
+  }
+  function qrRecusar() {
+    var k = S.conf; if (!k) return;
+    fecharLink(k.id, 'recusar').then(function () { S.conf = null; S.links = {}; fechar(); toast('Envio recusado. Gere outro QR code.'); pintar(); }).catch(function (e) { toast(traduz(e), true); });
+  }
   function telaCrianca(m, x) {
+    S.qrCrianca = x;
     var f = x.familias[0]; S.aberta = f.id;
     var ad = adultosDa(x), irmaos = [];
     x.familias.forEach(function (fa) { (fa.membros || []).forEach(function (p) { if (p.papel === 'crianca' && p.pessoaId !== x.p.pessoaId && irmaos.indexOf(p) < 0) irmaos.push(p); }); });
     var h = '<button class="g-btn g-btn--outline g-btn--sm" data-k="voltarCriancas" style="margin-bottom:8px">‹ Crianças</button>' +
       '<div class="g-card" style="padding:12px 16px"><div style="display:flex;gap:12px;align-items:center">' + foto(x.p, 72) + '<div><div class="nm" style="font-size:18px">' + esc(x.p.nomeCompleto || x.p.nome) + '</div><div class="sb">' + esc(x.p.idade) + ' anos · ' + (x.p.situacao === 'visiting' ? 'visitante' : 'frequenta') + '</div></div></div>' +
       (pendEntrada(f, x.p).length ? '<div class="g-alert g-alert--danger"><b>Entrada travada.</b> Revise: ' + esc(pendEntrada(f, x.p).join(', ')) + '.</div>' : '<div class="g-alert g-alert--success">Tudo ok para receber.</div>') +
-      (x.p.temAlergia || x.p.temRestricao ? '<div class="g-alert g-alert--danger">' + (x.p.temAlergia ? 'Alergia' : 'Restrição') + ' na ficha.</div>' : '') + acoesDe(m, x.p) + '</div>' +
+      (x.p.temAlergia || x.p.temRestricao ? '<div class="g-alert g-alert--danger">' + (x.p.temAlergia ? 'Alergia' : 'Restrição') + ' na ficha.</div>' : '') + blocoQr(x) + acoesDe(m, x.p) + '</div>' +
       '<div class="g-card" style="padding:4px 16px;margin-top:10px"><div style="font-weight:700;margin:8px 0 2px">Responsáveis e quem pode retirar</div>' +
       (ad.length ? ad.map(function (p) { return linhaMembro(m, f, p); }).join('') : '<div class="sb" style="padding:8px 0">Nenhum responsável ainda.</div>') +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><button class="g-btn g-btn--secondary g-btn--sm" data-k="addVinculo" data-v="responsavel">+ Responsável</button>' +
@@ -1383,7 +1502,7 @@
     atualizarSala: function () { fechar(); carregarSala({ id: S.min }, true); },
     excluirEvento: function () { fechar(); if (!SALA.ev || !U() || !window.G2_MIN || !G2_MIN.excluirEventoDireto) return; G2_MIN.excluirEventoDireto(S.min, SALA.ev, function () { SALA.ev = null; SALA.board = null; pintar(); }); },
     novaCrianca: function () { if (S.lista === null) carregar({ id: S.min }, false); formNovaCrianca(null); },
-    abrirCrianca: function (v) { S.crianca = v; pintar(); window.scrollTo(0, 0); },
+    abrirCrianca: function (v) { S.crianca = v; S.links = {}; pintar(); window.scrollTo(0, 0); },
     voltarCriancas: function () { S.crianca = null; S.aberta = null; pintar(); },
     escolherBase: function (v, t) { marcarEscolhido(t.getAttribute('data-campo'), v, t.getAttribute('data-nome')); },
     salvarNovaCrianca: salvarNovaCrianca,
@@ -1408,7 +1527,8 @@
     addVinculoPessoa: formVinculoPessoa,
     escolherLocal: function (v, t) { S.formVin.vinId = v; var s = $('kvp-sel'); if (s) s.innerHTML = 'Escolhido: <b>' + esc(t.getAttribute('data-nome')) + '</b>'; var r = $('kvp-res'); if (r) r.innerHTML = ''; },
     salvarVinculoPessoa: salvarVinculoPessoa,
-    desvincular: desvincular
+    desvincular: desvincular,
+    qrAbrir: qrAbrir, qrGerar: qrGerar, qrWhats: qrWhats, qrCancelar: qrCancelar, qrConferir: qrConferir, qrAprovar: qrAprovar, qrRecusar: qrRecusar
   };
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-k]'); if (!t) return;
