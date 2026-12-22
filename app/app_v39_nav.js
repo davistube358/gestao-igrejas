@@ -38,7 +38,7 @@
     busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
     fechar: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
-  var DE = { gcs: ['gcs', 'Grupos de crescimento'], chamada: ['agenda', 'Encontros e eventos'], lvnovo: ['visitantes', 'Acompanhamento'], lv: ['lar', 'Visitas'], lar: ['lar', 'Visitas'], lvcasas: ['lar', 'Visitas'], cultos: ['cultos', 'Presença e escalas'], instituto: ['instituto', 'Cursos e atendimentos'], membros: ['pessoas', 'Cadastro de pessoas'], pessoas: ['pessoas', 'Pessoas do GC'], financeiro: ['financeiro', 'Lançamentos'], cursos: ['treinamentos', 'Reuniões'], relatorios: ['relatorios', 'Indicadores'], ministerios: ['ministerios', 'Equipes'], planejamento: ['planejamento', 'Metas e calendário'], atendimento: ['atendimento', 'WhatsApp'], mensagens: ['mensagens', 'Envios'] };
+  var DE = { gcs: ['gcs', 'Grupos de crescimento'], chamada: ['agenda', 'Encontros e eventos'], lvnovo: ['visitantes', 'Acompanhamento'], lv: ['lar', 'Visitas'], lar: ['lar', 'Visitas'], lvcasas: ['lar', 'Visitas'], cultos: ['cultos', 'Presença e escalas'], instituto: ['instituto', 'Cursos e atendimentos'], membros: ['pessoas', 'Cadastro de pessoas'], pessoas: ['pessoas', 'Pessoas do GC'], financeiro: ['financeiro', 'Lançamentos'], cursos: ['treinamentos', 'Reuniões'], relatorios: ['relatorios', 'Indicadores'], ministerios: ['ministerios', 'Equipes'], planejamento: ['planejamento', 'Metas e calendário'], atendimento: ['atendimento', 'Atendimento e envios'], mensagens: ['mensagens', 'Envios'] };
   function ic(k) { return '<svg class="g2-i" viewBox="0 0 24 24" aria-hidden="true">' + (P[k] || P.mais) + '</svg>'; }
   function cont(n) { return n ? '<b class="g-count g2-n">' + (n > 99 ? '99+' : n) + '</b>' : ''; }
 

@@ -279,7 +279,10 @@
   function pintar() {
     var r = $('g2atd'); if (!r) return;
     var abas = abasDoModulo();
-    r.innerHTML = (abas.length > 1 ? '<div class="g-tabs g-tabs--page" role="tablist">' + abas.map(function (a) {
+    var chave = S.gerir && S.ver ? '<div class="g-chips" style="margin-bottom:12px">' + [['atendimento', 'Atendimento'], ['mensagens', 'Envios']].map(function (m) {
+      return '<button type="button" class="g-chip' + (modulo() === m[0] ? ' is-active' : '') + '" aria-pressed="' + (modulo() === m[0]) + '" data-a="aba" data-v="' + m[0] + '">' + m[1] + '</button>';
+    }).join('') + '</div>' : '';   // MSG-UNICO-1
+    r.innerHTML = chave + (abas.length > 1 ? '<div class="g-tabs g-tabs--page" role="tablist">' + abas.map(function (a) {
       return '<button type="button" role="tab" class="g-tab' + (S.aba === a.id ? ' is-active' : '') + '" aria-selected="' + (S.aba === a.id) + '" data-at="aba" data-v="' + a.id + '">' + esc(a.nome) + '</button>';
     }).join('') + '</div>' : '') + '<div id="atd-corpo"></div>';
   }
