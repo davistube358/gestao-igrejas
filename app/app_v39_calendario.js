@@ -38,9 +38,14 @@
   function hoje() { return iso(new Date()); }
   /* FERIADOS-1: marca o dia e mostra o nome. Feriado não é evento: não entra na contagem, na busca nem no .ics */
   function fer(k) { return window.G2_FERIADOS ? window.G2_FERIADOS.texto(k) : ''; }
-  function ferCls(k) { return fer(k) ? ' fer' : ''; }
-  function ferTit(k) { return fer(k) ? ' title="' + esc(window.G2_FERIADOS.dica(k)) + '"' : ''; }
-  function ferNome(k) { var t = fer(k); return t ? '<span class="gcal-fer" title="' + esc(window.G2_FERIADOS.dica(k)) + '">' + esc(t) + '</span>' : ''; }
+  function ferCls(k) { return (fer(k) ? ' fer' : '') + (blq(k) ? ' blq' : ''); }
+  /* BLOQUEIO-1: dias sem atividade, conforme o calendário que está sendo desenhado */
+  var CTXD = '';
+  function blq(k) { return window.G2_BLOQ ? window.G2_BLOQ.noCalendario(k, CTXD) : ''; }
+  function dicaDia(k) { return [fer(k) ? window.G2_FERIADOS.dica(k) : '', blq(k)].filter(Boolean).join(' · '); }
+  function ferTit(k) { var t = dicaDia(k); return t ? ' title="' + esc(t) + '"' : ''; }
+  function ferNome(k) { var t = fer(k), b = blq(k); return (t ? '<span class="gcal-fer" title="' + esc(window.G2_FERIADOS.dica(k)) + '">' + esc(t) + '</span>' : '') + (b ? '<span class="gcal-blq" title="' + esc(b) + '">' + esc(b) + '</span>' : ''); }
+  function selos(k) { return (fer(k) ? ' <span class="fer-selo">' + esc(window.G2_FERIADOS.dica(k)) + '</span>' : '') + (blq(k) ? ' <span class="gcal-blq">' + esc(blq(k)) + '</span>' : ''); }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function mobile() { return window.matchMedia ? window.matchMedia('(max-width: 768px)').matches : window.innerWidth <= 768; }
   function hora(e) { return e.ini ? e.ini + (e.fim ? '–' + e.fim : '') : 'dia todo'; }
@@ -157,7 +162,7 @@
   };
 
   /* ───────── desenho ───────── */
-  function interno(c, ctx) { return c.mob ? telaCelular(c, ctx) : telaComputador(c, ctx); }
+  function interno(c, ctx) { CTXD = ctx; return c.mob ? telaCelular(c, ctx) : telaComputador(c, ctx); }
   function titulo(st) {
     var r = st.ref;
     if (st.vis === 'mes' || st.vis === 'agenda') return cap(MESES[r.getMonth()]) + ' de ' + r.getFullYear();
@@ -242,9 +247,9 @@
       .filter(function (e, i, l) { var o = original(e); return !l.slice(0, i).some(function (x) { return original(x) === o; }); });   // AGENDA-DATAS-1
     var h = '<div class="gcal-ag">', ult = '';
     var dm = function (s) { return s.slice(8, 10) + '/' + s.slice(5, 7); };
-    var cabDia = function (k) { var d = pd(k); return '<div class="g">' + DIAS[d.getDay()] + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()] + (k === hj ? ' · hoje' : '') + (fer(k) ? ' <span class="fer-selo">' + esc(window.G2_FERIADOS.dica(k)) + '</span>' : '') + '</div>'; };
+    var cabDia = function (k) { var d = pd(k); return '<div class="g">' + DIAS[d.getDay()] + ', ' + pad(d.getDate()) + ' de ' + MESES[d.getMonth()] + (k === hj ? ' · hoje' : '') + selos(k) + '</div>'; };
     var soFer = [], nDias = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();   // FERIADOS-1
-    for (var n = 1; n <= nDias; n++) { var kf = iso(new Date(r.getFullYear(), r.getMonth(), n)); if (fer(kf) && !l.some(function (e) { return e.data === kf; })) soFer.push(kf); }
+    for (var n = 1; n <= nDias; n++) { var kf = iso(new Date(r.getFullYear(), r.getMonth(), n)); if ((fer(kf) || blq(kf)) && !l.some(function (e) { return e.data === kf; })) soFer.push(kf); }
     l.forEach(function (e) {
       while (soFer.length && soFer[0] < e.data) h += cabDia(soFer.shift());
       if (e.data !== ult) { ult = e.data; h += cabDia(e.data); }
@@ -272,7 +277,7 @@
     if (cel && um) { var d0 = dias[0], q = doDia(D, iso(d0)).length; h += '<div class="gcal-dayhd"><span><b>' + d0.getDate() + '</b>' + DC[d0.getDay()].toLowerCase() + '.</span><span>' + (q ? q + ' evento(s)' : 'Nada neste dia') + '</span></div>'; }
     if (!cel) h += '<div class="gcal-th" style="grid-template-columns:' + gc + '"><div></div>' + dias.map(function (d) { var k = iso(d); return '<button type="button" class="' + (k === hj ? 'hoje' : '') + ferCls(k) + '"' + ferTit(k) + cal('dia', k, ctx) + '>' + DC[d.getDay()] + '<b>' + d.getDate() + '</b></button>'; }).join('') + '</div>';
     var todos = dias.map(function (d) { return empilhar(doDia(D, iso(d)).filter(function (e) { return !e.ini || e._orig; })); });
-    if (cel || todos.some(function (l) { return l.length; }) || dias.some(function (d) { return fer(iso(d)); }))
+    if (cel || todos.some(function (l) { return l.length; }) || dias.some(function (d) { return fer(iso(d)) || blq(iso(d)); }))
       h += '<div class="gcal-allday" style="grid-template-columns:' + gc + '"><div class="lb">Dia<br>inteiro</div>' + todos.map(function (l, ix) { return '<div class="c' + ferCls(iso(dias[ix])) + '" data-k="' + iso(dias[ix]) + '">' + ferNome(iso(dias[ix])) + l.map(function (e) {
         if (!e) return '<div class="gcal-chip gcal-vago" aria-hidden="true">&nbsp;</div>';
         return '<div class="gcal-chip' + barra(e, ix) + (e.listrado ? ' lis' : '') + (e.cancelado ? ' cancel' : '') + (e.feito ? ' feito' : '') + '" role="button" tabindex="0" ' + (e.attrs || '') + mov(e) + ' style="' + soft(e.cor) + 'border-left-color:' + e.cor + '"><span class="tt">' + rotuloPer(e, ix) + '</span></div>'; }).join('') + '</div>'; }).join('') + '</div>';
@@ -374,7 +379,7 @@
     }
     h += '</div>';
     var ds = pd(sel), it = doDia(D, sel);
-    h += '<div style="padding:10px 12px"><div style="font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--g-muted)">' + DIAS[ds.getDay()].toUpperCase() + ', ' + pad(ds.getDate()) + '/' + pad(ds.getMonth() + 1) + (sel === hj ? ' · HOJE' : '') + '</div>' + (fer(sel) ? '<div style="margin-top:8px"><span class="fer-selo">' + esc(window.G2_FERIADOS.dica(sel)) + '</span></div>' : '') +
+    h += '<div style="padding:10px 12px"><div style="font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--g-muted)">' + DIAS[ds.getDay()].toUpperCase() + ', ' + pad(ds.getDate()) + '/' + pad(ds.getMonth() + 1) + (sel === hj ? ' · HOJE' : '') + '</div>' + (fer(sel) || blq(sel) ? '<div style="margin-top:8px">' + selos(sel) + '</div>' : '') +
       (it.length ? it.map(function (e) {
         return '<div role="button" tabindex="0" ' + (e.attrs || '') + ' style="display:flex;gap:10px;align-items:center;cursor:pointer;border-left:3px solid ' + e.cor + ';' + soft(e.cor) + 'border-radius:8px;padding:8px 10px;margin-top:8px">' +
           '<div style="min-width:42px;font-size:12px;font-weight:700;line-height:1.3">' + (e.ini || 'dia todo') + (e.fim ? '<br><span style="font-weight:500;color:var(--g-muted)">' + e.fim + '</span>' : '') + '</div>' +
@@ -647,6 +652,10 @@
       '.gcal--m .mcel .gcal-fer{font-size:9px}',
       '.gcal-mini .d.fer:not(.sel){background:var(--g-warning-soft);color:var(--g-warning-ink,var(--g-graphite));font-weight:800}',
       '.gcal-mtop .strip .n.fer:not(.sel) span{background:var(--g-warning-soft);color:var(--g-warning-ink,var(--g-graphite))}',
+      '.gcal-mes .cel.blq,.gcal-mes .cel.fora.blq,.gcal-allday .c.blq,.gcal-th button.blq,.gcal--m .mcel.blq{background:var(--g-lavender-soft)}',
+      '.gcal-mini .d.blq:not(.sel),.gcal-mtop .strip .n.blq:not(.sel) span{background:var(--g-lavender-soft);color:var(--g-lavender-ink,var(--g-graphite));font-weight:800}',
+      '.gcal-blq{display:block;font-size:10.5px;font-weight:800;line-height:1.25;color:var(--g-lavender-ink,var(--g-graphite));margin:1px 2px 3px;overflow-wrap:anywhere;text-align:left;text-transform:none;letter-spacing:0}',
+      '.gcal--m .mcel .gcal-blq{font-size:9px}.gcal-ag .g .gcal-blq{display:inline}',
       '.gcal-th{display:grid;border-bottom:1px solid var(--g-line)}',
       '.gcal-th button{border:0;background:none;font:600 11px var(--g-font-ui,inherit);color:var(--g-muted);padding:6px 0;cursor:pointer}',
       '.gcal-th b{display:block;font-size:18px;color:var(--g-ink)}.gcal-th .hoje b{color:var(--pri)}',

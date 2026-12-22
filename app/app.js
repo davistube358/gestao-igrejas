@@ -495,6 +495,7 @@ function statsDe(p, encs) {
   (encs || ENC(p.gcId)).forEach(function (e) { var m = e.presencas[p.id]; if (m) { mar++; if (m === 'P') pres++; } });
   return { pres: pres, mar: mar, pct: mar ? pres / mar : 0 };
 }
+function somaDia(iso, n) { var d = parseData(iso); d.setDate(d.getDate() + n); return isoData(d); }
 function metricas(gcId) {
   var pes = PES(gcId), encs = encOrd(gcId).filter(function (e) { return marcados(e) > 0; });
   var ativos = pes.filter(function (p) { return p.status === 'Ativo'; });
@@ -516,7 +517,7 @@ function metricas(gcId) {
     media: media, pres: tm ? tp / tm : null, tp: tp, tm: tm, vcom: vcom, vret: vret,
     novos: pes.filter(function (p) { return String(p.prim || '').slice(0, 7) === mes; }).length,
     alertas: alertas, atencao: atencao, ultimo: ultimo,
-    diasSem: ultimo ? diasEntre(parseData(ultimo), parseData(hoje())) : null,
+    diasSem: ultimo ? diasEntre(parseData(ultimo), parseData(hoje())) - (gcId && window.G2_BLOQ ? G2_BLOQ.diasGC(gcId, somaDia(ultimo, 1), hoje()) : 0) : null,
     encontros: encs.length
   };
 }
@@ -1101,12 +1102,15 @@ function proximoEncontro(g) {
       if (diasEntre(ini0, d) % 14 !== 0) d.setDate(d.getDate() + 7);
     }
   }
+  var passo = g.frequencia === 'Quinzenal' && g.inicio ? 14 : 7;
+  for (var i = 0; i < 60 && blqMotivo(isoData(d), { gc: g.id }); i++) d.setDate(d.getDate() + passo);
   return isoData(d);
 }
 function ultimoDiaEncontro(g) {
   if (!g || g.diaSemana === '' || g.diaSemana == null) return hoje();
   var d = parseData(hoje()), alvo = +g.diaSemana;
   while (d.getDay() !== alvo) d.setDate(d.getDate() - 1);
+  for (var i = 0; i < 60 && blqMotivo(isoData(d), { gc: g.id }); i++) d.setDate(d.getDate() - 7);
   return isoData(d);
 }
 
@@ -5903,7 +5907,7 @@ function cardEventoCulto(e, ab, agoraMs) {
       '<div class="g-card__head" style="margin-bottom:0' + (e.feitoEm ? ';opacity:.6' : '') + '"><div style="min-width:0">' +
       '<div class="g-eyebrow">' + esc((e.tipo || 'Culto').toUpperCase()) + ' · ' + DIAS[d.getDay()].toUpperCase() + ', ' + brCompleto(e.data) +
       (e.dataFim ? (e.inicio ? ' · ' + esc(e.inicio) : '') + ' ATÉ ' + DIAS[parseData(e.dataFim).getDay()].toUpperCase() + ', ' + brCompleto(e.dataFim) + (e.fim ? ' · ' + esc(e.fim) : '') :   // AGENDA-PERIODO-1
-      (e.inicio ? ' · ' + esc(e.inicio) + (e.fim ? '–' + esc(e.fim) : '') : '')) + ' ' + ferSelo(e.data) + '</div>' +
+      (e.inicio ? ' · ' + esc(e.inicio) + (e.fim ? '–' + esc(e.fim) : '') : '')) + ' ' + ferSelo(e.data) + (e._source === 'ministry' ? '' : ' ' + blqSelo(e.data, {})) + '</div>' +
       '<h3 class="g-h3" style="margin:4px 0 0">' + esc(e.titulo) + '</h3></div>' +
       '<span class="g-badge ' + st[0] + '">' + st[1] + '</span></div>' +
       '<div class="g-card__body">' +
@@ -5965,7 +5969,7 @@ function rCultos() {   // DS-1 Etapa 1: markup .g-* (mesmas regras, ações e pe
   var evs = EVS(), h = '', ab = eventoAbertoAgora();
   if (pode('visitantes')) h += cartaoCadastroCulto(ab);   // GC-CULTOS-1: antes só o aviso verde no horário; agora o cartão do culto com o botão, aberto ou fechado
   if (window.G2_LOC) h += G2_LOC.bannerAprovacoes();   // CAL-1B: fila de aprovação (só para quem aprova, pelo banco)
-  var btLoc = window.G2_LOC ? G2_LOC.botaoCultos() : '';   // CAL-1B: Locais (quem cadastra locais)
+  var btLoc = (window.G2_LOC ? G2_LOC.botaoCultos() : '') + (window.G2_BLOQ ? ' ' + G2_BLOQ.botao() : '');   // CAL-1B: Locais (quem cadastra locais)
   if (pode('eventos')) {
     h += '<div class="g-toolbar"><button type="button" class="g-btn g-btn--primary" data-a="evNovo">+ Novo culto ou evento</button>';
     if (((igr.config || {}).cultos || []).length) h += '<button type="button" class="g-btn g-btn--outline" data-a="evSemana">Criar os cultos fixos dos próximos 7 dias</button>';
@@ -6540,6 +6544,7 @@ function evSemana() {
     cultos.forEach(function (c) {
       if (String(c.dia) === '' || +c.dia !== d.getDay()) return;
       var data = isoData(d);
+      if (blqMotivo(data, {})) return;
       if (EVS().some(function (e) { return e.data === data && (e.inicio || '') === (c.horario || ''); })) return;
       var ini = minStr(c.horario);
       novos.push({ tipo: 'Culto', titulo: c.nome || 'Culto', data: data, inicio: c.horario || '', fim: ini === null ? '' : hhmm(ini + 120), liberado: true, antes: 60, depois: 120 });
@@ -7134,6 +7139,8 @@ function garantirEncontroHoje(g) { return g ? achaEnc(g.id, hoje()) : null; }
 function blocoEncontroHoje(g) {
   var e = garantirEncontroHoje(g);
   if (!e) {
+    if (g && hojeEhEncontro(g) && blqMotivo(hoje(), { gc: g.id }))
+      return '<div class="g-card">' + blqSelo(hoje(), { gc: g.id }) + '</div>';
     if (g && podeGC(g.id, 'abrir') && hojeEhEncontro(g))
       return '<div class="g-card" style="border-left:5px solid var(--amarelo)"><b>Hoje é dia de encontro.</b><div style="font-size:12.5px;color:var(--g-muted);margin-top:4px;line-height:1.5">Crie o encontro (tema, escala) para liberar a chamada aos discípulos.</div>' +
         '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--sm" data-a="encEditar" data-v="' + esc(hoje()) + '">Criar encontro de hoje</button></div>';
@@ -9244,6 +9251,7 @@ function statusEnc(e) {
   if (e.data > hoje()) return ['p-cinza', 'agendado'];
   if (encAbertoGC(e)) return ['p-dour', 'chamada aberta'];
   if (e.data === hoje()) return ['p-amarelo', 'hoje · abre ' + (minStr(e.horario) === null ? 'o dia todo' : hhmm(minStr(e.horario) - 60))];
+  if (blqMotivo(e.data, { gc: e.gcId })) return ['p-cinza', 'sem atividade'];
   return ['p-vermelho', 'sem chamada'];
 }
 function listaEncontros(id, sel) {
@@ -9385,7 +9393,7 @@ function linhaEvtGC(e) {
   return '<div class="row cl" data-a="evtAbrir" data-v="' + esc(k) + '" style="' + (on ? 'background:var(--g-warning-soft);border-radius:10px;padding-left:6px;padding-right:6px' : '') + '">' +
     '<div class="av" style="flex-direction:column;font-size:10.5px;line-height:1.1;background:var(--g-coral-soft, #FCE3DC)"><b style="font-size:14px">' + e.data.slice(8, 10) + '</b>' + MESES[d.getMonth()] + '</div>' +
     '<div class="info"><div class="nm"><span class="g-badge g-badge--coral" style="margin-right:6px">Evento</span>' + esc(e.titulo || 'Evento do GC') + '</div>' +
-    '<div class="sb">' + DIAS[d.getDay()] + (e.horario ? ' · ' + esc(e.horario) + (e.fim ? '–' + esc(e.fim) : '') : '') + (e.local ? ' · ' + esc(e.local) : '') + (nVis ? ' · ' + nVis + ' visita(s)' : '') + ' ' + ferSelo(e.data) + '</div></div>' +
+    '<div class="sb">' + DIAS[d.getDay()] + (e.horario ? ' · ' + esc(e.horario) + (e.fim ? '–' + esc(e.fim) : '') : '') + (e.local ? ' · ' + esc(e.local) : '') + (nVis ? ' · ' + nVis + ' visita(s)' : '') + ' ' + ferSelo(e.data) + ' ' + blqSelo(e.data, { gc: e.gcId || gcA() }) + '</div></div>' +
     '<span class="pill ' + st[0] + '">' + st[1] + '</span></div>';
 }
 var K_EVTVIS = 'gcbv5_evtvis';   // GC-EVT-3: hora e quem cadastrou cada visita feita neste aparelho (o banco ainda não devolve)
@@ -9817,7 +9825,7 @@ function inicioGestor() {
   if (ehAdmin() && db.pendentes) at.push(linhaIni('pessoas', pl(db.pendentes, 'cadastro aguardando aprovação', 'cadastros aguardando aprovação'), 'novos usuários', 'Aprovar', 'aba', 'usuarios'));
   var alN = alertasNaoLidos(null).length;
   if (alN) at.push(linhaIni('avisos', pl(alN, 'aviso não lido', 'avisos não lidos'), 'escalas, transferências e visitas', 'Ver', 'nav', 'avisos'));
-  var semCh = gcs.filter(function (g) { var u = encOrd(g.id).filter(function (e) { return e.data < hoje() && e.data >= isoData(new Date(Date.now() - 8 * 864e5)); }); return u.length && !u.some(marcados); }).length;
+  var semCh = gcs.filter(function (g) { var u = encOrd(g.id).filter(function (e) { return e.data < hoje() && e.data >= isoData(new Date(Date.now() - 8 * 864e5)) && !blqMotivo(e.data, { gc: g.id }); }); return u.length && !u.some(marcados); }).length;
   if (semCh) at.push(linhaIni('gcs', pl(semCh, 'GC sem chamada na última semana', 'GCs sem chamada na última semana'), 'encontro criado sem presença lançada', '', 'aba', 'gcs'));
   h += blocoPedidosGC();
   h += '<h2 class="g-section-title">Fila de atenção</h2>' + (at.length ? '<div class="g-card g2-lista">' + at.join('') + '</div>'
@@ -10621,6 +10629,9 @@ function linhaAtend(a, destaque) {
 function ferCls(d) { return window.G2_FERIADOS ? G2_FERIADOS.classe(d) : ''; }
 function ferDica(d) { return window.G2_FERIADOS ? G2_FERIADOS.dica(d) : ''; }
 function ferSelo(d) { return window.G2_FERIADOS ? G2_FERIADOS.selo(d) : ''; }
+/* BLOQUEIO-1: motivo quando a data está bloqueada ({gc}, {min} ou {} = cultos); sem o módulo, nada muda */
+function blqMotivo(d, alvo) { return window.G2_BLOQ ? G2_BLOQ.motivo(d, alvo) : ''; }
+function blqSelo(d, alvo) { return window.G2_BLOQ ? G2_BLOQ.selo(d, alvo) : ''; }
 function rInstAgenda() {
   if (!temInst()) return '<div class="g-empty">Sem acesso.</div>';
   carregarInst();
