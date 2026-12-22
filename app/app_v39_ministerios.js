@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-24';   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
+  var VERSAO = 'MIN-25';   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
   var VERSAO_ANT3 = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
   var VERSAO_ANT1 = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
@@ -337,6 +337,25 @@
     }).join('') + '</div>';
     return h;
   }
+  var IC_MAIS = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+  function extrasMin(m, lid, kids) {   // KIDS-20
+    var l = [['equipe', 'Equipe']];
+    if (lid) l.push(['funcoes', 'Funções']);
+    if (kids && window.G2_KIDS.telaSalas) l.push(['salas', 'Salas']);
+    if (m.status === 'active' && window.G2_MINESC && G2_MINESC.ativo()) l.push(['indisp', 'Indisponibilidade']);
+    return l;
+  }
+  function menuMin() {
+    var m = minAtual(); if (!m) return;
+    var lid = ehLider(m), edita = ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed');
+    var info = [m.tipo === 'kids' ? 'Kids · até ' + (m.idadeMax || 12) + ' anos' : '', m.acompanhaCultos ? 'acompanha os cultos' : '', m.liderNome ? 'líder: ' + m.liderNome : '', m.auxiliarNome ? 'auxiliar: ' + m.auxiliarNome : ''].filter(Boolean).join(' · ');
+    S.menuMin = true;
+    modal('<h2 class="g-h2">' + esc(m.nome) + '</h2><div class="sb">' + esc(info) + '</div>' + (m.descricao ? '<div class="sb">' + esc(m.descricao) + '</div>' : '') + (m.proposito ? '<div class="sb"><b>Propósito:</b> ' + esc(m.proposito) + '</div>' : '') +
+      '<div class="kd-menu">' + extrasMin(m, lid, true).map(function (a) { return '<button class="kd-act" data-m="abaMin" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') +
+      (edita ? '<button class="kd-act" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>' : '') +
+      (window.G2_KIDS && G2_KIDS.menuItens ? G2_KIDS.menuItens() : '') + '</div>' +
+      '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+  }
   function telaMinisterio(m) {
     var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'], lid = ehLider(m);
     if (S.evDet && Array.isArray(S.eventos[m.id])) { var ee = S.eventos[m.id].filter(function (x) { return x.id === S.evDet; })[0]; if (ee) return telaEvento(m, lid, ee); }   // MIN-APP-1: detalhe do evento em abas
@@ -349,23 +368,25 @@
       else h += '<div style="margin:4px 0 8px">' + logoHtml(m, 56) + '</div>';
     }
     var bts = '';
+    var kids = m.tipo === 'kids' && m.status === 'active' && !!(window.G2_KIDS && window.G2_KIDS.telaSala);   // KIDS-20
     // MIN-3: pastor/master editam tudo; líder/auxiliar abre o mesmo cadastro só para logo e faixa
     if (ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed')) bts += '<button class="g-btn g-btn--outline g-btn--sm" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>';
-    h += '<div class="mn-head"><div class="mn-head__t"><div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink);letter-spacing:-.02em">' + esc(m.nome) + ' ' + pill(st[0], st[1]) + '</div>' +
-      '<div class="ini-sub">' + [m.tipo === 'kids' ? 'Kids · até ' + esc(m.idadeMax || 12) + ' anos' : '', m.acompanhaCultos ? 'acompanha os cultos' : '', m.liderNome ? 'líder: ' + esc(m.liderNome) : '', m.auxiliarNome ? 'auxiliar: ' + esc(m.auxiliarNome) : ''].filter(Boolean).join(' · ') + '</div></div>' + (bts ? '<div class="mn-head__a">' + bts + '</div>' : '') + '</div>';
-    if (m.descricao) h += '<div class="ini-sub" style="margin-top:4px">' + esc(m.descricao) + '</div>';   // MIN-14
-    if (m.proposito) h += '<div class="ini-sub" style="margin-top:2px"><b>Propósito:</b> ' + esc(m.proposito) + '</div>';
-    if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="g-alert g-alert--danger">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
-    var abas = [['agenda', 'Agenda']];
-    if (m.tipo === 'kids' && m.status === 'active' && window.G2_KIDS) {
-      if (window.G2_KIDS.telaSala) abas.push(['sala', 'Entrada e saída']);   // KIDS-3
-      abas.push(['criancas', 'Crianças']);   // KIDS-2
-      if (window.G2_KIDS.telaSalas) abas.push(['salas', 'Salas']);   // KIDS-5
+    if (kids) {
+      h += '<div class="mn-head"><div class="mn-head__t"><div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink)">' + esc(m.nome) + '</div></div>' +
+        '<button class="g-btn g-btn--outline g-btn--icon" data-m="menuMin" aria-label="Mais opções">' + IC_MAIS + '</button></div>';
+    } else {
+      h += '<div class="mn-head"><div class="mn-head__t"><div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink);letter-spacing:-.02em">' + esc(m.nome) + ' ' + pill(st[0], st[1]) + '</div>' +
+        '<div class="ini-sub">' + [m.tipo === 'kids' ? 'Kids · até ' + esc(m.idadeMax || 12) + ' anos' : '', m.acompanhaCultos ? 'acompanha os cultos' : '', m.liderNome ? 'líder: ' + esc(m.liderNome) : '', m.auxiliarNome ? 'auxiliar: ' + esc(m.auxiliarNome) : ''].filter(Boolean).join(' · ') + '</div></div>' + (bts ? '<div class="mn-head__a">' + bts + '</div>' : '') + '</div>';
+      if (m.descricao) h += '<div class="ini-sub" style="margin-top:4px">' + esc(m.descricao) + '</div>';   // MIN-14
+      if (m.proposito) h += '<div class="ini-sub" style="margin-top:2px"><b>Propósito:</b> ' + esc(m.proposito) + '</div>';
+      if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="g-alert g-alert--danger">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
     }
-    abas.push(['equipe', 'Equipe']); if (lid) abas.push(['funcoes', 'Funções']);
-    if (m.status === 'active' && window.G2_MINESC && G2_MINESC.ativo()) abas.push(['indisp', 'Indisponibilidade']);   // MIN-21 (MIN_ESC_1): calendário de indisponibilidade em todo ministério
-    if (abas.map(function (a) { return a[0]; }).indexOf(S.aba) < 0) S.aba = 'agenda';
-    h += '<div class="mn-seg mn-tabs">' + abas.map(function (a) {
+    var abas = kids ? [['sala', 'Hoje'], ['criancas', 'Crianças'], ['agenda', 'Escala']] : [['agenda', 'Agenda']];   // KIDS-20: 3 abas; o resto no menu ⋯
+    var extras = extrasMin(m, lid, kids), validas = abas.concat(extras).map(function (a) { return a[0]; });
+    if (!kids) abas = abas.concat(extras);
+    if (validas.indexOf(S.aba) < 0) S.aba = kids ? 'sala' : 'agenda';
+    if (kids && extras.some(function (a) { return a[0] === S.aba; })) h += '<div class="mn-volta"><button class="g-btn g-btn--outline g-btn--sm" data-m="abaMin" data-v="sala">‹ Hoje</button><b>' + extras.filter(function (a) { return a[0] === S.aba; })[0][1] + '</b></div>';
+    else h += '<div class="mn-seg mn-tabs">' + abas.map(function (a) {
       return '<button data-m="abaMin" data-v="' + a[0] + '" class="' + (S.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>';
     if (S.aba === 'agenda') h += '<div class="mn-hub"><div class="mn-hub__side">' + hubLado(m) + '</div><div class="mn-hub__main">' + telaAgenda(m, lid) + '</div></div>';
     else if (S.aba === 'criancas') h += window.G2_KIDS.tela(m);
@@ -463,7 +484,8 @@
   function telaAgenda(m, lid) {
     var ev = S.eventos[m.id], h = '';
     if (m.tipo !== 'kids' && window.G2_MINESC) h += G2_MINESC.minhas(m);   // MIN-21: minhas escalas neste ministério (Confirmo / Não posso)
-    if (lid && m.status === 'active') h += '<button class="g-btn g-btn--primary" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
+    if (window.G2_ESCAUTO) h += G2_ESCAUTO.botao(m, lid);   // ESC-AUTO-1
+    if (lid && m.status === 'active') h += '<button class="g-btn g-btn--outline" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
     if (!ev) return h + '<div class="g-empty">Carregando agenda…</div>';
     if (ev.erro) return h + '<div class="g-alert g-alert--danger">' + esc(ev.erro) + '</div>';
     carregarResumo(m);
@@ -603,7 +625,7 @@
       return '<div class="mn-pp"><span class="mn-av" aria-hidden="true">' + esc(iniciais(p.nome)) + '</span><div class="info"><div class="nm">' + esc(p.nome) + ' ' + pill(TIPO[p.tipo] || p.tipo, 'var(--pri)') + (pausa ? ' ' + pill('Pausado', 'var(--g-warning-ink)') : '') + '</div>' +
         '<div class="sb">' + (fun ? esc(fun) : 'sem função definida') + (p.temLogin ? '' : ' · sem acesso ao app (não pode ser escalado)') + '</div>' +
         (function () { var x = perfisDe(m, p.pessoaId); return x && x.perfis.length ? '<div class="sb">Perfis: <b>' + x.perfis.map(function (f) { return esc(f.name); }).join(', ') + '</b></div>' : ''; })() +
-        (pausa && p.motivoPausa ? '<div class="sb">Pausa: ' + esc(p.motivoPausa) + '</div>' : '') + '</div>' +
+        (pausa && p.motivoPausa ? '<div class="sb">Pausa: ' + esc(p.motivoPausa) + '</div>' : '') + (lid && window.G2_ESCAUTO ? G2_ESCAUTO.info(m, 'regras', p.pessoaId) : '') + '</div>' +
         (lid && m.status !== 'closed' ? '<button class="g-btn g-btn--outline g-btn--sm" data-m="acoesMembro" data-v="' + esc(p.pessoaId) + '" aria-label="Ações de ' + esc(p.nome) + '">Ações</button>' : '') + '</div>';
     }).join('') + '</div>';
     return h;
@@ -614,7 +636,7 @@
     if (!f.length) return h + '<div class="g-card"><div class="g-empty">Nenhuma função. Ex.: Professor, Auxiliar, Recepção.</div></div>';
     return h + '<div class="g-card" style="padding:4px 16px">' + f.map(function (x) {
       return '<div class="mn-pp"><div class="info"><div class="nm">' + esc(x.nome) + (x.lideranca ? ' ' + pill('Liderança', 'var(--g-lavender-ink)') : '') + (x.ativo ? '' : ' ' + pill('Inativa', 'var(--g-muted)')) + '</div>' +
-        (x.descricao ? '<div class="sb">' + esc(x.descricao) + '</div>' : '') + '</div>' +
+        (x.descricao ? '<div class="sb">' + esc(x.descricao) + '</div>' : '') + (window.G2_ESCAUTO ? G2_ESCAUTO.info(m, 'funcoes', x.id) : '') + '</div>' +
         (m.status !== 'closed' ? '<button class="g-btn g-btn--outline g-btn--sm" data-m="editarFuncao" data-v="' + esc(x.id) + '">Editar</button>' : '') + '</div>';
     }).join('') + '</div>';
   }
@@ -828,6 +850,7 @@
       '<label>Funções na escala</label>' + checksFuncoes(m, marc) +
       (novo ? '' : '<label>Situação</label><select id="mm-status"><option value="active"' + (p.status === 'active' ? ' selected' : '') + '>Ativo</option><option value="paused"' + (p.status === 'paused' ? ' selected' : '') + '>Pausado</option><option value="ended">Encerrar participação</option></select>' +
         '<label>Motivo (obrigatório para pausar ou encerrar)</label><input id="mm-motivo">' + (minAtual() && minAtual().tipo === 'kids' ? '<div class="sb">Ao pausar ou encerrar, a pessoa sai das escalas dos próximos cultos do Kids.</div>' : '')) +
+      (window.G2_ESCAUTO ? G2_ESCAUTO.botaoRestricoes(m, p) : '') +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarMembro">Salvar</button>' +
       '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
     S.busca = { q: '', res: [], sel: null, t: 0, ministerio: m.id };
@@ -1022,9 +1045,10 @@
     salvarMin: salvarMin,
     escolherImg: function (v) { var a = $('mi-arq'); if (!a) return; a.setAttribute('data-tipo', v); a.click(); },
     removerImg: function (v) { if (!S.imgNova) return; S.imgNova[v] = '__remover__'; pintarPrevImg(v, ''); },
-    abrirMin: function (v) { S.atual = v; S.evDet = null; S.aba = 'agenda'; pintar(); window.scrollTo(0, 0); carregarDetalhe(v, false); },
+    abrirMin: function (v) { S.atual = v; S.evDet = null; S.aba = ''; pintar(); window.scrollTo(0, 0); carregarDetalhe(v, false); },
     voltarLista: function () { S.atual = null; S.evDet = null; pintar(); window.scrollTo(0, 0); carregarLista(true); },
-    abaMin: function (v) { S.aba = v; S.evDet = null; pintar(); },
+    abaMin: function (v) { if (S.menuMin) { S.menuMin = false; fecharModal(); } S.aba = v; S.evDet = null; pintar(); },
+    menuMin: menuMin,
     abrirEv: function (v) { S.evDet = v; S.evTab = 'd'; pintar(); window.scrollTo(0, 0); },   // MIN-APP-1
     fecharEv: function () { S.evDet = null; pintar(); },
     abaEv: function (v) { S.evTab = v; pintar(); },
@@ -1106,5 +1130,5 @@
     });
   };
   M.ajustarEvento = function (id) { ACOES.ajustarEv(id); };   // MIN-7: volta da sala/professores para o evento
-  M.abrir = function (id, aba) { var g = G(); if (g.irAba) g.irAba('ministerios'); S.atual = id; S.aba = aba || 'agenda'; setTimeout(function () { pintar(); carregarDetalhe(id, true); }, 50); };
+  M.abrir = function (id, aba) { var g = G(); if (g.irAba) g.irAba('ministerios'); S.atual = id; S.aba = aba || ''; setTimeout(function () { pintar(); carregarDetalhe(id, true); }, 50); };
 })();

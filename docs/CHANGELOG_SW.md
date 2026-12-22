@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `plan3` · PLAN-3 (Planejamento: editar e excluir em todos os níveis).
 - `publico4` · PUBLICO-4 (prazo de 6 meses dos pedidos).
 - `plan2` · PLAN-2 (Planejamento: Estratégia > Objetivo > Meta / Ação).
 - `ajustes4` · ESCURO-1 + MSG-UNICO-1 + GRADE-1 (ajustes do Início).
