@@ -9363,6 +9363,7 @@ function rAgendaGC(id) {
   h += '<div class="g-tabs g-tabs--page" role="tablist">' + tabs.map(function (t) {
     var on = agAba === t[0];
     return '<button type="button" role="tab" aria-selected="' + on + '" data-a="agAba" data-v="' + t[0] + '" class="g-tab' + (on ? ' is-active on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+  if (window.G2_BLOQ) h += G2_BLOQ.botaoDe({ gc: id });   // BLOQUEIO-2
   if (agAba === 'cal') return h + agCalGC(id) + '<div style="font-size:11px;color:var(--g-muted);margin-top:6px">Os eventos da igreja não aparecem aqui: continuam na Agenda da igreja.</div>';
   var l = agAba === 'prox' ? todos.filter(function (e) { return e.data >= hj; }) : todos.filter(function (e) { return e.data < hj; }).reverse().slice(0, 40);
   if (agAba === 'real' && btE) h += '<div class="g-card" style="padding:12px 16px"><label style="margin-top:0">Abrir ou lançar um encontro passado</label>' +

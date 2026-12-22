@@ -1,14 +1,14 @@
-/* 2Gather v39 · Bloqueio de agenda (recesso e outros) · BLOQUEIO-1
-   O bloqueio é criado em Cultos e eventos (quem cria eventos) e vale para os cultos, GCs e ministérios escolhidos.
+/* 2Gather v39 · Bloqueio de agenda (recesso e outros) · BLOQUEIO-2
+   Criado em Cultos e eventos (quem cria eventos: qualquer abrangência) ou na agenda do GC / do ministério (o líder: só o próprio).
    Nada é apagado: eventos já marcados continuam; o bloqueio é cancelado com motivo. Banco: sql/BLOQUEIO_1_aplicar.sql.
    API: G2_BLOQ.motivo(data, {gc} | {min} | {}) · .diasGC(gc, de, ate) · .noCalendario(data, ctx) · .selo(data, alvo) · .botao() */
 (function () {
   'use strict';
   if (window.G2_BLOQ) return;
-  var B = window.G2_BLOQ = { versao: 'BLOQUEIO-1' };
+  var B = window.G2_BLOQ = { versao: 'BLOQUEIO-2' };
   console.info('[2Gather] bloqueios ' + B.versao);
 
-  var S = { igreja: null, itens: [], podeGerir: false, em: 0, lendo: false, off: false, ed: null };
+  var S = { igreja: null, itens: [], podeGerir: false, meusGcs: [], meusMins: [], em: 0, lendo: false, off: false, ed: null };
   function U() { return window.G2_MIN && window.G2_MIN._u; }
   function G() { return window.__gc || {}; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -32,13 +32,13 @@
     var id = igreja();
     if (!id || !U() || S.off || S.lendo) return;
     if (!forcar && S.igreja === id && Date.now() - S.em < 3e5) return;
-    if (S.igreja !== id) { S.itens = []; S.podeGerir = false; }
+    if (S.igreja !== id) { S.itens = []; S.podeGerir = false; S.meusGcs = []; S.meusMins = []; }
     S.igreja = id; S.lendo = true;
     U().rpc('v39_block_list', { p_church_id: id }).then(function (r) {
-      var antes = JSON.stringify([S.itens, S.podeGerir]);
-      S.itens = (r && r.itens) || []; S.podeGerir = !!(r && r.podeGerir);
+      var antes = JSON.stringify([S.itens, S.podeGerir, S.meusGcs, S.meusMins]);
+      S.itens = (r && r.itens) || []; S.podeGerir = !!(r && r.podeGerir); S.meusGcs = (r && r.meusGcs) || []; S.meusMins = (r && r.meusMins) || [];
       S.lendo = false; S.em = Date.now();
-      if (JSON.stringify([S.itens, S.podeGerir]) !== antes) redesenhar();
+      if (JSON.stringify([S.itens, S.podeGerir, S.meusGcs, S.meusMins]) !== antes) redesenhar();
     }).catch(function (e) {
       S.lendo = false; S.em = Date.now();
       if (e && (e.code === 'PGRST202' || /Could not find the function/i.test(e.message || ''))) S.off = true;   // banco sem BLOQUEIO_1
@@ -91,10 +91,18 @@
     return S.podeGerir ? '<button type="button" class="g-btn g-btn--outline" data-bq="abrir">Bloquear agenda</button>' : '';
   };
 
+  /* agenda do GC ({gc}) ou do ministério ({min}): o líder (ou quem gere tudo) bloqueia ali mesmo */
+  B.botaoDe = function (alvo) {
+    carregar();
+    var id = alvo.gc || alvo.min, meu = (alvo.gc ? S.meusGcs : S.meusMins).indexOf(id) >= 0;
+    if (!S.podeGerir && !meu) return '';
+    return '<button type="button" class="g-btn g-btn--outline g-btn--sm" style="margin-bottom:8px" data-bq="abrir" data-' + (alvo.gc ? 'gc' : 'min') + '="' + esc(id) + '">Bloquear agenda</button>';
+  };
+
   /* ───────── janela ───────── */
   function gcs() { try { return window.GCS().map(function (g) { return { id: g.id, nome: g.nome }; }); } catch (e) { return []; } }
   function escopo(id, rotulo, atual, plural) {
-    return '<label>' + rotulo + '</label><select id="' + id + '" data-bq="escopo">' + [['none', 'Não bloquear'], ['all', 'Todos'], ['selected', 'Escolher ' + plural]].map(function (o) {
+    return '<label>' + rotulo + '</label><select id="' + id + '" data-bq="escopo">' + [['none', 'Não bloquear'], ['all', 'Todos'], ['selected', 'Escolher ' + plural]].filter(function (o) { return S.podeGerir || o[0] !== 'all'; }).map(function (o) {
       return '<option value="' + o[0] + '"' + (atual === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
   }
   function marcas(id, lista, marcados, visivel) {
@@ -102,34 +110,36 @@
       return '<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" style="width:auto" value="' + esc(x.id) + '"' + (marcados.indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.nome) + '</label>';
     }).join('') + '</div>';
   }
+  /* quem não gere tudo só escolhe entre os próprios */
+  function permitidos(lista, meus) { return S.podeGerir ? lista : lista.filter(function (x) { return meus.indexOf(x.id) >= 0; }); }
   function janela() {
     var e = S.ed, b = e.b, hj = new Date().toISOString().slice(0, 10);
     var lista = S.itens.filter(function (x) { return x.fim >= hj; });
     var h = '<h2>Bloquear agenda</h2><div class="sb" style="margin-bottom:8px">Recesso e outras pausas. Os dias bloqueados não contam como falta nem como encontro não realizado.</div>' +
       '<div class="row2"><div><label>De</label><input type="date" id="bq-de" value="' + esc(b.inicio || '') + '"></div><div><label>Até</label><input type="date" id="bq-ate" value="' + esc(b.fim || '') + '"></div></div>' +
       '<label>Motivo</label><input id="bq-motivo" maxlength="120" placeholder="Ex.: Recesso de fim de ano" value="' + esc(b.motivo || '') + '">' +
-      '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" id="bq-cultos"' + (b.cultos ? ' checked' : '') + '> Sem cultos e eventos da igreja</label>' +
-      escopo('bq-gce', 'GCs', b.gcEscopo || 'none', 'quais GCs') + marcas('bq-gcs', gcs(), b.gcIds || [], b.gcEscopo === 'selected') +
-      escopo('bq-mine', 'Ministérios', b.minEscopo || 'none', 'quais ministérios') + marcas('bq-mins', e.mins, b.minIds || [], b.minEscopo === 'selected') +
+      (S.podeGerir ? '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" id="bq-cultos"' + (b.cultos ? ' checked' : '') + '> Sem cultos e eventos da igreja</label>' : '') +
+      escopo('bq-gce', 'GCs', b.gcEscopo || 'none', 'quais GCs') + marcas('bq-gcs', permitidos(gcs(), S.meusGcs), b.gcIds || [], b.gcEscopo === 'selected') +
+      escopo('bq-mine', 'Ministérios', b.minEscopo || 'none', 'quais ministérios') + marcas('bq-mins', permitidos(e.mins, S.meusMins), b.minIds || [], b.minEscopo === 'selected') +
       '<div id="bq-erro" class="g-alert g-alert--danger" style="display:none;margin-top:8px"></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="g-btn g-btn--primary" data-bq="salvar">' + (b.id ? 'Salvar alteração' : 'Bloquear') + '</button>' +
-      '<button type="button" class="g-btn g-btn--outline" data-bq="todos">Igreja toda</button>' + (b.id ? '<button type="button" class="g-btn g-btn--outline" data-bq="abrir">Novo bloqueio</button>' : '') + '</div>';
+      (S.podeGerir ? '<button type="button" class="g-btn g-btn--outline" data-bq="todos">Igreja toda</button>' : '') + (b.id ? '<button type="button" class="g-btn g-btn--outline" data-bq="abrir">Novo bloqueio</button>' : '') + '</div>';
     h += '<h3 class="g-h3" style="margin-top:16px">Bloqueios atuais e futuros</h3>' + (lista.length ? lista.map(function (x) {
       return '<div class="row" style="padding:8px 0"><div class="info"><div class="nm">' + esc(x.motivo) + '</div><div class="sb">' + br(x.inicio) + ' a ' + br(x.fim) + ' · ' + esc(alcance(x)) + '</div></div>' +
-        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-bq="editar" data-v="' + esc(x.id) + '">Editar</button>' +
-        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-bq="cancelar" data-v="' + esc(x.id) + '">Cancelar</button></div>';
+        (x.podeEditar === false ? '' : '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-bq="editar" data-v="' + esc(x.id) + '">Editar</button>' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-bq="cancelar" data-v="' + esc(x.id) + '">Cancelar</button>') + '</div>';
     }).join('') : '<div class="g-empty">Nenhum.</div>');
     U().modal(h);
   }
-  function abrir(id) {
+  function abrir(id, pre) {
     var b = id ? S.itens.filter(function (x) { return x.id === id; })[0] : null;
-    S.ed = { b: b ? JSON.parse(JSON.stringify(b)) : {}, mins: (S.ed && S.ed.mins) || [] };
+    S.ed = { b: b ? JSON.parse(JSON.stringify(b)) : JSON.parse(JSON.stringify(pre || {})), mins: (S.ed && S.ed.mins) || [] };
     janela();
     U().rpc('v39_min_list', { p_church_id: S.igreja }).then(function (r) {
       var mins = (Array.isArray(r) ? r : []).filter(function (m) { return m.status === 'active'; }).map(function (m) { return { id: m.id, nome: m.name || m.nome }; });
       var box = document.getElementById('bq-mins');
       S.ed.mins = mins;
-      if (box) { var d = document.createElement('div'); d.innerHTML = marcas('bq-mins', mins, S.ed.b.minIds || [], box.style.display !== 'none'); box.replaceWith(d.firstChild); }
+      if (box) { var d = document.createElement('div'); d.innerHTML = marcas('bq-mins', permitidos(mins, S.meusMins), S.ed.b.minIds || [], box.style.display !== 'none'); box.replaceWith(d.firstChild); }
     }).catch(function (e) { console.warn('[2Gather][bloqueios]', e && e.message); });
   }
   function el(id) { return document.getElementById(id); }
@@ -137,7 +147,7 @@
   function erro(t) { var x = el('bq-erro'); if (x) { x.textContent = t; x.style.display = ''; } else U().toast(t, 'erro'); }
   function texto(e) { return String((e && (e.message || e.code)) || e || '').replace(/^[A-Z_]+:\s*/, ''); }
   function salvar(btn) {
-    var p = { id: S.ed.b.id || '', inicio: el('bq-de').value, fim: el('bq-ate').value || el('bq-de').value, motivo: el('bq-motivo').value.trim(), cultos: el('bq-cultos').checked,
+    var p = { id: S.ed.b.id || '', inicio: el('bq-de').value, fim: el('bq-ate').value || el('bq-de').value, motivo: el('bq-motivo').value.trim(), cultos: !!(el('bq-cultos') && el('bq-cultos').checked),
       gcEscopo: el('bq-gce').value, gcIds: escolhidos('bq-gcs'), minEscopo: el('bq-mine').value, minIds: escolhidos('bq-mins') };
     if (!p.inicio) return erro('Informe a data de início.');
     if (p.fim < p.inicio) return erro('A data final é anterior à inicial.');
@@ -162,7 +172,8 @@
     var t = ev.target.closest && ev.target.closest('button[data-bq]');
     if (!t) return;
     var a = t.getAttribute('data-bq'), v = t.getAttribute('data-v');
-    if (a === 'abrir') abrir();
+    var gc = t.getAttribute('data-gc'), min = t.getAttribute('data-min');
+    if (a === 'abrir') abrir(null, gc ? { gcEscopo: 'selected', gcIds: [gc] } : min ? { minEscopo: 'selected', minIds: [min] } : null);
     else if (a === 'editar') abrir(v);
     else if (a === 'salvar') salvar(t);
     else if (a === 'cancelar') cancelar(v);
