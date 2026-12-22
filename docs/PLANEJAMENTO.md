@@ -4,7 +4,7 @@
 e entram nos calendários como mais uma camada (`app.v39_sp_calendar`). Um evento = uma linha, sem cópias;
 alterar ou cancelar reflete em todos os calendários. Nenhuma tabela, política ou função existente é alterada.
 
-**Hierarquia:** plano → ciclo → objetivo → meta / estratégia → ação → devolutiva.
+**Hierarquia (PLAN_2):** plano → estratégia → objetivo → metas e ações → devolutiva. O ciclo é do objetivo; a ação entra no ciclo pelo prazo (visão Ano).
 **Áreas** (`app.sp_areas`): igreja, setor, ministério ou GC, ligadas a estratégia, ação ou evento.
 
 **Quem faz o quê** (validado no banco):
