@@ -73,6 +73,7 @@ const M = {
   cadastroGenerico: "Não foi possível concluir o cadastro. Se você já se cadastrou, aguarde a aprovação ou procure a liderança.",
   semPermissao: "Sem permissão.",
   naoEncontrado: "Usuário não encontrado.",
+  outraIgreja: "Esta pessoa também tem acesso a outra igreja. Peça para ela usar “Esqueci minha senha” na tela de entrada.",
   masterReset: "Somente o master redefine a senha de outro master.",
   masterSessoes: "Somente o master encerra sessões de outro master.",
   masterCorrigir: "Somente o master corrige o cadastro de outro master.",
@@ -854,6 +855,7 @@ async function authorize(c: Clients, actorId: string, target: string, perm: stri
   return r;
 }
 function authErr(code: string, masterMsg: string, origin: string | null) {
+  if (code === "OTHER_CHURCH") return fail(403, M.outraIgreja, origin);
   if (code === "MASTER_ONLY") return fail(403, masterMsg, origin);
   if (code === "USER_ACCOUNT_NOT_FOUND") return fail(404, M.naoEncontrado, origin);
   if (code === "PERMISSION_DENIED") return fail(403, M.semPermissao, origin);

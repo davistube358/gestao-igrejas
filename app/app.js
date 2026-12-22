@@ -12334,7 +12334,7 @@ function temEstMercado() { return pode('instMercado') || pode('institutoAdmin');
 function temEstFarmacia() { return pode('instFarmacia') || pode('institutoAdmin'); }
 function modEst() { return cfg.aba === 'instfarmacia' ? 'farmacia' : 'mercado'; }
 function estQ(x) { return String(Math.round(Number(x || 0) * 1000) / 1000).replace('.', ','); }
-function estNum(v) { var n = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
+function estNum(v) { var t = String(v == null ? '' : v).trim(); if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.'); else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); var n = Number(t); return isFinite(n) ? n : 0; }
 function estProd(tipo, id) { var d = estD[tipo].d; return d ? (d.produtos.filter(function (p) { return p.id === id; })[0] || null) : null; }
 function estNomeProd(tipo, id) { var p = estProd(tipo, id); return p ? p.nome + (p.apresentacao ? ' ' + p.apresentacao : '') : 'Produto'; }
 function estUn(tipo, id) { var p = estProd(tipo, id); return p ? p.unidade : 'un'; }
