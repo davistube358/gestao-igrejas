@@ -5,6 +5,8 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `perfisseg1` · PERFIS-SEG-1 (nível Pastor e acessos sensíveis só pelo Master).
+- `plan4` · PLAN-4 (planejamento: revisões mensais, meta por ministério e histórico).
 - `fincsv1` · CSV-1 (leitura de CSV do banco: valor certo, prévia e sem duplicar).
 - `vaquinha3` · VAQUINHA-3 (cancelar pedido de ministério; Pastor e ministério; Tesouraria estorna).
 - `atalhosgrade1` · ATALHOS-GRADE-1 (atalhos escolhidos comandam a grade do Início).

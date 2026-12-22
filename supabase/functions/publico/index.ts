@@ -81,6 +81,14 @@ Deno.serve(async (req: Request) => {
       d.logo = await assinar(d.logoPath);
       d.capa = await assinar(d.capaPath);
       delete d.logoPath; delete d.capaPath;
+      // PALAVRA-IMG-1: imagem da Palavra do pastor (link de 1 hora); o caminho nao sai
+      for (const w of (Array.isArray(d.palavras) ? d.palavras : [])) {
+        const s = String(w.imagemPath ?? "");
+        delete w.imagemPath;
+        if (!church || !s.startsWith(church + "/palavra/") || s.includes("..")) continue;
+        const u = await admin.storage.from(BUCKET).createSignedUrl(s, 3600);
+        if (!u.error) w.imagem = String(u.data?.signedUrl ?? "");
+      }
       // PUBLICO-10: imagem dos comunicados para a igreja toda (bucket privado -> link de 1 hora); o caminho nao sai
       for (const c of (Array.isArray(d.comunicados) ? d.comunicados : [])) {
         const s = String(c.imagemPath ?? ""), bk = String(c.bucket ?? "");

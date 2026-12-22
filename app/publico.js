@@ -294,7 +294,7 @@
   function palavraCard(w) {
     if (!w) return '<div class="pb-card lav"><span class="mut">Palavra do pastor</span><p class="quote">A próxima mensagem chega aqui.</p><a class="pb-btn ink wide" data-go="palavra">Abrir</a></div>';
     var min = Math.max(1, Math.round(String(w.texto || '').split(/\s+/).length / 180));
-    return '<div class="pb-card lav"><span class="mut">Palavra do pastor · ' + min + ' min de leitura</span><p class="quote">“' + esc(w.titulo) + '”</p><div class="row"><a class="pb-btn ink" data-go="palavra">Ler agora</a><a class="pb-btn white" data-enviar>' + ic('share') + 'Enviar</a></div></div>';
+    return '<div class="pb-card lav">' + (w.imagem ? '<img class="com-img" alt="" loading="lazy" src="' + esc(w.imagem) + '">' : '') + '<span class="mut">Palavra do pastor · ' + min + ' min de leitura</span><p class="quote">“' + esc(w.titulo) + '”</p><div class="row"><a class="pb-btn ink" data-go="palavra">Ler agora</a><a class="pb-btn white" data-enviar>' + ic('share') + 'Enviar</a></div></div>';
   }
   function endereco() { var e = d.endereco || {}; return [[e.rua, e.numero].filter(Boolean).join(', '), e.bairro, e.cidade].filter(Boolean).join(' · '); }
   /* eventos marcados e, para cada culto da semana, a proxima data */
@@ -387,7 +387,7 @@
       (temGcs ? '<a class="pb-btn coral wide" data-go="gcs">Conhecer um GC</a>' : '') + '</div>';
 
     t.palavra = cabeca('Palavra do pastor') + '<div class="pad">' + (!w ? '<div class="pb-card dark"><p class="quote">A próxima mensagem chega aqui.</p></div><p class="mut" style="margin-top:14px">Volte durante a semana.</p>' : d.palavras.map(function (x, i) {
-      var corpo = '<p class="pre">' + esc(x.texto) + '</p>';
+      var corpo = (x.imagem ? '<img class="com-img" alt="" loading="lazy" src="' + esc(x.imagem) + '">' : '') + '<p class="pre">' + esc(x.texto) + '</p>';   // PALAVRA-IMG-1
       var video = link(x.video) ? '<a class="pb-btn coral wide" target="_blank" rel="noopener" href="' + esc(x.video) + '">Assistir</a>' : '';
       var data = new Date(x.publicadoEm).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
       if (i) return '<details class="gc"><summary><b>' + esc(x.titulo) + '</b><div class="mut">' + data + '</div></summary>' + corpo + (video ? '<div style="margin-top:12px">' + video + '</div>' : '') + '</details>';
