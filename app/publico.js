@@ -138,27 +138,68 @@
   }
 
   /* PUBLICO-5: Quero ser membro. O pedido vai para a secretaria; o cadastro e feito por ela, na base unica. */
+  /* PUBLICO-7: a mesma ficha do app (sem CPF e sem os campos internos); vai para a aprovacao da secretaria. */
+  var CAMPOS = { nome: 'mn', fone: 'mc', nasc: 'md', apelido: 'map', sexo: 'msx', cep: 'mcep', endereco: 'mru', numero: 'mnu', complemento: 'mco', bairro: 'mba', cidade: 'mci',
+    canal: 'mca', canalOutro: 'mcao', frequentaIgreja: 'mfi', igrejaQual: 'miq', aceitaVisita: 'mav', conv: 'mcv', obs: 'mob' };
   function enviarMembro(e) {
     e.preventDefault();
-    var n = $('mn').value.trim(), c = $('mc').value.replace(/\D/g, ''), nasc = $('md').value, b = $('mb-enviar');
-    if (n.indexOf(' ') < 0) return aviso('Informe nome e sobrenome.');
-    if (c.length < 10) return aviso('Informe o celular com DDD.');
-    if (!nasc) return aviso('Informe a data de nascimento.');
+    var f = {}, b = $('mb-enviar'); Object.keys(CAMPOS).forEach(function (k) { f[k] = $(CAMPOS[k]).value.trim(); });
+    function falta(id, txt) { aviso(txt); $(id).focus(); }
+    if (f.nome.indexOf(' ') < 0) return falta('mn', 'Informe nome e sobrenome.');
+    if (f.fone.replace(/\D/g, '').length < 10) return falta('mc', 'Informe o celular com DDD.');
+    if (!f.nasc) return falta('md', 'Informe a data de nascimento.');
+    if (!f.sexo) return falta('msx', 'Informe o sexo.');
+    if (!f.bairro) return falta('mba', 'Informe o bairro.');
+    if (!f.cidade) return falta('mci', 'Informe a cidade.');
+    if (f.aceitaVisita === 'Sim' && !f.endereco) return falta('mru', 'Para receber visita, informe a rua.');
+    if (f.aceitaVisita === 'Sim' && !f.numero) return falta('mnu', 'Informe o número (sem número, escreva S/N).');
+    if (f.canal !== 'Outros') f.canalOutro = '';
+    if (f.frequentaIgreja !== 'Sim') f.igrejaQual = '';
     if (!$('ma').checked) return aviso('Marque a autorização para continuar.');
     b.disabled = true;
-    pedir({ acao: 'membro', nome: n, celular: c, nasc: nasc, bairro: $('mba').value, aceite: true, site: $('ms').value }).then(function () {
-      $('membroform').innerHTML = '<h2>Recebemos seu pedido!</h2><p class="mut" style="margin:8px 0 18px">A igreja vai falar com você pelo WhatsApp.</p><a class="pb-btn ink wide" data-go="inicio">Voltar ao início</a>';
+    pedir({ acao: 'membro', nome: f.nome, celular: f.fone, ficha: f, aceite: true, site: $('ms').value }).then(function () {
+      $('membroform').innerHTML = '<h2>Recebemos sua ficha!</h2><p class="mut" style="margin:8px 0 18px">A secretaria vai conferir e falar com você pelo WhatsApp.</p><a class="pb-btn ink wide" data-go="inicio">Voltar ao início</a>';
+      $('view').scrollTop = 0;
     }).catch(function (x) { b.disabled = false; aviso(x && x.message && !/fetch/i.test(x.message) ? x.message : 'Não consegui enviar. Confira a internet.'); });
   }
+  function entrada(id, rot, extra) { return '<input class="in-f" id="' + id + '" placeholder="' + rot + '" aria-label="' + rot + '" ' + (extra || '') + '>'; }
+  function escolha(id, rot, lista) { return '<label class="mut lb" for="' + id + '">' + rot + '</label><select class="in-f" id="' + id + '">' + lista.map(function (o) { return '<option value="' + (o === '— selecionar —' ? '' : o) + '">' + o + '</option>'; }).join('') + '</select>'; }
   function telaMembro() {
-    return cabeca('Fazer parte') + '<div class="pad"><form id="membroform" novalidate><p class="mut">Deixe seus dados e a igreja entra em contato.</p>' +
-      '<input class="in-f" id="mn" placeholder="Nome completo" aria-label="Nome completo" autocomplete="name" maxlength="80">' +
-      '<input class="in-f" id="mc" placeholder="WhatsApp com DDD" aria-label="WhatsApp com DDD" inputmode="tel" autocomplete="tel" maxlength="20">' +
-      '<label class="mut" for="md">Data de nascimento</label><input class="in-f" id="md" type="date" autocomplete="bday">' +
-      '<input class="in-f" id="mba" placeholder="Bairro" aria-label="Bairro" maxlength="80">' +
+    var SN = ['Não', 'Sim'];
+    return cabeca('Fazer parte') + '<div class="pad"><form id="membroform" novalidate><p class="mut">Preencha sua ficha. A secretaria confere e aprova. Com * é obrigatório.</p>' +
+      '<h3>Sobre você</h3>' + entrada('mn', 'Nome completo *', 'autocomplete="name" maxlength="80"') + entrada('map', 'Como gosta de ser chamado(a)', 'autocomplete="nickname" maxlength="60"') +
+      entrada('mc', 'WhatsApp com DDD *', 'inputmode="tel" autocomplete="tel" maxlength="20"') +
+      '<label class="mut lb" for="md">Data de nascimento *</label><input class="in-f" id="md" type="date" autocomplete="bday">' +
+      escolha('msx', 'Sexo *', ['— selecionar —', 'Masculino', 'Feminino']) +
+      '<h3>Onde você mora</h3>' + entrada('mcep', 'CEP (preenche o endereço)', 'inputmode="numeric" autocomplete="postal-code" maxlength="9"') +
+      entrada('mru', 'Rua', 'autocomplete="address-line1" maxlength="120"') + entrada('mnu', 'Número', 'maxlength="12"') + entrada('mco', 'Complemento', 'maxlength="60"') +
+      entrada('mba', 'Bairro *', 'maxlength="80"') + entrada('mci', 'Cidade *', 'maxlength="80" value="' + esc((d.endereco || {}).cidade || '') + '"') +
+      '<h3>Você e a igreja</h3>' + escolha('mca', 'Como conheceu a igreja', ['— selecionar —', 'Evangelismo', 'Convite de membros', 'GC', 'Redes sociais', 'Outros']) +
+      '<div id="mcaow" hidden>' + entrada('mcao', 'Qual? (informe)', 'maxlength="80"') + '</div>' + entrada('mcv', 'Quem convidou você', 'maxlength="80"') +
+      escolha('mfi', 'Frequenta outra igreja?', SN) + '<div id="miqw" hidden>' + entrada('miq', 'Qual igreja?', 'maxlength="80"') + '</div>' +
+      escolha('mav', 'Aceita receber uma visita em casa?', SN) +
+      '<textarea class="in-f" id="mob" rows="3" maxlength="500" placeholder="Algo que queira nos contar (opcional)" aria-label="Observações" style="padding-top:14px"></textarea>' +
       '<input class="armadilha" id="ms" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-      '<label class="ck"><input type="checkbox" id="ma"> <span>Autorizo ' + esc(d.nome) + ' a usar estes dados para falar comigo sobre fazer parte da igreja. Os dados do pedido são guardados por até 6 meses. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></span></label>' +
-      '<button class="pb-btn coral wide" type="submit" id="mb-enviar">Enviar</button></form></div>';
+      '<label class="ck"><input type="checkbox" id="ma"> <span>Autorizo ' + esc(d.nome) + ' a usar estes dados para o meu cadastro e para falar comigo. Enquanto não for aprovado, o pedido fica guardado por até 6 meses. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></span></label>' +
+      '<button class="pb-btn coral wide" type="submit" id="mb-enviar">Enviar ficha</button></form></div>';
+  }
+  /* CEP preenche rua, bairro e cidade; telefone ganha a mascara; "Outros" e "Sim" abrem o campo "Qual?" */
+  function ajudaFicha(e) {
+    var t = e.target;
+    if (t.id === 'mca') $('mcaow').hidden = t.value !== 'Outros';
+    if (t.id === 'mfi') $('miqw').hidden = t.value !== 'Sim';
+    if (e.type !== 'input') return;
+    if (t.id === 'mc') { var n = t.value.replace(/\D/g, '').slice(0, 11); if (n.length > 2) t.value = '(' + n.slice(0, 2) + ') ' + (n.length > 10 ? n.slice(2, 7) + '-' + n.slice(7) : n.length > 6 ? n.slice(2, 6) + '-' + n.slice(6) : n.slice(2)); }
+    if (t.id === 'mcep') {
+      var c = t.value.replace(/\D/g, '').slice(0, 8); t.value = c.length > 5 ? c.slice(0, 5) + '-' + c.slice(5) : c;
+      if (c.length === 8) fetch('https://viacep.com.br/ws/' + c + '/json/', { credentials: 'omit' }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || j.erro || t.value.replace(/\D/g, '') !== c) return;
+        if (j.logradouro) $('mru').value = j.logradouro;
+        if (j.bairro) $('mba').value = j.bairro;
+        if (j.localidade) $('mci').value = j.localidade + (j.uf ? '/' + j.uf : '');
+        $('mnu').focus();
+      }).catch(function () { /* sem consulta: a pessoa digita */ });
+    }
   }
 
   function cabeca(titulo) { return '<div class="head"><a class="back" data-go="inicio" aria-label="Voltar">' + ic('next') + '</a><h2>' + titulo + '</h2></div>'; }
@@ -182,7 +223,7 @@
       '<div class="stories">' + (w ? atalho('palavra', 'book', 'Palavra') : '') + atalho('agenda', 'cal', 'Agenda') + (temGcs ? atalho('gcs', 'pin', 'GCs') : '') + (temGente ? atalho('igreja', 'people', 'Nossa gente') : '') + (px ? atalho('contribuir', 'heart', 'Contribuir') : '') + '</div>' +
       '<div class="pad">' + (INSTALADO ? '' : cartaoInstalar()) + (w ? '<h3>Para você hoje</h3>' + palavraCard(w) : '') +
       (temGcs ? '<div class="pb-card peach"><p><b>Tem um GC pertinho de você</b></p><p class="mut" style="margin:6px 0 14px">Grupos pequenos que se encontram durante a semana.</p><a class="pb-btn coral wide" data-go="gcs">Achar meu GC</a></div>' : '') +
-      (d.temMembro ? '<div class="pb-card lav"><p><b>Quer fazer parte?</b></p><p class="mut" style="margin:6px 0 14px">Deixe seus dados e a igreja fala com você.</p><a class="pb-btn ink wide" data-go="membro">Quero ser membro</a></div>' : '') +
+      (d.temMembro ? '<div class="pb-card lav"><p><b>Quer fazer parte?</b></p><p class="mut" style="margin:6px 0 14px">Preencha sua ficha e a secretaria fala com você.</p><a class="pb-btn ink wide" data-go="membro">Quero ser membro</a></div>' : '') +
       (ev.length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3>' + ev.slice(0, 3).map(eventoCard).join('') : '') +
       (INSTALADO ? cartaoInstalar() : '') +
       '<p class="mut" style="text-align:center;margin-top:20px">Já é da igreja? <a href="' + urlEntrar() + '"><u>Entrar no app</u></a> · <a href="../privacidade.html"><u>Privacidade</u></a></p></div>';
@@ -229,7 +270,7 @@
     var mt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (mt) mt.content = d.nome;   // nome do icone no iPhone
     try { localStorage.setItem('g2.igreja', slug); if (!logado) localStorage.setItem('g2.visitante', slug); } catch (e) { /* sem armazenamento */ }
     $('view').innerHTML = Object.keys(t).map(function (k) { return '<section class="scr" id="' + k + '">' + t[k] + '</section>'; }).join('');
-    if ($('membroform')) $('membroform').addEventListener('submit', enviarMembro);
+    if ($('membroform')) { $('membroform').addEventListener('submit', enviarMembro); $('membroform').addEventListener('input', ajudaFicha); $('membroform').addEventListener('change', ajudaFicha); }
     $('nav').innerHTML = [['inicio', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['gcs', 'pin', 'GCs'], ['palavra', 'book', 'Palavra'], ['igreja', 'people', 'Igreja'], ['contribuir', 'heart', 'Contribuir']]
       .filter(function (x) { return t[x[0]]; }).map(function (x) { return '<a data-go="' + x[0] + '">' + ic(x[1]) + x[2] + '</a>'; }).join('');
     $('nav').hidden = false;

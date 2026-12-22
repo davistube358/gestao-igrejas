@@ -115,7 +115,8 @@
         var nova = n.status === 'unread';
         return '<div class="row cl" data-e="abrirAviso" data-v="' + esc(n.id) + '" style="cursor:pointer;padding:9px 0;align-items:flex-start;border-bottom:1px solid var(--ln)">' +
           '<div class="info"><div class="nm">' + (nova ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g-danger);margin-right:6px"></span>' : '') + esc(n.titulo) + '</div>' +
-          '<div class="sb" style="white-space:normal">' + esc(n.texto || '') + '</div><div class="sb">' + esc(quando(n.em)) + '</div></div></div>';
+          '<div class="sb" style="white-space:normal">' + esc(n.texto || '') + '</div><div class="sb">' + esc(quando(n.em)) + '</div></div></div>' +
+          (n.tipo === 'gc_conhecer' && window.G2_PUBLICO && G2_PUBLICO.acoesAviso ? G2_PUBLICO.acoesAviso(n.origemId, listaAvisos) : '');
       }).join('') : '<div class="g-empty">Nenhum aviso.</div>') + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
   /* AVISOS-LIMPAR-1: "Limpar lidas" tira da lista os avisos já lidos (no banco viram dispensados; nada é apagado) */
@@ -142,7 +143,7 @@
   function abrirAviso(id) {
     var n = (E.itens || []).filter(function (x) { return x.id === id; })[0]; if (!n) return;
     (n.status === 'unread' ? lerAviso(id) : Promise.resolve()).then(function () {
-      if ((n.tipo === 'gc_conhecer' || n.tipo === 'membro_pedido') && window.G2_PUBLICO) { fechar(); G2_PUBLICO.pedidos(); }   // PUBLICO-2: abre os pedidos "Quero conhecer"
+      if (n.tipo === 'membro_pedido' && window.G2_PUBLICO) { fechar(); G2_PUBLICO.pedidos('membro'); }   // PUBLICO-7: abre a aprovacao; "Quero conhecer" responde no proprio aviso
       else if (/^kids_/.test(n.tipo || '')) { fechar(); irInicio(); }
       else if (/^min_/.test(n.tipo || '') && n.meta && n.meta.ministry_id && window.G2_MIN && G2_MIN.abrir) { fechar(); G2_MIN.abrir(n.meta.ministry_id, 'agenda'); }   // MIN-ESC-1: escala dos outros ministérios
       else listaAvisos();

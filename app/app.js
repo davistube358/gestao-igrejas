@@ -1877,7 +1877,7 @@ function rInicio() {
   /* DS-1 · Início no padrão do kit (mobile.html): saudação + grade de tiles com os módulos que o perfil pode abrir */
   var h = pode('visitantes') ? inicioVoluntario()
     : '<h2 class="g-greet">' + esc(saudacao()) + '</h2><p class="g-muted">' + dataLonga() + '</p>';
-  return h + blocoConvites() + (window.__gComResp ? window.__gComResp.bloco() : '') + atalhosIni() + listaIni('Próximos', temCultos() ? proximosEventos(null) : []); void blocoModulos();   // CONVITE-1: Seus convites
+  return h + blocoPedidosGC() + blocoConvites() + (window.__gComResp ? window.__gComResp.bloco() : '') + atalhosIni() + listaIni('Próximos', temCultos() ? proximosEventos(null) : []); void blocoModulos();   // CONVITE-1: Seus convites
 }
 function blocoModulos() {
   /* GRADE-1: "Membros" sai dos quadros quando o botão Pessoas da barra já abre essa tela (segue no Menu e na busca).
@@ -9442,7 +9442,7 @@ function linhaIni(k, titulo, sub, botao, acao, valor, forte) {
     (botao ? '<span class="g-btn g-btn--sm ' + (forte ? 'g-btn--primary' : 'g-btn--outline') + '">' + botao + '</span>' : '<span class="g2-lin__seta" aria-hidden="true">›</span>') + '</button>';
 }
 function listaIni(titulo, linhas) { return linhas.length ? '<h2 class="g-section-title">' + titulo + '</h2><div class="g-card g2-lista">' + linhas.join('') + '</div>' : ''; }
-function blocoPedidosGC() { return window.G2_PUBLICO && G2_PUBLICO.blocoIni ? G2_PUBLICO.blocoIni() : ''; }   // PUBLICO-5
+function blocoPedidosGC() { return window.G2_PUBLICO && G2_PUBLICO.blocoIni ? G2_PUBLICO.blocoIni() : ''; }   // PUBLICO-7: cadastros para aprovar e Palavra do pastor
 function atalhosIni() { return '<div class="g2-atalhos">' + blocoModulos() + '</div>'; }
 function proximosEventos(menos) {
   var hj = hoje();
