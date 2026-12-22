@@ -1801,6 +1801,7 @@ function render() {
   if (cfg.aba === 'lv') setTimeout(lvGeoFila, 0);
   setTimeout(desenharMapa, 0);
   pintarStatus();
+  g2RegistrarTela();   // USO-TELAS-1
   garantirBotaoUsuario();
   if (window.G2_ESCALA) { try { G2_ESCALA.aposRender(cfg.aba === inicioId()); } catch (eE) { /* segue */ } }   // KIDS-8: sino e Minhas escalas
   if (window.G2_NAV) { try { G2_NAV.aposRender(); } catch (eN) { console.warn('[2Gather] navegação', eN); } }   // NAV-1
@@ -2580,28 +2581,32 @@ function blocoConta() {
      e remendada 0,7 s depois, a cada redesenho (sincronização, fotos...): aparecia a tela antiga e depois a nova. */
   var UA = v39 && window.G2_USUARIOS ? window.G2_USUARIOS : null, paHtml = '';
   if (UA && typeof UA.contaPerfisAcessos === 'function') { try { paHtml = UA.contaPerfisAcessos() || ''; } catch (eUA) { paHtml = ''; } }
+  /* AJUSTES-1: perfil no topo, Palavra e atalhos, depois listas curtas. "Sobre" recolhido. */
+  cfgSec = '';
+  var lin = function (k, t, sub, acao, valor) { return linhaIni(k, t, sub, '', acao, valor); };
+  var grupo = function (t, l) { var h = l.filter(Boolean).join(''); return h ? '<h2 class="g-section-title">' + t + '</h2><div class="g-card g2-lista">' + h + '</div>' : ''; };
   return '<div class="g-card g-lista-acoes"><div class="row" style="padding-top:0"><div class="fp-click" ' + (u.pessoaId ? 'data-a="fotoDireta" data-v="' + esc(u.pessoaId) + '"' : '') + '>' + avatarU(u) + (u.pessoaId ? '<span aria-label="Trocar foto">' + SVG_CAMERA + '</span>' : '') + '</div><div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
-    '<div class="sb">@' + esc(u.usuario) + ' · ' + esc(PAPEL_NOME[u.papel] || '') + (u.gcId ? ' · ' + esc(gcNome(u.gcId)) : '') + '</div></div></div>' +
-    (v39 && u.papel === 'master' ? '<button class="g-btn g-btn--outline" data-a="minhasFuncoes" style="width:100%">Minhas funções na igreja</button><div class="gap"></div>' : '') +
-    (UA && typeof UA.meusDados === 'function' ? '<button class="g-btn g-btn--outline" id="g2-btn-meus" data-a="meusDados" style="width:100%">Meus dados</button><div class="gap"></div>' : '') +
-    (pode('config') ? '<button class="g-btn g-btn--primary" data-a="aba" data-v="config">Configurações da igreja</button><div class="gap"></div>' : '') +
-    (ehAdmin() && !paHtml ? (v39 ? '<button class="g-btn g-btn--outline" data-a="abrirPedidosAcesso">Cadastros aguardando liberação</button><div class="gap"></div>'
-      : '<button class="g-btn g-btn--outline" data-a="aba" data-v="usuarios">Usuários e acessos' + (db.pendentes ? ' · <b style="color:var(--vermelho)">' + db.pendentes + ' aguardando</b>' : '') + '</button><div class="gap"></div>') : '') +
-    (podeFin() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="financeiro">Consolidado financeiro</button><div class="gap"></div>' : '') +
-    (temCultos() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="cultos">Cultos e eventos</button><div class="gap"></div>' : '') +
-    (temCursos() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="cursos">Treinamentos/Reuniões</button><div class="gap"></div>' : '') +
-    (temInst() && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="instituto">Instituto</button><div class="gap"></div>' : '') +
-    (pode('consulta') && cfg.modo !== 'ger' ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="membros">Consultar cadastro de pessoas</button><div class="gap"></div>' : '') +
-    (!pwaInstalado() ? '<button class="g-btn g-btn--outline" data-a="pwaInstalar">Instalar o app neste aparelho</button><div class="gap"></div>' : '') +
-    '<button class="g-btn g-btn--outline" data-a="verPolitica">Política de privacidade</button></div>' + paHtml +
-    '<div class="g-card" style="font-size:12.5px;color:var(--tx2);line-height:1.55;display:flex;gap:10px;align-items:center">' +
-      '<span style="flex:0 0 30px;height:30px;border-radius:50%;background:var(--pri);color:var(--g-on-ink);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">' + esc(ini(u.nome || '?')) + '</span>' +
-      '<span>Sincronizar, trocar a senha e sair do app ficam no botão com as suas iniciais, no canto superior direito.</span></div>' +
-    blocoSobre();
+    '<div class="sb">@' + esc(u.usuario) + ' · ' + esc(PAPEL_NOME[u.papel] || '') + (u.gcId ? ' · ' + esc(gcNome(u.gcId)) : '') + '</div></div>' +
+    (UA && typeof UA.meusDados === 'function' ? '<button class="g-btn g-btn--secondary g-btn--sm" id="g2-btn-meus" data-a="meusDados">Meus dados</button>' : '') + '</div></div>' +
+    (v39 && window.G2_PUBLICO && G2_PUBLICO.destaque ? G2_PUBLICO.destaque() : '') +
+    (window.G2_ATALHOS ? G2_ATALHOS.bloco('conta') : '') +
+    grupo('Igreja', [
+      pode('config') ? lin('ajustes', 'Configurações da igreja', 'Identidade, endereço, cultos, página pública, LGPD', 'aba', 'config') : '',
+      ehAdmin() && !paHtml ? (v39 ? lin('pessoas', 'Cadastros aguardando liberação', '', 'abrirPedidosAcesso')
+        : lin('pessoas', 'Usuários e acessos', db.pendentes ? db.pendentes + ' aguardando' : '', 'aba', 'usuarios')) : '',
+      v39 && u.papel === 'master' ? lin('pessoas', 'Minhas funções na igreja', 'Só para o Master', 'minhasFuncoes') : ''
+    ]) + paHtml +
+    grupo('Este aparelho', [
+      !pwaInstalado() ? lin('mais', 'Instalar o app', 'Na tela inicial deste aparelho', 'pwaInstalar') : '',
+      lin('cadastros', 'Política de privacidade', '', 'verPolitica')
+    ]) +
+    '<p class="g-help">Sincronizar, trocar a senha e sair ficam no botão com as suas iniciais, no canto superior direito.</p>' +
+    '<details class="g2-sobre" id="g2-sobre"' + (sobreAberto ? ' open' : '') + '><summary class="g-card">Sobre e sincronização</summary>' + blocoSobre() + '</details>';
 }
 /* SOBRE-1: Configurações › Sobre. Sincronização (saiu do cabeçalho), versão do app e dos módulos, últimas atualizações.
    A lista de novidades é atualizada a cada versão publicada (texto para o usuário, sem código). */
 var NOVIDADES = [
+  ['22/12/2026', 'Configurações: novo visual por assunto, com busca. Meus atalhos: cada pessoa escolhe os seus. Palavra do pastor em destaque no Início.'],
   ['08/12/2026', 'Configurações: a tela abre direto com Meus dados e Perfis e acessos, sem mostrar antes a versão antiga.'],
   ['07/12/2026', 'Configurações da igreja: endereço e pastor presidente voltam a ser salvos; o que você digita não some mais enquanto o app atualiza; a tela não volta para os dados antigos depois de salvar.'],
   ['06/12/2026', 'GC: o botão Excluir GC volta a funcionar. O GC sai das telas e o histórico fica guardado (só o Master, com motivo).'],
@@ -3259,6 +3264,19 @@ function g2RegistrarUso() {
   } catch (e) {}
 }
 document.addEventListener('visibilitychange', g2RegistrarUso);
+/* USO-TELAS-1: grava o nome da tela quando a pessoa muda de tela (app.v39_tela_registrar). Os redesenhos em segundo
+   plano não contam: só quando a tela é outra, com o app visível. Só o nome da tela, nunca o conteúdo. */
+var g2TelaUltima = '';
+function g2RegistrarTela() {
+  try {
+    var u = cfg.usuario;
+    if (cfg.token !== 'supabase-v39' || !u || !u.igrejaId || !cfg.aba || document.visibilityState !== 'visible') return;
+    var modo = String(cfg.modo || ''), k = u.id + '|' + u.igrejaId + '|' + modo + '|' + cfg.aba;
+    if (k === g2TelaUltima) return;
+    g2TelaUltima = k;
+    v39RpcApp('v39_tela_registrar', { p_church_id: u.igrejaId, p_tela: String(cfg.aba), p_modo: modo }).catch(function () {});
+  } catch (e) {}
+}
 function v39RpcApp(nome, args) {
   var V = window.G2_V39 || {};
   var pronto = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
@@ -6542,10 +6560,50 @@ function cfgDraftAlterado() {
   var atual = $('cf-nome') ? lerCfgForm() : cfgDraft;
   return !!(logoNovo || iconeNovo) || cfgChave(atual) !== cfgDraft._orig;
 }
+var sobreAberto = false;
+document.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'g2-sobre') sobreAberto = e.target.open; }, true);
+/* AJUSTES-1: Configurações em assuntos. Todos os campos continuam na tela (só escondidos), então Salvar lê tudo como antes. */
+var cfgSec = '', cfgTocado = false;
+document.addEventListener('change', function (e) { var x = e.target && e.target.closest && e.target.closest('.cf-sec'); if (x && CFG_FORM.indexOf(x.getAttribute('data-sec')) >= 0) cfgTocado = true; });
+var CFG_SEC = [['A igreja', [['identidade', 'mais', 'Identidade', 'Logo, ícone, cor e nome'], ['legais', 'cadastros', 'Dados legais', 'CNPJ, razão social, pastor presidente'],
+    ['endereco', 'inicio', 'Endereço e bairros', 'CEP, rua e lista de bairros'], ['filiais', 'gcs', 'Filiais', 'Derivações do CNPJ']]],
+  ['Funcionamento', [['cultos', 'agenda', 'Horários de culto', 'Cultos fixos da semana'], ['locais', 'inicio', 'Locais', 'Salas e espaços'],
+    ['instituto', 'instituto', 'Instituto', 'Cadastro do Instituto'], ['jornada', 'relatorios', 'Jornada da pessoa', 'Etapas da ficha e relatórios']]],
+  ['Público e privacidade', [['publica', 'mensagens', 'Página pública', 'Link, QR Code e o que aparece'], ['lgpd', 'ajustes', 'Privacidade e LGPD', 'Encarregado e política'],
+    ['acessos', 'pessoas', 'Perfis e acessos', 'Cadastros, níveis e usuários']]]];
+var CFG_BUSCA = { identidade: 'logotipo imagem', legais: 'inscricao estadual municipal fundacao', endereco: 'cidade correios', publica: 'pix qr instagram whatsapp palavra', lgpd: 'politica encarregado dados', cultos: 'domingo horario' };
+var CFG_FORM = ['identidade', 'legais', 'endereco', 'cultos', 'lgpd'];
+function cfgSecao(id, html) { return html ? '<div class="cf-sec" data-sec="' + id + '"' + (cfgSec === id ? '' : ' hidden') + '>' + html + '</div>' : ''; }
+function cfgIndice(temSec) {
+  return '<div class="cf-indice"' + (cfgSec ? ' hidden' : '') + '><input class="g-input" id="cf-busca" type="search" autocomplete="off" aria-label="Buscar nas configurações" placeholder="Buscar: CNPJ, culto, logo, Pix...">' +
+    CFG_SEC.map(function (g) {
+      var h = g[1].filter(function (x) { return temSec[x[0]]; }).map(function (x) {
+        return linhaIni(x[1], x[2], x[3], '', 'cfSec', x[0]).replace('<button ', '<button data-busca="' + esc(semAcento(x[2] + ' ' + x[3] + ' ' + (CFG_BUSCA[x[0]] || ''))) + '" ');
+      }).join('');
+      return h ? '<div class="cf-grupo"><h2 class="g-section-title">' + g[0] + '</h2><div class="g-card g2-lista">' + h + '</div></div>' : '';
+    }).join('') + '</div>';
+}
+function semAcento(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function cfgBarra() { var b = document.getElementById('cf-salvar'); if (b) b.hidden = CFG_FORM.indexOf(cfgSec) < 0 && !cfgTocado; }
+function cfgAbrirSec(v) {
+  cfgSec = v || '';
+  [].forEach.call(document.querySelectorAll('.cf-sec'), function (x) { x.hidden = x.getAttribute('data-sec') !== cfgSec; });
+  var i = document.querySelector('.cf-indice'), t = document.querySelector('.cf-topo');
+  if (i) i.hidden = !!cfgSec; if (t) t.hidden = !cfgSec;
+  cfgBarra(); window.scrollTo(0, 0);
+}
+document.addEventListener('input', function (e) {
+  if (!e.target || e.target.id !== 'cf-busca') return;
+  var q = semAcento(e.target.value);
+  [].forEach.call(document.querySelectorAll('.cf-grupo'), function (g) {
+    var n = 0; [].forEach.call(g.querySelectorAll('[data-busca]'), function (l) { var ok = l.getAttribute('data-busca').indexOf(q) >= 0; l.hidden = !ok; if (ok) n++; });
+    g.hidden = !n;
+  });
+});
 var cfgPolGuardada = null, cfgDraftDesenhado = null;   // CONFIG-2: política (e o que foi digitado nela) mantida quando a tela é refeita com os dados do banco
 function rConfig() {
   if (!pode('config')) return '<div class="g-empty">Sem permissão.</div>';
-  if (!cfgDraft) { var b = igr.config || {}; cfgDraft = { nome: b.nome || '', cnpj: b.cnpj ? mascaraCnpj(b.cnpj) : '', razaoSocial: b.razaoSocial || '', ie: b.ie || '', im: b.im || '', fundacao: b.fundacao || '', pastorPresidente: b.pastorPresidente || '', cultos: (b.cultos || []).slice(),
+  if (!cfgDraft) { cfgTocado = false; var b = igr.config || {}; cfgDraft = { nome: b.nome || '', cnpj: b.cnpj ? mascaraCnpj(b.cnpj) : '', razaoSocial: b.razaoSocial || '', ie: b.ie || '', im: b.im || '', fundacao: b.fundacao || '', pastorPresidente: b.pastorPresidente || '', cultos: (b.cultos || []).slice(),
     endereco: JSON.parse(JSON.stringify(b.endereco || {})), bairros: (b.bairros || []).slice(), cor: b.cor || '' };
     var ep = (b.encarregadoNome || b.encarregadoTelefone || b.encarregadoEmail) ? { nome: b.encarregadoNome || '', fone: b.encarregadoTelefone || '', email: b.encarregadoEmail || '' } : cfgEncarregadoPartes(b.encarregado);   // CONFIG-1: texto antigo vira 3 campos
     cfgDraft.encarregadoNome = ep.nome; cfgDraft.encarregadoTelefone = ep.fone; cfgDraft.encarregadoEmail = ep.email;
@@ -6569,9 +6627,8 @@ function rConfig() {
   var c = cfgDraft, logo = logoNovo === '__remover__' ? '' : (logoNovo || igr.logo), icone = iconeNovo === '__remover__' ? '' : (iconeNovo || igr.icone);
   cfgDraftDesenhado = cfgDraft;
   var soLeitura = cfgV39Ativo() && papel() !== 'master';   // CONFIG-2: o banco (v39_config_save) só aceita o master; antes os outros preenchiam e o Salvar falhava
-  return (soLeitura ? '<div class="g-alert g-alert--warning" style="margin-bottom:12px">Só o <b>master</b> salva os Dados da igreja, horários de culto e privacidade. Você pode consultar.</div>' : '') +
-    '<div class="g-masonry">' +   // DS-6: cartões em 2 colunas no computador
-    '<div class="g-card"><h3>Dados da igreja</h3>' +
+  var sec = {};
+  sec.identidade = '<div class="g-card"><h3>Identidade</h3>' +
     '<div class="g2" style="align-items:start">' +
     '<div><label>Logo (tela de login)</label><div class="fotoprev" data-a="escolherLogo" id="cf-logoprev" style="height:120px;background-size:contain;background-color:var(--g-cloud);' +
       (logo ? 'background-image:url(\'' + logo + '\');border:none;color:transparent' : '') + '">Toque para escolher</div>' +
@@ -6586,15 +6643,18 @@ function rConfig() {
       return '<span data-a="cfCor" data-v="' + k + '" role="button" aria-label="Cor ' + k + '" style="background:' + k + '" class="' + (String(c.cor || COR_PADRAO).toUpperCase() === k ? 'on' : '') + '"></span>';
     }).join('') + '<input type="color" id="cf-cor" value="' + esc(c.cor || COR_PADRAO) + '" title="Outra cor" aria-label="Outra cor"></div>' +
     '<div style="font-size:11px;color:var(--g-muted);margin-top:4px">Cor de destaque de botões, ícones e marcações para todos os usuários. Padrão: azul.</div>' +
-    '<label>Nome da igreja</label><input id="cf-nome" value="' + esc(c.nome) + '" placeholder="Ex.: Viver Church Matão">' +
+    '<label>Nome da igreja</label><input id="cf-nome" value="' + esc(c.nome) + '" placeholder="Ex.: Viver Church Matão">' + '</div>';
+  sec.legais = '<div class="g-card"><h3>Dados legais</h3>' +
     (cfg.token === 'supabase-v39' ? '<label>Razão social</label><input id="cf-razao" value="' + esc(c.razaoSocial) + '" placeholder="Como está no CNPJ">' : '') +
     '<div class="g2"><div><label>CNPJ</label><input id="cf-cnpj" inputmode="numeric" value="' + esc(c.cnpj) + '" placeholder="00.000.000/0000-00"></div>' +
     '<div><label>Data de fundação</label><input id="cf-fund" type="date" value="' + esc(c.fundacao) + '"></div></div>' +
     (cfg.token === 'supabase-v39' ? '<div class="g2"><div><label>Inscrição estadual</label><input id="cf-ie" value="' + esc(c.ie) + '"></div>' +
       '<div><label>Inscrição municipal</label><input id="cf-im" value="' + esc(c.im) + '"></div></div>' +
       '<div style="font-size:11px;color:var(--g-muted);margin-top:6px;line-height:1.5">Cadastro legal único: o mesmo CNPJ, razão social e endereço aparecem no Financeiro (Entidades), nos relatórios e na política de privacidade.</div>' : '') +
-    '<label>Pastor presidente</label><input id="cf-pastor" value="' + esc(c.pastorPresidente) + '"></div>' + blocoConfigEndereco(c) + blocoConfigInstitutos() + blocoConfigFiliais() +
-    '<div class="g-card"><h3>Horários de culto</h3>' + (c.cultos.length ? c.cultos.map(function (x, i) {
+    '<label>Pastor presidente</label><input id="cf-pastor" value="' + esc(c.pastorPresidente) + '"></div>';
+  sec.endereco = blocoConfigEndereco(c);
+  sec.filiais = blocoConfigFiliais();
+  sec.cultos = '<div class="g-card"><h3>Horários de culto</h3>' + (c.cultos.length ? c.cultos.map(function (x, i) {
       return '<div class="cf-culto" style="border:1.5px solid var(--g-line);border-radius:12px;padding:4px 10px 10px;margin-bottom:8px">' +
         '<div class="g2"><div><label>Dia</label><select class="cf-dia">' + opts(DIAS.map(function (d, j) { return [String(j), d]; }), x.dia) + '</select></div>' +
         '<div><label>Hora</label><input class="cf-hora" type="time" value="' + esc(x.horario) + '"></div></div>' +
@@ -6602,10 +6662,12 @@ function rConfig() {
         '<button class="g-btn g-btn--danger g-btn--sm" data-a="cfRemCulto" data-v="' + i + '" style="padding:0 14px">×</button></div></div>';
     }).join('') : '<div class="g-empty" style="padding:10px">Nenhum culto fixo cadastrado.</div>') +
     '<button class="g-btn g-btn--outline g-btn--sm" data-a="cfAddCulto">+ Adicionar horário</button>' +
-    '<div style="font-size:11px;color:var(--g-muted);margin-top:8px">Usados para criar os cultos da semana com um toque, na aba Cultos.</div></div>' +
-    (cfg.token === 'supabase-v39' && window.G2_LOC ? G2_LOC.cartaoConfig() : '') +   // CAL-1B: Configurações › Locais
-    (cfgV39Ativo() && /^(master|pastor)$/.test(papel()) ? '<div class="g-card"><h3>Página pública (QR Code)</h3><p class="g-muted">Agenda, palavra do pastor, ministérios e contribuição, sem login.</p><button type="button" class="g-btn g-btn--secondary" data-publico>Configurar página</button></div>' : '') +   // PUBLICO-1
-    '<div class="g-card"><h3>Privacidade e LGPD</h3>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:8px">Usados para criar os cultos da semana com um toque, na aba Cultos.</div></div>';
+  sec.locais = cfg.token === 'supabase-v39' && window.G2_LOC ? G2_LOC.cartaoConfig() : '';   // CAL-1B: Configurações › Locais
+  sec.instituto = blocoConfigInstitutos();
+  sec.jornada = blocoJornadaCfg();
+  sec.publica = cfgV39Ativo() && /^(master|pastor)$/.test(papel()) ? '<div class="g-card"><h3>Página pública (QR Code)</h3><p class="g-muted">Agenda, palavra do pastor, ministérios e contribuição, sem login.</p><button type="button" class="g-btn g-btn--secondary" data-publico>Configurar página</button></div>' : '';   // PUBLICO-1
+  sec.lgpd = '<div class="g-card"><h3>Privacidade e LGPD</h3>' +
     '<label>Responsável pelos dados (encarregado) — nome</label><input id="cf-enc-nome" value="' + esc(c.encarregadoNome) + '" placeholder="Ex.: Maria Souza">' +
     '<div class="g2"><div><label>Telefone do encarregado</label><input id="cf-enc-fone" inputmode="tel" value="' + esc(c.encarregadoTelefone) + '" placeholder="(16) 99999-0000"></div>' +
     '<div><label>E-mail do encarregado</label><input id="cf-enc-email" type="email" value="' + esc(c.encarregadoEmail) + '" placeholder="dados@igreja.org"></div></div>' +
@@ -6617,12 +6679,13 @@ function rConfig() {
     (c.politicaModelo || c.politicaAnterior ? '<div style="text-align:right;margin-top:6px">' +
       (c.politicaAnterior ? '<span class="g-badge g-badge--neutral" data-a="cfPoliticaAnterior" style="cursor:pointer;margin-right:6px">usar texto anterior</span>' : '') +
       (c.politicaModelo ? '<span class="g-badge g-badge--neutral" data-a="cfModeloPolitica" style="cursor:pointer">restaurar modelo</span>' : '') + '</div>' : '') +
-    blocoPublicarPolitica(c) + blocoRestringidas() + '</div>' +
-    blocoJornadaCfg() +
-    (cfg.token === 'supabase-v39' && papel() === 'master' ? '<div class="g-card"><h3>Perfis e acessos</h3>' +   // USUARIOS-8: perfil e acesso num lugar só (Configurações)
-      '<div style="font-size:11.5px;color:var(--g-muted);line-height:1.5;margin-bottom:8px">Perfis por ministério e função, usuários e o cadastro de novos usuários ficam agora em <b>Configurações › Perfis e acessos</b>.</div>' +
-      '<button class="g-btn g-btn--outline g-btn--sm" data-a="aba" data-v="conta">Ir para Perfis e acessos</button></div>' : '') +
-    '</div><div class="g-actions g-actions--form g-actions--sticky"><button class="g-btn g-btn--primary g-btn--lg" data-a="cfSalvar">Salvar configurações</button></div>';
+    blocoPublicarPolitica(c) + blocoRestringidas() + '</div>';
+  sec.acessos = cfg.token === 'supabase-v39' && papel() === 'master' ? '<div class="g-card"><h3>Perfis e acessos</h3><p class="g-help">Perfis por ministério e função, usuários e o cadastro de novos usuários.</p><button class="g-btn g-btn--outline g-btn--sm" data-a="aba" data-v="conta">Ir para Perfis e acessos</button></div>' : '';   // USUARIOS-8
+  if (cfgSec && !sec[cfgSec]) cfgSec = '';
+  return (soLeitura ? '<div class="g-alert g-alert--warning" style="margin-bottom:12px">Só o <b>master</b> salva os Dados da igreja, horários de culto e privacidade. Você pode consultar.</div>' : '') +
+    '<div class="cf-topo"' + (cfgSec ? '' : ' hidden') + '><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-a="cfSec" data-v="">‹ Todas as configurações</button></div>' +
+    cfgIndice(sec) + Object.keys(sec).map(function (k) { return cfgSecao(k, sec[k]); }).join('') +
+    '<div class="g-actions g-actions--form g-actions--sticky" id="cf-salvar"' + (CFG_FORM.indexOf(cfgSec) < 0 && !cfgTocado ? ' hidden' : '') + '><button class="g-btn g-btn--primary g-btn--lg" data-a="cfSalvar">Salvar configurações</button></div>';
 }
 /* CAD-IGREJA-1: esta igreja aparece no campo "Igreja" da tela Solicitar acesso? (só master; salvo à parte, na hora) */
 var cadIgr = { igreja: '', dados: null, carregando: false };
@@ -9586,7 +9649,7 @@ function linhaIni(k, titulo, sub, botao, acao, valor, forte) {
 }
 function listaIni(titulo, linhas) { return linhas.length ? '<h2 class="g-section-title">' + titulo + '</h2><div class="g-card g2-lista">' + linhas.join('') + '</div>' : ''; }
 function blocoPedidosGC() { return window.G2_PUBLICO && G2_PUBLICO.blocoIni ? G2_PUBLICO.blocoIni() : ''; }   // PUBLICO-7: cadastros para aprovar e Palavra do pastor
-function atalhosIni() { return '<div class="g2-atalhos">' + blocoModulos() + '</div>'; }
+function atalhosIni() { return (window.G2_ATALHOS ? G2_ATALHOS.bloco('ini') : '') + '<div class="g2-atalhos">' + blocoModulos() + '</div>'; }   // AJUSTES-1: Meus atalhos
 function proximosEventos(menos) {
   var hj = hoje();
   return EVS().filter(function (e) { return e.data >= hj && (!menos || e.id !== menos.id); })
@@ -12046,7 +12109,7 @@ var ACOES = {
     },
     filtroM: function (v) { filtroM = v; render(); }, irLetra: azIr, fichaPessoa: fichaPessoa,
     perfilEditar: function (v) { var p = pessoaPor(v); if (!p) return; if (p.gcId && cfg.modo === 'gc' && p.gcId === gcA()) abrirPessoa(v); else if (p.gcId) abrirPessoa(v); else lvEditar(v); }, csvConsulta: csvConsulta,
-    cfRemCulto: function (v) { cfgDraft = lerCfgForm(); cfgDraft.cultos.splice(+v, 1); render(); }, cfSalvar: cfSalvar,
+    cfSec: function (v) { cfgAbrirSec(v); }, cfRemCulto: function (v) { cfgDraft = lerCfgForm(); cfgDraft.cultos.splice(+v, 1); render(); }, cfSalvar: cfSalvar,
     cfJorAdd: function () { jorLer(); cfgDraft = lerCfgForm(); jorDraft.etapas.push({ nome: '', orig: '' }); render(); },
     cfJorRem: function (v) {
       jorLer(); cfgDraft = lerCfgForm(); var i = +v, d = jorDraft;
