@@ -1545,7 +1545,7 @@ function sair(confirmar) {
   }
 }
 function limparSessao() {
-  logHtml = '';   // LOG_1: a lista de acessos não fica na tela depois de sair
+  logHtml = ''; usoHtml = '';   // LOG_1/USO-1: as listas não ficam na tela depois de sair
   chDraft = null; usuariosCache = null; cfgDraft = null; lvPendente = null; consentAberto = false; lvRasc = {}; lvRascModo = ''; lvRascDescartar = ''; fotoNovaP = null; if (typeof instLimpar === 'function') instLimpar();   // LV-RASC-1: rascunho do visitante não passa para outra conta
   var url = cfg.url;
   cfg = { url: url }; salvarCfg();
@@ -1694,6 +1694,7 @@ function voltarRede() { if (navStack.length || histTipos.length) return voltar()
 
 function iniciarApp() {
   mostrarTela('s-app'); validarContexto(); render();
+  setTimeout(g2RegistrarUso, 4000);   // USO-1
 }
 
 /* ───────── render principal ───────── */
@@ -2649,7 +2650,40 @@ function blocoSobre() {
     '<h3 class="g-h3" style="margin:20px 0 4px">Últimas atualizações</h3>' +
     '<div class="g-sm" style="line-height:1.5">' + NOVIDADES.map(function (n) {
       return '<div style="padding:8px 0;border-bottom:1px solid var(--g-line)"><span class="g-muted">' + esc(n[0]) + '</span><br>' + esc(n[1]) + '</div>';
-    }).join('') + '</div>' + blocoLog() + '</div>';
+    }).join('') + '</div>' + blocoUso() + blocoLog() + '</div>';
+}
+/* USO-1: Configurações › Sobre › Quem está usando. Só o Master (o banco confere: app.v39_uso_resumo). */
+var usoHtml = '';
+function blocoUso() {
+  if (cfg.token !== 'supabase-v39' || papel() !== 'master') return '';
+  return '<h3 class="g-h3" style="margin:20px 0 4px">Quem está usando</h3>' +
+    '<div class="g-sm g-muted" style="line-height:1.5">Pessoas que abriram o app nos últimos 14 dias, mesmo sem entrar de novo.</div>' +
+    '<button class="g-btn g-btn--outline" data-a="usoCarregar" style="width:auto;margin-top:10px">Ver uso</button>' +
+    '<div id="sobre-uso" aria-live="polite" style="margin-top:10px">' + usoHtml + '</div>';
+}
+function usoCarregar() {
+  var box = $('sobre-uso'); if (!box) return;
+  box.innerHTML = '<div class="g-sm g-muted">Carregando...</div>';
+  v39RpcApp('v39_uso_resumo', { p_church_id: eu().igrejaId, p_dias: 14 }).then(function (r) {
+    var dia = function (d) { return br(String(d).slice(0, 10)); };
+    var linha = function (a, b) { return '<div style="display:flex;gap:8px;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--g-line)" class="g-sm"><span style="overflow-wrap:anywhere">' + a + '</span><span class="g-muted" style="text-align:right">' + b + '</span></div>'; };
+    var gente = (r.pessoas || []).map(function (p) {
+      var d = new Date(p.ultimo);
+      return linha('<b>' + esc(p.usuario) + '</b>' + (p.instalado ? ' <span class="g-badge g-badge--success">instalado</span>' : ''),
+        p.dias + (p.dias === 1 ? ' dia' : ' dias') + ' · último ' + esc(br(d.toLocaleDateString('sv-SE')) + ' ' + horaLocal(p.ultimo)));
+    }).join('');
+    usoHtml = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' +
+        '<span class="g-badge g-badge--success">Hoje: ' + (r.hoje || 0) + '</span>' +
+        '<span class="g-badge g-badge--neutral">14 dias: ' + (r.periodo || 0) + '</span>' +
+        '<span class="g-badge g-badge--neutral">App instalado: ' + (r.instalado || 0) + '</span></div>' +
+      (r.desde ? '<div class="g-sm g-muted">Contando desde ' + esc(dia(r.desde)) + '.</div>' : '') +
+      (gente ? gente + '<h4 class="g-sm" style="margin:12px 0 4px;font-weight:600">Por dia</h4>' +
+          (r.por_dia || []).map(function (x) { return linha(esc(dia(x.dia)), x.n + (x.n === 1 ? ' pessoa' : ' pessoas')); }).join('')
+        : '<div class="g-empty">Nenhum uso registrado ainda.</div>');
+    if ($('sobre-uso')) $('sobre-uso').innerHTML = usoHtml;
+  }).catch(function (e) {
+    if ($('sobre-uso')) $('sobre-uso').innerHTML = '<div class="g-alert g-alert--warning">' + esc((e && e.message) || 'Não foi possível carregar o uso.') + '</div>';
+  });
 }
 /* LOG_1: Configurações › Sobre › Acessos e erros. Só o Master (o banco confere: app.v39_app_events_listar). */
 var LOG_TIPOS = { login: ['Entrou', 'success'], logout: ['Saiu', 'neutral'], login_falhou: ['Falha ao entrar', 'warning'], erro: ['Erro no app', 'danger'] };
@@ -3206,6 +3240,22 @@ function g2LogEvento(tipo, detalhe) {
   } catch (e) { return Promise.resolve(false); }
 }
 window.g2LogEvento = g2LogEvento;
+/* USO-1: conta quem usa de fato o app, mesmo quem nunca sai (app.v39_uso_registrar). Ao abrir e ao voltar para o app,
+   no máximo um envio a cada 30 minutos por pessoa/igreja/dia; o banco guarda uma linha por pessoa por dia. */
+var g2UsoUltimo = {};
+function g2RegistrarUso() {
+  try {
+    var u = cfg.usuario;
+    if (cfg.token !== 'supabase-v39' || !u || !u.igrejaId || document.visibilityState !== 'visible') return;
+    var k = u.id + '|' + u.igrejaId + '|' + new Date().toDateString();
+    if (Date.now() - (g2UsoUltimo[k] || 0) < 1800000) return;
+    g2UsoUltimo[k] = Date.now();
+    var inst = false; try { inst = !!pwaInstalado(); } catch (e) {}
+    v39RpcApp('v39_uso_registrar', { p_church_id: u.igrejaId, p_build: String(window.G2_BUILD || '').slice(0, 60) || null,
+      p_device: g2Aparelho(), p_instalado: inst }).catch(function () { delete g2UsoUltimo[k]; });
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', g2RegistrarUso);
 function v39RpcApp(nome, args) {
   var V = window.G2_V39 || {};
   var pronto = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
@@ -11834,7 +11884,7 @@ var ACOES = {
   recarregarUsuarios: function () { usuariosCache = null; render(); carregarUsuarios(true); },
   minhasFuncoes: abrirMinhasFuncoes, salvarMinhasFuncoes: salvarMinhasFuncoes,
   trocarSenha: trocarSenha, confirmarSenha: confirmarSenha, sair: function () { sair(true); },
-  sincronizar: function () { sincronizar(true); }, logCarregar: logCarregar, servidor: servidor, salvarServidor: function () { salvarServidor(); },
+  sincronizar: function () { sincronizar(true); }, logCarregar: logCarregar, usoCarregar: usoCarregar, servidor: servidor, salvarServidor: function () { salvarServidor(); },
   padraoServidor: function () { salvarServidor(URL_PADRAO); },
   cadBt: cadBt, cadIr: cadIr,   // CAD-ROTEIRO-1
   novaPessoa: function () { abrirPessoa(null); }, abrirPessoa: function (v) { abrirPessoa(v); }, salvarPessoa: function () { salvarPessoa(); }, modulo: abrirModulo,   // CAD-UNICO-1 v2b: fora do encontro, o + segue o momento (culto aberto = visitante do culto)
