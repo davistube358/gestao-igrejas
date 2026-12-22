@@ -24,6 +24,7 @@
 .g2-filtro .g2-i { width: 18px; height: 18px; }
 .g2-filtro input, #s-app .g2-filtro input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; margin: 0; padding: 0; color: var(--g-ink); font: 500 16px 'Inter', sans-serif; box-shadow: none; }
 .g2-grp { font: 700 11px 'Manrope', sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--g-muted); margin: 16px 6px 6px; }
+.g2-dica { margin: 4px 6px 8px; font-size: 13px; }
 .g2-mod { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 14px; background: none; color: var(--g-ink); text-align: left; cursor: pointer; font: 600 14px 'Manrope', sans-serif; }
 .g2-mod[hidden], .g2-g[hidden] { display: none; }
 .g2-mod:hover { background: var(--g-surface); }

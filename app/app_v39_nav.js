@@ -67,7 +67,7 @@
   var bar = dock.firstChild;
 
   var topoBusca = el('button', { type: 'button', id: 'g2-topbusca', 'data-g2n': 'busca' });
-  topoBusca.innerHTML = ic('busca') + '<span>Buscar módulo, pessoa ou ação…</span><kbd>Ctrl K</kbd>';
+  topoBusca.innerHTML = ic('busca') + '<span>O que você quer fazer?</span><kbd>Ctrl K</kbd>';
   app.querySelector('.g-apphead').insertBefore(topoBusca, acoes);
 
   function ativoApp() { var b = document.querySelector('#nav [data-a="nav"].is-active'); return b ? b.getAttribute('data-v') : ''; }
@@ -162,25 +162,92 @@
     });
   });
 
+  /* ── BUSCA-FRASES-1: "quero cadastrar um visitante" → leva à tela certa ──
+     Tudo no aparelho (nada é enviado). Só sugere o que a pessoa já abre: o destino sai de modulos()/principais().
+     o = assunto (precisa bater) · v = verbo (desempata) · para = destinos em ordem (vale o 1º que a pessoa tem)
+     se = permissão extra, quando a ação citada tem botão restrito. Palavra curta (até 3 letras) só vale inteira. */
+  var CRIAR = 'cadastr registr inclu adicion nov cri inseri lanc abri agend marc';
+  var INTENCOES = [
+    { t: 'Relatórios', o: 'relatori indicador grafico numero estatistic resumo mapa cresciment', v: 'ver ger tir baix', para: [['relatorios', 'Indicadores']] },
+    { t: 'Cadastrar visitante', o: 'visitant visita', v: CRIAR + ' cheg primeir', para: [['lvnovo', 'Novo cadastro'], ['chamada', 'Abra o encontro e cadastre o visitante'], ['cultos', 'Abra o culto para cadastrar']] },
+    { t: 'Cadastrar membro', o: 'membro', v: CRIAR, para: [['lvnovo', 'Opção “Cadastrar membro sem GC”'], ['pessoas', 'Botão + em Pessoas'], ['membros', 'Cadastro de pessoas']] },
+    { t: 'Procurar uma pessoa', o: 'pessoa membro ficha cadastro telefone celular endereco contato foto familia', v: 'procur busc ver ach consult edit atualiz corrig alter', para: [['membros', 'Cadastro de pessoas'], ['pessoas', 'Pessoas do GC'], ['lvmeus', 'Quem você cadastrou']] },
+    { t: 'Criar um GC', o: 'gc celula grupo', v: 'cri nov abri cadastr', se: 'rede', para: [['gcs', 'Botão “+ Cadastrar novo GC”']] },
+    { t: 'Grupos de crescimento', o: 'gc celula grupo discipul lider', v: 'ver meu particip', para: [['gcs', 'Lista de GCs'], ['chamada', 'Agenda do seu GC'], ['pessoas', 'Pessoas do seu GC']] },
+    { t: 'Fazer a chamada', o: 'chamada presenc frequencia falt', v: 'faz marc registr lanc', para: [['chamada', 'Abra o encontro do dia'], ['gcs', 'Abra o GC e o encontro'], ['cultos', 'Presença no culto']] },
+    { t: 'Criar culto ou evento', o: 'culto evento conferencia programac', v: CRIAR, se: 'eventos', para: [['cultos', 'Botão “+ Novo culto ou evento”']] },
+    { t: 'Ver a agenda', o: '=agenda calendario culto evento encontro reuniao programac horario', v: 'ver quando proxim', para: [['chamada', 'Encontros e eventos'], ['cultos', 'Cultos e eventos'], ['ministerios', 'Eventos do ministério']] },
+    { t: 'Escalas', o: 'escala escalad voluntari indisponib louvor', v: 'ver mont faz confirm troc', para: [['ministerios', 'Equipes e escalas'], ['chamada', 'Escala do encontro'], ['cultos', 'Escala do culto']] },
+    { t: 'Kids', o: 'kids crianca filho filha infantil', v: 'cadastr retir entreg busc', para: [['ministerios', 'Abra o Kids']] },
+    { t: 'Ministérios', o: 'ministeri equipe servir', v: 'ver entr particip cri', para: [['ministerios', 'Equipes']] },
+    { t: 'Lar de Vida', o: 'lar lv casa acompanhament', v: 'ver visit marc agend registr', para: [['lv', 'Visitas'], ['lar', 'Visitas'], ['lvcasas', 'Visitas']] },
+    { t: 'Dízimos e ofertas do culto', o: 'dizim ofert', v: 'lanc registr inform', se: 'cultoValores', para: [['cultos', 'Abra o culto e toque em Valores']] },
+    { t: 'Financeiro', o: 'financeir dizim ofert despes receit pagament pagar receber conta boleto pix caixa banco reembols compra nota gasto doac campanha convenio', v: 'lanc registr ver pag', para: [['financeiro', 'Lançamentos']] },
+    { t: 'Enviar mensagem', o: 'mensage whatsapp zap comunicad convite divulg atendiment robo', v: 'envi mand dispar respond program', para: [['atendimento', 'Atendimento e envios'], ['mensagens', 'Envios']] },
+    { t: 'Cursos e treinamentos', o: 'curso treinament aula capacitac', v: 'inscrev cri cadastr ver', para: [['cursos', 'Reuniões e treinamentos'], ['instituto', 'Cursos do Instituto']] },
+    { t: 'Instituto', o: 'institut psicolog medic consulta saude atendid farmacia remedio mercado cesta pastoral aconselhament', v: 'agend marc cadastr entreg', para: [['instituto', 'Cursos e atendimentos']] },
+    { t: 'Planejamento', o: 'planejament meta objetivo estrategi plano', v: 'ver cri acompanh', para: [['planejamento', 'Metas e calendário']] },
+    { t: 'Mural e alertas', o: 'mural aviso alerta recado aniversari notificac lembrete', v: 'ver publi post', para: [['@avisos', 'Recados da igreja']] },
+    { t: 'Configurações', o: 'configurac ajuste senha usuario permiss acesso logo igreja perfil notificac tema escuro claro lgpd privacidade sair', v: 'troc alter mud redefin liber aprov', para: [['@ajustes', 'Conta, permissões e sistema']] }
+  ];
+  var VAZIAS = ' quero queria gostaria preciso como onde posso consigo fazer faco para pra um uma o a os as de da do das dos no na em meu minha e ou que me eu por com ';
+  function bate(palavra, lista) {
+    return lista.split(' ').some(function (k) { if (k.charAt(0) === '=') return palavra === k.slice(1);
+      return k.length <= 3 ? palavra === k || palavra === k + 's' : palavra.indexOf(k) === 0; });
+  }
+  /** até 3 destinos para a frase; q já vem sem acento e em minúsculas */
+  function sugerir(q) {
+    var palavras = q.split(/[^a-z0-9]+/).filter(function (w) { return w && VAZIAS.indexOf(' ' + w + ' ') < 0; });
+    if (!palavras.length || !B()) return [];
+    var tem = {};
+    principais().concat(modulos()).forEach(function (x) { tem[x.id] = 1; });
+    if (tem.lvnovo !== 1 && B().pode('visitantes') && B().cfg().modo !== 'gc') tem.lvnovo = 1;
+    if (B().cfg().modo === 'lv' && B().pode('visitantes')) tem.lvmeus = 1;
+    var achados = [];
+    INTENCOES.forEach(function (it, i) {
+      var o = 0, v = 0;
+      palavras.forEach(function (w) { if (bate(w, it.o)) o++; else if (bate(w, it.v)) v++; });
+      if (!o || (it.se && !B().pode(it.se))) return;
+      var d = it.para.filter(function (p) { return p[0].charAt(0) === '@' || tem[p[0]]; })[0];
+      if (d) achados.push({ n: o * 3 + v * 2, i: i, t: it.t, id: d[0] === '@avisos' ? idAvisos() : d[0] === '@ajustes' ? idAjustes() : d[0], dica: d[1] });
+    });
+    achados.sort(function (a, b) { return b.n - a.n || a.i - b.i; });
+    var ja = {};
+    return achados.filter(function (x) { if (x.n < achados[0].n - 2 || ja[x.id]) return false; return (ja[x.id] = true); }).slice(0, 3);
+  }
+  function linhaSugestao(s) {
+    var direto = s.id === 'lvnovo' || s.id === 'lvmeus' || s.id === idAvisos() || s.id === idAjustes() || principais().some(function (x) { return x.id === s.id; });
+    var k = s.id === idAvisos() ? 'avisos' : s.id === idAjustes() ? 'ajustes' : s.id === 'lvnovo' ? 'visitantes' : s.id === 'lvmeus' ? 'cadastros' : (DE[s.id] || ['mais'])[0];
+    return linha(direto ? 'nav' : 'modulo', s.id, k, s.t, s.dica, 0);
+  }
+
   /* ── busca (embaixo no celular, paleta no computador) ── */
   var busca = el('div', { id: 'g2-busca', 'aria-label': 'Buscar' });
-  busca.innerHTML = '<div class="g2-folha"><div class="g2-res" id="g2-res"></div><div class="g2-linha"><label class="g2-filtro">' + ic('busca') + '<input id="g2-q" placeholder="Buscar módulo, pessoa ou ação…" aria-label="Buscar módulo, pessoa ou ação" autocomplete="off" enterkeyhint="search"></label>' +
+  busca.innerHTML = '<div class="g2-folha"><div class="g2-res" id="g2-res"></div><div class="g2-linha"><label class="g2-filtro">' + ic('busca') + '<input id="g2-q" placeholder="O que você quer fazer?" aria-label="Escreva o que quer fazer ou o nome de um módulo ou pessoa" autocomplete="off" enterkeyhint="search"></label>' +
     '<button type="button" class="g-btn g-btn--ghost g-btn--icon" data-g2n="fechar" aria-label="Fechar busca">' + ic('fechar') + '</button></div></div>';
   app.appendChild(busca);
   function resultados() {
     var q = sem($('g2-q').value.trim()), itens = [], tem = function (t) { return !q || sem(t).indexOf(q) >= 0; };
-    if (B().pode('visitantes') && B().cfg().modo !== 'gc' && tem('cadastrar visitante novo')) itens.push(['Ações', linha('nav', 'lvnovo', 'visitantes', 'Cadastrar visitante', 'Novo cadastro', 0)]);
+    var sug = q.length >= 2 ? sugerir(q) : [], sugIds = {};
+    sug.forEach(function (x) { sugIds[x.id] = 1; itens.push(['Sugestões', linhaSugestao(x)]); });
+    if (B().pode('visitantes') && B().cfg().modo !== 'gc' && !sugIds.lvnovo && tem('cadastrar visitante novo')) itens.push(['Ações', linha('nav', 'lvnovo', 'visitantes', 'Cadastrar visitante', 'Novo cadastro', 0)]);
     var vistos = {};
-    principais().forEach(function (x) { vistos[x.id] = 1; if (tem(x.nome)) itens.push(['Módulos', linha('nav', x.id, x.ic, x.nome, 'Abrir', 0)]); });
-    modulos().forEach(function (m) { var d = DE[m.id] || ['mais', '']; if (!vistos[m.id] && tem(m.nome + ' ' + d[1])) itens.push(['Módulos', linha('modulo', m.id, d[0], m.nome, d[1], m.n)]); });
-    if (tem('mural alertas avisos')) itens.push(['Módulos', linha('nav', idAvisos(), 'avisos', 'Mural e alertas', 'Recados da igreja', 0)]);
-    if (tem('configurações ajustes conta')) itens.push(['Módulos', linha('nav', idAjustes(), 'ajustes', 'Configurações', 'Conta e sistema', 0)]);
+    principais().forEach(function (x) { vistos[x.id] = 1; if (!sugIds[x.id] && tem(x.nome)) itens.push(['Módulos', linha('nav', x.id, x.ic, x.nome, 'Abrir', 0)]); });
+    modulos().forEach(function (m) { var d = DE[m.id] || ['mais', '']; if (!vistos[m.id] && !sugIds[m.id] && tem(m.nome + ' ' + d[1])) itens.push(['Módulos', linha('modulo', m.id, d[0], m.nome, d[1], m.n)]); });
+    if (!sugIds[idAvisos()] && tem('mural alertas avisos')) itens.push(['Módulos', linha('nav', idAvisos(), 'avisos', 'Mural e alertas', 'Recados da igreja', 0)]);
+    if (!sugIds[idAjustes()] && tem('configurações ajustes conta')) itens.push(['Módulos', linha('nav', idAjustes(), 'ajustes', 'Configurações', 'Conta e sistema', 0)]);
     if (q.length >= 2) {
       var ps = []; try { ps = B().pessoas(); } catch (e) { ps = []; }
-      ps.filter(function (p) { return sem(p.nome).indexOf(q) >= 0; }).slice(0, 8).forEach(function (p) { itens.push(['Pessoas', linha('fichaPessoa', esc(p.id), 'pessoas', p.nome, p.bairro || 'Ficha', 0)]); });
+      var nomes = ps.filter(function (p) { return sem(p.nome).indexOf(q) >= 0; });
+      if (!nomes.length && sug.some(function (x) { return x.t === 'Procurar uma pessoa'; })) {
+        var resto = q.split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && VAZIAS.indexOf(' ' + w + ' ') < 0 && !INTENCOES.some(function (it) { return bate(w, it.o) || bate(w, it.v); }); });
+        if (resto.length) nomes = ps.filter(function (p) { var n = sem(p.nome); return resto.every(function (w) { return n.indexOf(w) >= 0; }); });
+      }
+      nomes.slice(0, 8).forEach(function (p) { itens.push(['Pessoas', linha('fichaPessoa', esc(p.id), 'pessoas', p.nome, p.bairro || 'Ficha', 0)]); });
     }
     var ant = '';
-    $('g2-res').innerHTML = itens.map(function (i) { var t = i[0] !== ant ? '<div class="g2-grp">' + i[0] + '</div>' : ''; ant = i[0]; return t + i[1]; }).join('') || '<div class="g-empty">Nada encontrado.</div>';
+    var dica = q ? '' : '<p class="g-muted g2-dica">Escreva do seu jeito. Ex.: “quero cadastrar um visitante”.</p>';
+    $('g2-res').innerHTML = dica + itens.map(function (i) { var t = i[0] !== ant ? '<div class="g2-grp">' + i[0] + '</div>' : ''; ant = i[0]; return t + i[1]; }).join('') || (dica + '<div class="g-empty">Nada encontrado com o seu acesso. Tente outras palavras.</div>');
   }
   function abrirBusca() {
     if (!B()) return;
@@ -317,10 +384,11 @@
     transicao: transicao,
     /* os quadros do Início usam o mesmo desenho do menu: um por destino */
     desenho: function (k) { return P[k] || ''; },
+    sugerir: function (frase) { return sugerir(sem(frase)); },
     icone: function (id) { return DE[id] ? P[DE[id][0]] : ''; },
     fecharSeAberto: fecharSeAberto
   };
   raiz.classList.add('g2-nav1');
   if (B() && B().cfg().token) { desenharBarra(); window.__gc.render(); }
-  console.log('[2Gather] navegação NAV-1');
+  console.log('[2Gather] navegação NAV-1.BUSCA-FRASES-1');
 })();
