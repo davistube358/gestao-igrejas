@@ -353,7 +353,7 @@
 
   function telas() {
     var w = (d.palavras || [])[0], px = d.pix && d.pix.chave ? d.pix : null, p = proximoCulto(), t = {};
-    var mins = d.ministerios || [], temGente = (d.pastores || []).length || mins.length, temPrimeira = d.primeiraVez || endereco() || (d.cultos || []).length;
+    var mins = d.ministerios || [], temPastores = (d.pastores || []).length, temPrimeira = d.primeiraVez || endereco() || (d.cultos || []).length;
     var temGcs = !!d.temGcs, podeServir = d.temServir && mins.some(function (m) { return m.id; }), ag = itensAgenda();
     var proximos = (d.eventos || []).length ? d.eventos.slice(0, 6) : ag.slice(0, 4);
     var atalho = function (go, icone, nome) { return '<a class="st" data-go="' + go + '"><span><i>' + ic(icone) + '</i></span>' + nome + '</a>'; };
@@ -365,11 +365,11 @@
       '<h1>' + esc(d.boasVindas || 'Que bom que você veio.') + '</h1>' +
       (p ? '<p>Próximo culto: ' + DIAS[p.data.getDay()] + ', ' + p.data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</p><div class="count" id="count"></div>' : '<p></p>') +
       '<div class="row">' + (temPrimeira ? '<a class="pb-btn coral" data-go="primeira">Primeira vez aqui?</a>' : '') + (p ? '<a class="pb-btn white" data-lembrar>Me lembre</a>' : '') + '</div></div></div>' +
-      '<div class="stories">' + atalho('palavra', 'book', 'Palavra') + (temGcs ? atalho('gcs', 'pin', 'GCs') : '') + (temGente ? atalho('igreja', 'people', 'Pastores') : '') + (d.temOracao ? atalho('oracao', 'heart', 'Oração') : '') + (d.temMembro ? atalho('membro', 'star', 'Ser membro') : '') + '</div>' +
+      '<div class="stories">' + atalho('palavra', 'book', 'Palavra') + (temPastores ? atalho('igreja', 'people', 'Pastores') : '') + (d.temOracao ? atalho('oracao', 'heart', 'Oração') : '') + (d.temMembro ? atalho('membro', 'star', 'Ser membro') : '') + '</div>' +
       '<div class="pad"><h3>Para você hoje</h3>' + palavraCard(w) +
       (proximos.length || (d.comunicados || []).length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3><div class="rail">' + vemAi(proximos) + '</div>' : '') +
       (temGcs ? '<h3>Encontre sua turma</h3><div class="pb-card peach"><h2>Tem um GC pertinho de você</h2><p style="margin:8px 0 16px">Grupos pequenos, em casas, durante a semana.</p><a class="pb-btn coral wide" data-go="gcs">' + ic('pin') + 'Achar meu GC</a></div>' : '') +
-      '<h3>Faça parte</h3><div class="grid">' + (mins.length ? '<a class="box lav" data-go="igreja">' + ic('people') + '<span>Quero servir<small>Ministérios</small></span></a>' : '') +
+      '<h3>Faça parte</h3><div class="grid">' + (mins.length ? '<a class="box lav" data-go="ministerios">' + ic('people') + '<span>Quero servir<small>Ministérios</small></span></a>' : '') +
       '<a class="box dark" data-go="contribuir">' + ic('heart') + '<span>Contribuir<small>' + (px ? 'Pix em 2 toques' : 'Em breve') + '</small></span></a></div>' +
       cartaoInstalar() +
       '<p class="mut" style="text-align:center;margin-top:24px">Já é da igreja? <a href="' + urlEntrar() + '"><u>Entrar no app</u></a> · <a href="../privacidade.html"><u>Privacidade</u></a></p></div>';
@@ -404,9 +404,11 @@
       '<textarea class="in-f" id="or-texto" maxlength="600" style="height:130px;padding-top:14px" placeholder="Escreva aqui" aria-label="Seu pedido"></textarea>' + entrada('or-nome', 'Seu nome (opcional)', 'maxlength="80"') + armadilha('or-site') +
       '<p class="mut" style="margin-top:10px">O pedido é apagado depois de 6 meses. <a href="../privacidade.html" target="_blank" rel="noopener"><u>Privacidade</u></a></p><button class="pb-btn coral wide" type="submit" id="or-enviar" style="margin-top:14px">Enviar pedido</button></form></div>';
 
-    if (temGente) t.igreja = cabeca('Nossa gente') + '<div class="pad">' + (d.pastores || []).map(function (x) {
-      return '<div class="pb-card lav" style="text-align:center;margin-bottom:12px"><span class="av" style="width:88px;height:88px;margin:0 auto 10px;font-size:26px">' + iniciais(x.nome) + '</span><h2>' + esc(x.nome) + '</h2><p class="mut">' + esc(x.cargo) + '</p>' + (x.instagram ? '<div style="margin-top:12px">' + insta(x.instagram, 'Seguir') + '</div>' : '') + '</div>'; }).join('') +
-      (mins.length ? '<h3>' + (podeServir ? 'Onde você pode servir' : 'Ministérios') + '</h3>' + mins.map(function (m) { return '<div class="gc"><div class="who"><span class="av">' + iniciais(m.nome) + '</span><div><b>' + esc(m.nome) + '</b>' + (m.descricao ? '<div class="mut">' + esc(m.descricao) + '</div>' : '') + (m.lider ? '<div class="mut">Líder: ' + esc(m.lider) + '</div>' : '') + '</div></div>' + (podeServir && m.id ? '<a class="pb-btn soft wide" data-servir="' + esc(m.id) + '">Quero servir</a>' : '') + '</div>'; }).join('') : '') + '</div>';
+    if (temPastores) t.igreja = cabeca('Pastores') + '<div class="pad">' + (d.pastores || []).map(function (x) {
+      return '<div class="pb-card lav" style="text-align:center;margin-bottom:12px"><span class="av" style="width:88px;height:88px;margin:0 auto 10px;font-size:26px">' + iniciais(x.nome) + '</span><h2>' + esc(x.nome) + '</h2><p class="mut">' + esc(x.cargo) + '</p>' + (x.instagram ? '<div style="margin-top:12px">' + insta(x.instagram, 'Seguir') + '</div>' : '') + '</div>'; }).join('') + '</div>';
+
+    // PUBLICO-ATALHOS-1: ministérios em tela própria (antes vinham junto com os pastores)
+    if (mins.length) t.ministerios = cabeca(podeServir ? 'Onde você pode servir' : 'Ministérios') + '<div class="pad">' + mins.map(function (m) { return '<div class="gc"><div class="who"><span class="av">' + iniciais(m.nome) + '</span><div><b>' + esc(m.nome) + '</b>' + (m.descricao ? '<div class="mut">' + esc(m.descricao) + '</div>' : '') + (m.lider ? '<div class="mut">Líder: ' + esc(m.lider) + '</div>' : '') + '</div></div>' + (podeServir && m.id ? '<a class="pb-btn soft wide" data-servir="' + esc(m.id) + '">Quero servir</a>' : '') + '</div>'; }).join('') + '</div>';
 
     t.contribuir = cabeca('Contribuir', false) + '<div class="pad">' + (px ? '<div class="pb-card peach" style="text-align:center"><p><b>Obrigado por semear com a gente.</b></p><div class="vals">' + DESTINOS.map(function (x) { return '<button type="button" class="chip' + (x === destino ? ' on' : '') + '" data-destino="' + x + '">' + x + '</button>'; }).join('') + '</div><div class="qr" id="pixqr"></div><p><b>' + esc(px.nome) + '</b></p><p class="mut pre">Chave: ' + esc(px.chave) + '</p>' +
       '<a class="pb-btn coral wide" style="margin-top:14px" data-copiar="chave">Copiar chave Pix</a><a class="pb-btn white wide" style="margin-top:8px" data-copiar="codigo">Copiar Pix copia e cola</a></div><p class="mut" style="margin-top:12px">Confira o nome do recebedor no seu banco. O pagamento acontece lá, não aqui.</p>'
