@@ -428,6 +428,21 @@
     try { var g = window.qrcode(0, 'M'); g.addData(brcode(d.pix, destino)); g.make(); q.innerHTML = g.createSvgTag({ scalable: true }); } catch (e) { q.hidden = true; }
   }
 
+  /* PUBLICO-12: o "Vem ai" passa sozinho, um cartao por vez, e volta ao inicio. Para enquanto a pessoa mexe,
+     com a folha aberta, fora da tela inicial e para quem pediu menos movimento no aparelho. */
+  var mexeu = 0, girando = null;
+  function girar() {
+    var r = document.querySelector('#inicio.on .rail'); if (!r || document.hidden || document.querySelector('.folha') || Date.now() - mexeu < 8000) return;
+    if (r.matches(':hover') || r.contains(document.activeElement)) return;
+    var c = r.querySelector('.ev'), fim = r.scrollWidth - r.clientWidth; if (!c || fim <= 4) return;
+    r.scrollTo({ left: r.scrollLeft >= fim - 4 ? 0 : r.scrollLeft + c.offsetWidth + 12, behavior: 'smooth' });
+  }
+  function ligarCarrossel() {
+    var r = document.querySelector('.rail'); if (!r) return;
+    ['pointerdown', 'touchstart', 'touchmove', 'wheel'].forEach(function (n) { r.addEventListener(n, function () { mexeu = Date.now(); }, { passive: true }); });
+    if (!girando && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) girando = setInterval(girar, 4000);
+  }
+
   function desenhar() {
     var t = telas();
     document.title = d.nome;
@@ -440,7 +455,7 @@
       .filter(function (x) { return x[0] in t; }).map(function (x) { return x[0] === 'gcs' ? '<a class="mid" data-go="gcs"><i>' + ic(x[1]) + '</i>' + x[2] + '</a>' : '<a data-go="' + x[0] + '">' + ic(x[1]) + x[2] + '</a>'; }).join('');
     $('nav').hidden = false;
     qrPix();
-    ir('inicio'); contagem(); setInterval(contagem, 30000);
+    ir('inicio'); ligarCarrossel(); contagem(); setInterval(contagem, 30000);
   }
 
   function copiar(txt, ok) { navigator.clipboard.writeText(txt).then(function () { aviso(ok); }).catch(function () { aviso('Não consegui copiar. Toque e segure a chave.'); }); }
