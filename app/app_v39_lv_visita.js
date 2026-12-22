@@ -27,7 +27,7 @@
    O app.js roda fechado numa função: as funções e dados que este módulo usa vêm da ponte window.__gcLV (app.js). */
 (function () {
   'use strict';
-  var VERSAO = 'LV-ALERTA-1';   // LV-ALERTA-1: casa encerrada sai de "Casas com atenção"; aviso quando o cadastro não está no aparelho. LV-DECISAO-1: fim do Lar de Vida com decisão do líder; histórico unificado; painel do Lar de Vida. 2B: 2B: Combinar com dias para tocar, combinado em branco depois da visita; casa com foto e cadastro; WhatsApp: cheguei / próxima visita. 2: 2: combinado até 7 dias, vai para o histórico e reabre após a visita. 1C: 1C: opts pela ponte (Registrar visita quebrava). 1B: usa a ponte window.__gcLV (a 1 não instalava: o app.js roda fechado numa função)
+  var VERSAO = 'LV-EXCECAO-1';   // LV-EXCECAO-1: casa visitada por líder (exceção) é decidida pelo supervisor/pastor. LV-ALERTA-1: casa encerrada sai de "Casas com atenção"; aviso quando o cadastro não está no aparelho. LV-DECISAO-1: fim do Lar de Vida com decisão do líder; histórico unificado; painel do Lar de Vida. 2B: 2B: Combinar com dias para tocar, combinado em branco depois da visita; casa com foto e cadastro; WhatsApp: cheguei / próxima visita. 2: 2: combinado até 7 dias, vai para o histórico e reabre após a visita. 1C: 1C: opts pela ponte (Registrar visita quebrava). 1B: usa a ponte window.__gcLV (a 1 não instalava: o app.js roda fechado numa função)
   if (window.G2_LV_VISITA) return;
   /* o app.js roda fechado numa função: o que ele expõe para este módulo vem da ponte window.__gcLV */
   var A = window.__gcLV;
@@ -145,6 +145,8 @@
     return h;
   };
 
+  function podeDecidir(p) { var f = window.__gcLV.lvPodeDecidir; return f ? f(p) : true; }   // LV-EXCECAO-1
+
   /* LV-DECISAO-1: casa com visitas concluídas: sem registrar/combinar/encerrar; o líder decide */
   function conclusaoTexto(c) {
     if (!c) return '';
@@ -152,10 +154,12 @@
       (c.sugestao ? ' · sugestão: ' + (SUG[c.sugestao] || c.sugestao) : '');
   }
   function cardPendente(p, h, gere) {
+    var exc = !!(window.__gcLV.lvPorExcecao && window.__gcLV.lvPorExcecao(p)), quem = exc ? 'o supervisor' : 'o líder';
+    if (gere && !podeDecidir(p)) gere = false;
     h = h.replace(/<button class="btn[^"]*" data-a="(lvRegistrar|lvEncerrar|lvCombinar)" data-v="[^"]*">[^<]*<\/button>/g, '');
-    h = h.replace(/<span class="pill [^"]*">[^<]*<\/span>/, '<span class="g-badge g-badge--warning">' + (gere ? 'decidir próximo passo' : 'aguardando o líder') + '</span>');
+    h = h.replace(/<span class="pill [^"]*">[^<]*<\/span>/, '<span class="g-badge g-badge--warning">' + (gere ? 'decidir próximo passo' : 'aguardando ' + quem) + '</span>');
     var c = p.lvConclusao, info = '<div style="font-size:12px;color:var(--g-muted);margin-top:6px;line-height:1.5"><b>' + esc(conclusaoTexto(c)) + '</b>' +
-      (c.obs && !c.automatico ? '<br><i>' + esc(c.obs) + '</i>' : '') + (gere ? '' : '<br>O líder do GC vai decidir o próximo passo da jornada.') + '</div>';
+      (c.obs && !c.automatico ? '<br><i>' + esc(c.obs) + '</i>' : '') + (gere ? '' : '<br>' + (exc ? 'O supervisor ou o pastor' : 'O líder do GC') + ' vai decidir o próximo passo da jornada.') + '</div>';
     var ancora = '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">';
     if (h.indexOf(ancora) >= 0) h = h.replace(ancora, info + ancora + (gere ? '<button class="g-btn g-btn--primary g-btn--sm" data-a="lvDecidir" data-v="' + esc(p.id) + '">Decidir próximo passo</button>' : ''));
     return h;
@@ -448,7 +452,7 @@
           (x.resolvidaEm ? ' · feita depois, em ' + br(String(x.feitaEm || '')) : encerradaTxt(x) ? ' · acompanhamento ' + encerradaTxt(x) : ' · em aberto') + (x.avisoLider ? ' · líder avisado' : '') +
           (x.avisoSupervisor ? ' · supervisor avisado' : '') + '</div></div></div>';
       }).join('') + fim;
-    if (pendente(p) && pode('lvLiberar')) card.insertAdjacentHTML('afterend', '<button class="g-btn g-btn--primary" data-a="lvDecidir" data-v="' + esc(pid) + '">Decidir próximo passo</button><div class="gap"></div>');
+    if (pendente(p) && pode('lvLiberar') && podeDecidir(p)) card.insertAdjacentHTML('afterend', '<button class="g-btn g-btn--primary" data-a="lvDecidir" data-v="' + esc(pid) + '">Decidir próximo passo</button><div class="gap"></div>');
   }
 
   /* ---------- concluir (discípulo) e decidir (líder) · LV-DECISAO-1 ---------- */
@@ -461,15 +465,15 @@
   function lvEncerrarNovo(pid) {
     var p = pessoaPor(pid); if (!p) return;
     if (!ativo()) return lvEncerrar(pid);
-    if (pode('lvLiberar')) return lvDecidir(pid);
-    var v = lvVis(p);
+    if (pode('lvLiberar') && podeDecidir(p)) return lvDecidir(pid);
+    var v = lvVis(p), quem = window.__gcLV.lvPorExcecao && window.__gcLV.lvPorExcecao(p) ? 'o supervisor ou o pastor' : 'o líder do GC';
     abrirModal('<h2 class="g-h2">Concluir as visitas</h2><div class="sb" style="font-size:12.5px;color:var(--g-muted)">' + esc(p.nome) + '</div>' + resumoVisitas(p) +
       (v.length < LV_SEMANAS ? '<div class="g-alert g-alert--warning">Foram ' + v.length + ' de ' + LV_SEMANAS + ' visitas. Conclua antes só se o acompanhamento não puder continuar.</div>' : '') +
-      '<div class="lv2-ctx">Você conta como foi e dá a sua sugestão. Quem decide o próximo passo da jornada é o líder do GC, que recebe um aviso agora.</div>' +
+      '<div class="lv2-ctx">Você conta como foi e dá a sua sugestão. Quem decide o próximo passo da jornada é ' + quem + ', que recebe um aviso agora.</div>' +
       '<label>Sua sugestão</label><select id="lv3-sug">' + opts([['Ficou', 'Ficar no GC / igreja'], ['Não ficou', 'Não ficou'], ['Mudou-se', 'Mudou-se'],
         ['Desistiu', 'Pediu para não receber mais visitas']], 'Ficou') + '</select>' +
       '<label>Como foi o Lar de Vida</label><textarea id="lv3-obs" rows="3" placeholder="Como a pessoa está, pedidos de oração, próximos passos..."></textarea>' +
-      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvConcluirSalvar" data-v="' + esc(pid) + '">Concluir e avisar o líder</button><div class="gap"></div>' +
+      '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="lvConcluirSalvar" data-v="' + esc(pid) + '">Concluir e avisar</button><div class="gap"></div>' +
       '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function lvConcluirSalvar(pid, btn) {
@@ -477,7 +481,7 @@
     if (btn) btn.disabled = true;
     v39RpcApp('v39_lv_concluir', { p_church_id: igreja(), p_person_id: pid, p_dados: { sugestao: $('lv3-sug').value, obs: $('lv3-obs').value.trim() } }).then(function (r) {
       p.lvConclusao = r.lvConclusao || null; p.lvPrevista = null; salvarDB(); fechar(); render();
-      toast('Visitas concluídas ✓ O líder do GC foi avisado para decidir o próximo passo.', 4500);
+      toast('Visitas concluídas ✓ Quem decide o próximo passo foi avisado.', 4500);
     }).catch(function (e) {
       if (btn) btn.disabled = false;
       if (semFuncao(e)) { fechar(); return lvEncerrar(pid); }   // servidor sem o LV_DECISAO_1: fluxo antigo
@@ -487,6 +491,7 @@
   }
   function lvDecidir(pid) {
     var p = pessoaPor(pid); if (!p || !ativo()) return;
+    if (!podeDecidir(p)) return toast('Esta casa foi visitada por líder: quem decide é o supervisor ou o pastor.', 5000);
     var c = p.lvConclusao || null, et = (etapasDe ? etapasDe() : []) || [];
     var atual = et.indexOf(p.jornada), pad = atual >= 1 ? p.jornada : (et[1] || et[0] || '');
     var res = c && c.sugestao ? c.sugestao : 'Ficou';
@@ -525,7 +530,7 @@
       if (btn) btn.disabled = false;
       if (semFuncao(e)) { fechar(); return lvEncerrar(pid); }
       var i = erroInfo(e);
-      var M = { LV_ETAPA_INVALIDA: 'Escolha a etapa da jornada.', LV_MOTIVO: 'Informe o motivo.', PERMISSION_DENIED: 'Somente o líder do GC, o supervisor ou o pastor decide o próximo passo.',
+      var M = { LV_DECIDE_SUPERVISOR: 'Esta casa foi visitada por líder: quem decide é o supervisor ou o pastor.', LV_ETAPA_INVALIDA: 'Escolha a etapa da jornada.', LV_MOTIVO: 'Informe o motivo.', PERMISSION_DENIED: 'Somente o líder do GC, o supervisor ou o pastor decide o próximo passo.',
                 LV_SEM_ACOMPANHAMENTO: 'Esta casa não está mais em acompanhamento. Sincronize.' };
       toast(M[i.code] || i.msg || 'Não foi possível salvar. Tente de novo.', 5000);
     });
@@ -534,7 +539,7 @@
   function pessoasTodas() { var G = window.__gc; try { return (G && typeof G.pessoas === 'function' && G.pessoas()) || []; } catch (e) { return []; } }
   function blocoDecisao(gcId) {
     if (!ativo() || !pode('lvLiberar')) return '';
-    var lst = pessoasTodas().filter(function (p) { return pendente(p) && (!gcId || p.gcId === gcId); });
+    var lst = pessoasTodas().filter(function (p) { return pendente(p) && (!gcId || p.gcId === gcId) && podeDecidir(p); });
     if (!lst.length) return '';
     return '<h2 class="g-section-title">Aguardando sua decisão (' + lst.length + ')</h2><div class="g-card">' + lst.map(function (p) {
       var c = p.lvConclusao;
