@@ -310,7 +310,7 @@
   function arte(i) { var c = i % 2 ? ['var(--g-ink)', 'var(--g-lavender)', 60] : ['var(--g-coral)', 'var(--g-coral-600)', 170]; return '<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><rect width="220" height="110" fill="' + c[0] + '"/><circle cx="' + c[2] + '" cy="105" r="70" fill="' + c[1] + '"/></svg>'; }
   function cartaoEvento(e, i, c) {
     var q = quando(e.inicio);
-    return '<div class="ev">' + noZap(e.nome, comArte(c, i) + '<span class="date">' + q.dia + '<small>' + q.mes + '</small></span>', 'art') + '<div class="tx">' + noZap(e.nome, '<b>' + esc(e.nome) + '</b><span class="mut">' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</span>', 'ev-tx') +
+    return '<div class="ev">' + noZap(e.nome, comArte(e.imagem ? e : c, i) + '<span class="date">' + q.dia + '<small>' + q.mes + '</small></span>', 'art') + '<div class="tx">' + noZap(e.nome, '<b>' + esc(e.nome) + '</b><span class="mut">' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</span>', 'ev-tx') +
       botaoCard(e.nome, c) + botaoVou(e) + '</div></div>';
   }
   /* PUBLICO-10: comunicados para a igreja toda entram no "Vem ai". Se o evento ja esta na agenda, o cartao dele ganha a arte e o "Saiba mais". */
@@ -345,7 +345,7 @@
   }
   function linhaAgenda(e) {
     var q = quando(e.inicio);
-    return '<div class="gc" data-cat="' + (e.culto ? 'culto' : 'evento') + '"><div class="who"><span class="av">' + q.dia + '</span><div><b>' + esc(e.nome) + '</b><div class="mut">' + q.dia + ' ' + q.mes.toLowerCase() + ' · ' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</div></div></div>' + botaoVou(e) + '</div>';
+    return '<div class="gc" data-cat="' + (e.culto ? 'culto' : 'evento') + '">' + (e.imagem ? '<img class="com-img" alt="" loading="lazy" src="' + esc(e.imagem) + '">' : '') + '<div class="who"><span class="av">' + q.dia + '</span><div><b>' + esc(e.nome) + '</b><div class="mut">' + q.dia + ' ' + q.mes.toLowerCase() + ' · ' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</div></div></div>' + botaoVou(e) + '</div>';
   }
   var MAPA = '<div class="map" aria-hidden="true"><svg viewBox="0 0 360 150" preserveAspectRatio="xMidYMid slice"><rect width="360" height="150" fill="var(--g-lavender-soft)"/><path d="M-10 110 L370 40M90 -10 L150 160M250 -10 L230 160M-10 30 L370 130" stroke="var(--g-surface)" stroke-width="9" fill="none"/><circle cx="180" cy="80" r="34" fill="var(--g-coral-soft)"/><circle cx="180" cy="80" r="9" fill="var(--g-ink)"/><circle cx="120" cy="50" r="11" fill="var(--g-coral)"/><circle cx="265" cy="105" r="11" fill="var(--g-coral)"/></svg></div>';
   var DESTINOS = ['Dízimo', 'Oferta', 'Campanha'], destino = 'Dízimo';
