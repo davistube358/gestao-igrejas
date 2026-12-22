@@ -316,6 +316,7 @@
     aposRender: function () { desenharBarra(); animar(); },
     transicao: transicao,
     /* os quadros do Início usam o mesmo desenho do menu: um por destino */
+    desenho: function (k) { return P[k] || ''; },
     icone: function (id) { return DE[id] ? P[DE[id][0]] : ''; },
     fecharSeAberto: fecharSeAberto
   };
