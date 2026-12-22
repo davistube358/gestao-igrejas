@@ -33,6 +33,11 @@ informativa) não muda a visibilidade. Rascunho só aparece para quem gerencia.
 Encerrar ciclo/plano grava um retrato (`closing_snapshot`); meta alterada depois de publicada exige motivo
 e fica em `app.sp_history`.
 
+**Revisões mensais (PLAN_4):** uma por mês (`app.sp_checkins`), só com o plano publicado; guarda o retrato dos números
+no dia do registro. Ação corretiva é uma ação normal do objetivo, ligada à revisão (`sp_actions.checkin_id`).
+**Meta por ministério:** fontes `manual`, `ministry_volunteers`, `culto_attendance` e `unique_visitors` (eventos do ministério).
+**Histórico:** `app.v39_sp_history_list` mostra a quem define o plano as 200 alterações mais recentes.
+
 **Reaproveitado:** regra de líder de ministério (`v39_min_role`), de GC (`has_active_gc_membership`) e de supervisor
 (`v39_supervises_gc`); grupos do Mensagens; locais cadastrados e a consulta de reservas da Agenda (só avisa na prévia);
 opções de lembrete da Agenda.

@@ -303,6 +303,37 @@
 
   /* PUBLICO-7: tela so da Palavra do pastor: escrever ou colar e publicar. A lista completa (arquivar) segue em Configuracoes. */
   var pl = null, palavras = [], paginaNoAr = true;
+  /* PALAVRA-IMG-1: uma imagem por mensagem. novo = foto escolhida (ainda nao enviada); tirou = remover a que estava */
+  var foto = { novo: null, url: '', tinha: false, tirou: false };
+  function limparFoto() { if (foto.url) URL.revokeObjectURL(foto.url); foto = { novo: null, url: '', tinha: false, tirou: false }; }
+  function mostrarFoto() {
+    var i = na('pl-prev'); i.hidden = !foto.url; if (foto.url) i.src = foto.url; else i.removeAttribute('src');
+    na('pl-tirar').hidden = !(foto.url || (foto.tinha && !foto.tirou));
+    na('pl-escolher').textContent = foto.url || (foto.tinha && !foto.tirou) ? 'Trocar imagem' : 'Adicionar imagem';
+  }
+  function escolherFoto(arq) {
+    var img = new Image(), u = URL.createObjectURL(arq);
+    img.onload = function () {
+      var k = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      var x = cv.getContext('2d'); x.fillStyle = 'white'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u);   // ds-exception: fundo da foto convertida para JPEG
+      cv.toBlob(function (b) { if (foto.url) URL.revokeObjectURL(foto.url); foto.novo = b; foto.url = URL.createObjectURL(b); foto.tirou = false; mostrarFoto(); }, 'image/jpeg', 0.82);
+    };
+    img.onerror = function () { URL.revokeObjectURL(u); toast('Arquivo de imagem inválido.'); };
+    img.src = u;
+  }
+  function verFotoGravada(path) {
+    var id = na('pl-id').value;
+    cliente().then(function (c) { return c.storage.from('2gather-media').download(path); }).then(function (r) {
+      if (r.error || na('pl-id').value !== id || foto.novo || foto.tirou) return;
+      foto.url = URL.createObjectURL(r.data); mostrarFoto();
+    }).catch(function () {});
+  }
+  function enviarFoto() {
+    if (!foto.novo) return Promise.resolve(foto.tirou ? '' : null);
+    var path = ig() + '/palavra/' + Date.now() + '.jpg';
+    return cliente().then(function (c) { return c.storage.from('2gather-media').upload(path, foto.novo, { contentType: 'image/jpeg', upsert: false }); })
+      .then(function (r) { if (r.error) throw r.error; return path; });
+  }
   function primeiraLinha(txt) {
     var l = txt.split('\n'), t = (l[0] || '').trim();
     if (l.length > 1 && t.length <= 80 && l.slice(1).join('\n').trim()) return { titulo: t, texto: l.slice(1).join('\n').trim() };
@@ -315,6 +346,9 @@
       '<input type="hidden" id="pl-id"><div class="g-field"><label class="g-field-label" for="pl-texto">Mensagem</label><textarea class="g-textarea" id="pl-texto" rows="11" maxlength="6000" placeholder="Escreva ou cole aqui. Se deixar o título em branco, a primeira linha vira o título."></textarea></div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 10px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pal="colar">Colar</button><span class="g-help" id="pl-conta">0 de 6000</span></div>' +
       campo('pl-titulo', 'Título (opcional)', '', 'maxlength="120"') +
+      '<div class="g-field"><span class="g-field-label">Imagem (opcional)</span><img id="pl-prev" alt="Imagem da mensagem" hidden style="width:100%;height:auto;border-radius:var(--g-r-md);margin-bottom:8px">' +
+      '<div style="display:flex;gap:8px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pal="foto" id="pl-escolher">Adicionar imagem</button><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pal="tirar" id="pl-tirar" hidden>Remover</button></div>' +
+      '<input type="file" id="pl-arq" accept="image/*" hidden></div>' +
       '<details style="margin-bottom:12px"><summary class="g-help">Versículo, vídeo e autor</summary>' + campo('pl-vers', 'Versículo', '', 'maxlength="80"') + campo('pl-video', 'Link do vídeo', '', 'maxlength="300" placeholder="https://"') + campo('pl-autor', 'Autor', u.nome || '', 'maxlength="80"') + '</details>' +
       '<div class="g-alert g-alert--danger" id="pl-erro" role="alert" hidden></div>' +
       '<button type="button" class="g-btn g-btn--primary" data-pal="publicar">Publicar</button>' +
@@ -327,29 +361,32 @@
     if (!ig() || cfg().token !== 'supabase-v39') { toast('Entre no app para publicar.'); return; }
     rpc('v39_public_page_get', { p_church_id: ig() }).then(function (r) {
       palavras = r.palavras || []; paginaNoAr = !!(r.config && r.config.ativa);
-      if (!pl) { pl = document.createElement('div'); pl.className = 'g-overlay g-overlay--sheet'; pl.style.zIndex = '1240'; pl.addEventListener('click', cliquePalavra); pl.addEventListener('input', function (e) { if (e.target.id === 'pl-texto') contarLetras(); }); }
-      document.body.appendChild(pl); pintarPalavra();
+      if (!pl) { pl = document.createElement('div'); pl.className = 'g-overlay g-overlay--sheet'; pl.style.zIndex = '1240'; pl.addEventListener('click', cliquePalavra); pl.addEventListener('input', function (e) { if (e.target.id === 'pl-texto') contarLetras(); }); pl.addEventListener('change', function (e) { if (e.target.id === 'pl-arq' && e.target.files[0]) escolherFoto(e.target.files[0]); }); }
+      document.body.appendChild(pl); limparFoto(); pintarPalavra();
     }).catch(erro);
   }
   function cliquePalavra(e) {
     var b = e.target.closest('[data-pal]'); if (!b) return;
     var a = b.dataset.pal;
-    if (a === 'fechar') { if (na('pl-texto').value.trim() && !na('pl-id').value && !window.confirm('Sair sem publicar o texto?')) return; pl.remove(); }
+    if (a === 'fechar') { if ((na('pl-texto').value.trim() || foto.novo) && !na('pl-id').value && !window.confirm('Sair sem publicar?')) return; limparFoto(); pl.remove(); }
+    else if (a === 'foto') { na('pl-arq').value = ''; na('pl-arq').click(); }
+    else if (a === 'tirar') { if (foto.url) URL.revokeObjectURL(foto.url); foto.url = ''; foto.novo = null; foto.tirou = true; mostrarFoto(); }
     else if (a === 'colar') {
       (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).then(function (t) {
         var c = na('pl-texto'); c.value = (c.value ? c.value + '\n' : '') + t; c.value = c.value.slice(0, 6000); contarLetras();
       }).catch(function () { toast('Toque e segure no campo e escolha Colar.'); na('pl-texto').focus(); });
     } else if (a === 'editar') {
       var w = palavras.filter(function (x) { return x.id === b.dataset.id; })[0];
-      na('pl-id').value = w.id; na('pl-texto').value = w.texto; na('pl-titulo').value = w.titulo; na('pl-vers').value = w.versiculo || ''; na('pl-video').value = w.video || ''; na('pl-autor').value = w.autor; contarLetras(); na('pl-texto').focus();
+      na('pl-id').value = w.id; na('pl-texto').value = w.texto; na('pl-titulo').value = w.titulo; na('pl-vers').value = w.versiculo || ''; na('pl-video').value = w.video || ''; na('pl-autor').value = w.autor; contarLetras(); limparFoto(); foto.tinha = !!w.imagemPath; mostrarFoto(); if (w.imagemPath) verFotoGravada(w.imagemPath); na('pl-texto').focus();
     } else if (a === 'publicar') {
       var txt = na('pl-texto').value.trim(), tit = na('pl-titulo').value.trim();
       var av = na('pl-erro'); av.hidden = true;
       if (!txt) { av.textContent = 'Escreva ou cole a mensagem.'; av.hidden = false; return; }
       var partes = tit ? { titulo: tit, texto: txt } : primeiraLinha(txt);
       b.disabled = true; b.textContent = 'Publicando…';
-      rpc('v39_public_word_save', { p_church_id: ig(), p: { id: na('pl-id').value, autor: na('pl-autor').value.trim(), titulo: partes.titulo, versiculo: na('pl-vers').value.trim(), texto: partes.texto, video: na('pl-video').value.trim() } })
-        .then(function () { pl.remove(); toast('Palavra publicada.'); })
+      var dados = { id: na('pl-id').value, autor: na('pl-autor').value.trim(), titulo: partes.titulo, versiculo: na('pl-vers').value.trim(), texto: partes.texto, video: na('pl-video').value.trim() };
+      enviarFoto().then(function (path) { if (path !== null) dados.imagem = path; return rpc('v39_public_word_save', { p_church_id: ig(), p: dados }); })
+        .then(function () { limparFoto(); pl.remove(); toast('Palavra publicada.'); })
         .catch(function (err) {
           b.disabled = false; b.textContent = 'Publicar';
           var m = String((err && (err.message || err.details)) || err);
