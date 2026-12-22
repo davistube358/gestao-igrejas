@@ -1,0 +1,116 @@
+/* NAV-1 · navegação nova (app/app_v39_nav.js). Só vale com o módulo carregado (html.g2-nav1). */
+.g2-i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+#g2-dock, #g2-gav, #g2-veu, #g2-busca { display: none; }
+.g2-n { position: static; }
+.g2-pulo .g2-i, .g2-pulo > svg { animation: g2pulo .45s cubic-bezier(.3,1.6,.5,1); }
+@keyframes g2pulo { 0% { transform: scale(1); } 30% { transform: scale(.72); } 65% { transform: scale(1.28) rotate(-6deg); } 100% { transform: scale(1); } }
+
+/* ── botão de busca no topo (computador) ── */
+.g2-nav1 #g2-topbusca { display: flex; align-items: center; gap: 10px; flex: 0 1 420px; margin-left: auto; height: 40px; padding: 0 12px; border: 1px solid var(--g-line); border-radius: 999px; background: var(--g-surface); color: var(--g-muted); font: 500 13px var(--g-font-body, 'Inter'), sans-serif; cursor: pointer; }
+#g2-topbusca span { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; }
+#g2-topbusca kbd { font: 600 11px 'Inter', sans-serif; border: 1px solid var(--g-line); border-radius: 6px; padding: 2px 6px; }
+#g2-topbusca .g2-i { width: 18px; height: 18px; }
+
+/* ── Voltar com o nome do nível ── */
+.g2-nav1 #b-voltar.g2-nome:not(.hide) { display: inline-flex; align-items: center; gap: 2px; width: auto; padding: 0 8px 0 2px; flex: 0 0 auto; }
+#b-voltar.g2-nome span { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px 'Manrope', sans-serif; }
+
+/* ── menu ── */
+.g2-nav1 #g2-gav { display: block; position: fixed; top: 0; bottom: 0; left: 0; width: 286px; overflow-y: auto; overscroll-behavior: contain; background: var(--g-canvas, var(--g-surface)); padding: calc(env(safe-area-inset-top) + 16px) 14px 32px; visibility: hidden; z-index: 30; transition: visibility .32s; }
+.g2-gav-on #g2-gav { visibility: visible !important; }
+.g2-gtop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.g2-gtop h2 { font-size: 19px; margin: 0; }
+.g2-filtro { display: flex; align-items: center; gap: 8px; flex: 1; height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--g-line); background: var(--g-surface); color: var(--g-muted); }
+.g2-filtro .g2-i { width: 18px; height: 18px; }
+.g2-filtro input, #s-app .g2-filtro input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; margin: 0; padding: 0; color: var(--g-ink); font: 500 16px 'Inter', sans-serif; box-shadow: none; }
+.g2-grp { font: 700 11px 'Manrope', sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--g-muted); margin: 16px 6px 6px; }
+.g2-mod { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 14px; background: none; color: var(--g-ink); text-align: left; cursor: pointer; font: 600 14px 'Manrope', sans-serif; }
+.g2-mod[hidden], .g2-g[hidden] { display: none; }
+.g2-mod:hover { background: var(--g-surface); }
+.g2-t2 { flex: 1; min-width: 0; }
+.g2-t2 small { display: block; font: 400 12px 'Inter', sans-serif; color: var(--g-muted); }
+.g2-chip { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--g-coral-soft); color: var(--g-coral-deep); }
+.g2-chip[data-area="igreja"] { background: var(--g-lavender); color: var(--g-ink); }
+.g2-chip[data-area="gestao"] { background: var(--g-ink); color: var(--g-surface); }
+.g2-chip .g2-i { width: 20px; height: 20px; }
+
+/* ── busca ── */
+.g2-busca-on #g2-busca { display: flex; position: fixed; inset: 0; z-index: 80; background: var(--g-scrim); justify-content: center; align-items: flex-start; }
+.g2-folha { display: flex; flex-direction: column; width: min(620px, calc(100% - 32px)); max-height: 70vh; margin-top: 10vh; padding: 12px; border-radius: 22px; background: var(--g-canvas, var(--g-surface)); box-shadow: var(--g-shadow-lg, 0 20px 60px var(--g-scrim)); }
+.g2-res { overflow-y: auto; order: 2; overscroll-behavior: contain; }
+.g2-linha { display: flex; gap: 8px; align-items: center; order: 1; }
+
+/* ── computador: trilho ── */
+@media (min-width: 769px) {
+  .g2-nav1 #g2-gav { left: 88px; }
+  .g2-nav1 .g-main { transition: margin-left .32s cubic-bezier(.32,.72,0,1); }
+  .g2-nav1.g2-gav-on .g-main { margin-left: 286px; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) { grid-template-columns: 88px minmax(0,1fr); }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar { padding: 18px 6px 12px; z-index: 31; align-items: center; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar .g-brand { display: none; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar .g-logo { margin: 0 0 18px; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar .g-logo__word { display: none; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar__nav { flex: 1; width: 100%; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar__nav .g-nav-section { display: none; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar__nav button { position: relative; flex-direction: column; justify-content: center; gap: 4px; height: auto; width: 100%; padding: 9px 2px; font-size: 11px; line-height: 14px; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar__nav button[data-g2ic="ajustes"] { margin-top: auto; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar__nav button.g2-fora { display: none; }
+  .g2-nav1 .g-app:not(:has([data-fsec])) .g-sidebar__nav .bdg { position: absolute; top: 2px; right: 10px; }
+  .g2-nav1 .g-app.tem-igr .g-apphead .g-brand { display: inline-flex !important; }
+}
+
+/* ── celular: barra flutuante, menu que empurra, folha de busca, transições ── */
+@media (max-width: 768px) {
+  .g2-nav1 #g2-topbusca, .g2-nav1 #g-bnav { display: none; }
+  .g2-nav1 #g2-dock { display: flex; position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 45; gap: 8px; justify-content: center; align-items: center; transition: transform .32s cubic-bezier(.32,.72,0,1); }
+  #g2-bar, #g2-lupa { background: color-mix(in srgb, var(--g-surface) 76%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border: 1px solid var(--g-line); box-shadow: var(--g-shadow-lg, 0 10px 30px var(--g-scrim)); }
+  #g2-bar { display: flex; flex: 1; max-width: 420px; padding: 5px; border-radius: 999px; transition: max-width .28s ease, padding .28s ease; }
+  .g2-t { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 48px; border: 0; border-radius: 999px; background: none; color: var(--g-muted); font: 600 11px 'Inter', sans-serif; cursor: pointer; }
+  .g2-t i { display: grid; place-items: center; font-style: normal; }
+  .g2-t span { max-height: 14px; overflow: hidden; transition: max-height .2s, opacity .2s; }
+  .g2-t.on { color: var(--g-coral-deep); background: var(--g-coral-soft); }
+  .g2-t .g2-n { position: absolute; top: 2px; left: 50%; margin-left: 6px; }
+  #g2-lupa { display: grid; place-items: center; width: 58px; height: 58px; flex: 0 0 auto; border-radius: 50%; color: var(--g-ink); cursor: pointer; transition: width .28s, height .28s; }
+  .g2-mini #g2-bar { max-width: 260px; padding: 3px; }
+  .g2-mini .g2-t { min-height: 40px; }
+  .g2-mini .g2-t span { max-height: 0; opacity: 0; }
+  .g2-mini #g2-lupa { width: 46px; height: 46px; }
+
+  /* Android: barra encostada, marcador em pílula no item ativo */
+  .g2-android.g2-nav1 #g2-dock { left: 0; right: 0; bottom: 0; gap: 0; background: var(--g-surface); border-top: 1px solid var(--g-line); padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px); }
+  .g2-android #g2-bar, .g2-android #g2-lupa { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .g2-android #g2-bar { max-width: none; padding: 0; }
+  .g2-android .g2-t.on { background: none; color: var(--g-ink); }
+  .g2-android .g2-t i { width: 56px; height: 30px; border-radius: 999px; }
+  .g2-android .g2-t.on i { background: var(--g-coral-soft); color: var(--g-coral-deep); }
+
+  .g2-nav1 #s-app .g-app { transition: transform .32s cubic-bezier(.32,.72,0,1), border-radius .32s; }
+  .g2-nav1.g2-gav-on { overflow: hidden; }
+  .g2-nav1.g2-gav-on #s-app .g-app { position: relative; z-index: 40; transform: translateX(286px); border-radius: 28px; overflow: hidden; background: var(--g-surface); box-shadow: var(--g-shadow-lg, 0 10px 30px var(--g-scrim)); pointer-events: none; }
+  .g2-gav-on #g2-dock { transform: translateX(286px); }
+  .g2-nav1.g2-gav-on #g2-veu { display: block; position: fixed; top: 0; bottom: 0; left: 286px; right: 0; z-index: 46; }
+  .g2-gav-on .fab, .g2-gav-on .g-fab, .g2-movendo .fab, .g2-movendo .g-fab { visibility: hidden; }
+
+  .g2-busca-on #g2-busca { align-items: flex-end; }
+  .g2-folha { width: 100%; max-height: 80%; margin: 0; border-radius: 26px 26px 0 0; padding-bottom: calc(env(safe-area-inset-bottom) + 12px); animation: g2sobe .34s cubic-bezier(.32,.72,0,1); }
+  .g2-res { order: 1; }
+  .g2-linha { order: 2; margin-top: 10px; }
+  @keyframes g2sobe { from { transform: translateY(105%); } to { transform: none; } }
+
+  .g2-nav1.g2-movendo body { overflow-x: hidden; }
+  #s-app .g-content.g2-entra { animation: g2entra .32s cubic-bezier(.32,.72,0,1); position: relative; z-index: 36; background: var(--g-surface); }
+  #s-app .g-content.g2-recua { animation: g2recua .32s cubic-bezier(.32,.72,0,1); }
+  #g2-fantasma { position: fixed; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; background: var(--g-surface); }
+  #g2-fantasma.g2-frente { z-index: 35; animation: g2sai-frente .32s cubic-bezier(.32,.72,0,1) forwards; }
+  #g2-fantasma.g2-volta { z-index: 37; box-shadow: var(--g-shadow-lg, 0 10px 30px var(--g-scrim)); animation: g2sai-volta .32s cubic-bezier(.32,.72,0,1) forwards; }
+  @keyframes g2entra { from { transform: translateX(100%); } to { transform: none; } }
+  @keyframes g2recua { from { transform: translateX(-24%); } to { transform: none; } }
+  @keyframes g2sai-frente { to { transform: translateX(-24%); opacity: .4; } }
+  @keyframes g2sai-volta { to { transform: translateX(102%); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g2-nav1 *, .g2-nav1 *::before, .g2-nav1 *::after { animation: none !important; transition: none !important; }
+}
+
+[data-theme="dark"] .g2-chip[data-area="igreja"] { color: var(--g-canvas); }

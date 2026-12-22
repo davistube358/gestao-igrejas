@@ -110,7 +110,7 @@
     modal('<h2 class="g-h2">Avisos</h2>' +
       (perm ? '<div class="g-card" style="padding:10px 14px;margin:6px 0 10px;display:flex;gap:10px;align-items:center"><span style="flex:1" class="sb">Receba os lembretes da escala (24 h, 12 h e 2 h antes) como notificação neste aparelho.</span><button class="g-btn g-btn--primary g-btn--sm" data-e="permitir">Ativar</button></div>' : '') +
       (prox.length ? '<div class="nm" style="margin:4px 2px 6px">Minhas próximas escalas</div><div class="g-card" style="padding:2px 14px;margin-bottom:12px">' + prox.map(blocoEscala).join('') + '</div>' : '') +
-      blocoEmail() + '<div class="nm" style="margin:4px 2px 6px">Avisos</div>' + botoesAvisos(l) +
+      blocoEmail() + (window.G2_NAV ? '<button class="g-btn g-btn--outline g-btn--sm" data-g2n="mural" style="margin-bottom:10px">Mural e alertas da igreja</button>' : '') + '<div class="nm" style="margin:4px 2px 6px">Avisos</div>' + botoesAvisos(l) +
       '<div class="g-card" style="padding:2px 14px;margin-top:8px">' + (l.length ? l.map(function (n) {
         var nova = n.status === 'unread';
         return '<div class="row cl" data-e="abrirAviso" data-v="' + esc(n.id) + '" style="cursor:pointer;padding:9px 0;align-items:flex-start;border-bottom:1px solid var(--ln)">' +

@@ -229,3 +229,6 @@ Componentes novos em `tokens.css`, todos com tokens:
 **Camada de transição `design/legacy.css`.** Dá o visual Ink + Coral às classes antigas geradas pelo JS (`.card`, `.btn`, `.pill`, `.tabs`, `.modal`...), só com tokens. Cada tela migrada para `.g-*` deixa de depender dela; o arquivo sai na Etapa 7 (varredura final), quando nenhuma tela usar mais as classes antigas.
 
 **Exceções explícitas.** Uma linha que precisa de valor literal (cor que a igreja grava, documento impresso, `meta theme-color`, canvas) leva o comentário `ds-exception: <motivo>`. O `check-tokens.sh` ignora a linha e lista todas as exceções no fim, para revisão.
+
+### Navegação (NAV-1)
+`design/nav.css` + `app/app_v39_nav.js`: celular com barra flutuante (Início, Agenda, Pessoas, Menu) e lupa; computador com trilho de 88px e painel "Mais"; um desenho de ícone por destino. A barra flutuante usa vidro (desfoque + transparência) e substitui a `.g-bottomnav`. Animações desligam com `prefers-reduced-motion`.
