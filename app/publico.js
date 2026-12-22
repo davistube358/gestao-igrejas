@@ -1,0 +1,192 @@
+/* 2Gather - Pagina publica da igreja (PUBLICO-2), em /app/. Sem login e sem carregar o app.js.
+   Dados: Edge "publico" (lista fechada de campos). Todo texto vindo do banco passa por esc(). */
+(function () {
+  'use strict';
+  var URL_EDGE = 'https://kybrwsxvdbwjtwakczyj.supabase.co/functions/v1/publico';
+  var CHAVE = 'sb_publishable_eYAiKCusJIf-mBLiXflj1w_lQw6ALW1';   // publica por desenho (app/config.js)
+  var DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  var MES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+  var Q = new URLSearchParams(location.search);
+  var slug = (Q.get('igreja') || '').trim().toLowerCase();
+  // Volta sem o ?igreja= (icone da tela inicial no Android, endereco digitado): usa a ultima igreja aberta neste aparelho.
+  try { if (!slug) slug = localStorage.getItem('g2.igreja') || ''; } catch (e) { /* sem armazenamento */ }
+
+  /* Entrar: o app de sempre (entrar=1 faz a porta nao voltar para ca). Quem ja tem login vai direto, salvo na conferencia (ver=1). */
+  function urlEntrar() { return './?' + (slug ? 'igreja=' + encodeURIComponent(slug) + '&' : '') + 'entrar=1'; }
+  var logado = false;
+  try { var c = JSON.parse(localStorage.getItem('gcbv5_cfg') || 'null'); logado = !!(c && c.token && c.usuario); } catch (e) { /* sem armazenamento */ }
+  if (logado && !Q.has('ver')) { location.replace('./'); return; }
+  function esquecer() { try { localStorage.removeItem('g2.visitante'); } catch (e) { /* sem armazenamento */ } }
+
+  /* Tela inicial: Android/computador com o convite do navegador; iPhone e navegadores de dentro de apps, com passo a passo. */
+  var UA = navigator.userAgent, convite = null;
+  var IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  var DENTRO = /Instagram|FBAN|FBAV|FB_IAB|Line\/|; wv\)/.test(UA);
+  var INSTALADO = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  if (!IOS) { var lm = document.createElement('link'); lm.rel = 'manifest'; lm.href = 'manifest.webmanifest'; document.head.appendChild(lm); }
+  if (!IOS && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); convite = e; });
+  window.addEventListener('appinstalled', function () { var c = $('instalar'); if (c) c.hidden = true; aviso('Pronto! O ícone já está na sua tela.'); });
+  function endPagina() { return location.origin + location.pathname.replace(/publico(\.html)?$/, '') + '?igreja=' + encodeURIComponent(slug); }
+  function compartilhar(texto) {
+    if (navigator.share) navigator.share({ text: texto }).catch(function () {});
+    else window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+  }
+  function cartaoInstalar() {
+    return '<div class="instalar" id="instalar">' + (INSTALADO ? '<b>Chame mais alguém</b><p class="mut">Envie o endereço da igreja para quem você quer convidar.</p><div class="row"><a class="pb-btn soft" data-link>' + ic('share') + 'Enviar o link</a></div>'
+      : '<b>Volte sempre com um toque</b><p class="mut">Deixe a igreja na tela inicial do seu celular, sem precisar do QR Code.</p><div class="row"><a class="pb-btn coral" data-instalar>Instalar</a><a class="pb-btn soft" data-link>' + ic('share') + 'Enviar o link</a></div>') + '</div>';
+  }
+  function folha(titulo, passos, extra) {
+    var f = document.createElement('div'); f.className = 'folha'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', titulo);
+    f.innerHTML = '<div><h2>' + titulo + '</h2>' + passos.map(function (p, i) { return '<div class="passo"><b>' + (i + 1) + '</b><p>' + p + '</p></div>'; }).join('') + (extra || '') + '<a class="pb-btn ink wide" style="margin-top:20px" data-fechar>Entendi</a></div>';
+    document.querySelector('.app').appendChild(f);
+  }
+  function instalar() {
+    if (DENTRO) return folha('Abra no navegador', ['Este navegador de dentro do app não instala.', 'Toque no menu (os três pontos) e escolha <b>Abrir no navegador</b>, ou copie o link e abra no ' + (IOS ? 'Safari.' : 'Chrome.')], '<a class="pb-btn coral wide" style="margin-top:18px" data-copiar="pagina">Copiar o link</a>');
+    if (convite) { convite.prompt(); convite.userChoice.then(function () { convite = null; }); return; }
+    if (IOS) return folha('No iPhone ou iPad', ['Toque em <b>Compartilhar</b> ' + ic('subir') + ' na barra do navegador. Se não aparecer, toque antes nos três pontos.', 'Role e escolha <b>Adicionar à Tela de Início</b>.', 'Toque em <b>Adicionar</b>. O ícone aparece junto dos seus apps.']);
+    folha('No Android', ['Toque no menu do navegador (os três pontos).', 'Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.', 'Confirme. O ícone aparece junto dos seus apps.']);
+  }
+  var d = null, tAviso, $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ic(n) { return '<svg class="i" aria-hidden="true"><use href="#' + n + '"/></svg>'; }
+  function iniciais(n) { return esc(String(n || '?').replace(/^(pr|pra|pastor|pastora)\.?\s+/i, '').split(/\s+/).slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase()); }
+  function aviso(m) { var a = $('toast'); a.textContent = m; a.classList.add('on'); clearTimeout(tAviso); tAviso = setTimeout(function () { a.classList.remove('on'); }, 2800); }
+  function insta(u, rot) { return '<a class="pb-btn white" target="_blank" rel="noopener" href="https://instagram.com/' + encodeURIComponent(u) + '">' + ic('insta') + rot + '</a>'; }
+  function quando(iso) { var x = new Date(iso); return { dia: x.getDate(), mes: MES[x.getMonth()], txt: DIAS[x.getDay()] + ', ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }; }
+  function link(u) { return /^https:\/\//.test(u || '') ? u : ''; }
+
+  function proximoCulto() {
+    var agora = new Date(), melhor = null;
+    (d.cultos || []).forEach(function (c) {
+      var h = /^(\d{1,2}):(\d{2})/.exec(c.horario || ''); if (!h || c.dia === '' || c.dia == null) return;
+      var x = new Date(agora); x.setHours(+h[1], +h[2], 0, 0); x.setDate(x.getDate() + ((+c.dia - x.getDay() + 7) % 7));
+      if (x <= agora) x.setDate(x.getDate() + 7);
+      if (!melhor || x < melhor.data) melhor = { data: x, nome: c.nome };
+    });
+    return melhor;
+  }
+  function contagem() {
+    var el = $('count'), p = el && proximoCulto(); if (!p) return;
+    var m = Math.max(0, Math.round((p.data - new Date()) / 60000));
+    el.innerHTML = [[Math.floor(m / 1440), 'dias'], [Math.floor(m / 60) % 24, 'horas'], [m % 60, 'min']]
+      .map(function (v) { return '<b>' + v[0] + '<small>' + v[1] + '</small></b>'; }).join('');
+  }
+
+  /* Pix "copia e cola" (BR Code EMV), sem valor: a pessoa digita no banco. */
+  function campo(id, v) { return id + String(v.length).padStart(2, '0') + v; }
+  function limpo(s, n) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 .-]/g, '').toUpperCase().slice(0, n); }
+  function crc16(s) { var c = 0xFFFF; for (var i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (var j = 0; j < 8; j++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+  function brcode(p) {
+    var s = campo('00', '01') + campo('26', campo('00', 'br.gov.bcb.pix') + campo('01', p.chave)) + campo('52', '0000') + campo('53', '986') +
+      campo('58', 'BR') + campo('59', limpo(p.nome, 25)) + campo('60', limpo(p.cidade, 15)) + campo('62', campo('05', '***')) + '6304';
+    return s + crc16(s);
+  }
+
+  function cabeca(titulo) { return '<div class="head"><a class="back" data-go="inicio" aria-label="Voltar">' + ic('next') + '</a><h2>' + titulo + '</h2></div>'; }
+  function palavraCard(w) { return '<div class="pb-card lav"><span class="mut">Palavra de ' + esc(w.autor) + '</span><p class="quote">“' + esc(w.titulo) + '”</p><div class="row"><a class="pb-btn ink" data-go="palavra">Ler agora</a><a class="pb-btn white" data-enviar>' + ic('share') + 'Enviar</a></div></div>'; }
+  function eventoCard(e) { var q = quando(e.inicio); return '<div class="gc"><div class="who"><span class="av">' + q.dia + '</span><div><b>' + esc(e.nome) + '</b><div class="mut">' + q.dia + ' ' + q.mes.toLowerCase() + ' · ' + q.txt + (e.local ? ' · ' + esc(e.local) : '') + '</div></div></div></div>'; }
+  function endereco() { var e = d.endereco || {}; return [[e.rua, e.numero].filter(Boolean).join(', '), e.bairro, e.cidade].filter(Boolean).join(' · '); }
+
+  function telas() {
+    var w = (d.palavras || [])[0], ev = d.eventos || [], px = d.pix && d.pix.chave ? d.pix : null, p = proximoCulto(), t = {};
+    var temGente = (d.pastores || []).length || (d.ministerios || []).length, temPrimeira = d.primeiraVez || endereco() || (d.cultos || []).length;
+    var atalho = function (go, icone, nome) { return '<a class="st" data-go="' + go + '"><span><i>' + ic(icone) + '</i></span>' + nome + '</a>'; };
+
+    t.inicio = '<div class="hero">' + (d.capa ? '<img class="foto" alt="" src="' + esc(d.capa) + '"><div class="veu"></div>' : '<svg viewBox="0 0 400 330" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="330" cy="70" r="90" fill="var(--g-ink-700)"/><circle cx="330" cy="70" r="44" fill="var(--g-coral)"/><path d="M0 250 Q110 180 220 235 T400 215 V330 H0z" fill="var(--g-ink-700)"/></svg>') +
+      '<div class="in"><div class="brand">' + (d.logo ? '<img alt="" src="' + esc(d.logo) + '">' : '<span class="logo">' + iniciais(d.nome) + '</span>') + esc(d.nome) +
+      '<a class="pb-btn white entrar" href="' + urlEntrar() + '">' + (logado ? 'Meu app' : 'Entrar') + '</a>' +
+      (d.instagram ? '<a class="round" target="_blank" rel="noopener" aria-label="Instagram da igreja" href="https://instagram.com/' + encodeURIComponent(d.instagram) + '">' + ic('insta') + '</a>' : '') + '</div>' +
+      '<h1>' + esc(d.boasVindas || 'Que bom que você veio.') + '</h1>' +
+      (p ? '<p>Próximo culto: ' + DIAS[p.data.getDay()] + ', ' + p.data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</p><div class="count" id="count"></div>' : '<p></p>') +
+      (temPrimeira ? '<div class="row"><a class="pb-btn coral" data-go="primeira">Primeira vez aqui?</a></div>' : '') + '</div></div>' +
+      '<div class="stories">' + (w ? atalho('palavra', 'book', 'Palavra') : '') + atalho('agenda', 'cal', 'Agenda') + (temGente ? atalho('igreja', 'people', 'Nossa gente') : '') + (px ? atalho('contribuir', 'heart', 'Contribuir') : '') + '</div>' +
+      '<div class="pad">' + (INSTALADO ? '' : cartaoInstalar()) + (w ? '<h3>Para você hoje</h3>' + palavraCard(w) : '') +
+      (ev.length ? '<h3>Vem aí <a data-go="agenda">Ver agenda</a></h3>' + ev.slice(0, 3).map(eventoCard).join('') : '') +
+      (INSTALADO ? cartaoInstalar() : '') + '<h3>Faça parte</h3><a class="pb-btn coral wide" href="' + urlEntrar() + '">Criar meu cadastro</a>' +
+      '<p class="mut" style="text-align:center;margin-top:20px">Já é da igreja? <a href="' + urlEntrar() + '"><u>Entrar no app</u></a> · <a href="../privacidade.html"><u>Privacidade</u></a></p></div>';
+
+    if (temPrimeira) t.primeira = cabeca('Primeira visita') + '<div class="pad">' +
+      ((d.cultos || []).length ? '<div class="gc"><b>Quando</b>' + d.cultos.map(function (c) { return '<p class="mut">' + DIAS[+c.dia] + ', ' + esc(c.horario) + ' · ' + esc(c.nome) + '</p>'; }).join('') + '</div>' : '') +
+      (endereco() ? '<div class="gc"><b>Onde</b><p class="mut">' + esc(endereco()) + '</p><a class="pb-btn soft wide" style="margin-top:10px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.nome + ' ' + endereco()) + '">Abrir no mapa</a></div>' : '') +
+      (d.primeiraVez ? '<div class="gc"><p class="pre">' + esc(d.primeiraVez) + '</p></div>' : '') + '</div>';
+
+    if (w) t.palavra = cabeca('Palavra do pastor') + '<div class="pad">' + d.palavras.map(function (x, i) {
+      var corpo = '<p class="pre">' + esc(x.texto) + '</p>' + (link(x.video) ? '<a class="pb-btn soft wide" style="margin-top:14px" target="_blank" rel="noopener" href="' + esc(x.video) + '">Assistir</a>' : '');
+      var quem = '<div class="mut">' + esc(x.autor) + ' · ' + new Date(x.publicadoEm).toLocaleDateString('pt-BR') + '</div>';
+      return i ? '<details class="gc"><summary><b>' + esc(x.titulo) + '</b>' + quem + '</summary>' + corpo + '</details>'
+        : '<div class="pb-card dark"><span>' + esc(x.versiculo || '') + '</span><p class="quote">' + esc(x.titulo) + '</p></div><div style="margin:16px 0">' + quem + '</div>' + corpo + '<a class="pb-btn coral wide" style="margin-top:14px" data-enviar>' + ic('share') + 'Enviar para alguém</a>' + (d.palavras.length > 1 ? '<h3>Anteriores</h3>' : '');
+    }).join('') + '</div>';
+
+    t.agenda = cabeca('Agenda') + '<div class="pad">' + ((d.cultos || []).length ? '<h3>Toda semana</h3>' + d.cultos.map(function (c) { return '<div class="gc"><b>' + esc(c.nome) + '</b><div class="mut">' + DIAS[+c.dia] + ', ' + esc(c.horario) + '</div></div>'; }).join('') : '') +
+      (ev.length ? '<h3>Próximos eventos</h3>' + ev.map(eventoCard).join('') : '') + (!ev.length && !(d.cultos || []).length ? '<p class="mut">Nada marcado por enquanto.</p>' : '') + '</div>';
+
+    if (temGente) t.igreja = cabeca('Nossa gente') + '<div class="pad">' + (d.pastores || []).map(function (x) {
+      return '<div class="pb-card lav" style="text-align:center;margin-bottom:12px"><span class="av" style="width:80px;height:80px;margin:0 auto 10px;font-size:24px">' + iniciais(x.nome) + '</span><h2>' + esc(x.nome) + '</h2><p class="mut">' + esc(x.cargo) + '</p>' + (x.instagram ? '<div style="margin-top:12px">' + insta(x.instagram, 'Seguir') + '</div>' : '') + '</div>'; }).join('') +
+      ((d.ministerios || []).length ? '<h3>Ministérios</h3>' + d.ministerios.map(function (m) { return '<div class="gc"><div class="who"><span class="av">' + iniciais(m.nome) + '</span><div><b>' + esc(m.nome) + '</b>' + (m.descricao ? '<div class="mut">' + esc(m.descricao) + '</div>' : '') + (m.lider ? '<div class="mut">Líder: ' + esc(m.lider) + '</div>' : '') + '</div></div></div>'; }).join('') : '') + '</div>';
+
+    if (px) t.contribuir = cabeca('Contribuir') + '<div class="pad"><div class="pb-card peach" style="text-align:center"><p><b>Obrigado por semear com a gente.</b></p><div class="qr" id="pixqr"></div><p><b>' + esc(px.nome) + '</b></p><p class="mut pre">Chave: ' + esc(px.chave) + '</p>' +
+      '<a class="pb-btn coral wide" style="margin-top:14px" data-copiar="chave">Copiar chave Pix</a><a class="pb-btn white wide" style="margin-top:8px" data-copiar="codigo">Copiar Pix copia e cola</a></div><p class="mut" style="margin-top:12px">Confira o nome do recebedor no seu banco antes de confirmar. O pagamento acontece lá, não aqui.</p></div>';
+    return t;
+  }
+
+  function ir(id) {
+    var alvo = $(id) || $('inicio'); if (!alvo) return;
+    document.querySelectorAll('.scr').forEach(function (s) { s.classList.toggle('on', s === alvo); });
+    document.querySelectorAll('.nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.go === alvo.id); });
+    $('view').scrollTop = 0;
+  }
+
+  function desenhar() {
+    var t = telas();
+    document.title = d.nome;
+    var mt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (mt) mt.content = d.nome;   // nome do icone no iPhone
+    try { localStorage.setItem('g2.igreja', slug); if (!logado) localStorage.setItem('g2.visitante', slug); } catch (e) { /* sem armazenamento */ }
+    $('view').innerHTML = Object.keys(t).map(function (k) { return '<section class="scr" id="' + k + '">' + t[k] + '</section>'; }).join('');
+    $('nav').innerHTML = [['inicio', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['palavra', 'book', 'Palavra'], ['igreja', 'people', 'Igreja'], ['contribuir', 'heart', 'Contribuir']]
+      .filter(function (x) { return t[x[0]]; }).map(function (x) { return '<a data-go="' + x[0] + '">' + ic(x[1]) + x[2] + '</a>'; }).join('');
+    $('nav').hidden = false;
+    var q = $('pixqr');
+    if (q && window.qrcode) { try { var g = window.qrcode(0, 'M'); g.addData(brcode(d.pix)); g.make(); q.innerHTML = g.createSvgTag({ scalable: true }); } catch (e) { q.hidden = true; } } else if (q) q.hidden = true;
+    ir('inicio'); contagem(); setInterval(contagem, 30000);
+  }
+
+  function copiar(txt, ok) { navigator.clipboard.writeText(txt).then(function () { aviso(ok); }).catch(function () { aviso('Não consegui copiar. Toque e segure a chave.'); }); }
+  document.addEventListener('click', function (e) {
+    var go = e.target.closest('[data-go]'), cp = e.target.closest('[data-copiar]');
+    if (go) ir(go.dataset.go);
+    if (cp) {
+      if (cp.dataset.copiar === 'pagina') copiar(endPagina(), 'Link copiado.');
+      else copiar(cp.dataset.copiar === 'chave' ? d.pix.chave : brcode(d.pix), 'Copiado. Cole no app do seu banco.');
+    }
+    if (e.target.closest('[data-instalar]')) instalar();
+    if (e.target.closest('[data-link]')) compartilhar(d.nome + '\n' + endPagina());
+    if (e.target.closest('[data-fechar]') || e.target.classList.contains('folha')) { var fo = document.querySelector('.folha'); if (fo) fo.remove(); }
+    if (e.target.closest('[data-enviar]')) {
+      var w = d.palavras[0];
+      compartilhar('“' + w.titulo + '” - ' + w.autor + '\n' + endPagina());
+    }
+  });
+
+  function parado(titulo, texto) { $('view').innerHTML = '<div class="done"><h2>' + titulo + '</h2><p class="mut" style="margin:10px 0 24px">' + texto + '</p><a class="pb-btn ink wide" href="' + urlEntrar() + '">Abrir o 2Gather</a></div>'; }
+  /* Pagina desligada, igreja sem cadastro ou servidor fora: segue para o login, como antes desta pagina existir. */
+  function seguirParaLogin() { esquecer(); location.replace(urlEntrar()); }
+  function pedirCodigo() {
+    $('view').innerHTML = '<form class="done" id="acha"><h2>Encontre sua igreja</h2><p class="mut" style="margin:10px 0 8px">Aponte a câmera para o QR Code das cadeiras ou digite o código da igreja.</p><input class="in-f" id="codigo" aria-label="Código da igreja" autocapitalize="none" autocomplete="off" maxlength="80"><button class="pb-btn coral wide" style="margin:14px 0" type="submit">Abrir</button><a class="pb-btn soft wide" href="' + urlEntrar() + '">Já tenho login</a></form>';
+    $('acha').addEventListener('submit', function (e) { e.preventDefault(); var v = $('codigo').value.trim().toLowerCase(); if (v) location.href = 'publico.html?igreja=' + encodeURIComponent(v); });
+  }
+  function carregar() {
+    if (!slug) return pedirCodigo();
+    var corta = window.AbortController ? new AbortController() : null, t = corta && setTimeout(function () { corta.abort(); }, 8000);
+    fetch(URL_EDGE, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CHAVE, Authorization: 'Bearer ' + CHAVE }, body: JSON.stringify({ slug: slug }), signal: corta ? corta.signal : undefined })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.ok) throw new Error(r.erro);
+        clearTimeout(t);
+        if (!r.existe || !r.ativa) return seguirParaLogin();
+        d = r; desenhar();
+      }).catch(function () { clearTimeout(t); if (navigator.onLine === false) return parado('Sem conexão', 'Confira a internet e abra o QR Code de novo.'); seguirParaLogin(); });
+  }
+  window.__publico = { desenhar: function (x, s) { d = x; slug = s || slug; desenhar(); }, brcode: brcode };   // usado na conferencia local
+  carregar();
+})();
