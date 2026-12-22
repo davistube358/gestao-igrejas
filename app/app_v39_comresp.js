@@ -35,7 +35,7 @@
     return k ? MSG[k] : (t.replace(/^[A-Z_]+:\s*/, '') || 'Não foi possível concluir.');
   }
   function reais(v) { return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-  function valorNum(t) { t = String(t || '').trim(); if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.'); return t; }
+  function valorNum(t) { t = String(t || '').trim(); if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.'); else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); return t; }
   var TIPOS = { participar: 'Quero participar / Agora não', aceite: 'Aceito / Não aceito', presenca: 'Confirmo / Não vou' };
   var PAGTO = { pix: 'Pix', dinheiro: 'Dinheiro na secretaria', cartao: 'Cartão na secretaria', link: 'Link de pagamento' };
   var TIPO_PERG = { texto: 'Texto', numero: 'Número', simnao: 'Sim ou não', escolha: 'Escolha' };

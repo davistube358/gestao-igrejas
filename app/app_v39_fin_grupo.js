@@ -180,7 +180,7 @@
       $('g-cd').innerHTML = d ? opcoesContas(d.contas) : '<option value="">— escolha a igreja —</option>';
     });
   }
-  function valorBR(s) { s = String(s || '').trim().replace(/\s|R\$/g, ''); if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); return Number(s); }
+  function valorBR(s) { s = String(s || '').trim().replace(/\s|R\$/g, ''); if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); return Number(s); }
   function salvar(btn) {
     var err = $('g-err'), v = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
     var p = { contaOrigemId: v('g-co'), igrejaDestinoId: v('g-ig'), contaDestinoId: v('g-cd'), valor: valorBR(v('g-val')), data: v('g-dt'), descricao: v('g-desc'),

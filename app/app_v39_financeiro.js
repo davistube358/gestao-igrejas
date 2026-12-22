@@ -174,10 +174,12 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   function arr2(v) { return Math.round(num(v) * 100) / 100; }
   function brl(v) { return num(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
   function brlK(v) { v = num(v); var a = Math.abs(v); return a >= 1000000 ? (v / 1000000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : a >= 10000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil' : brl(v); }
+  function lerOfx(t) { var n = Number(String(t || '').trim().replace(',', '.')); return t && isFinite(n) ? Math.round(n * 100) / 100 : null; }
   function lerValor(s) {
     s = String(s == null ? '' : s).trim().replace(/[R$\s]/g, '');
     if (!s) return null;
     if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');   // VALOR-1: 1.000 = mil
     var v = Number(s); return isFinite(v) ? Math.round(v * 100) / 100 : null;
   }
   function uuid() {
@@ -2348,7 +2350,7 @@ function itensAbertos(f) {
     if (/<STMTTRN>/i.test(txt)) {
       txt.split(/<STMTTRN>/i).slice(1).forEach(function (b) {
         function tag(t) { var m = b.match(new RegExp('<' + t + '>([^<\\r\\n]*)', 'i')); return m ? m[1].trim() : ''; }
-        var dt = tag('DTPOSTED'), v = lerValor(tag('TRNAMT').replace(',', '.')), id = tag('FITID');
+        var dt = tag('DTPOSTED'), v = lerOfx(tag('TRNAMT')), id = tag('FITID');
         if (dt.length >= 8 && v != null) linhas.push({ fitid: id || (dt + '|' + v + '|' + tag('MEMO')), data: dt.slice(0, 4) + '-' + dt.slice(4, 6) + '-' + dt.slice(6, 8), valor: v, descricao: (tag('MEMO') || tag('NAME')).slice(0, 300) });
       });
       return { fonte: 'ofx', linhas: linhas };
