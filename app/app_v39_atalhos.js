@@ -39,7 +39,7 @@
     var l = escolhidos(onde);
     return '<div class="g2-meus__cab"><h2 class="g-section-title">Meus atalhos</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-atl="editar">' + (l.length ? 'Editar' : 'Adicionar') + '</button></div>' +
       (l.length ? '<div class="g2-atalhos g2-atalhos--meus"><div class="g-tiles g-tiles--auto">' + l.map(function (o) {
-        return '<button type="button" class="g-tile" ' + o.at + '><svg viewBox="0 0 24 24" aria-hidden="true">' + o.svg + '</svg><span class="g-tile__label">' + esc(o.nome) + '</span></button>';
+        return '<button type="button" class="g-tile" ' + o.at + '><svg viewBox="0 0 24 24" aria-hidden="true">' + o.svg + '</svg><span class="g-tile__label">' + esc(o.id === 'config' ? 'Config.' : o.nome) + '</span></button>';   // ATALHOS-NOME-1: o nome inteiro quebrava no meio
       }).join('') + '</div></div>' : '');
   }
   function pintar() { [].forEach.call(document.querySelectorAll('[data-atalhos]'), function (x) { x.innerHTML = html(x.getAttribute('data-atalhos')); }); }
@@ -86,5 +86,5 @@
   window.G2_ATALHOS = { bloco: bloco };
   /* a primeira tela pode ter sido desenhada antes deste modulo carregar */
   if (N() && cfg().token && window.__gc) window.__gc.render();
-  console.log('[2Gather] atalhos AJUSTES-1');
+  console.log('[2Gather] atalhos ATALHOS-NOME-1');
 })();

@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `usotelas1` · USO-TELAS-1 (registra as telas abertas).
 - `ajustes1` · AJUSTES-1 (Ajustes e Configurações por assunto, Meus atalhos).
 - `publico12` · PUBLICO-12 (Vem aí passa sozinho).
 - `publico11` · PUBLICO-11 (página pública só com o que está no prazo).
