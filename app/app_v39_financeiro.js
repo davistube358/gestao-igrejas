@@ -1748,7 +1748,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       out.push({ data: l.data, descricao: desc.slice(0, 200), valor: abs, tipo: ehCompra ? 'purchase' : 'credit', parcela: parc });
       soma += ehCompra ? abs : -abs;
     });
-    return { fonte: r.fonte, linhas: out, total: arr2(Math.max(0, soma)) };
+    return { fonte: r.fonte, linhas: out, total: arr2(Math.max(0, soma)), erro: r.erro };
   }
   function fatDoMes(cid, ano, mes) { return FATS.filter(function (s) { return s.cartaoId === cid && +s.ano === +ano && +s.mes === +mes; })[0] || null; }
   function impDoMes(cid, ano, mes) { return FATIMP.filter(function (i) { return i.cartaoId === cid && +i.ano === +ano && +i.mes === +mes; })[0] || null; }
@@ -1826,6 +1826,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       if (!v.arqLinhas && v.total == null) return Promise.reject(new Error('Informe o valor total ou envie o arquivo OFX ou CSV.'));
       var leitura = v.arqLinhas ? lerArquivoTexto(v.arqLinhas).then(function (t) { return parseFatura(v.arqLinhas.name, t); }) : Promise.resolve(null);
       return leitura.then(function (pf) {
+        if (pf && pf.erro) throw new Error(pf.erro);
         if (v.arqLinhas && (!pf || !pf.linhas.length)) throw new Error('Nenhuma compra reconhecida no arquivo. Use OFX ou CSV com data, descrição e valor.');
         var total = v.total != null ? v.total : (pf ? pf.total : null);
         if (total == null) throw new Error('Informe o valor total da fatura.');
@@ -2354,6 +2355,86 @@ function itensAbertos(f) {
       corpo(h);
     });
   }
+  /* CSV-1: leitor de CSV de banco. Respeita aspas, acha as colunas pelo cabeçalho (valor, não saldo) e recusa arquivo ambíguo. */
+  function csvCampos(ln, sep) {
+    var out = [], cur = '', q = false, i, ch;
+    for (i = 0; i < ln.length; i++) {
+      ch = ln.charAt(i);
+      if (q) { if (ch === '"') { if (ln.charAt(i + 1) === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"' && !cur.trim()) { q = true; cur = ''; }
+      else if (ch === sep) { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim()); return out;
+  }
+  function csvData(s) {
+    s = String(s || '').trim(); var m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    return m ? m[3] + '-' + m[2] + '-' + m[1] : (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
+  }
+  // aceita 1.234,56 · 1,234.56 · -45,90 · R$ -45,90 · (45,90) · 45,90- · 45,90 D
+  function csvNum(s) {
+    s = String(s == null ? '' : s).replace(/R\$|\s/g, ''); if (!s) return null;
+    var neg = false;
+    if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+    if (/[dD]$/.test(s)) { neg = true; s = s.slice(0, -1); } else if (/[cC]$/.test(s)) s = s.slice(0, -1);
+    if (/-$/.test(s)) { neg = true; s = s.slice(0, -1); }
+    if (/^[-+]/.test(s)) { if (s.charAt(0) === '-') neg = true; s = s.slice(1); }
+    if (!/^\d[\d.,]*$/.test(s)) return null;
+    var p = s.lastIndexOf('.'), v = s.lastIndexOf(',');
+    var n = (p >= 0 && v >= 0 && p > v) ? Number(s.replace(/,/g, '')) : lerValor(s);
+    if (n == null || !isFinite(n)) return null;
+    n = Math.round(n * 100) / 100; return neg ? -Math.abs(n) : n;
+  }
+  function csvColunas(c) {
+    var t = c.map(function (x) { return String(x).toLowerCase().trim(); });
+    function acha(rx, nao) { for (var i = 0; i < t.length; i++) if (rx.test(t[i]) && !(nao && nao.test(t[i]))) return i; return -1; }
+    var col = { n: c.length, data: acha(/^(data|date|dt\b)/), valor: acha(/^(valor|amount|quantia|value)/, /saldo|balance/),
+      cred: acha(/^cr.{0,2}dito/), deb: acha(/^d.{0,2}bito/), dc: acha(/^(d\/c|c\/d|tipo|natureza)/),
+      desc: acha(/descri|hist|lan.{0,3}amento|memo|title|estabelecimento|detalhe/, /^data|^valor|^tipo/) };
+    return col.data >= 0 && (col.valor >= 0 || (col.cred >= 0 && col.deb >= 0)) ? col : null;
+  }
+  function lerCsv(txt) {
+    var linhas = [], vistos = {}, ignoradas = 0, col = null, erro = '';
+    var brutas = String(txt).replace(/^\uFEFF/, '').split(/\r?\n/).filter(function (l) { return l.trim(); });
+    function separador(l) { return csvCampos(l, ';').length > 1 ? ';' : (csvCampos(l, '\t').length > 1 ? '\t' : ','); }
+    var sep = null, ini = 0, i;
+    for (i = 0; i < brutas.length && i < 20; i++) {
+      var s0 = separador(brutas[i]), c0 = csvCampos(brutas[i], s0), k = csvColunas(c0);
+      if (k) { col = k; sep = s0; ini = i + 1; break; }
+    }
+    brutas.slice(ini).forEach(function (ln) {
+      if (erro) return;
+      var sp = sep || separador(ln), c = csvCampos(ln, sp);
+      var iData = col ? col.data : 0, iso = csvData(c[iData]); if (!iso) return;
+      // vírgula separando campos e vírgula decimal sem aspas: -45,90 vira dois campos
+      if (sp === ',' && ln.indexOf('"') < 0 && (col ? c.length > col.n : c.length === 4)) {
+        for (var j = col ? 1 : 2; j < c.length - 1; j++) {
+          if (/^[-+]?(R\$\s*)?\d{1,3}(\.\d{3})*$|^[-+]?(R\$\s*)?\d+$/.test(c[j]) && /^\d{2}$/.test(c[j + 1])) c.splice(j, 2, c[j] + ',' + c[j + 1]);
+        }
+      }
+      var v = null, desc = '';
+      if (col) {
+        if (c.length > col.n && c.slice(col.n).some(function (x) { return x !== ''; })) { erro = 'As colunas não batem com o cabeçalho. Exporte com ponto e vírgula (;) ou use OFX.'; return; }
+        if (col.valor >= 0) v = csvNum(c[col.valor]);
+        else { var cr = csvNum(c[col.cred]), db = csvNum(c[col.deb]); v = cr ? Math.abs(cr) : (db ? -Math.abs(db) : null); }
+        if (v != null && col.dc >= 0 && /^(d|d[eé]bito)$/i.test(c[col.dc] || '')) v = -Math.abs(v);
+        desc = col.desc >= 0 ? c[col.desc] : c.filter(function (x, n) { return [col.data, col.valor, col.cred, col.deb, col.dc].indexOf(n) < 0; }).join(' ');
+      } else {
+        while (c.length > 3 && c[c.length - 1] === '') c.pop();
+        if (c.length < 3) return;
+        if (c.length > 3 && csvNum(c[c.length - 1]) != null && csvNum(c[c.length - 2]) != null) { erro = 'Não dá para saber qual coluna é o valor e qual é o saldo. Use um CSV com cabeçalho (data;descrição;valor) ou OFX.'; return; }
+        v = csvNum(c[c.length - 1]); desc = c.slice(1, c.length - 1).join(' ');
+      }
+      if (v == null) { ignoradas++; return; }
+      if (v === 0) return;
+      desc = String(desc || '').trim();
+      // a chave não depende da posição no arquivo: extratos sobrepostos não duplicam; duas compras iguais no mesmo dia continuam duas
+      var base = 'csv|' + iso + '|' + v + '|' + desc.slice(0, 60);
+      vistos[base] = (vistos[base] || 0) + 1;
+      linhas.push({ fitid: base + '|' + vistos[base], data: iso, valor: v, descricao: desc.slice(0, 300) });
+    });
+    return erro ? { fonte: 'csv', linhas: [], erro: erro } : { fonte: 'csv', linhas: linhas, ignoradas: ignoradas };
+  }
   function lerExtrato(nome, txt) {
     var linhas = [];
     if (/<STMTTRN>/i.test(txt)) {
@@ -2364,14 +2445,7 @@ function itensAbertos(f) {
       });
       return { fonte: 'ofx', linhas: linhas };
     }
-    txt.split(/\r?\n/).forEach(function (ln, i) {
-      var c = ln.split(ln.indexOf(';') >= 0 ? ';' : ','); if (c.length < 3) return;
-      var d = String(c[0]).trim().replace(/"/g, ''), m = d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/), iso = m ? m[3] + '-' + m[2] + '-' + m[1] : (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null);
-      var v = lerValor(String(c[c.length - 1]).replace(/"/g, '')), desc = c.slice(1, c.length - 1).join(' ').replace(/"/g, '').trim();
-      if (!iso || v == null || v === 0) return;
-      linhas.push({ fitid: 'csv|' + iso + '|' + v + '|' + desc.slice(0, 60) + '|' + i, data: iso, valor: v, descricao: desc.slice(0, 300) });
-    });
-    return { fonte: 'csv', linhas: linhas };
+    return lerCsv(txt);
   }
   function importarExtrato(arq) {
     if (!arq) return;
@@ -2379,7 +2453,14 @@ function itensAbertos(f) {
     var fr = new FileReader();
     fr.onload = function () {
       var r = lerExtrato(arq.name, String(fr.result || ''));
+      if (r.erro) return toast(r.erro);
       if (!r.linhas.length) return toast('Nenhuma linha reconhecida. Use OFX, ou CSV com data;descrição;valor.');
+      if (r.fonte === 'csv') {   // CSV-1: prévia antes de gravar
+        var ent = 0, sai = 0; r.linhas.forEach(function (l) { if (l.valor > 0) ent += l.valor; else sai -= l.valor; });
+        if (!confirm('Conferir antes de importar\n\n' + r.linhas.length + ' linha(s) · entradas ' + brl(ent) + ' · saídas ' + brl(sai) +
+          (r.ignoradas ? '\n' + r.ignoradas + ' linha(s) sem valor reconhecido ficaram de fora' : '') + '\n\n' +
+          r.linhas.slice(0, 5).map(function (l) { return dataBR(l.data) + '  ' + brl(l.valor) + '  ' + l.descricao.slice(0, 30); }).join('\n') + '\n\nImportar?')) return;
+      }
       rpc('v39_fin_statement_import', C({ p_account: S.concConta, p_lines: r.linhas, p_source: r.fonte, p_file: arq.name }))
         .then(function (x) { toast('Extrato: ' + x.novas + ' linha(s) nova(s), ' + x.repetidas + ' repetida(s).'); S.cache = null; recarregar(); })
         .catch(function (e) { toast(traduz(e)); });
