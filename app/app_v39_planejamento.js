@@ -1,10 +1,10 @@
-/* PLAN-3: Planejamento Estratégico (sql/PLAN_1 a PLAN_3; ordem Estratégia > Objetivo > Meta / Ação; contratos em docs/PLANEJAMENTO.md).
+/* PLAN-4: Planejamento Estratégico (sql/PLAN_1 a PLAN_4; revisão mensal, meta por ministério e histórico; ordem Estratégia > Objetivo > Meta / Ação; contratos em docs/PLANEJAMENTO.md).
    Tela própria (aba "planejamento"); os compromissos entram como camada nos calendários da igreja, do ministério e do GC.
    Quem vê e quem edita é decidido pelo banco (app.v39_sp_*). Carregar DEPOIS do app.js e do app_v39_calendario.js. */
 (function () {
   'use strict';
   if (window.G2_PLAN) return;
-  var P = window.G2_PLAN = { versao: 'PLAN-3' };
+  var P = window.G2_PLAN = { versao: 'PLAN-4' };
   var S = { igreja: null, acesso: null, planos: null, planoId: null, d: null, painel: null, cicloPainel: '', aba: 'painel', filtro: {}, abertos: {}, legenda: window.innerWidth > 760, guia: false, opc: null, carregando: false, erro: '', form: null, cal: {}, calItens: {} };
 
   function G() { return window.__gc || null; }
@@ -34,7 +34,8 @@
   var SIT_ACAO = { pending: 'Pendente', in_progress: 'Em andamento', blocked: 'Bloqueada', done: 'Concluída', cancelled: 'Excluída' };
   var SIT_DEV = { submitted: 'Aguardando avaliação', approved: 'Aprovada', adjust: 'Ajustes solicitados' };
   var FONTE = { manual: 'Lançamento manual', active_members: 'Membros ativos', net_growth: 'Crescimento líquido', unique_visitors: 'Visitantes únicos',
-    culto_attendance: 'Presenças nos cultos', gc_attendance: 'Presenças nos GCs', gc_participation: 'Participação nos GCs', leaders_formed: 'Novos líderes de GC' };
+    culto_attendance: 'Presenças nos cultos', gc_attendance: 'Presenças nos GCs', gc_participation: 'Participação nos GCs', leaders_formed: 'Novos líderes de GC', ministry_volunteers: 'Voluntários no ministério' };
+  var FONTE_MIN = ['manual', 'ministry_volunteers', 'culto_attendance', 'unique_visitors'];   // as que sabem recortar por ministério
   var PERIODO = { monthly: 'Mensal', cycle: 'Do ciclo', annual: 'Do plano' };
   var LEMBRETE = [['0', 'Na hora'], ['60', '1 hora antes'], ['1440', '1 dia antes'], ['10080', '1 semana antes']];   // as mesmas opções da Agenda
   var PART = { required: 'Obrigatória', optional: 'Opcional', info: 'Informativa' };
@@ -60,6 +61,7 @@
       return S.planoId ? rpc('v39_sp_plan', { p_plan_id: S.planoId }) : null;
     }).then(function (d) {
       S.d = d;
+      if (d && S.aba === 'rev' && S.acesso.vePlano) return rpc('v39_sp_checkins', { p_plan_id: S.planoId }).then(function (l) { S.revs = l || []; });
       if (d && S.aba === 'result' && S.acesso.vePlano) return rpc('v39_sp_panel', { p_plan_id: S.planoId, p_cycle_id: S.cicloPainel || null }).then(function (p) { S.painel = p; });
     }).catch(function (e) { S.erro = msg(e); if (!S.planos) S.planos = []; })
       .then(function () { S.carregando = false; pintar(); });
@@ -153,7 +155,7 @@
   }
   function cicloDe(o) { var c = S.d.ciclos.filter(function (x) { return x.id === o.cicloId; })[0]; return c ? c.tema : 'Plano todo'; }
 
-  var ABAS = [['painel', 'Painel'], ['ano', 'Ano'], ['plano', 'Plano'], ['comp', 'Calendário'], ['result', 'Resultados']];
+  var ABAS = [['painel', 'Painel'], ['ano', 'Ano'], ['plano', 'Plano'], ['comp', 'Calendário'], ['rev', 'Revisões'], ['result', 'Resultados']];
   function corpo() {
     if (!igrejaId() || !S.acesso || S.planos === null) return vazio('Carregando planejamento…');
     var ger = S.acesso.gerencia, d = S.d, h = '';
@@ -166,18 +168,18 @@
       return '<option value="' + x.id + '"' + (x.id === S.planoId ? ' selected' : '') + '>' + esc(x.tema) + ' · ' + SIT_PLANO[x.situacao] + '</option>'; }).join('') + '</select>' +
       (ger ? bt('form', 'plano', 'Novo plano') : '') + (ger && d && aberto(d) ? pri('guia', '', '+ Nova estratégia') : ''));
     if (!d) return h + vazio('Carregando…');
-    h += '<div class="g-tabs" style="margin:var(--g-s4) 0">' + ABAS.filter(function (a) { return a[0] !== 'result' || S.acesso.vePlano; }).map(function (a) {
+    h += '<div class="g-tabs" style="margin:var(--g-s4) 0">' + ABAS.filter(function (a) { return (a[0] !== 'result' && a[0] !== 'rev') || S.acesso.vePlano; }).map(function (a) {
       var rot = a[0] === 'painel' && !S.acesso.vePlano ? 'Minha parte' : a[1];
       return '<button type="button" class="g-tab' + (S.aba === a[0] ? ' is-active' : '') + '" data-plan="aba|' + a[0] + '">' + rot + '</button>'; }).join('') + '</div>';
-    var tela = { painel: S.acesso.vePlano ? telaPainel : telaLider, ano: telaAno, plano: telaPlano, comp: telaComp, result: telaResult }[S.aba] || telaPainel;
-    return h + '<div style="display:flex;flex-direction:column;gap:var(--g-s3)">' + (S.aba === 'comp' || S.aba === 'result' ? '' : '<div>' + legenda() + '</div>') + tela(d, ger) + '</div>';
+    var tela = { painel: S.acesso.vePlano ? telaPainel : telaLider, ano: telaAno, plano: telaPlano, comp: telaComp, rev: telaRev, result: telaResult }[S.aba] || telaPainel;
+    return h + '<div style="display:flex;flex-direction:column;gap:var(--g-s3)">' + (S.aba === 'comp' || S.aba === 'result' || S.aba === 'rev' ? '' : '<div>' + legenda() + '</div>') + tela(d, ger) + '</div>';
   }
 
   /* visão geral */
   function cartaoPlano(d, ger) {
     var x = d.plano, ed = ger && aberto(d);
     var acoes = (x.situacao === 'published' ? selo('Publicado', 'success') : selo(SIT_PLANO[x.situacao])) + (ed ? bt('form', 'plano|' + x.id, 'Editar plano') : '') +
-      (ed && x.situacao === 'draft' ? pri('previa', '', 'Revisar e publicar') : '');
+      (ed && x.situacao === 'draft' ? pri('previa', '', 'Revisar e publicar') : '') + (ger ? bt('historico', '', 'Histórico', 'g-btn--ghost') : '');
     return cartao(topo(esc(x.tema), acoes) + mudo(br(x.inicio) + ' a ' + br(x.fim)) + p('Propósito', x.proposito) + p('Direcionamento pastoral', x.direcionamento) +
       p('Resumo do encerramento', x.resumo) + p('Aprendizados', x.aprendizados) +
       (ed ? botoes(x.situacao === 'draft' ? bt('cancelar', 'plano|' + x.id, 'Cancelar plano', 'g-btn--ghost') : bt('encerrar', 'plano|' + x.id, 'Encerrar plano', 'g-btn--ghost')) : ''));
@@ -407,6 +409,57 @@
     return h;
   }
 
+  /* revisões mensais: o que aconteceu, o que foi decidido e as ações corretivas */
+  function mesBR(m) { return m ? m.slice(5, 7) + '/' + m.slice(0, 4) : ''; }
+  function mesAnterior() { var d = new Date(), m = new Date(d.getFullYear(), d.getMonth() - 1, 1); return m.getFullYear() + '-' + ('0' + (m.getMonth() + 1)).slice(-2); }
+  function telaRev(d, ger) {
+    var l = S.revs; if (!l) return vazio('Carregando revisões…');
+    var pode = ger && d.plano.situacao === 'published', h = '', ant = mesAnterior();
+    if (d.plano.situacao === 'draft') h += aviso('As revisões começam depois que o plano é publicado.', 'info');
+    if (pode) {
+      if (ant >= d.plano.inicio.slice(0, 7) && ant <= d.plano.fim.slice(0, 7) && !l.some(function (r) { return r.mes === ant; })) h += aviso('Falta a revisão de ' + mesBR(ant) + '.');
+      h += '<div>' + pri('revisao', '', '+ Revisar um mês') + '</div>';
+    }
+    if (!l.length) return h + vazio('Nenhuma revisão registrada.');
+    return h + l.map(function (r) {
+      var x = r.retrato || {}, a = x.acoes || {};
+      return cartao(topo('Revisão de ' + mesBR(r.mes), mudo(esc(r.autor || ''))) + p('O que aconteceu', r.resumo) + p('Dificuldades', r.dificuldades) + p('Decisões', r.decisoes) +
+        sep('<b>Como estava quando foi registrada</b>' + mudo((a.concluidas || 0) + '/' + (a.total || 0) + ' ações concluídas · ' + (a.atrasadas || 0) + ' atrasada(s)') +
+          (x.metas || []).map(function (m) { return mudo(esc(m.nome) + ': ' + num(m.realizado) + ' de ' + num(m.meta)); }).join('')) +
+        sep('<b>Ações corretivas</b>' + (r.acoes.length ? r.acoes.map(function (k) {
+          return '<p style="margin:var(--g-s2) 0 0">' + nome('abrir', k.id, k.titulo) + ' ' + selo(SIT_ACAO[k.situacao], k.situacao === 'done' ? 'success' : 'neutral') +
+            ' <span class="g-muted">' + esc(k.responsavel || 'sem responsável') + (k.prazo ? ' · ' + br(k.prazo) : '') + '</span></p>'; }).join('') : mudo('Nenhuma.'))) +
+        (pode ? botoes(pri('corretiva', r.id, '+ Ação corretiva') + bt('revisao', r.id, 'Editar') + bt('excluirRev', r.id, 'Excluir', 'g-btn--ghost')) : ''));
+    }).join('');
+  }
+  var TIPO_HIST = { sp_plans: 'Plano', sp_cycles: 'Ciclo', sp_materials: 'Material', sp_strategies: 'Estratégia', sp_objectives: 'Objetivo', sp_goals: 'Meta', sp_actions: 'Ação', sp_events: 'Compromisso', sp_checkins: 'Revisão' };
+  var CAMPO_HIST = { title: 'título', name: 'indicador', description: 'descrição', guidance: 'orientações', purpose: 'propósito', direction: 'direcionamento', starts_on: 'início', ends_on: 'fim',
+    status: 'situação', status_reason: 'motivo', target: 'meta', baseline: 'linha de base', source: 'fonte', period: 'período', unit: 'unidade', formula: 'fórmula', area_type: 'recorte', area_id: 'área do recorte',
+    due_date: 'prazo', priority: 'prioridade', responsible_person_id: 'responsável', participant_ids: 'participantes', depends_on: 'dependências', expected_result: 'resultado esperado',
+    actual_result: 'resultado realizado', done_at: 'concluída em', day: 'data', offset_days: 'dias', starts_time: 'hora inicial', ends_time: 'hora final', minutes: 'ata', notes: 'observações',
+    summary: 'o que aconteceu', difficulties: 'dificuldades', decisions: 'decisões', checkin_id: 'revisão', cycle_id: 'ciclo', strategy_id: 'estratégia', objective_id: 'objetivo', published_at: 'publicado em', closed_at: 'encerrado em' };
+  var VALOR_HIST = { draft: 'rascunho', published: 'publicado', closed: 'encerrado', cancelled: 'excluído', active: 'ativo', planned: 'marcado', pending: 'pendente', in_progress: 'em andamento', blocked: 'bloqueada', done: 'concluída' };
+  function valorHist(c, v) {
+    if (v == null || v === '') return '(vazio)';
+    if (c === 'status') return VALOR_HIST[v] || v;
+    if (c === 'source') return FONTE[v] || v;
+    if (c === 'period') return PERIODO[v] || v;
+    if (/^\d{4}-\d{2}-\d{2}/.test(v)) return br(v);
+    return String(v).length > 120 ? String(v).slice(0, 120) + '…' : String(v);
+  }
+  function histHtml(l) {
+    if (!l.length) return '<h2 class="g-h2">Histórico de alterações</h2>' + mudo('Nada foi alterado ainda.');
+    return '<h2 class="g-h2">Histórico de alterações</h2>' + mudo('As 200 mais recentes.') + l.map(function (h) {
+      var q = new Date(h.quando);
+      return sep(selo(TIPO_HIST[h.tipo] || h.tipo, 'lavender') + ' <b>' + esc(h.nome) + '</b>' + mudo(q.toLocaleDateString('pt-BR') + ' ' + q.toLocaleTimeString('pt-BR').slice(0, 5) + ' · ' + esc(h.quem || 'sistema') + (h.motivo ? ' · motivo: ' + esc(h.motivo) : '')) +
+        h.campos.map(function (c) {
+          var rot = CAMPO_HIST[c.campo] || c.campo;
+          if (/_ids?$|^depends_on$/.test(c.campo)) return mudo(rot + ': alterado');
+          return mudo(rot + ': ' + esc(valorHist(c.campo, c.de)) + ' → ' + esc(valorHist(c.campo, c.para)));
+        }).join(''));
+    }).join('');
+  }
+
   /* resultados e retrato */
   function telaResult(d) {
     var x = S.painel; if (!x) return vazio('Carregando resultados…');
@@ -473,7 +526,7 @@
   function areasDe(v) { return (v || []).map(function (s) { var p2 = s.split(':'); return { tipo: p2[0], id: p2[1] || null }; }); }
 
   function form(tipo, id, pai) {
-    var novo = !id, v = novo ? {} : achar(tipo, id);
+    var novo = !id, v = novo ? {} : achar(tipo, id), revisao = S.corretiva || null; S.corretiva = null;
     var precisaOpc = ['meta', 'estrategia', 'acao', 'compromisso'].indexOf(tipo) >= 0;
     (precisaOpc ? opc() : Promise.resolve({ areas: [], pessoas: [] })).then(function (o) {
       var grupos = [['', 'Nenhum']].concat((o.grupos || []).map(function (g) { return [g.id, g.nome]; }));
@@ -504,7 +557,7 @@
         val = { titulo: v.titulo, estrategiaId: novo ? pai : v.estr.id, cicloId: v.cicloId, descricao: v.descricao };
       } else if (tipo === 'meta') { nome = 'Meta'; extra.objetivoId = v.objetivoId || pai;
         campos = [{ k: 'titulo', r: 'Indicador' }, { k: 'fonte', r: 'Fonte do realizado', t: 'sel', o: opcoes(FONTE) }, { k: 'periodo', r: 'Período', t: 'sel', o: opcoes(PERIODO) },
-          { k: 'area', r: 'Recorte', t: 'sel', o: [['church:', 'Igreja toda']].concat(areas.filter(function (a) { return /^(gc|sector):/.test(a[0]); })) },
+          { k: 'area', r: 'Recorte', t: 'sel', o: [['church:', 'Igreja toda']].concat(areas.filter(function (a) { return /^(gc|sector|ministry):/.test(a[0]); }).map(function (a) { return [a[0], ({ gc: 'GC', sector: 'Setor', ministry: 'Ministério' })[a[0].split(':')[0]] + ' · ' + a[1]]; })) },
           { k: 'linhaBase', r: 'Linha de base', t: 'number' }, { k: 'meta', r: 'Meta', t: 'number' }, { k: 'unidade', r: 'Unidade' }, { k: 'formula', r: 'Fórmula / como se mede' }];
         if (!novo && S.d.plano.situacao === 'published') campos.push({ k: 'motivoAlteracao', r: 'Motivo da alteração (obrigatório para mudar meta, base, fonte ou período)' });
         val = novo ? { fonte: 'manual', periodo: 'annual', area: 'church:' } : { titulo: v.nome, fonte: v.fonte, periodo: v.periodo, area: v.areaTipo + ':' + (v.areaId || ''), linhaBase: v.linhaBase, meta: v.meta, unidade: v.unidade, formula: v.formula };
@@ -537,13 +590,21 @@
       if (!S.acesso.gerencia) campos = campos.filter(function (c) { return c.k !== 'grupoId' && c.k !== 'veIgreja'; });
       abrirForm((novo ? 'Novo: ' : 'Editar: ') + nome.toLowerCase(), campos, val, function (x) {
         var dados = {}; Object.keys(x).forEach(function (k) { dados[k] = x[k]; }); Object.keys(extra).forEach(function (k) { dados[k] = extra[k]; });
-        if (tipo === 'meta') { var a = areasDe([x.area])[0]; dados.areaTipo = a.tipo; dados.areaId = a.id; delete dados.area; if (x.meta === '') return Promise.reject(new Error('Informe a meta.')); }
+        if (tipo === 'meta') { var a = areasDe([x.area])[0]; dados.areaTipo = a.tipo; dados.areaId = a.id; delete dados.area;
+          if (a.tipo === 'ministry' && FONTE_MIN.indexOf(x.fonte) < 0) return Promise.reject(new Error('No recorte por ministério, a fonte pode ser: ' + FONTE_MIN.map(function (k) { return FONTE[k]; }).join(', ') + '.'));
+          if (x.fonte === 'ministry_volunteers' && a.tipo !== 'ministry') return Promise.reject(new Error('Escolha o ministério no campo Recorte.'));
+          if (x.meta === '') return Promise.reject(new Error('Informe a meta.')); }
         else if (x.areas) dados.areas = areasDe(x.areas);
         if (tipo === 'acao' && novo && !dados.objetivoId) return Promise.reject(new Error('Escolha o objetivo.'));
         if (tipo === 'objetivo' && !dados.estrategiaId) return Promise.reject(new Error('Escolha a estratégia.'));
         if ((tipo === 'plano' || tipo === 'ciclo') && (!x.inicio || !x.fim || x.fim < x.inicio)) return Promise.reject(new Error('Confira o início e o fim.'));
         if (tipo === 'plano') dados.planoId = null; else dados.planoId = S.planoId;
-        return rpc('v39_sp_save', { p_entidade: tipo, p_id: novo ? null : id, p: dados }).then(function (nid) { if (tipo === 'plano' && novo) S.planoId = nid; return nid; });
+        return rpc('v39_sp_save', { p_entidade: tipo, p_id: novo ? null : id, p: dados }).then(function (nid) {
+          if (tipo === 'plano' && novo) S.planoId = nid;
+          if (!revisao || tipo !== 'acao' || !novo) return nid;
+          return rpc('v39_sp_checkin_action', { p_checkin_id: revisao, p_action_id: nid }).then(function () { return nid; })
+            .catch(function (e) { toast('Ação criada, mas não ficou ligada à revisão: ' + msg(e), true); return nid; });
+        });
       }, null, { tipo: tipo, pai: pai });
     }).catch(function (e) { toast(msg(e), true); });
   }
@@ -562,7 +623,7 @@
   }
 
   var A = {
-    aba: function (v) { S.aba = v; S.painel = null; G().fechar(); pintar(); if (v === 'result') carregar(); },
+    aba: function (v) { S.aba = v; S.painel = null; S.revs = null; G().fechar(); pintar(); if (v === 'result' || v === 'rev') carregar(); },
     legenda: function () { S.legenda = !S.legenda; pintar(); },
     abre: function (id) { S.abertos[id] = S.abertos[id] === false; pintar(); },
     abrir: function (id) { var a = todasAcoes().filter(function (x) { return x.id === id; })[0]; if (a) janela(acaoHtml(a)); },
@@ -579,6 +640,22 @@
         linha('<button type="button" class="g-btn g-btn--ghost" data-plan="fechar|">' + (confirma ? 'Depois' : 'Fechar') + '</button>' + (confirma ? pri('ler', id, 'Confirmar leitura') : '')));
     },
     recarregar: function () { carregar(); },
+    historico: function () { rpc('v39_sp_history_list', { p_plan_id: S.planoId }).then(function (l) { janela(histHtml(l || [])); }).catch(falha); },
+    corretiva: function (id) { S.corretiva = id; form('acao'); },
+    revisao: function (id) {
+      var r = (S.revs || []).filter(function (x) { return x.id === id; })[0];
+      var campos = [{ k: 'resumo', r: 'O que aconteceu no mês', t: 'area' }, { k: 'dificuldades', r: 'Dificuldades', t: 'area' }, { k: 'decisoes', r: 'Decisões', t: 'area' }];
+      if (!r) campos.unshift({ k: 'mes', r: 'Mês revisado', t: 'month' });
+      abrirForm(r ? 'Editar revisão de ' + mesBR(r.mes) : 'Nova revisão mensal', campos, r || { mes: mesAnterior() < S.d.plano.inicio.slice(0, 7) ? hoje().slice(0, 7) : mesAnterior() }, function (x) {
+        if (!r && !x.mes) return Promise.reject(new Error('Escolha o mês.'));
+        if (!x.resumo) return Promise.reject(new Error('Escreva o que aconteceu no mês.'));
+        return rpc('v39_sp_checkin_save', { p_plan_id: S.planoId, p_id: r ? r.id : null, p: x });
+      });
+    },
+    excluirRev: function (id) {
+      pedir('Excluir revisão (as ações continuam no objetivo)', 'Motivo (fica no histórico)', true,
+        function (t) { return rpc('v39_sp_checkin_save', { p_plan_id: S.planoId, p_id: id, p: { excluir: true, motivo: t } }); }, 'Excluir');
+    },
     fechar: function () { S.guia = false; G().fechar(); },
     form: function (v, v2, v3) { S.guia = false; form(v, v2 || null, v3 || null); },
     salvar: function (a, b, c, btn) {
@@ -642,7 +719,7 @@
     var q = ev.target.getAttribute && ev.target.getAttribute('data-plan-sel'); if (!q) return;
     if (q.indexOf('f-') === 0) { S.filtro[q.slice(2)] = ev.target.value; pintar(); return; }
     if (q === 'plano') { S.planoId = ev.target.value; S.d = null; S.cicloPainel = ''; S.filtro = {}; S.abertos = {}; S.guia = false; } else S.cicloPainel = ev.target.value;
-    S.painel = null; pintar(); carregar();
+    S.painel = null; S.revs = null; pintar(); carregar();
   });
 
   document.addEventListener('input', function (ev) {
