@@ -485,6 +485,7 @@
     var ev = S.eventos[m.id], h = '';
     if (m.tipo !== 'kids' && window.G2_ESCALA && G2_ESCALA.blocoMin) h += G2_ESCALA.blocoMin(m.id);   // minhas escalas e trocas neste ministério
     if (window.G2_ESCAUTO) h += G2_ESCAUTO.botao(m, lid);   // ESC-AUTO-1
+    if (window.G2_BLOQ && m.status === 'active') h += G2_BLOQ.botaoDe({ min: m.id });   // BLOQUEIO-2
     if (lid && m.status === 'active') h += '<button class="g-btn g-btn--outline" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
     if (!ev) return h + '<div class="g-empty">Carregando agenda…</div>';
     if (ev.erro) return h + '<div class="g-alert g-alert--danger">' + esc(ev.erro) + '</div>';
