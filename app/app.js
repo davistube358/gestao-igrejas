@@ -1592,17 +1592,19 @@ function validarContexto() {
   salvarCfg();
 }
 /* ── navegação: cada tela aberta entra numa pilha; "Voltar" (seta, botão do celular ou do navegador) volta à anterior ── */
-var navStack = [], histTipos = [], ignorarPop = 0, modalHist = false;
+var navStack = [], histTipos = [], ignorarPop = 0, modalHist = false, navReuso = false;
 var HIST_OK = !MODO_SCRIPT && !!(window.history && history.pushState);
 function fotoNav() { return { modo: cfg.modo, gcAtual: cfg.gcAtual, aba: cfg.aba, curso: cursoAberto, y: window.scrollY || 0,
   f: { culto: filtroCulto, gc: filtroGC, busca: buscaGC, p: filtroP, buscaP: buscaP } }; }
 function empilhar(tipo) {
   if (!HIST_OK) return;
+  if (navReuso) { navReuso = false; histTipos[histTipos.length - 1] = tipo; return; }   // NAV-1: a entrada do menu/busca vira a da tela escolhida
   try { history.pushState({ g2: tipo }, ''); histTipos.push(tipo); } catch (e) {}
 }
 /** Avança para uma tela guardando a atual (volta com a seta ou o botão Voltar). */
 function navegar(muda) {
   navStack.push(fotoNav()); empilhar('nav');
+  if (window.G2_NAV) G2_NAV.transicao('frente');   // NAV-1
   muda(); salvarCfg(); window.scrollTo(0, 0); render();
 }
 /** Barra inferior: abre a tela como ponto de partida (zera o caminho anterior). */
@@ -1614,6 +1616,7 @@ function irRaiz(id) {
   navegar(function () { cfg.aba = id; cursoAberto = ''; });        // Voltar retorna exatamente à tela de onde o usuário saiu
 }
 function restaurar(f) {
+  if (window.G2_NAV) G2_NAV.transicao('volta');   // NAV-1
   cfg.modo = f.modo; cfg.gcAtual = f.gcAtual; cfg.aba = f.aba; cursoAberto = f.curso || '';
   if (f.f) { filtroCulto = f.f.culto || filtroCulto; filtroGC = f.f.gc || filtroGC; buscaGC = f.f.busca || ''; filtroP = f.f.p || filtroP; buscaP = f.f.buscaP || ''; }
   salvarCfg(); render(); setTimeout(function () { window.scrollTo(0, f.y || 0); }, 0);
@@ -1629,6 +1632,7 @@ function voltar() {
 if (HIST_OK) window.addEventListener('popstate', function () {
   histTipos.pop();
   if (ignorarPop) { ignorarPop--; return; }
+  if (window.G2_NAV && G2_NAV.fecharSeAberto(true)) return;   // NAV-1: o Voltar do celular fecha o menu ou a busca
   if (!cfg.token) return;
   if ($('modal').classList.contains('on')) {
     if (consentAberto || senhaObrig) { empilhar('modal'); return; }       // janela obrigatória: não fecha com o Voltar
@@ -1749,6 +1753,7 @@ function render() {
   pintarStatus();
   garantirBotaoUsuario();
   if (window.G2_ESCALA) { try { G2_ESCALA.aposRender(cfg.aba === inicioId()); } catch (eE) { /* segue */ } }   // KIDS-8: sino e Minhas escalas
+  if (window.G2_NAV) { try { G2_NAV.aposRender(); } catch (eN) { console.warn('[2Gather] navegação', eN); } }   // NAV-1
 }
 
 /* ═══════════════════ GERENCIADOR ═══════════════════ */
@@ -1876,7 +1881,7 @@ function rInicio() {
 function blocoModulos() {
   return '<div class="g-tiles g-tiles--auto">' + modulosDisponiveis().map(function (x) {
     return '<button type="button" class="g-tile' + (x.breve ? ' is-soon' : '') + '" data-a="modulo" data-v="' + x.id + '" data-area="' + areaModulo(x.id) + '">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true">' + x.ic + '</svg><span class="g-tile__label">' + x.nome + '</span>' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' + ((window.G2_NAV && G2_NAV.icone(x.id)) || x.ic) + '</svg><span class="g-tile__label">' + x.nome + '</span>' +
       (x.breve ? '<span class="g-badge g-badge--neutral g-tile__badge">em breve</span>' : x.n ? '<span class="g-count g-tile__badge" aria-label="' + x.n + ' pendente(s)">' + x.n + '</span>' : '') + '</button>';
   }).join('') + '</div>';
 }
@@ -12795,6 +12800,26 @@ window.__gcLV = {
     if (typeof o.rLVGer === 'function') rLVGer = o.rLVGer;
     if (typeof o.rRelatorios === 'function') rRelatorios = o.rRelatorios;
   }
+};
+/* NAV-1: ponte da navegação (app_v39_nav.js). Entrega as mesmas regras de acesso das telas; não cria permissão. */
+window.__gcNav = {
+  cfg: function () { return cfg; }, abas: abasAtuais, modulos: modulosDisponiveis, area: areaModulo, pode: pode,
+  irAba: irRaiz, voltar: voltar, inicio: inicioId,
+  anterior: function () { var f = navStack[navStack.length - 1]; return f ? f.aba : ''; },
+  /* menu e busca abertos ocupam uma entrada do histórico, para o Voltar do celular fechá-los sem sair do app */
+  abriu: function () { if (cfg.token) empilhar('modal'); },
+  fechou: function (escolheu) {
+    if (!HIST_OK || !cfg.token) return;
+    var sair = function () { ignorarPop++; history.back(); };
+    if (!escolheu) return sair();
+    navReuso = true; setTimeout(function () { if (navReuso) { navReuso = false; sair(); } }, 0);   // nada abriu: desfaz a entrada
+  },
+  irDoModal: function (id) {
+    if (modalHist) { modalHist = false; navReuso = true; }
+    fecharModalSo(); irRaiz(id);
+    if (navReuso) { navReuso = false; ignorarPop++; history.back(); }
+  },
+  pessoas: function () { return cfg.modo === 'gc' ? (cfg.gcAtual ? PES(cfg.gcAtual) : []) : (pode('consulta') ? PES() : []); }
 };
 /* CONVITE-APP-2: ponte do convite para o app_v39_convite.js (o módulo não enxerga as funções daqui pelo window;
    sem ela, o quadro "Acesso ao app" da ficha não aparecia). */
