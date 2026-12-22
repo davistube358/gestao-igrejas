@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `publico7` · PUBLICO-7 (ficha completa de membro com aprovação).
 - `kidsstatus1` · KIDS-21 (status por item e entrada travada na revisão).
 - `publico6` · PUBLICO-6 (um só botão de membro na página pública).
 - `busca1` · BUSCA-FRASES-1 (a busca entende frases e sugere a tela).

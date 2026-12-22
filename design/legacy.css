@@ -347,7 +347,7 @@ img.av { object-fit: cover; border-radius: 50%; background: var(--g-cloud); disp
 
 /* ---------- toast, erro global, carregando ---------- */
 #toast { position: fixed; left: 50%; bottom: calc(var(--g-bottomnav-h) + env(safe-area-inset-bottom) + 16px); transform: translateX(-50%); background: var(--g-ink); color: var(--g-on-ink);
-  padding: 14px 18px; border-radius: var(--g-r-md); font-size: 14px; z-index: 120; max-width: 88%; text-align: center; box-shadow: var(--g-shadow-lg); display: none; }
+  padding: 14px 18px; border-radius: var(--g-r-md); font-size: 14px; z-index: 1300; max-width: 88%; text-align: center; box-shadow: var(--g-shadow-lg); display: none; }
 #toast::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--g-coral); margin-right: 10px; vertical-align: middle; }
 #erro { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 999; background: var(--g-danger); color: var(--g-on-ink); padding: 12px 14px; font-size: 13px; line-height: 1.5; font-family: var(--g-font-ui); }
 #erro button { margin-top: 8px; background: var(--g-surface); color: var(--g-danger); border: 0; border-radius: var(--g-r-sm); padding: 8px 12px; font-weight: 600; }
