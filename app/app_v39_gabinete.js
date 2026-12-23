@@ -1,0 +1,573 @@
+/* GAB-2: Gabinete, agenda pastoral própria (sql/GAB_1; especificação seções 5.2, 5.5 e 5.6).
+   O Gabinete só aparece depois que v39_gab_access informa a virada da igreja; antes disso o Instituto segue como era.
+   Quem vê o quê é decidido pelo banco (app.v39_gab_*): o que não é permitido não chega ao aparelho.
+   Dados só na memória (nada é guardado no aparelho). Carregar DEPOIS do app.js e do app_v39_instituto.js. */
+(function () {
+  'use strict';
+  if (window.G2_GAB) return;
+  var P = window.G2_GAB = { versao: 'GAB-2' };
+  console.info('[2Gather] gabinete ' + P.versao);
+
+  var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  var ST = { scheduled: ['warning', 'agendado'], confirmed: ['success', 'confirmado'], completed: ['success', 'atendido ✓'], no_show: ['danger', 'faltou'], cancelled: ['neutral', 'cancelado'] };
+  /* os três primeiros são os campos da anotação pastoral; os demais só aparecem quando a anotação migrada já os tem (nada se perde ao salvar) */
+  var CAMPOS = [['queixa', 'Assunto', 2, true], ['exame', 'Anotações do atendimento', 5, true], ['conduta', 'Encaminhamentos / próximos passos', 3, true],
+    ['anamnese', 'Anamnese', 3], ['avaliacao', 'Avaliação', 2], ['receita', 'Receita / prescrição', 3], ['comentarios', 'Comentários e observações', 2]];
+  var ERROS = {
+    GAB_NOT_LIVE: 'A agenda do Gabinete ainda não está ativa nesta igreja.', GAB_PASTOR_REQUIRED: 'Só quem tem o nível Pastor tem agenda pastoral. Para ter a sua, peça esse nível ao administrador.',
+    GAB_NO_HOURS: 'O pastor ainda não informou os horários.', SLOT_BLOCKED: 'Horário indisponível.', SLOT_TAKEN: 'Este horário já está ocupado.',
+    SLOT_OUTSIDE_HOURS: 'Horário fora da agenda do pastor.', DATE_IN_PAST: 'Esse dia e horário já passaram.', CONSENT_REQUIRED: 'Confirme a autorização de uso dos dados (LGPD).',
+    CONSENT_REPRESENTATIVE_REQUIRED: 'Menor de 18 anos: informe o nome do responsável que autorizou.', PERSON_NOT_FOUND: 'Pessoa não encontrada nesta igreja.',
+    PERSON_CPF_INVALID: 'CPF inválido.', PERSON_CREATE_CONFLICT: 'Não foi possível concluir o cadastro. Procure a secretaria.', PERSON_INVALID_FIELD: 'Data de nascimento inválida.',
+    PERSON_REQUIRED_FIELD: 'Informe o nome completo.', REASON_REQUIRED: 'Informe o motivo do cancelamento (mín. 3 letras).', APPOINTMENT_CLOSED: 'Este atendimento já foi cancelado ou remarcado.',
+    APPOINTMENT_NOT_FOUND: 'Atendimento não encontrado.', AGENDA_HOURS_INVALID: 'Confira os horários: início antes do fim.', AGENDA_TITLE_REQUIRED: 'Informe o título da agenda.',
+    GAB_AGENDA_DUPLICATE: 'Você já tem uma agenda ativa.', GAB_AGENDA_NOT_FOUND: 'Agenda não encontrada ou inativa.', AVAILABILITY_INVALID: 'Confira o período e o horário (não pode ser no passado).',
+    RECORD_TOO_LONG: 'Cada campo aceita até 6000 caracteres.', PERMISSION_DENIED: 'Seu perfil não permite esta ação.', ACCESS_DENIED: 'Sem acesso ativo a esta igreja.'
+  };
+
+  function novo(chave) { return { chave: chave, acc: null, accEm: 0, accLendo: false, d: null, em: 0, lendo: false, erro: '', de: '', ate: '', agenda: '', ini: '', dia: '', aba: 'semana', fotos: {}, fl: null, pr: null }; }
+  var S = novo('');
+
+  function G() { return window.__gc || null; }
+  function cfg() { var g = G(); return g ? g.cfg() : {}; }
+  function uuid(v) { return /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(v || '')); }
+  function igrejaId() { var u = cfg().usuario || {}; return cfg().token === 'supabase-v39' && uuid(u.igrejaId) ? u.igrejaId : null; }
+  function igrejaNome() { var g = G(); return (g && g.igreja && g.igreja()) || '2Gather'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function toast(m, erro) { var g = G(); if (g && g.toast) g.toast(m, erro ? 6000 : 2800); }
+  function modal(h) { var g = G(); if (g) g.abrirModal(h); }
+  function fechar() { var g = G(); if (g) g.fechar(); }
+  function $(id) { return document.getElementById(id); }
+  function val(id) { var e = $(id); return e ? e.value.trim() : ''; }
+  function rpc(nome, args) {
+    var V = window.G2_V39 || {};
+    var pr = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
+    return pr.then(function () {
+      if (!V.client) throw new Error('Sem conexão com o servidor.');
+      var b = V.client.schema('app'); args = args || {}; args.p_church_id = igrejaId();
+      return (b.__rpcOriginal || b.rpc).call(b, nome, args);
+    }).then(function (r) { if (r.error) throw r.error; return r.data; });
+  }
+  function msg(e) {
+    var t = String((e && (e.message || '')) + ' ' + ((e && e.details) || '')), k;
+    for (k in ERROS) if (new RegExp('\\b' + k + '\\b').test(t)) return ERROS[k];
+    var d = e && e.details; if (d) { try { var j = JSON.parse(d); if (j && j.message) return j.message; } catch (x) { /* texto puro */ } }
+    return (e && e.message) || 'Não foi possível concluir.';
+  }
+  function falha(e) { toast(msg(e), true); }
+
+  /* ───── datas ───── */
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function pd(s) { var p = String(s || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function soma(s, n) { var d = pd(s); d.setDate(d.getDate() + n); return iso(d); }
+  function semanaDe(s) { return soma(s, -pd(s).getDay()); }
+  function br(s) { var p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+  function mn(h) { var m = String(h || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
+  function hm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  function hoje() { return (S.d && S.d.hoje) || (S.acc && S.acc.hoje) || iso(new Date()); }
+  function agoraMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  function passou(dia, min) { return dia < hoje() || (dia === hoje() && min <= agoraMin()); }
+  function quando(dia, hora) { return (dia === hoje() ? 'hoje' : dia === soma(hoje(), 1) ? 'amanhã' : DIAS[pd(dia).getDay()].toLowerCase() + ', ' + br(dia)) + (hora ? ' às ' + hora : ''); }
+  function ferCls(d) { return window.G2_FERIADOS ? window.G2_FERIADOS.classe(d) : ''; }
+  function ferDica(d) { return window.G2_FERIADOS ? window.G2_FERIADOS.dica(d) : ''; }
+  function ferSelo(d) { return window.G2_FERIADOS ? window.G2_FERIADOS.selo(d) : ''; }
+
+  /* ───── acesso (o banco decide; sem a virada o Gabinete não existe) ───── */
+  function acesso() {
+    var id = igrejaId(); if (!id) return null;
+    var chave = id + '|' + ((cfg().usuario || {}).id || '');
+    if (S.chave !== chave) S = novo(chave);
+    /* antes da virada, confere de novo a cada 5 minutos (e 1 minuto depois de uma falha) */
+    var velho = !S.accLendo && (!S.accEm || (!(S.acc && S.acc.virada) && Date.now() - S.accEm > (S.erroAcc ? 60000 : 300000)));
+    if (velho) {
+      var eu = S; S.accLendo = true;
+      rpc('v39_gab_access').then(function (a) {
+        if (eu !== S) return;
+        var antes = !!(S.acc && S.acc.virada); S.acc = a || {}; S.erroAcc = false; S.accEm = Date.now(); S.accLendo = false;
+        if (S.acc.virada && !antes) { var g = G(); if (g && g.instRecarregar) g.instRecarregar(); if (g && g.render) g.render(); }
+      }).catch(function (e) {
+        if (eu !== S) return;
+        S.erroAcc = true; S.accEm = Date.now(); S.accLendo = false; if (!S.acc) S.acc = { virada: false };
+        console.info('[2Gather][gabinete] acesso indisponível', (e && e.message) || e);
+      });
+    }
+    return S.acc;
+  }
+  P.virou = function () { var a = acesso(); return !!(a && a.virada === true); };
+  P.limpar = function () {   // saída da conta ou sessão expirada (a página não recarrega): nada da agenda fica na memória nem na tela
+    S = novo(''); clearTimeout(buscaT);
+    var sh = $('modal-sheet');
+    if (sh && sh.querySelector && sh.querySelector('[data-gab],[id^="gab-"]')) { if ($('modal').classList.contains('on')) fechar(); sh.innerHTML = ''; }
+    Array.prototype.forEach.call(document.querySelectorAll('iframe[data-gab-print]'), function (f) { if (f.parentNode) f.parentNode.removeChild(f); });
+  };
+  P.pode = function () { var a = acesso(); return !!(a && a.virada === true && (a.agendar || a.atender)); };
+
+  /* ───── dados ───── */
+  function carregar(forcar) {
+    if (!P.pode()) return Promise.resolve();
+    if (S.lendo) { if (forcar) S.pendente = true; return S.prom; }   // gravou durante uma leitura: lê de novo quando ela terminar
+    if (!forcar && S.em && Date.now() - S.em < 45000) return Promise.resolve();
+    var eu = S; S.lendo = true;
+    if (!S.de) { S.de = soma(hoje(), -365); S.ate = soma(hoje(), 365); }
+    S.prom = rpc('v39_gab_agenda', { p_de: S.de, p_ate: S.ate }).then(function (r) { if (eu !== S) return; S.d = r || {}; S.erro = ''; })
+      .catch(function (e) { if (eu !== S) return; S.erro = msg(e); })
+      .then(function () {
+        if (eu !== S) return;
+        S.lendo = false;
+        if (S.pendente) { S.pendente = false; return carregar(true); }
+        S.em = Date.now(); pintar();
+      });
+    return S.prom;
+  }
+  function agendas() { return (S.d && S.d.agendas) || []; }
+  function atends() { return (S.d && S.d.atendimentos) || []; }
+  function excecoes() { return (S.d && S.d.excecoes) || []; }
+  function agendaPor(id) { return agendas().filter(function (a) { return a.id === id; })[0] || null; }
+  function atendPor(id) { return atends().filter(function (a) { return a.id === id; })[0] || null; }
+  function atual() {
+    var a = agendaPor(S.agenda);
+    if (!a) { var l = agendas(); a = l.filter(function (x) { return x.minha; })[0] || l.filter(function (x) { return x.ativa; })[0] || l[0] || null; S.agenda = a ? a.id : ''; }
+    return a;
+  }
+  function podeMarcar(ag) { return !!(ag && S.acc && (S.acc.agendar || ag.minha)); }
+  function doDia(agId, dia) { return atends().filter(function (a) { return a.agendaId === agId && a.data === dia && a.status !== 'rescheduled'; }); }
+  function excDoDia(agId, dia, tipo) { return excecoes().filter(function (v) { return v.agendaId === agId && v.tipo === tipo && dia >= v.de && dia <= v.ate; }); }
+
+  /* ───── grade: semana + extras − indisponibilidades − atendimentos ativos (mesma regra do banco) ───── */
+  function grade(ag, dia) {
+    var dur = ag.duracao || 30, dow = pd(dia).getDay(), bloq = excDoDia(ag.id, dia, 'unavailable'), out = {}, ativos = doDia(ag.id, dia).filter(function (a) { return a.status !== 'cancelled'; });
+    var janelas = (ag.horarios || []).filter(function (h) { return +h.dow === dow; }).map(function (h) { return { a: mn(h.ini), b: mn(h.fim) }; })
+      .concat(excDoDia(ag.id, dia, 'extra').map(function (v) { return { a: mn(v.ini), b: mn(v.fim), extra: true }; }));
+    janelas.forEach(function (w) {
+      if (w.a === null || w.b === null) return;
+      for (var m = w.a; m + dur <= w.b; m += dur) {
+        if (out[m]) continue;
+        var f = m + dur;
+        var oc = ativos.filter(function (a) { return mn(a.inicio) < f && mn(a.fim) > m; })[0] || null;
+        var b = bloq.filter(function (v) { return !v.ini || (mn(v.ini) < f && mn(v.fim) > m); })[0] || null;
+        out[m] = { min: m, hora: hm(m), atend: oc, bloqueio: b, extra: !!w.extra };
+      }
+    });
+    return Object.keys(out).map(Number).sort(function (x, y) { return x - y; }).map(function (m) { return out[m]; });
+  }
+  function livres(ag, dia) { return ag.ativa ? grade(ag, dia).filter(function (s) { return !s.atend && !s.bloqueio && !passou(dia, s.min); }) : []; }
+  function temHorarios(ag) { return (ag.horarios || []).length > 0 || excecoes().some(function (v) { return v.agendaId === ag.id && v.tipo === 'extra' && v.ate >= hoje(); }); }
+  P._teste = { grade: grade, livres: livres, estado: function () { return S; } };
+
+  /* ───── desenho ───── */
+  function btn(acao, txt, estilo, extra) { return '<button type="button" class="g-btn g-btn--' + (estilo || 'outline') + ' g-btn--sm" data-gab="' + esc(acao) + '"' + (extra || '') + '>' + txt + '</button>'; }
+  function grande(acao, txt, estilo) { return '<button type="button" class="g-btn g-btn--' + (estilo || 'primary') + '" data-gab="' + esc(acao) + '" style="width:100%;margin-top:var(--g-s2)">' + txt + '</button>'; }
+  function selo(t, c) { return '<span class="g-badge g-badge--' + (c || 'neutral') + '">' + t + '</span>'; }
+  function pill(s) { var x = ST[s] || ['neutral', s]; return selo(esc(x[1]), x[0]); }
+  function cartao(h) { return '<div class="g-card" style="margin-bottom:var(--g-s3)">' + h + '</div>'; }
+  function vazio(t) { return cartao('<div class="g-empty">' + esc(t) + '</div>'); }
+  function linha(h) { return '<div style="display:flex;flex-wrap:wrap;gap:var(--g-s2);align-items:center">' + h + '</div>'; }
+  function iniciais(n) { var p = String(n || '?').trim().split(/\s+/); return esc((p[0].charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase()); }
+  function avatar(pid, nome) { var f = pid && S.fotos[pid]; return f ? '<img class="g-avatar" src="' + esc(f) + '" alt="">' : '<span class="g-avatar" aria-hidden="true">' + iniciais(nome) + '</span>'; }
+  /* foto: melhor esforço pelo leitor do Instituto (o banco decide quem pode ver); sem permissão ficam as iniciais */
+  function buscarFoto(pid) {
+    var I = window.G2_INST; if (!pid || pid in S.fotos || !I || typeof I.fotoCarregar !== 'function') return;
+    var eu = S; S.fotos[pid] = '';
+    I.fotoCarregar(pid).then(function (u) { if (eu !== S || !u) return; S.fotos[pid] = u; var el = $('gab-pr-foto'); if (el && S.pr && S.pr.pessoaId === pid) el.innerHTML = avatar(pid, ''); pintar(); }).catch(function () {});
+  }
+
+  function linhaAtend(a, ag, mostraDia) {
+    var pend = a.status === 'scheduled' || a.status === 'confirmed', nome = a.pessoaNome, b = '';
+    if (nome) buscarFoto(a.pessoaId);
+    if (ag.minha && a.data <= hoje() && pend) b += btn('atender|' + a.id, 'Atender', 'secondary') + btn('faltou|' + a.id, 'Faltou');
+    else if (ag.minha && (a.status === 'completed' || a.status === 'no_show')) b += btn('atender|' + a.id, 'Anotações');
+    else if (ag.minha && a.temAnotacao) b += btn('atender|' + a.id, 'Anotações');
+    if (podeMarcar(ag) && pend) {
+      if (a.status === 'scheduled') b += btn('confirmar|' + a.id, 'Confirmar');
+      b += btn('remarcar|' + a.id, 'Remarcar') + btn('cancelar|' + a.id, 'Cancelar', 'danger-text');
+    }
+    return '<div class="g-list__item" style="flex-wrap:wrap">' + avatar(nome ? a.pessoaId : '', nome || a.inicio) +
+      '<div class="g-list__body"><div class="g-list__title">' + (nome ? esc(nome) : 'Horário ocupado') + ' · ' + esc((mostraDia ? br(a.data) + ' ' : '') + a.inicio) + '</div>' +
+      '<div class="g-list__meta">' + esc(a.protocolo) + (nome && a.pessoaCodigo ? ' · ' + esc(a.pessoaCodigo) : '') + (mostraDia ? ' · ' + esc(ag.pastor) : '') +
+      (a.assunto ? '<br><i>' + esc(String(a.assunto).slice(0, 90)) + '</i>' : '') + '</div></div>' +
+      linha(pill(a.status) + (a.remarcar ? selo('Remarcar', 'danger') : '')) +
+      (b ? '<div style="flex:1 0 100%">' + linha(b) + '</div>' : '') + '</div>';
+  }
+
+  function heroi() {
+    var minha = agendas().filter(function (a) { return a.minha; })[0]; if (!minha) return '';
+    var l = doDia(minha.id, hoje()).filter(function (a) { return a.status !== 'cancelled'; }).sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; });
+    var pend = l.filter(function (a) { return a.status === 'scheduled' || a.status === 'confirmed'; }), nl = livres(minha, hoje()).length;
+    return '<div class="g-card g-card--ink" style="margin-bottom:var(--g-s3)"><div class="g-eyebrow">MINHA AGENDA · HOJE</div><h2 class="g-h2">' +
+      (l.length ? l.length + ' atendimento' + (l.length > 1 ? 's' : '') : 'Nenhum atendimento hoje') + '</h2><p>' +
+      (pend.length ? 'Próximo: ' + esc(pend[0].inicio) + (pend[0].pessoaNome ? ' · ' + esc(pend[0].pessoaNome) : '') : (l.length ? 'Todos os atendimentos de hoje foram registrados.' : 'Aproveite para revisar sua semana.')) +
+      (nl ? ' · ' + nl + ' horário' + (nl > 1 ? 's' : '') + ' livre' + (nl > 1 ? 's' : '') : '') + '</p></div>';
+  }
+
+  function semana(ag) {
+    if (!S.ini) { S.dia = S.dia || hoje(); S.ini = semanaDe(S.dia); }
+    var dias = [], i; for (i = 0; i < 7; i++) dias.push(soma(S.ini, i));
+    if (dias.indexOf(S.dia) < 0) S.dia = dias.indexOf(hoje()) >= 0 ? hoje() : dias[0];
+    var atualSem = dias.indexOf(hoje()) >= 0;
+    var h = '<div class="semnav">' + btn('semana|-1', '‹ Anterior', 'outline', ' aria-label="Semana anterior"') +
+      '<div class="semrot"><b>' + br(dias[0]).slice(0, 5) + ' a ' + br(dias[6]) + '</b>' + (atualSem ? '<small>esta semana</small>' : '<a href="#" data-gab="semana|0">voltar para hoje</a>') + '</div>' +
+      btn('semana|1', 'Próxima ›', 'outline', ' aria-label="Próxima semana"') + '</div>';
+    h += '<div class="dstrip sem">' + dias.map(function (d) {
+      var g = grade(ag, d), l = livres(ag, d).length, n = doDia(ag.id, d).filter(function (a) { return a.status !== 'cancelled'; }).length;
+      var indisp = excDoDia(ag.id, d, 'unavailable').some(function (v) { return !v.ini; });
+      var info = d < hoje() ? (n ? n + ' atend.' : (g.length ? 'passou' : '—')) : indisp ? 'indisp.' : (g.length ? (l ? l + ' livre' + (l > 1 ? 's' : '') : 'lotado') : '—');
+      return '<button type="button" class="dch' + (d === S.dia ? ' on' : '') + (g.length || n ? '' : ' off') + (d === hoje() ? ' hj' : '') + ferCls(d) + '" title="' + esc(ferDica(d)) + '" data-gab="dia|' + d + '"><small>' +
+        DIAS[pd(d).getDay()].slice(0, 3) + '</small><b>' + pad(pd(d).getDate()) + '</b><i>' + info + '</i></button>';
+    }).join('') + '</div>';
+    var sel = S.dia, slots = grade(ag, sel), todos = doDia(ag.id, sel), na = {};
+    var linhas = slots.map(function (s) {
+      if (s.atend) { if (na[s.atend.id]) return ''; na[s.atend.id] = 1; return linhaAtend(s.atend, ag); }
+      var pas = passou(sel, s.min);
+      var rot = s.bloqueio ? 'Indisponível' + (ag.minha && s.bloqueio.motivo ? ' · ' + esc(s.bloqueio.motivo) : '') : pas ? 'Encerrado' : 'Livre';
+      return '<div class="g-list__item"><div class="g-list__body"><div class="g-list__title">' + s.hora + '</div><div class="g-list__meta">' + rot + (s.extra ? ' · horário extra' : '') + '</div></div>' +
+        (!s.bloqueio && !pas && ag.ativa && podeMarcar(ag) ? btn('agendar|' + ag.id + '|' + sel + '|' + s.hora, 'Agendar', 'secondary') : '') + '</div>';
+    }).join('');
+    linhas += todos.filter(function (a) { return a.status !== 'cancelled' && !na[a.id]; }).map(function (a) { return linhaAtend(a, ag); }).join('');
+    h += '<h2 class="g-section-title">' + DIAS[pd(sel).getDay()] + ', ' + br(sel) + ' ' + ferSelo(sel) + '</h2>';
+    var bloqDia = excDoDia(ag.id, sel, 'unavailable').filter(function (v) { return !v.ini; })[0];
+    if (bloqDia && !slots.length) h += vazio('Indisponível' + (ag.minha && bloqDia.motivo ? ' · ' + bloqDia.motivo : ''));
+    if (linhas) h += '<div class="g-list">' + linhas + '</div>';
+    else if (!bloqDia) h += vazio(temHorarios(ag) ? 'Sem atendimento neste dia.' : 'O pastor ainda não informou os horários.');
+    var canc = todos.filter(function (a) { return a.status === 'cancelled'; });
+    if (canc.length) h += '<p class="g-sm g-muted">' + canc.length + ' atendimento(s) cancelado(s) neste dia: ' + canc.map(function (a) { return esc(a.inicio); }).join(', ') + '</p>';
+    var exc = excecoes().filter(function (v) { return v.agendaId === ag.id && v.ate >= hoje(); });
+    if (exc.length) h += '<h2 class="g-section-title">Indisponibilidades e horários extras</h2><div class="g-list">' + exc.map(function (v) {
+      var extra = v.tipo === 'extra';
+      return '<div class="g-list__item"><div class="g-list__body"><div class="g-list__title">' + br(v.de) + (v.ate !== v.de ? ' a ' + br(v.ate) : '') + (v.ini ? ' · ' + v.ini + '–' + v.fim : ' · dia inteiro') + '</div>' +
+        '<div class="g-list__meta">' + (extra ? 'Horário extra' : 'Indisponível') + (ag.minha && v.motivo ? ' · ' + esc(v.motivo) : '') + '</div></div>' +
+        (ag.minha ? btn('tirarExc|' + v.id, 'Cancelar', 'danger-text') : '') + '</div>';
+    }).join('') + '</div>';
+    return h;
+  }
+
+  function corpo() {
+    if (!P.pode()) return vazio(S.accEm ? 'Sem acesso.' : 'Carregando…');
+    if (S.erro && !S.d) return cartao('<div class="g-alert g-alert--danger">' + esc(S.erro) + '</div>' + grande('recarregar|', 'Tentar de novo', 'outline'));
+    if (!S.d) return vazio('Carregando agenda…');
+    var h = heroi(), l = agendas(), ag = atual(), atende = !!S.acc.atender, minha = l.filter(function (a) { return a.minha; })[0];
+    if (S.erro) h += '<div class="g-alert g-alert--danger" style="margin-bottom:var(--g-s3)">' + esc(S.erro) + '</div>';
+    if (atende && !minha) h += cartao('<h2 class="g-card__title">Sua agenda pastoral</h2><p class="g-muted">Informe seus horários para que os atendimentos possam ser marcados.</p><p class="g-help">Só quem tem o nível Pastor tem agenda pastoral própria.</p>' + grande('horarios|', 'Informar meus horários'));
+    if (!ag) return h + (atende ? '' : vazio('Nenhum pastor com agenda ainda.'));
+    if (l.length > 1) h += '<div class="g-chips" role="tablist" aria-label="Pastor">' + l.map(function (a) {
+      return '<button type="button" role="tab" aria-selected="' + (a.id === ag.id) + '" class="g-chip' + (a.id === ag.id ? ' is-active' : '') + '" data-gab="pastor|' + a.id + '">' + esc(a.pastor) + '</button>'; }).join('') + '</div>' +
+      cartao('<div class="g-eyebrow">Próximo horário livre</div>' + l.filter(function (a) { return a.ativa; }).map(function (a) {
+        return '<div class="g-sm"><b>' + esc(a.pastor) + ':</b> ' + (a.proximoLivre ? esc(quando(a.proximoLivre.data, a.proximoLivre.hora)) : 'sem horários livres') + '</div>'; }).join(''));
+    if (l.some(function (a) { return a.ativa && podeMarcar(a); })) h += grande('agendar|', 'Agendar atendimento');
+    h += cartao('<div class="g-eyebrow">AGENDA PASTORAL</div><h2 class="g-card__title">' + esc(ag.pastor) + ' ' + (ag.minha ? selo('minha agenda', 'success') : '') + (ag.ativa ? '' : selo('inativa')) + '</h2>' +
+      '<p class="g-sm g-muted">' + esc([ag.titulo, ag.local, (ag.duracao || 30) + ' min por atendimento', !ag.minha && ag.proximoLivre ? 'próximo livre: ' + quando(ag.proximoLivre.data, ag.proximoLivre.hora) : ''].filter(Boolean).join(' · ')) + '</p>' +
+      (ag.minha ? linha(btn('horarios|' + ag.id, 'Meus horários') + btn('indisp|' + ag.id, 'Ficar indisponível') + btn('extra|' + ag.id, 'Abrir horário extra')) : ''));
+    var remarcar = atends().filter(function (a) { return a.remarcar; }), meus = atends().filter(function (a) { return a.meu && a.pessoaNome && a.status !== 'cancelled' && a.status !== 'rescheduled'; });
+    var abas = [['semana', 'Semana']];
+    if (remarcar.length) abas.push(['remarcar', 'Remarcar (' + remarcar.length + ')']);
+    if (meus.length) abas.push(['atendidos', 'Histórico']);
+    if (!abas.some(function (x) { return x[0] === S.aba; })) S.aba = 'semana';
+    if (abas.length > 1) h += '<div class="g-tabs" role="tablist">' + abas.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (S.aba === x[0]) + '" class="g-tab' + (S.aba === x[0] ? ' is-active' : '') + '" data-gab="aba|' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (S.aba === 'remarcar') return h + '<div class="g-list">' + remarcar.map(function (a) { var g = agendaPor(a.agendaId); return g ? linhaAtend(a, g, true) : ''; }).join('') + '</div>';
+    if (S.aba === 'atendidos') {
+      var vistos = {};
+      return h + '<p class="g-sm g-muted">Pessoas das suas agendas. Abra para ler e imprimir as anotações.</p><div class="g-list">' + meus.slice().reverse().filter(function (a) { if (vistos[a.pessoaId]) return false; return (vistos[a.pessoaId] = 1); }).map(function (a) {
+        return '<div class="g-list__item">' + avatar(a.pessoaId, a.pessoaNome) + '<div class="g-list__body"><div class="g-list__title">' + esc(a.pessoaNome) + '</div><div class="g-list__meta">' + esc([a.pessoaCodigo, br(a.data) + ' ' + a.inicio].filter(Boolean).join(' · ')) + '</div></div>' + btn('atender|' + a.id, 'Anotações') + '</div>';
+      }).join('') + '</div>';
+    }
+    return h + semana(ag);
+  }
+  P.html = function () { return '<div id="gab-raiz">' + corpo() + '</div>'; };
+  function pintar() { var el = $('gab-raiz'); if (el) el.innerHTML = corpo(); }
+  P.montar = function () { carregar(); };
+
+  /* ───── agendar (e remarcar): pastor › dia › horário › pessoa › confirmar ───── */
+  function fluxo() {
+    var f = S.fl; if (!f) return;
+    var ag = f.agenda ? agendaPor(f.agenda) : null, h = '<h2 class="g-h2">' + (f.id ? 'Remarcar' : 'Agendar atendimento') + '</h2>';
+    if (f.fim) return comprovante();
+    var lista = agendas().filter(function (a) { return a.ativa && podeMarcar(a); });
+    if (!ag && lista.length === 1) { f.agenda = lista[0].id; ag = lista[0]; }
+    var chips = [];
+    if (ag && lista.length > 1) chips.push(btn('volta|agenda', esc(ag.pastor) + ' ✎'));
+    if (f.data) chips.push(btn('volta|data', br(f.data) + ' ✎'));
+    if (f.hora) chips.push(btn('volta|hora', esc(f.hora) + ' ✎'));
+    if (f.pessoa && !f.id) chips.push(btn('volta|pessoa', esc(f.pessoa.nome) + ' ✎'));
+    if (chips.length) h += linha(chips.join(''));
+    if (!ag) {
+      h += '<p>Com qual pastor(a)?</p><div class="g-list">' + lista.map(function (a) {
+        return '<button type="button" class="g-list__item" style="width:100%;border:0;text-align:left;font:inherit;cursor:pointer" data-gab="flAgenda|' + a.id + '"><span class="g-list__body"><span class="g-list__title">' + esc(a.pastor) + '</span><span class="g-list__meta">' +
+          esc([a.local, (a.duracao || 30) + ' min'].filter(Boolean).join(' · ')) + (a.proximoLivre ? ' · próximo livre: ' + esc(quando(a.proximoLivre.data, a.proximoLivre.hora)) : ' · sem horários livres') + '</span></span></button>'; }).join('') + '</div>';
+      if (!lista.length) h += '<div class="g-empty">Nenhuma agenda disponível para você.</div>';
+    } else if (!f.data) {
+      var ds = [], i; for (i = 0; i < 90 && ds.length < 28; i++) { var d = soma(hoje(), i); if (livres(ag, d).length) ds.push(d); }
+      h += ds.length ? '<p>Qual dia?</p><div class="dstrip" style="flex-wrap:wrap">' + ds.map(function (x) {
+        return '<button type="button" class="dch' + ferCls(x) + '" title="' + esc(ferDica(x)) + '" data-gab="flDia|' + x + '"><small>' + DIAS[pd(x).getDay()].slice(0, 3) + '</small><b>' + pad(pd(x).getDate()) + '</b><i>' + br(x).slice(3, 5) + ' · ' + livres(ag, x).length + '</i></button>'; }).join('') + '</div>'
+        : '<div class="g-alert g-alert--warning">' + (temHorarios(ag) ? 'Sem horários livres nos próximos 90 dias.' : 'O pastor ainda não informou os horários.') + '</div>';
+    } else if (!f.hora) {
+      var lv = livres(ag, f.data);
+      h += '<p>Qual horário? (' + DIAS[pd(f.data).getDay()] + ') ' + ferSelo(f.data) + '</p>' + (lv.length ? '<div class="hgrid">' + lv.map(function (s) { return '<button type="button" data-gab="flHora|' + s.hora + '">' + s.hora + '</button>'; }).join('') + '</div>' : '<div class="g-empty">Sem horários livres neste dia.</div>');
+    } else if (f.id) {
+      h += '<p>Remarcar para <b>' + esc(quando(f.data, f.hora)) + '</b> com ' + esc(ag.pastor) + '?</p>' + grande('flRemarcar|', 'Confirmar remarcação');
+    } else if (!f.pessoa) {
+      h += '<label class="g-field-label" for="gab-busca">Quem será atendido?</label><input class="g-input" id="gab-busca" placeholder="Nome ou telefone (mín. 3 letras)" autocomplete="off" value="' + esc(f.q) + '">' +
+        '<div id="gab-res">' + resultados(f) + '</div>' + grande('novaPessoa|', '+ Cadastrar nova pessoa', 'outline');
+    } else {
+      h += '<label class="g-field-label" for="gab-assunto">Assunto (opcional; só o pastor vê)</label><textarea class="g-textarea" id="gab-assunto" rows="3" maxlength="300">' + esc(f.assunto) + '</textarea>' +
+        (f.pessoa.autorizou === false ? '<label class="g-check"><input type="checkbox" id="gab-aut"> <span>Confirmo que a pessoa <b>autorizou o uso dos dados</b> (LGPD) para este atendimento.</span></label>' +
+          '<label class="g-field-label" for="gab-resp">Responsável que autorizou (obrigatório para menor de 18 anos)</label><input class="g-input" id="gab-resp">' : '') +
+        grande('flConfirmar|', 'Agendar atendimento');
+    }
+    modal(h + grande('fechar|', 'Cancelar', 'ghost'));
+  }
+  function resultados(f) {
+    if (!f.res) return '<p class="g-help">Digite para buscar. Se a pessoa ainda não tem cadastro, toque em “Cadastrar nova pessoa”.</p>';
+    if (!f.res.length) return '<p class="g-help">Ninguém encontrado.</p>';
+    return '<div class="g-list">' + f.res.map(function (x) {
+      return '<button type="button" class="g-list__item" style="width:100%;border:0;text-align:left;font:inherit;cursor:pointer" data-gab="flPessoa|' + x.id + '"><span class="g-avatar" aria-hidden="true">' + iniciais(x.nome) + '</span><span class="g-list__body"><span class="g-list__title">' + esc(x.nome) + '</span><span class="g-list__meta">' +
+        esc([x.codigo, x.bairro, x.fone4 ? 'tel. final ' + x.fone4 : ''].filter(Boolean).join(' · ')) + '</span></span></button>'; }).join('') + '</div>';
+  }
+  var buscaT = null;
+  function buscar(q) {
+    var f = S.fl; if (!f) return; f.q = q; clearTimeout(buscaT);
+    buscaT = setTimeout(function () {
+      if (q.trim().length < 3 && q.replace(/\D/g, '').length < 4) { f.res = null; if ($('gab-res')) $('gab-res').innerHTML = resultados(f); return; }
+      rpc('v39_gab_people', { p_q: q.trim() }).then(function (r) { if (S.fl !== f || f.q !== q) return; f.res = (r && r.itens) || []; if ($('gab-res')) $('gab-res').innerHTML = resultados(f); }).catch(falha);
+    }, 350);
+  }
+  function formPessoa() {
+    var f = S.fl;
+    modal('<h2 class="g-h2">Cadastrar pessoa</h2><p class="g-muted">Antes, procure pelo nome ou telefone: o cadastro é único.</p>' +
+      '<label class="g-field-label" for="gab-nome">Nome completo *</label><input class="g-input" id="gab-nome" autocomplete="off" value="' + esc(/\d/.test(f.q) ? '' : f.q) + '">' +
+      '<label class="g-field-label" for="gab-fone">WhatsApp</label><input class="g-input" id="gab-fone" type="tel" inputmode="numeric" placeholder="(16) 99999-0000">' +
+      '<label class="g-field-label" for="gab-nasc">Nascimento</label><input class="g-input" id="gab-nasc" type="date">' +
+      '<label class="g-field-label" for="gab-sexo">Sexo</label><select class="g-select" id="gab-sexo"><option value="">—</option><option>Feminino</option><option>Masculino</option></select>' +
+      '<label class="g-field-label" for="gab-resp">Responsável que autorizou (menor de 18 anos)</label><input class="g-input" id="gab-resp">' +
+      '<label class="g-check"><input type="checkbox" id="gab-aut"> <span>A pessoa <b>autorizou o uso dos dados</b> pela igreja (LGPD) *</span></label>' +
+      grande('salvarPessoa|', 'Cadastrar') + grande('volta|pessoa', 'Voltar', 'ghost'));
+  }
+  function escolher(p) { S.fl.pessoa = { id: p.id, nome: p.nome, codigo: p.codigo, autorizou: p.autorizou }; fluxo(); }
+  function salvarPessoa(confirmarNovo, el) {
+    var f = S.fl, p;
+    if (confirmarNovo) p = Object.assign({}, f.novo, { confirmarNovo: true });
+    else {
+      if (val('gab-nome').length < 3) return toast('Informe o nome completo.', true);
+      if (!$('gab-aut').checked) return toast('Sem a autorização da pessoa não é possível fazer o cadastro (LGPD).', true);
+      p = f.novo = { nome: val('gab-nome'), fone: val('gab-fone'), nasc: val('gab-nasc'), sexo: val('gab-sexo'), responsavel: val('gab-resp'), autorizou: 'Sim' };
+    }
+    ocupar(el, rpc('v39_gab_people_create', { p: p }).then(function (r) {
+      if (S.fl !== f) return;   // saiu da conta ou fechou enquanto gravava
+      if (r && r.precisaConfirmar) {
+        f.cand = r.candidatos || [];
+        return modal('<h2 class="g-h2">Já existe alguém com este nome</h2><p>É a mesma pessoa?</p><div class="g-list">' + f.cand.map(function (x) {
+          return '<button type="button" class="g-list__item" style="width:100%;border:0;text-align:left;font:inherit;cursor:pointer" data-gab="mesmaPessoa|' + x.id + '"><span class="g-list__body"><span class="g-list__title">' + esc(x.nome) + '</span><span class="g-list__meta">' + esc([x.codigo, x.bairro].filter(Boolean).join(' · ')) + '</span></span></button>'; }).join('') + '</div>' +
+          grande('pessoaNova|', 'Não, é outra pessoa: cadastrar', 'outline') + grande('volta|pessoa', 'Voltar', 'ghost'));
+      }
+      toast(r.existente ? 'Esta pessoa já estava cadastrada: ' + r.pessoa.codigo : 'Cadastro feito ✓ ' + r.pessoa.codigo);
+      escolher(r.pessoa);
+    }));
+  }
+  function ocupar(el, pr) {   // evita duplo toque enquanto grava
+    if (el) el.disabled = true;
+    return pr.catch(falha).then(function () { if (el) el.disabled = false; });
+  }
+  function confirmarAgendar(el) {
+    var f = S.fl; f.assunto = val('gab-assunto');
+    var p = { agendaId: f.agenda, data: f.data, hora: f.hora, pessoaId: f.pessoa.id, assunto: f.assunto };
+    if (f.pessoa.autorizou === false) {
+      if (!$('gab-aut').checked) return toast('Confirme a autorização de uso dos dados.', true);
+      p.autorizou = true; p.responsavel = val('gab-resp');
+    }
+    ocupar(el, rpc('v39_gab_schedule', { p: p }).then(function (r) { f.fim = r; return carregar(true).then(fluxo); })
+      .catch(function (e) { falha(e); if (/SLOT_|DATE_IN_PAST/.test(String(e && (e.message + ' ' + e.details)))) { f.hora = ''; return carregar(true).then(fluxo); } }));
+  }
+  function textoComprovante() {
+    var f = S.fl, c = f.fim, ag = agendaPor(f.agenda) || {};
+    return '✅ *Atendimento ' + (f.id ? 'remarcado' : 'agendado') + '*\nProtocolo: ' + c.protocolo + '\nAtendimento pastoral — ' + (ag.pastor || '') + '\n📅 ' + DIAS[pd(c.data).getDay()].toLowerCase() + ', ' + br(c.data) + ' às ' + c.inicio +   // ds-exception: texto da mensagem enviada por WhatsApp (o mesmo da agenda atual)
+      (ag.local ? '\n📍 ' + ag.local : '') + '\n👤 ' + f.pessoa.nome + (f.pessoa.codigo ? ' (' + f.pessoa.codigo + ')' : '') + '\n\nChegue 10 minutos antes. Se não puder vir, avise com antecedência. 🙏\n' + igrejaNome();   // ds-exception: texto da mensagem enviada por WhatsApp (o mesmo da agenda atual)
+  }
+  function comprovante() {
+    var f = S.fl, c = f.fim, ag = agendaPor(f.agenda) || {}, av = c.avisos || [];
+    modal('<h2 class="g-h2">' + (f.id ? 'Remarcado' : 'Agendado') + ' ✓</h2><p>Protocolo <b>' + esc(c.protocolo) + '</b></p>' +
+      cartao('<div><b>Com:</b> ' + esc(ag.pastor) + '</div><div><b>Quando:</b> ' + DIAS[pd(c.data).getDay()] + ', ' + br(c.data) + ' · ' + esc(c.inicio) + '</div>' +
+        (ag.local ? '<div><b>Local:</b> ' + esc(ag.local) + '</div>' : '') + '<div><b>Pessoa:</b> ' + esc(f.pessoa.nome) + '</div>') +
+      (av.length ? '<div class="g-alert g-alert--warning">Atenção: o pastor tem ' + av.map(function (x) { return esc(x.nome); }).join(', ') + ' neste mesmo horário.</div>' : '') +
+      (window.G2_AUTO ? window.G2_AUTO.marca('gab_agendamento') : '') +   // etiqueta de envio automático (a ação pastoral entra na GAB_3)
+      grande('compartilhar|', 'Enviar comprovante (WhatsApp)') + grande('agendar|', 'Novo agendamento', 'outline') + grande('fechar|', 'Concluir', 'ghost'));
+  }
+
+  /* ───── situação ───── */
+  function situacao(a, status, motivo, el) {
+    ocupar(el, rpc('v39_gab_set_status', { p: { id: a.id, status: status, motivo: motivo || '' } }).then(function () {
+      toast(status === 'cancelled' ? 'Atendimento cancelado' : status === 'no_show' ? 'Falta registrada' : 'Atualizado ✓'); return carregar(true);
+    }));
+  }
+
+  /* ───── horários do pastor ───── */
+  function formHorarios(id) {
+    var a = id ? agendaPor(id) : null, hs = (a && a.horarios) || [];
+    var h = '<h2 class="g-h2">Meus horários</h2>' +
+      '<label class="g-field-label" for="gab-tit">Título da agenda *</label><input class="g-input" id="gab-tit" value="' + esc(a ? a.titulo : 'Atendimento pastoral') + '">' +
+      '<label class="g-field-label" for="gab-local">Local</label><input class="g-input" id="gab-local" value="' + esc(a ? a.local : '') + '">' +
+      '<label class="g-field-label" for="gab-dur">Duração de cada atendimento (minutos)</label><input class="g-input" id="gab-dur" type="number" min="10" max="240" step="5" value="' + esc(a ? a.duracao : 30) + '">' +
+      (a ? '<label class="g-check"><input type="checkbox" id="gab-ativa"' + (a.ativa ? ' checked' : '') + '> <span>Agenda ativa (aceita marcação)</span></label>' : '') +
+      '<h3 class="g-section-title">Semana padrão</h3><p class="g-help">Deixe em branco os dias sem atendimento.</p>';
+    [1, 2, 3, 4, 5, 6, 0].forEach(function (d) {
+      var p = hs.filter(function (x) { return +x.dow === d; }).sort(function (x, y) { return x.ini < y.ini ? -1 : 1; }), n = Math.max(2, p.length), i;
+      h += '<fieldset style="border:0;padding:0;margin:0 0 var(--g-s2)"><legend class="g-field-label">' + DIAS[d] + '</legend>';
+      for (i = 0; i < n; i++) h += '<div style="display:flex;gap:var(--g-s2);margin-bottom:var(--g-s1)"><input class="g-input" type="time" data-gab-h="' + d + '-' + i + '-ini" aria-label="' + DIAS[d] + ', início" value="' + esc(p[i] ? p[i].ini : '') + '" style="min-width:0;flex:1">' +
+        '<input class="g-input" type="time" data-gab-h="' + d + '-' + i + '-fim" aria-label="' + DIAS[d] + ', fim" value="' + esc(p[i] ? p[i].fim : '') + '" style="min-width:0;flex:1"></div>';
+      h += '</fieldset>';
+    });
+    modal(h + grande('salvarHorarios|' + (id || ''), 'Salvar horários') + grande('fechar|', 'Cancelar', 'ghost'));
+  }
+  function salvarHorarios(id, el) {
+    var m = {}, hs = [], ruim = false;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-gab-h]'), function (e) { var k = e.getAttribute('data-gab-h').split('-'), c = k[0] + '-' + k[1]; (m[c] = m[c] || { dow: +k[0], ini: '', fim: '' })[k[2]] = e.value; });
+    Object.keys(m).forEach(function (k) { var x = m[k]; if (!x.ini && !x.fim) return; if (!x.ini || !x.fim || x.ini >= x.fim) ruim = true; hs.push(x); });
+    if (ruim) return toast('Preencha início e fim de cada período (início antes do fim).', true);
+    var p = { id: id || '', titulo: val('gab-tit'), local: val('gab-local'), duracao: +val('gab-dur') || 30, horarios: hs };
+    if ($('gab-ativa')) p.ativa = $('gab-ativa').checked;
+    ocupar(el, rpc('v39_gab_agenda_save', { p: p }).then(function (r) { S.agenda = (r && r.id) || S.agenda; fechar(); toast('Horários salvos ✓'); return carregar(true); }));
+  }
+  function formExcecao(tipo, agId) {
+    var indisp = tipo === 'unavailable';
+    S.exc = { tipo: tipo, agendaId: agId };
+    modal('<h2 class="g-h2">' + (indisp ? 'Ficar indisponível' : 'Abrir horário extra') + '</h2>' +
+      '<label class="g-field-label" for="gab-de">' + (indisp ? 'De' : 'Data') + '</label><input class="g-input" type="date" id="gab-de" min="' + hoje() + '" value="' + esc(S.dia >= hoje() ? S.dia : hoje()) + '">' +
+      (indisp ? '<label class="g-field-label" for="gab-ate">Até (vazio = só este dia)</label><input class="g-input" type="date" id="gab-ate" min="' + hoje() + '">' +
+        '<label class="g-check"><input type="checkbox" id="gab-dia" checked> <span>Dia inteiro</span></label>' : '') +
+      '<div id="gab-horas"' + (indisp ? ' class="hide"' : '') + '><label class="g-field-label" for="gab-ini">Das</label><input class="g-input" type="time" id="gab-ini"><label class="g-field-label" for="gab-fim">Até</label><input class="g-input" type="time" id="gab-fim"></div>' +
+      (indisp ? '<label class="g-field-label" for="gab-mot">Motivo (só você vê)</label><input class="g-input" id="gab-mot" maxlength="200">' : '') +
+      grande('salvarExc|', indisp ? 'Bloquear' : 'Abrir horário') + grande('fechar|', 'Cancelar', 'ghost'));
+  }
+  function salvarExcecao(confirmar, el) {
+    var x = S.exc; if (!x) return;
+    var p = x.p;
+    if (!confirmar) {
+      var inteiro = $('gab-dia') && $('gab-dia').checked;
+      p = { agendaId: x.agendaId, tipo: x.tipo, de: val('gab-de'), ate: val('gab-ate'), ini: inteiro ? '' : val('gab-ini'), fim: inteiro ? '' : val('gab-fim'), motivo: val('gab-mot') };
+      if (!p.de) return toast('Informe a data.', true);
+      if (!inteiro && (!p.ini || !p.fim || p.ini >= p.fim)) return toast('Informe o horário (início antes do fim).', true);
+      x.p = p;
+    } else p = Object.assign({}, p, { confirmar: true });
+    ocupar(el, rpc('v39_gab_availability_save', { p: p }).then(function (r) {
+      if (r && r.precisaConfirmar) return S.exc !== x ? null : modal('<h2 class="g-h2">Há atendimentos neste período</h2><p>Eles <b>continuam marcados</b>, com o selo “Remarcar”. Nada é cancelado.</p><div class="g-list">' +
+        (r.atendimentos || []).map(function (a) { return '<div class="g-list__item"><div class="g-list__body"><div class="g-list__title">' + esc(a.pessoaNome) + '</div><div class="g-list__meta">' + br(a.data) + ' às ' + esc(a.inicio) + '</div></div></div>'; }).join('') + '</div>' +
+        grande('confirmarExc|', 'Bloquear mesmo assim') + grande('fechar|', 'Cancelar', 'ghost'));
+      fechar(); toast(x.tipo === 'extra' ? 'Horário extra aberto ✓' : 'Período bloqueado ✓'); return carregar(true);
+    }));
+  }
+
+  /* ───── atender: anotação reservada (cifrada no banco, só o dono) ───── */
+  function cartaoNota(e, i) {
+    return cartao('<div class="g-eyebrow">' + br(e.data) + ' · ' + esc(e.hora || '') + '</div>' + CAMPOS.map(function (c) { return e[c[0]] ? '<div class="g-sm" style="white-space:pre-line"><b>' + c[1] + ':</b> ' + esc(e[c[0]]) + '</div>' : ''; }).join('') +
+      (e.retorno ? '<div class="g-sm g-muted">Retorno sugerido: ' + br(e.retorno) + '</div>' : '') + btn('imprimir|' + i, 'Imprimir / PDF'));
+  }
+  function atender(id) {
+    var a = atendPor(id), ag = a && agendaPor(a.agendaId);
+    if (!a || !ag || !ag.minha) return toast('Somente quem atende abre este atendimento.', true);
+    var pr = S.pr = { id: a.id, pessoaId: a.pessoaId, itens: [], atual: {}, a: a };
+    buscarFoto(a.pessoaId);
+    modal('<div style="display:flex;gap:var(--g-s3);align-items:center"><span id="gab-pr-foto">' + avatar(a.pessoaId, a.pessoaNome) + '</span><div><h2 class="g-h2">' + esc(a.pessoaNome || 'Atendimento') + '</h2>' +
+      '<div class="g-sm g-muted">' + esc([a.pessoaCodigo, br(a.data) + ' às ' + a.inicio, a.protocolo].filter(Boolean).join(' · ')) + '</div>' + pill(a.status) + '</div></div>' +
+      '<div class="g-alert g-alert--warning" style="margin-top:var(--g-s3)">Anotações <b>cifradas</b>: ficam somente com você.</div>' +
+      (a.assunto ? '<p><b>Assunto informado no agendamento:</b><br>' + esc(a.assunto) + '</p>' : '') +
+      '<div id="gab-pr"><div class="g-empty">Abrindo as anotações…</div></div>');
+    rpc('v39_gab_note_list', { p_person_id: a.pessoaId }).then(function (r) {
+      if (S.pr !== pr || !$('gab-pr')) return;
+      var itens = (r && r.itens) || [];
+      pr.atual = itens.filter(function (e) { return e.atendimentoId === a.id; })[0] || {};
+      pr.itens = itens.filter(function (e) { return e.atendimentoId !== a.id; });
+      if (r && r.invalidos) toast(r.invalidos + ' anotação(ões) não puderam ser abertas (integridade). Avise o administrador.', true);
+      var pend = a.status === 'scheduled' || a.status === 'confirmed', fechado = a.status === 'cancelled' || a.status === 'rescheduled';
+      $('gab-pr').innerHTML = (fechado ? '' : CAMPOS.filter(function (c) { return c[3] || pr.atual[c[0]]; }).map(function (c) {
+        return '<label class="g-field-label" for="gab-n-' + c[0] + '">' + c[1] + '</label><textarea class="g-textarea" id="gab-n-' + c[0] + '" rows="' + c[2] + '" maxlength="6000">' + esc(pr.atual[c[0]] || '') + '</textarea>'; }).join('') +
+        '<label class="g-field-label" for="gab-n-retorno">Retorno sugerido em</label><input class="g-input" type="date" id="gab-n-retorno" value="' + esc(pr.atual.retorno || '') + '">' +
+        (pend && a.data <= hoje() ? grande('salvarNota|1', 'Salvar e marcar como atendido') : '') + grande('salvarNota|0', 'Salvar anotações', pend ? 'outline' : 'primary') +
+        (pend && a.data <= hoje() ? grande('faltou|' + a.id, 'Registrar falta', 'danger-text') : '') + grande('imprimir|atual', 'Imprimir / PDF do atendimento', 'outline')) +
+        '<h3 class="g-section-title">Histórico · ' + pr.itens.length + '</h3>' + (pr.itens.length ? grande('imprimir|tudo', 'Imprimir / salvar PDF de todo o histórico', 'outline') + pr.itens.map(cartaoNota).join('') : '<div class="g-empty">Nenhuma anotação anterior.</div>') +
+        grande('fechar|', 'Fechar', 'ghost');
+    }).catch(function (e) { if (S.pr === pr && $('gab-pr')) $('gab-pr').innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(e)) + '</div>' + grande('fechar|', 'Fechar', 'ghost'); });
+  }
+  function lerNota() {
+    var p = {};
+    CAMPOS.forEach(function (c) { var e = $('gab-n-' + c[0]); p[c[0]] = e ? e.value : (S.pr.atual[c[0]] || ''); });
+    p.retorno = val('gab-n-retorno');
+    return p;
+  }
+  function salvarNota(marcar, el) {
+    var pr = S.pr, p = lerNota(), tem = p.retorno || CAMPOS.some(function (c) { return String(p[c[0]]).trim(); });
+    p.atendimentoId = pr.id;
+    if (!tem && !marcar) return toast('Escreva alguma anotação antes de salvar.', true);
+    ocupar(el, (tem ? rpc('v39_gab_note_save', { p: p }) : Promise.resolve())
+      .then(function () { return marcar ? rpc('v39_gab_set_status', { p: { id: pr.id, status: 'completed' } }) : null; })
+      .then(function () { fechar(); toast(marcar ? 'Atendimento registrado ✓' : 'Anotações salvas ✓'); return carregar(true); }));
+  }
+  function documento(notas) {
+    var a = S.pr.a, ag = agendaPor(a.agendaId) || {};
+    var css = 'body{font:13px/1.5 Arial,Helvetica,sans-serif;padding:22px}h1{font-size:18px;margin:0}h2{font-size:14px;margin:14px 0 4px;border-bottom:1px solid}p{white-space:pre-wrap;margin:4px 0}small{font-size:11px}@page{margin:12mm}';   // ds-exception: documento impresso, fora do app
+    return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc('Anotações pastorais · ' + a.pessoaNome) + '</title><style>' + css + '</style></head><body><h1>' + esc(igrejaNome()) + '</h1><small>Anotações pastorais · ' + esc(ag.pastor || '') + '</small>' +
+      '<p><b>' + esc(a.pessoaNome) + '</b>' + (a.pessoaCodigo ? ' · Cód. ' + esc(a.pessoaCodigo) : '') + '</p>' + notas.map(function (e) {
+        return '<h2>Atendimento de ' + br(e.data) + ' às ' + esc(e.hora || '') + '</h2>' + CAMPOS.map(function (c) { return String(e[c[0]] || '').trim() ? '<p><b>' + c[1] + ':</b> ' + esc(e[c[0]]) + '</p>' : ''; }).join('') + (e.retorno ? '<p><b>Retorno sugerido em:</b> ' + br(e.retorno) + '</p>' : '');
+      }).join('') + '<p><small>Documento confidencial, protegido pela LGPD. Impresso em ' + br(hoje()) + '. Não compartilhe.</small></p></body></html>';
+  }
+  function imprimir(v) {
+    var pr = S.pr; if (!pr) return;
+    var a = pr.a, form = Object.assign({ data: a.data, hora: a.inicio }, $('gab-n-queixa') ? lerNota() : pr.atual);
+    var tem = function (e) { return e.retorno || CAMPOS.some(function (c) { return String(e[c[0]] || '').trim(); }); };
+    var notas = v === 'atual' ? [form] : v === 'tudo' ? [form].concat(pr.itens) : [pr.itens[+v]];
+    notas = notas.filter(function (e) { return e && tem(e); });
+    if (!notas.length) return toast('Não há anotações para imprimir.', true);
+    try {
+      var f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.setAttribute('data-gab-print', '1'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+      document.body.appendChild(f);
+      var d = f.contentWindow.document; d.open(); d.write(documento(notas)); d.close();
+      setTimeout(function () { if (!f.parentNode) return; try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Não foi possível abrir a impressão neste aparelho.', true); } setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 90000); }, 600);
+    } catch (e) { toast('Não foi possível abrir a impressão neste aparelho.', true); }
+  }
+
+  /* ───── ações ───── */
+  function irSemana(v) {
+    var n = +v, ini = n === 0 ? semanaDe(hoje()) : soma(S.ini || semanaDe(hoje()), 7 * n);
+    S.ini = ini; S.dia = n === 0 ? hoje() : ini;
+    if (ini < S.de || soma(ini, 6) > S.ate) { S.de = soma(ini, -365); S.ate = soma(ini, 365); carregar(true); }
+    pintar();
+  }
+  var A = {
+    recarregar: function () { carregar(true); }, fechar: function () { S.fl = null; S.pr = null; S.exc = null; fechar(); },
+    pastor: function (id) { S.agenda = id; S.aba = 'semana'; pintar(); }, aba: function (v) { S.aba = v; pintar(); },
+    semana: irSemana, dia: function (d) { S.dia = d; pintar(); },
+    agendar: function (agId, data, hora) { S.fl = { agenda: agId || '', data: data || '', hora: hora || '', q: '', res: null, pessoa: null, assunto: '', fim: null }; fluxo(); },
+    remarcar: function (id) { var a = atendPor(id); if (!a) return; S.fl = { id: a.id, agenda: (agendaPor(a.agendaId) || {}).ativa ? a.agendaId : '', data: '', hora: '', pessoa: { id: a.pessoaId, nome: a.pessoaNome, codigo: a.pessoaCodigo }, fim: null }; if (!S.acc.agendar) S.fl.agenda = a.agendaId; fluxo(); },
+    volta: function (p) { var f = S.fl; if (!f) return; if (p === 'agenda') { f.agenda = ''; f.data = ''; f.hora = ''; } else if (p === 'data') { f.data = ''; f.hora = ''; } else if (p === 'hora') f.hora = ''; if (!f.id && p !== 'hora') f.pessoa = null; if (p === 'pessoa') f.pessoa = null; fluxo(); },
+    flAgenda: function (id) { S.fl.agenda = id; fluxo(); }, flDia: function (d) { S.fl.data = d; fluxo(); }, flHora: function (h) { S.fl.hora = h; fluxo(); },
+    flPessoa: function (id) { var x = (S.fl.res || []).filter(function (r) { return r.id === id; })[0]; if (x) escolher(x); },
+    novaPessoa: formPessoa, salvarPessoa: function (a, b, c, el) { salvarPessoa(false, el); }, pessoaNova: function (a, b, c, el) { salvarPessoa(true, el); },
+    mesmaPessoa: function (id) { var x = (S.fl.cand || []).filter(function (r) { return r.id === id; })[0]; if (x) escolher({ id: x.id, nome: x.nome, codigo: x.codigo, autorizou: false }); },
+    flConfirmar: function (a, b, c, el) { confirmarAgendar(el); },
+    flRemarcar: function (a, b, c, el) {
+      var f = S.fl;
+      ocupar(el, rpc('v39_gab_reschedule', { p: { id: f.id, agendaId: f.agenda, data: f.data, hora: f.hora } }).then(function (r) { f.fim = r; return carregar(true).then(fluxo); })
+        .catch(function (e) { falha(e); f.hora = ''; return carregar(true).then(fluxo); }));
+    },
+    compartilhar: function () { var t = textoComprovante(); if (navigator.share) navigator.share({ text: t }).catch(function () {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); },
+    confirmar: function (id, b, c, el) { var a = atendPor(id); if (a) situacao(a, 'confirmed', '', el); },
+    faltou: function (id, b, c, el) { var a = atendPor(id); if (!a || !window.confirm('Registrar falta?')) return; if ($('gab-pr')) fechar(); situacao(a, 'no_show', '', el); },
+    cancelar: function (id) {
+      var a = atendPor(id); if (!a) return;
+      window.gPedirTexto({ texto: 'Cancelar o atendimento ' + a.protocolo + '? O horário volta a ficar livre.\nInforme o motivo (mín. 3 letras):', valor: '',
+        erro: function (v) { return v.trim().length < 3 ? 'Informe o motivo do cancelamento (mín. 3 letras).' : ''; } }).then(function (m) { if (m !== null) situacao(a, 'cancelled', m.trim()); });
+    },
+    horarios: formHorarios, salvarHorarios: function (id, b, c, el) { salvarHorarios(id, el); },
+    indisp: function (id) { formExcecao('unavailable', id); }, extra: function (id) { formExcecao('extra', id); },
+    salvarExc: function (a, b, c, el) { salvarExcecao(false, el); }, confirmarExc: function (a, b, c, el) { salvarExcecao(true, el); },
+    tirarExc: function (id, b, c, el) { if (!window.confirm('Cancelar este registro? Os horários voltam ao padrão.')) return; ocupar(el, rpc('v39_gab_availability_cancel', { p_id: id }).then(function () { toast('Cancelado ✓'); return carregar(true); })); },
+    atender: atender, salvarNota: function (m, b, c, el) { salvarNota(m === '1', el); }, imprimir: imprimir
+  };
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-gab]'); if (!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var p = t.getAttribute('data-gab').split('|'); if (A[p[0]]) A[p[0]](p[1], p[2], p[3], t);
+  }, true);
+  document.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'gab-busca') buscar(ev.target.value); });
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'gab-dia' && $('gab-horas')) $('gab-horas').classList.toggle('hide', ev.target.checked); });
+
+  /* a primeira tela pode ter sido desenhada antes deste módulo: redesenha para perguntar o acesso */
+  if (G() && cfg().token) { try { G().render(); } catch (e) { /* segue */ } }
+})();

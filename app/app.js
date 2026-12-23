@@ -1771,7 +1771,7 @@ function render() {
   validarContexto();
   var g = cfg.modo === 'gc' ? gcPor(cfg.gcAtual) : null;
   pintarHImg(g ? iconeGC(g.id) : LOGO);
-  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lv: 'Lar de Vida', lvnovo: 'Cadastro', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', atendimento: 'Mensagens', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', gcind: 'Indicadores do GC', conta: 'Configurações', mais: 'Configurações' };
+  var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lv: 'Lar de Vida', lvnovo: 'Cadastro', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', gabinete: 'Gabinete', atendimento: 'Mensagens', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', gcind: 'Indicadores do GC', conta: 'Configurações', mais: 'Configurações' };
   $('h-tit').textContent = TIT[cfg.aba] ? TIT[cfg.aba] : cfg.modo === 'lv' ? igrNome() : cfg.aba === 'config' ? 'Configurações' : cfg.aba === 'cultos' ? 'Cultos e eventos' : cfg.aba === 'membros' ? 'Cadastro de pessoas' : cfg.aba === 'cursos' ? 'Treinamentos/Reuniões' : cfg.modo === 'ger' ? igrNome() : (g ? g.nome : 'Meu GC');
   $('h-papel').textContent = PAPEL_NOME[papel()] || '';
   var raizes = abasAtuais().map(function (a) { return a.id; }), naRaiz = raizes.indexOf(cfg.aba) >= 0 && !cursoAberto;
@@ -1796,7 +1796,7 @@ function render() {
   var f = {
     bi: rBI, gcs: rGCs, novo: rNovoGC, usuarios: rUsuarios, conta: rConta,
     painel: rPainel, gcind: rGCIndicadores, pessoas: rPessoas, chamada: rChamada, alertas: rAlertas, mais: rMaisGC,
-    planejamento: function () { return window.G2_PLAN ? G2_PLAN.html() : ''; }, lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, instpac: rInstPac, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, inicio: rInicio, lvmeus: rLVMeus, semvisita: rSemVisita, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos, ministerios: rMinisterios, atendimento: rAtend, mensagens: rMsgs
+    planejamento: function () { return window.G2_PLAN ? G2_PLAN.html() : ''; }, gabinete: function () { return window.G2_GAB ? G2_GAB.html() : ''; }, lv: rLVGer, lar: rLar, instituto: rInstituto, instcursos: rInstCursos, instmercado: rEstoque, instfarmacia: rEstoque, instagenda: rInstAgenda, instpac: rInstPac, lvcasas: rLVVol, avisos: rAvisos, relatorios: rRelatorios, financeiro: rFinanceiro, lvnovo: rLVNovo, inicio: rInicio, lvmeus: rLVMeus, semvisita: rSemVisita, cultos: rCultos, config: rConfig, membros: rConsulta, cursos: rCursos, ministerios: rMinisterios, atendimento: rAtend, mensagens: rMsgs
   }[cfg.aba];
   if (cfg.modo === 'gc' && !g) {
     $('main').innerHTML = '<div class="g-empty">' + (db.gcs.length ? 'Você ainda não está vinculado a um GC. Fale com a liderança.' : 'Carregando dados do GC...') + '</div>';
@@ -1805,6 +1805,7 @@ function render() {
   if (cfg.aba === 'usuarios') carregarUsuarios();
   if (cfg.aba === 'ministerios' && window.G2_MIN) setTimeout(function () { G2_MIN.montar(); }, 0);   // MIN-1
   if (cfg.aba === 'planejamento' && window.G2_PLAN) setTimeout(function () { G2_PLAN.montar(); }, 0);   // PLAN-1
+  if (cfg.aba === 'gabinete' && window.G2_GAB) setTimeout(function () { G2_GAB.montar(); }, 0);   // GAB-2
   if (cfg.aba === 'atendimento' && window.G2_ATEND) setTimeout(function () { G2_ATEND.montar(); }, 0);   // ATEND-1
   if (cfg.aba === 'mensagens' && window.G2_MSGS) setTimeout(function () { G2_MSGS.montar(); }, 0);   // ATEND-2: módulo Mensagens
   if (cfg.aba !== 'config') { if (cfgDraft) aplicarCor(igr.config && igr.config.cor); cfgDraft = null; jorDraft = null; logoNovo = null; iconeNovo = null; }
@@ -1921,6 +1922,7 @@ function modulosDisponiveis() {
   if (temCursos()) m.push({ id: 'cursos', nome: 'Treinamentos', ic: IC_CURSO });
   if (ger || podeVerValCulto()) m.push({ id: 'relatorios', nome: 'Relatórios', ic: IC_REL });   // CULTO-FIN-1: Tesouraria/Secretaria fora do modo gestor veem só o financeiro dos cultos
   m.push(window.G2_MIN ? { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN } : { id: 'ministerios', nome: 'Ministérios', ic: IC_MIN, breve: true });   // MIN-1
+  if (window.G2_GAB && G2_GAB.pode()) m.push({ id: 'gabinete', nome: 'Gabinete', ic: IC_GAB });   // GAB-2: só depois da virada, acesso conferido no banco
   if (window.G2_PLAN && G2_PLAN.pode()) m.push({ id: 'planejamento', nome: 'Planejamento', ic: IC_PLAN });   // PLAN-1: acesso conferido no banco
   /* MSG-UNICO-1: Atendimento e Mensagens num quadro só; quem configura o WhatsApp alterna dentro do módulo (acessos conferidos no banco) */
   var atd = window.G2_ATEND && G2_ATEND.pode(), env = window.G2_MSGS && G2_MSGS.pode();
@@ -1932,6 +1934,7 @@ function modulosDisponiveis() {
   return m;
 }
 var IC_PLAN = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>';   // PLAN-1
+var IC_GAB = '<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5M9 10h.01M15 10h.01"/>';   // GAB-2
 var IC_VIS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>';   // INICIO-1
 /* INICIO-1: tela Início do modo voluntário. Topo: o resumo do culto e o botão "Cadastrar visitante" (quem cadastra visitantes);
    depois, os módulos que a pessoa pode usar (Ministérios, Cultos, Instituto, Lar de Vida, Pessoas...). */
@@ -1955,7 +1958,7 @@ function blocoModulos() {
 }
 /* TEMA-1: cor do quadro por área (design/tema.css) */
 function areaModulo(id) {
-  if (['financeiro', 'relatorios', 'planejamento'].indexOf(id) >= 0) return 'gestao';
+  if (['financeiro', 'relatorios', 'planejamento', 'gabinete'].indexOf(id) >= 0) return 'gestao';
   if (['cultos', 'ministerios', 'instituto', 'cursos', 'mensagens'].indexOf(id) >= 0) return 'igreja';
   return 'pessoas';
 }
@@ -5836,6 +5839,7 @@ function abasExtras() {
   if (cfg.modo === 'lv' && pode('lvVisitas')) x.push('lvcasas');
   x.push('avisos', 'ministerios');   // MIN-1
   if (window.G2_PLAN && G2_PLAN.pode()) x.push('planejamento');   // PLAN-1
+  if (window.G2_GAB && G2_GAB.pode()) x.push('gabinete');   // GAB-2
   if (temInst()) x.push('instituto', 'instagenda', 'instpac'); if (temInstCursos()) x.push('instcursos'); if (temEstMercado()) x.push('instmercado'); if (temEstFarmacia()) x.push('instfarmacia');
   if (pode('rede')) x.push('novo');
   if (pode('config')) x.push('config');
@@ -10453,18 +10457,23 @@ function rLVVol() {
 var IC_INST = '<path d="M12 21s-7-4.4-9-9.2C1.8 8.6 3.6 5 7 5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.2 3.6 4 6.8C19 16.6 12 21 12 21z"/><path d="M12 9v6M9 12h6"/>';
 var instD = { t: 0, carregando: false, agendas: [], ags: [], pac: {}, profissionais: [], perm: {}, hoje: '' };
 var instSel = { agenda: '', data: '', ini: '' }, instFl = null, instCd = null, instAgForm = null, instBuscaT = null;
-function instLimpar() { instCtxCache = null; instPac = { q: '', itens: null, carregando: false, erro: '', semSql: false }; instD = { t: 0, carregando: false, agendas: [], ags: [], pac: {}, profissionais: [], elegiveis: [], perm: {}, hoje: '' }; instSel = { agenda: '', data: '', ini: '' }; instFl = null; instCd = null; instAgForm = null; estLimpar(); }
-function temInst() { return pode('instituto') || pode('agendaPastoral') || pode('prontuario') || temInstCursos() || temEstMercado() || temEstFarmacia(); }
+function instLimpar() { if (window.G2_GAB) G2_GAB.limpar(); instCtxCache = null; instPac = { q: '', itens: null, carregando: false, erro: '', semSql: false }; instD = { t: 0, carregando: false, agendas: [], ags: [], pac: {}, profissionais: [], elegiveis: [], perm: {}, hoje: '' }; instSel = { agenda: '', data: '', ini: '' }; instFl = null; instCd = null; instAgForm = null; estLimpar(); }
+/* GAB-2: depois da virada a agenda pastoral vive no Gabinete (app_v39_gabinete.js); antes dela tudo segue como era. */
+function gabVirou() { return !!(window.G2_GAB && G2_GAB.virou()); }
+function pastoralNoInst() { return pode('agendaPastoral') && !gabVirou(); }
+function temInst() { return pode('instituto') || pastoralNoInst() || pode('prontuario') || temInstCursos() || temEstMercado() || temEstFarmacia(); }
 function agendaPor(id) { return instD.agendas.filter(function (a) { return a.id === id; })[0] || null; }
 function podeAgendarNa(ag) { return ag && (ag.dono || (ag.tipo === 'pastoral' ? pode('agendaPastoral') : pode('instituto'))); }
 /** Dados do Instituto ficam só na memória (nunca no armazenamento do aparelho): são dados sensíveis. */
 function carregarInst(forcar) {
-  if (!(pode('instituto') || pode('agendaPastoral') || pode('prontuario') || pode('institutoCursos'))) { instD.t = instD.t || Date.now(); return Promise.resolve(); }
+  if (!(pode('instituto') || pastoralNoInst() || pode('prontuario') || pode('institutoCursos'))) { instD.t = instD.t || Date.now(); return Promise.resolve(); }
   if (instD.carregando || (!forcar && instD.t && Date.now() - instD.t < 45000)) return Promise.resolve();
   if (cfg.token === 'supabase-v39' && window.G2_V39 && G2_V39.p1 && typeof G2_V39.p1.isRead === 'function' && !G2_V39.p1.isRead('instDados')) return Promise.resolve();   // módulo do Instituto ainda carregando: __gc.instRecarregar() refaz quando ele ficar pronto
   instD.carregando = true;
   return chamar('instDados', instD.periodo || {}).then(function (r) {   // INST-9: período maior quando a agenda navega além do padrão do servidor
-    instD.agendas = r.agendas || []; instD.ags = r.agendamentos || []; instD.pac = r.pacientes || {}; instD.profissionais = r.profissionais || [];
+    instD.agendas = r.agendas || []; instD.ags = r.agendamentos || [];
+    if (gabVirou()) { var fora = {}; instD.agendas = instD.agendas.filter(function (a) { if (a.tipo === 'pastoral') { fora[a.id] = 1; return false; } return true; }); instD.ags = instD.ags.filter(function (a) { return !fora[a.agendaId]; }); }   // GAB-2
+    instD.pac = r.pacientes || {}; instD.profissionais = r.profissionais || [];
     instD.perm = r.perm || {}; instD.elegiveis = r.elegiveis || []; instD.hoje = r.hoje || hoje(); instD.t = Date.now();
   }).catch(function (e) { toast(e.message, 5000); instD.t = Date.now(); })
     .then(function () { instD.carregando = false; if (['instituto', 'instagenda'].indexOf(cfg.aba) >= 0) render(); });
@@ -10550,11 +10559,12 @@ function profissionaisDe(lista) {
 var ESPECIALIDADES_SUG = ['Clínica geral', 'Pediatria', 'Ginecologia', 'Cardiologia', 'Psicologia', 'Odontologia', 'Nutrição', 'Fisioterapia', 'Enfermagem', 'Oftalmologia', 'Dermatologia', 'Ortopedia', 'Fonoaudiologia', 'Serviço social'];
 
 /* ═════ página inicial do Instituto ═════ */
-function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if (tb0 && tb0[0] !== 'instituto') { cfg.aba = tb0[0]; salvarCfg(); setTimeout(render, 0); return ''; } }
+function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if (!tb0 && gabVirou() && G2_GAB.pode()) { cfg.aba = 'gabinete'; salvarCfg(); setTimeout(render, 0); return ''; }   // GAB-2: atalho antigo leva ao Gabinete
+    if (tb0 && tb0[0] !== 'instituto') { cfg.aba = tb0[0]; salvarCfg(); setTimeout(render, 0); return ''; } }
   if (!temInst()) return '<div class="g-empty">Sem acesso.</div>';
   carregarInst();
   if (!instD.t) return '<div class="g-card"><div class="g-empty">Carregando agendas…</div></div>';
-  var h = '<div class="ini-ola" style="font-size:24px">Instituto</div><div class="ini-sub">Atendimentos de saúde, atendimento pastoral e ações sociais.</div>' + instTabs('instituto');
+  var h = '<div class="ini-ola" style="font-size:24px">Instituto</div><div class="ini-sub">' + (gabVirou() ? 'Atendimentos de saúde e ações sociais.' : 'Atendimentos de saúde, atendimento pastoral e ações sociais.') + '</div>' + instTabs('instituto');
   var minhas = instD.agendas.filter(function (a) { return a.dono; }), hj = hoje();
   if (minhas.length) {
     var lista = instD.ags.filter(function (a) { return a.data === hj && a.status !== 'cancelado' && minhas.some(function (m) { return m.id === a.agendaId; }); }).sort(function (a, b) { return a.hora < b.hora ? -1 : 1; });
@@ -10639,7 +10649,7 @@ function rInstAgenda() {
   carregarInst();
   var ag = agendaPor(instSel.agenda);
   if (!instD.t) return '<div class="g-card"><div class="g-empty">Carregando…</div></div>';
-  if (!ag) return '<div class="g-card"><div class="g-empty">Agenda não encontrada.</div></div>';
+  if (!ag) return '<div class="g-card"><div class="g-empty">Agenda não encontrada.</div>' + (gabVirou() && G2_GAB.pode() ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="gabinete">Agenda pastoral: abrir o Gabinete</button>' : '') + '</div>';
   // INST-9: semana de domingo a sábado, com navegação (antes: 21 dias a partir de hoje numa faixa com rolagem escondida)
   if (!instSel.ini) instSel.ini = inicioSemana(instSel.data || hoje());
   var dias = diasDesde(instSel.ini, 7), hjA = hoje();
@@ -11261,7 +11271,7 @@ function instProfFormV39() {
       ? '<label>Pessoa com acesso *</label><select id="pf-pessoa">' + opts([['', '— escolher —']].concat(el.map(function (x) { return [x.pessoaId, x.nome + ' (' + (x.perfil === 'pastor' ? 'pastor(a)' : 'profissional de saúde') + (x.usuario ? ' · @' + x.usuario : '') + ')']; })), '') + '</select>' +
         '<label>Especialidade *</label><input id="pf-esp" list="esp-lista2" placeholder="Ex.: Psicologia, Clínica geral" autocomplete="off"><datalist id="esp-lista2">' +
         ESPECIALIDADES_SUG.concat(instD.agendas.map(function (x) { return x.especialidade; })).filter(function (v, i, arr) { return v && arr.indexOf(v) === i; }).map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
-        '<div style="font-size:11.5px;color:var(--tx3);margin-top:4px;line-height:1.45">Para pastor(a), escreva <b>Pastoral</b> como especialidade e crie uma agenda do tipo Pastoral.</div>' +
+        (gabVirou() ? '' : '<div style="font-size:11.5px;color:var(--tx3);margin-top:4px;line-height:1.45">Para pastor(a), escreva <b>Pastoral</b> como especialidade e crie uma agenda do tipo Pastoral.</div>') +
         '<div style="height:10px"></div><button class="g-btn g-btn--primary" data-a="instProfSalvar">Cadastrar e configurar a agenda</button><div class="gap"></div>'
       : '<div class="g-alert g-alert--warning" style="font-size:12.5px;line-height:1.5"><b>Nenhuma pessoa disponível.</b> Primeiro libere o acesso em <b>Usuários</b> (menu de configurações → Cadastros aguardando liberação) com o nível <b>Profissional de saúde</b> e volte aqui. Quem já é profissional não aparece nesta lista.</div><div class="gap"></div>') +
     '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>';
@@ -11284,7 +11294,7 @@ function instProfSalvarV39() {
 function instProfForm() {
   if (cfg.token === 'supabase-v39') return instProfFormV39();
   var h = '<h2>Novo profissional</h2><div class="sb" style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:2px 0 4px">Cria o acesso do profissional (ele vê só a própria agenda e os próprios pacientes) e, em seguida, a agenda dele. ' +
-    'Para pastor(a), use <b>Perfil → Usuários</b> (nível Pastor) e depois crie a agenda pastoral.</div>' +
+    (gabVirou() ? 'A agenda pastoral fica no módulo <b>Gabinete</b>.' : 'Para pastor(a), use <b>Perfil → Usuários</b> (nível Pastor) e depois crie a agenda pastoral.') + '</div>' +
     '<label>Nome completo *</label><input id="pf-nome" placeholder="Ex.: Dra. Maria Souza" autocomplete="off">' +
     '<div class="g2"><div><label>Usuário de acesso *</label><input id="pf-user" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="maria.souza"></div>' +
     '<div><label>Especialidade *</label><input id="pf-esp" list="esp-lista2" placeholder="Ex.: Pediatria" autocomplete="off"><datalist id="esp-lista2">' +
@@ -11327,12 +11337,12 @@ var DIAS_ORD = [1, 2, 3, 4, 5, 6, 0];
 function instAgendaForm(id, pre) {
   pre = pre || {};
   var a = id ? agendaPor(id) : null, admin = instD.perm.admin;
-  instAgForm = { id: id || '', tipo: a ? a.tipo : (pre.tipo || 'saude'), bloq: a ? (a.bloqueios || []).slice() : [] };
+  instAgForm = { id: id || '', tipo: a ? a.tipo : ((!gabVirou() && pre.tipo) || 'saude'), bloq: a ? (a.bloqueios || []).slice() : [] };
   var hs = a ? a.horarios || [] : [];
   var porDia = function (d) { return hs.filter(function (h) { return +h.dow === d; }).sort(function (x, y) { return x.ini < y.ini ? -1 : 1; }); };
   var h = '<h2>' + (a ? 'Editar agenda' : 'Nova agenda') + '</h2>';
   if (admin) {
-    h += '<div class="g2"><div><label>Tipo</label><select id="ag-tipo"' + (a ? ' disabled' : '') + '>' + opts([['saude', 'Saúde (médico, psicólogo…)'], ['pastoral', 'Pastoral (pastor/pastora)']], instAgForm.tipo) + '</select></div>' +
+    h += '<div class="g2"><div><label>Tipo</label><select id="ag-tipo"' + (a ? ' disabled' : '') + '>' + opts([['saude', 'Saúde (médico, psicólogo…)']].concat(gabVirou() ? [] : [['pastoral', 'Pastoral (pastor/pastora)']]), instAgForm.tipo) + '</select></div>' +
       '<div><label>Situação</label><select id="ag-ativa">' + opts([['1', 'Ativa'], ['0', 'Inativa']], !a || a.ativa ? '1' : '0') + '</select></div></div>' +
       '<label>Nome da agenda *</label><input id="ag-nome" value="' + esc(a ? a.nome : (pre.nome || '')) + '" placeholder="Ex.: Dra. Maria — Clínica geral">' +
       '<div class="g2"><div><label>Especialidade</label><input id="ag-esp" list="esp-lista" value="' + esc(a ? a.especialidade : (pre.especialidade || '')) + '" placeholder="Ex.: Pediatria" autocomplete="off"><datalist id="esp-lista">' + ESPECIALIDADES_SUG.concat(instD.agendas.map(function (x) { return x.especialidade; })).filter(function (v, i, arr) { return v && arr.indexOf(v) === i; }).map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist></div><div><label>Local</label><input id="ag-local" value="' + esc(a ? a.local : '') + '" placeholder="Sala 2"></div></div>' +
@@ -11782,7 +11792,7 @@ function pwaLinkInstalar() {
 }
 /* VERSAO-MIN-1: revisão do app (número). O banco guarda a revisão mínima (app.v39_app_versao_minima); abaixo dela o app apaga os caches
    e o service worker e recarrega. Não mexe no localStorage: cadastros pendentes e sessão ficam. Troque G2_REV só ao exigir atualização. */
-var G2_REV = 3; window.G2_REV = G2_REV;
+var G2_REV = 4; window.G2_REV = G2_REV;
 var g2MinChecado = 0;
 function pwaLimparTudo() {
   var t = [];
@@ -12408,7 +12418,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 function modCursos() { return cfg.aba === 'instcursos' ? 'inst' : ''; }
 function modDe(r) { return r && r.id ? (r.modulo || '') : modCursos(); }
 function temInstCursos() { return pode('institutoCursos') || REUS('inst').length > 0; }
-function temInstSaude() { return pode('instituto') || pode('agendaPastoral') || pode('prontuario'); }
+function temInstSaude() { return pode('instituto') || pastoralNoInst() || pode('prontuario'); }
 function tiposReuniao(cur, mod) {
   if ((mod === undefined ? modCursos() : mod) === 'inst') return ['Curso'];
   var l = ['Reunião', 'Treinamento'];
@@ -13088,7 +13098,7 @@ if (cfg.token && cfg.usuario) {
 }
 else mostrarTela('s-login');
 
-window.__gc = { toast: toast, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); },   // MIN-1: modal e navegação para módulos
+window.__gc = { igreja: igrNome, toast: toast, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); },   // MIN-1: modal e navegação para módulos
   estRecarregar: function () { estD = { mercado: estNovo(), farmacia: estNovo() }; if (cfg.token && /^inst(mercado|farmacia)$/.test(cfg.aba || '')) render(); },
   instRecarregar: function () { instD.t = 0; instD.carregando = false; if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '')) render(); },
     instFoto: function (pid, url) { if (instD.pac && instD.pac[pid]) instD.pac[pid].foto = url; },

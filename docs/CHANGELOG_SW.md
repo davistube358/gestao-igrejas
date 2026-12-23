@@ -6,6 +6,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
 - `deleg1` · DELEG-1 (líder de GC libera à equipe) + MODULOS-CLARO-1 (aba Funções).
+- `telamusica1` · REP-4 (tela da música).
 - `escalas1` · ESCALA-GERAL-1 (cartões da escala e Panorama por pessoa).
 - `musicas1` · MUS-EV-1 + MIN_SUG_1 (músicas e roteiro do evento, gerador e sugestões de músicas).
 - `plan5` · PLAN-5 (Planejamento: ciclo, grupos e reunião).
