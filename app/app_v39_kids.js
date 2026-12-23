@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-25';   // KIDS-24: funções à vista (salas e excluir na tela Hoje, Editar família na ficha; o menu ⋯ virou a aba Mais). Antes: KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-26';   // KIDS-26: salas com busca, ativas/inativas e orientações. Antes: KIDS-25   // KIDS-24: funções à vista (salas e excluir na tela Hoje, Editar família na ficha; o menu ⋯ virou a aba Mais). Antes: KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -846,7 +846,7 @@
   /* ═════════ KIDS-5: salas (padrão do Kids e de cada culto) e professores ═════════ */
   var GEN = { '': 'Todos', Feminino: 'Meninas', Masculino: 'Meninos' };
   function faixa(r) { return r.unidade === 'meses' ? r.idadeMin + ' a ' + r.idadeMax + ' meses' : r.idadeMin + ' a ' + r.idadeMax + ' anos'; }
-  var SALAS = { min: null, lista: null };
+  var SALAS = { min: null, lista: null, aba: 'active', q: '' };
   function telaSalas(m) {
     if (!U()) return '';
     if (SALAS.min !== m.id || SALAS.lista === null) {
@@ -855,12 +855,19 @@
       return '<div class="g-empty">Carregando salas…</div>';
     }
     var h = '<div class="ini-sub" style="margin-top:4px">Salas padrão do Kids: são copiadas para cada culto, onde o líder ajusta e escala os professores.</div>';
-    if (lider(m)) h += '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="novaSala">+ Sala</button>';
+    // KIDS-26: busca por nome e separação entre salas ativas e inativas
+    var ativas = SALAS.lista.filter(function (r) { return r.status === 'active'; }), inativas = SALAS.lista.filter(function (r) { return r.status !== 'active'; });
+    var chip = function (v, t) { return '<button type="button" data-k="abaSalas" data-v="' + v + '" class="' + (SALAS.aba === v ? 'on' : '') + '">' + t + '</button>'; };
+    var vistas = SALAS.aba === 'active' ? ativas : inativas;
+    h += '<input type="search" data-k-sala="1" placeholder="Nome da sala" aria-label="Buscar sala" value="' + esc(SALAS.q) + '" style="width:100%;min-height:44px;margin-top:8px;padding:8px 14px;border:1px solid var(--g-line);border-radius:14px;background:var(--g-surface);color:var(--g-ink);font:14px var(--g-font-ui)">' +
+      '<div class="mn-chips">' + chip('active', 'Salas ' + ativas.length) + chip('inactive', 'Inativas ' + inativas.length) + '</div>';
     var auto = lider(m) && window.G2_ESCAUTO;
-    h += '<div class="g-card" style="padding:4px 16px;margin-top:12px">' + (SALAS.lista.length ? SALAS.lista.map(function (r) {
-      return '<div class="row' + (lider(m) ? ' cl" data-k="editarSala" data-v="' + esc(r.id) + '" style="cursor:pointer' : '" style="') + ';' + (r.status === 'active' ? '' : 'opacity:.55') + '"><div class="info"><div class="nm">' + esc(r.nome) +
-        (r.status === 'active' ? '' : ' ' + pill('inativa', 'var(--g-muted)')) + '</div><div class="sb">' + esc(faixa(r)) + ' · ' + esc(GEN[r.genero || '']) + (r.capacidade ? ' · até ' + esc(r.capacidade) : '') + (r.localNome ? ' · local: ' + esc(r.localNome) : '') + '</div>' + (auto ? G2_ESCAUTO.info(m, 'salas', r.id) : '') + '</div></div>';   // CAL-1B
-    }).join('') : '<div class="g-empty">Nenhuma sala cadastrada.</div>') + '</div>';
+    h += '<div class="g-card" style="padding:4px 16px;margin-top:12px">' + (vistas.length ? vistas.map(function (r) {
+      var some = SALAS.q && String(r.nome).toLowerCase().indexOf(SALAS.q.toLowerCase()) < 0;
+      return '<div' + (some ? ' hidden' : '') + ' data-sala-nome="' + esc(String(r.nome).toLowerCase()) + '" class="row' + (lider(m) ? ' cl" data-k="editarSala" data-v="' + esc(r.id) + '" style="cursor:pointer' : '" style="') + ';' + (r.status === 'active' ? '' : 'opacity:.55') + '"><div class="info"><div class="nm">' + esc(r.nome) +
+        (r.status === 'active' ? '' : ' ' + pill('inativa', 'var(--g-muted)')) + '</div><div class="sb">' + esc(faixa(r)) + ' · ' + esc(GEN[r.genero || '']) + (r.capacidade ? ' · até ' + esc(r.capacidade) : '') + (r.localNome ? ' · local: ' + esc(r.localNome) : '') + ('orientacoes' in r ? (r.orientacoes ? ' · com orientações' : ' · orientações e materiais') : '') + '</div>' + (auto ? G2_ESCAUTO.info(m, 'salas', r.id) : '') + '</div></div>';   // CAL-1B
+    }).join('') : '<div class="g-empty">' + (SALAS.aba === 'active' ? 'Nenhuma sala cadastrada.' : 'Nenhuma sala inativa.') + '</div>') + '</div>';
+    if (lider(m)) h += '<button class="g-btn g-btn--primary" style="width:100%" data-k="novaSala">+ Cadastrar sala</button>';
     return h;
   }
   function camposSala(r, comStatus, ehEvento) {
@@ -880,7 +887,7 @@
   }
   function formSala(r) {
     SALAS.localAntes = r ? ('localId' in r ? (r.localId || '') : '__?') : '';   // CAL-1B: '__?' = servidor sem CAL_1B2 (local atual desconhecido)
-    modal('<h2 class="g-h2">' + (r ? 'Editar sala' : 'Nova sala') + '</h2>' + camposSala(r, !!r, false) + campoLocalSala(r) +
+    modal('<h2 class="g-h2">' + (r ? 'Editar sala' : 'Nova sala') + '</h2>' + camposSala(r, !!r, false) + campoLocalSala(r) + campoOrientacoes(r) +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="salvarSala" data-v="' + esc(r ? r.id : '') + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   /* CAL-1B: a sala padrão do Kids pode ficar ligada a um local da igreja; no culto, a sala aberta reserva o local no horário do culto */
@@ -891,15 +898,21 @@
     return h + (r && !('localId' in r) ? '<div class="sb" style="margin-top:2px">O local já escolhido para esta sala ainda não aparece aqui; escolha só se for trocar.</div>' : '') +
       '<div class="sb" style="margin-top:2px">Com local escolhido, a sala aberta no culto reserva esse local durante o culto.</div>';
   }
+  function campoOrientacoes(r) {
+    var tem = r ? 'orientacoes' in r : (SALAS.lista || []).some(function (x) { return 'orientacoes' in x; });
+    return tem ? '<label>Orientações e materiais</label><textarea id="ks-ori" rows="4" maxlength="2000" data-antes="' + esc((r && r.orientacoes) || '') + '">' + esc((r && r.orientacoes) || '') + '</textarea>' : '';
+  }
   function salvarSala(id) {
     var p = lerSala(); p.ministerioId = S.min || SALAS.min; p.id = id || null;
     if (!p.nome || p.idadeMax === '') return toast('Informe o nome e a idade máxima.', true);
     var locDepois = window.G2_LOC ? G2_LOC.valor('ks-local') : undefined, locAntes = SALAS.localAntes;
     if (locAntes === '__?' && !locDepois) locDepois = undefined;   // sem saber o local atual, "sem local" não apaga nada
+    var ori = $('ks-ori'), novaOri = ori && ori.value.trim() !== ori.getAttribute('data-antes') ? ori.value.trim() : null;
     rpc('v39_kids_room_save', { p: p }).then(function (r) {
       var salaId = id || (r && (r.id || r.salaId)) || (typeof r === 'string' ? r : null);
       var loc = window.G2_LOC ? G2_LOC.gravarSalaKids(salaId, locAntes === '__?' ? '' : locAntes, locDepois).catch(function (e) { toast('Sala salva, mas o local não: ' + G2_LOC.msg(e), true); return 'erro'; }) : Promise.resolve(false);
-      return loc.then(function (x) { fechar(); if (x !== 'erro') toast('Sala salva.'); SALAS.lista = null; pintar(); });
+      var guia = novaOri === null || !salaId ? Promise.resolve() : rpc('v39_kids_room_guidance_set', { p: { salaId: salaId, orientacoes: novaOri } }).catch(function (e) { toast('Sala salva, mas as orientações não: ' + traduz(e), true); return 'erro'; });
+      return Promise.all([loc, guia]).then(function (x) { fechar(); if (x.indexOf('erro') < 0) toast('Sala salva.'); SALAS.lista = null; pintar(); });
     }).catch(function (e) { toast(traduz(e), true); });
   }
   /* salas deste culto (líder): ajustar, abrir/fechar, professores, sala só deste culto */
@@ -1525,6 +1538,7 @@
     novaSala: function () { formSala(null); },
     editarSala: function (v) { var r = (SALAS.lista || []).filter(function (x) { return x.id === v; })[0]; if (r) formSala(r); },
     salvarSala: salvarSala,
+    abaSalas: function (v) { SALAS.aba = v; pintar(); },
     salasEvento: function () { SALA.volta = null; carregarSalasEvento().then(formSalasEvento); },
     editarSalaEvento: function (v) { var r = (SALA.salas || []).filter(function (x) { return x.id === v; })[0]; if (r) formSalaEvento(r); },
     novaSalaEvento: function () { formSalaEvento(null); },
@@ -1551,6 +1565,7 @@
   document.addEventListener('input', function (ev) {
     var t = ev.target; if (!t || !t.getAttribute) return;
     if (t.getAttribute('data-k-codigo')) return codigoMudou(t);
+    if (t.getAttribute('data-k-sala')) { SALAS.q = t.value; Array.prototype.forEach.call(document.querySelectorAll('[data-sala-nome]'), function (el) { el.hidden = el.getAttribute('data-sala-nome').indexOf(t.value.toLowerCase()) < 0; }); return; }
     if (t.getAttribute('data-k-busca')) { S.q = t.value; var pos = t.selectionStart; pintar(); var n = document.querySelector('[data-k-busca]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* segue */ } } }
     else if (t.getAttribute('data-k-pessoa')) buscarPessoa(t.value);
     else if (t.getAttribute('data-k-base')) buscarBase(t.getAttribute('data-k-base'), t.value);
