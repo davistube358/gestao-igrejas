@@ -41,6 +41,13 @@ async function bpmTom(nome: string, artista: string) {
   return out;
 }
 
+// posição de popularidade no Deezer (0 quando a música não é encontrada)
+async function popularidade(nome: string, artista: string) {
+  const d = await get(`https://api.deezer.com/search?limit=3&q=${encodeURIComponent(`artist:"${artista}" track:"${norm(nome)}"`)}`);
+  const hit = (d?.data ?? []).find((t: any) => norm(t.title) === norm(nome));
+  return Number(hit?.rank) || 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ erro: 'metodo' }, 405);
@@ -50,6 +57,14 @@ Deno.serve(async (req) => {
   if (!user?.id) return json({ erro: 'sem acesso' }, 401);
 
   const body = await req.json().catch(() => ({}));
+  if (Array.isArray(body.pop)) {
+    const l = body.pop.slice(0, 40);
+    const ranks: number[] = [];
+    for (let i = 0; i < l.length; i += 8) {   // em grupos, para respeitar o limite do Deezer
+      ranks.push(...await Promise.all(l.slice(i, i + 8).map((x: any) => popularidade(String(x?.nome || '').slice(0, 200), String(x?.artista || '').slice(0, 200)))));
+    }
+    return json({ ranks });
+  }
   if (body.nome && body.artista) return json(await bpmTom(String(body.nome).slice(0, 200), String(body.artista).slice(0, 200)));
 
   const q = String(body.q || '').trim().slice(0, 120);

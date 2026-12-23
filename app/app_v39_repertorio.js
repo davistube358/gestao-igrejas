@@ -7,7 +7,7 @@
    REP-6: visões por pasta e artista, incluir com tom e quem ministra, ouvir o evento no YouTube. */
 (function () {
   'use strict';
-  var VERSAO = 'REP-6';
+  var VERSAO = 'REP-7';
   var S = { rep: {}, carregando: {}, q: '', ed: null, achados: [], ev: {}, evCarga: {}, sugs: {}, sugCarga: {} };
   function U() { return (window.G2_MIN && window.G2_MIN._u) || null; }
   function $(id) { return document.getElementById(id); }
@@ -89,7 +89,7 @@
   function decidir(id, decisao, motivo) {
     var mid = S.mid; if (S.salvando) return; S.salvando = true;
     U().rpc('v39_min_suggestion_decide', { p: { id: id, decisao: decisao, motivo: motivo || null } })
-      .then(function () { U().toast(decisao === 'approved' ? 'Música no repertório. Quem sugeriu foi avisado.' : 'Sugestão recusada.'); })
+      .then(function () { U().toast(decisao === 'approved' ? 'Música no repertório. Quem sugeriu foi avisado.' : 'Sugestão recusada. Quem sugeriu foi avisado.'); })
       .catch(function (e) { U().toast(msg(e), true); })
       .then(function () { S.salvando = false; delete S.sugs[mid]; delete S.rep[mid]; carregar(mid); carregarSug(mid); });
   }
@@ -167,6 +167,7 @@
       '<button class="g-btn g-btn--outline" data-rp="buscar">Buscar</button></div><div id="rp-achados"></div>' +
       campo('rp-nome', 'Nome *', e.nome, 'maxlength="200"') + campo('rp-artista', 'Grupo ou banda *', e.artista, 'maxlength="200"') +
       campo('rp-album', 'Álbum', e.album, 'maxlength="200"') +
+      campo('rp-versao', 'Versão', e.versao, 'maxlength="60" list="rp-versoes" placeholder="Original"') + '<datalist id="rp-versoes"><option value="Original"><option value="Ao vivo"><option value="Acústica"></datalist>' +
       '<div class="rp-2"><div>' + campo('rp-tom', 'Tom original', e.tomOriginal, 'maxlength="12"') + '</div><div>' + campo('rp-tom2', 'Tom alterado', e.tomAlterado, 'maxlength="12"') + '</div>' +
       '<div>' + campo('rp-bpm', 'BPM', e.bpm, 'type="number" min="20" max="300" inputmode="numeric"') + '</div><div>' + campo('rp-dur', 'Duração (min:seg)', mmss(e.duracao), 'placeholder="05:05"') + '</div></div>' +
       '<div class="rp-consulta"><span id="rp-fonte"></span><button type="button" class="rp-mt" data-rp="multitracks">Consultar tom e BPM no MultiTracks ↗</button></div>' +
@@ -207,6 +208,8 @@
       if (d.bpm && !$('rp-bpm').value) $('rp-bpm').value = d.bpm;
       if (d.tom && !$('rp-tom').value) $('rp-tom').value = d.tom;
       f.textContent = d.bpm || d.tom ? 'Vindo de ' + d.fonte + '. Confira antes de salvar.' : 'Tom e BPM não encontrados.';
+      // o GetSongBPM exige o crédito com link
+      if (d.fonte === 'GetSongBPM') f.innerHTML = 'Vindo de <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM</a>. Confira antes de salvar.';
     }).catch(function () { if ($('rp-fonte')) $('rp-fonte').textContent = ''; });
   }
   function multitracks() {
@@ -217,7 +220,7 @@
     U().fecharModal(); U().toast(texto); delete S.rep[S.mid]; carregar(S.mid);
   }
   function salvar() {
-    var p = { id: S.ed.id || null, ministerioId: S.mid, nome: $('rp-nome').value.trim(), artista: $('rp-artista').value.trim(), album: $('rp-album').value.trim(),
+    var p = { id: S.ed.id || null, ministerioId: S.mid, nome: $('rp-nome').value.trim(), artista: $('rp-artista').value.trim(), album: $('rp-album').value.trim(), versao: $('rp-versao').value.trim(),
       capa: S.ed.capa || '', tomOriginal: $('rp-tom').value.trim(), tomAlterado: $('rp-tom2').value.trim(), bpm: $('rp-bpm').value, duracao: seg($('rp-dur').value),
       classificacao: $('rp-class').value.trim(), tema: $('rp-tema').value.trim(), pasta: $('rp-pasta').value.trim() };
     LINKS.forEach(function (l) { p[l[0]] = $('rp-' + l[0]).value.trim(); });
@@ -338,6 +341,7 @@
       U().modal('<h2 class="g-h2">Gerar repertório</h2><div class="ini-sub">Escolhe entre as músicas que estão há mais tempo sem tocar e deixa de fora o que tocou nas últimas ' + SEMANAS + ' semanas. Você confere antes de incluir.</div>' +
         '<div class="rp-3">' + campos + '</div>' +
         (temas.length ? '<label>Tema</label><select id="rp-g-tema"><option value="">Qualquer tema</option>' + temas.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>' : '') +
+        '<label>Dar preferência a</label><select id="rp-g-pref"><option value="">As que estão há mais tempo sem tocar</option><option value="culto">As mais cantadas neste dia e horário</option><option value="pop">As mais ouvidas no Deezer</option></select>' +
         '<div id="rp-sug"></div><div class="gap"></div><button class="g-btn g-btn--primary" data-rp="sugerir">Sugerir</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
     });
   }
@@ -352,23 +356,32 @@
     box.innerHTML = (S.sug.length ? S.sug.map(function (s, i) {
       var u = s.ultima ? 'última vez em ' + new Date(s.ultima).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : 'ainda sem registro';
       return '<div class="rp-linha"><b>' + (i + 1) + '</b>' + capa(s) + '<div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">' + esc(s.classificacao) +
-        (s.bpm ? ' · ' + s.bpm + ' BPM' : '') + ' · ' + u + '</div></div><button class="g-btn g-btn--outline g-btn--sm" data-rp="trocar" data-v="' + esc(s.id) + '">Trocar</button></div>';
+        (s.bpm ? ' · ' + s.bpm + ' BPM' : '') + ' · ' + u + (s.vezes ? ' · ' + s.vezes + 'x em 6 meses' : '') + '</div></div><button class="g-btn g-btn--outline g-btn--sm" data-rp="trocar" data-v="' + esc(s.id) + '">Trocar</button></div>';
     }).join('') + '<button class="g-btn g-btn--primary" style="width:100%" data-rp="aceitar">Incluir estas ' + S.sug.length + '</button>' : '<div class="g-empty">Nenhuma música disponível com esses filtros.</div>') +
       (S.falta.length ? '<div class="g-alert g-alert--warning">Faltaram músicas (' + esc(S.falta.join(' · ')) + '). Confira o tipo e o tema no Repertório.</div>' : '');
   }
   function sugerir() {
     var pedidos = TIPOS.map(function (t, i) { return [t, Math.max(0, Math.min(10, Number($('rp-q' + i).value) || 0))]; }).filter(function (p) { return p[1]; });
     var box = $('rp-sug'); if (!pedidos.length) return U().toast('Informe quantas músicas de cada tipo.', true);
-    var tema = $('rp-g-tema') ? $('rp-g-tema').value : '';
+    var tema = $('rp-g-tema') ? $('rp-g-tema').value : '', pref = $('rp-g-pref') ? $('rp-g-pref').value : '';
     box.innerHTML = '<div class="sb">Montando…</div>';
     U().rpc('v39_min_gen_context', { p_ministry_id: S.mid, p_event_id: S.evAtual.id }).then(function (d) {
+      if (pref !== 'pop') return d;
+      var l = ((d && d.musicas) || []).filter(function (s) { return !s.recente && !s.noEvento; }).slice(0, 40);
+      return invocar({ pop: l.map(function (s) { return { nome: s.nome, artista: s.artista }; }) }).then(function (x) {
+        if (!x || !x.ranks) throw new Error('sem ranks');
+        l.forEach(function (s, i) { s.pop = Number(x.ranks[i]) || 0; }); return d;
+      }).catch(function () { pref = ''; U().toast('Não consegui consultar o Deezer. Usei o tempo sem tocar.', true); return d; });
+    }).then(function (d) {
       var livres = ((d && d.musicas) || []).filter(function (s) { return !s.recente && !s.noEvento && (!tema || s.tema === tema); });
       var quando = function (s) { return s.ultima ? new Date(s.ultima).getTime() : 0; };
       S.sug = []; S.falta = []; S.fila = {};
       pedidos.forEach(function (p) {
         var l = livres.filter(function (s) { return s.classificacao === p[0]; })
           .map(function (s) { return { s: s, r: Math.random() }; })
-          .sort(function (a, b) { return quando(a.s) - quando(b.s) || a.r - b.r; }).map(function (x) { return x.s; });
+          .sort(function (a, b) {
+            var p = pref === 'culto' ? (Number(b.s.vezesCulto) || 0) - (Number(a.s.vezesCulto) || 0) : pref === 'pop' ? (b.s.pop || 0) - (a.s.pop || 0) : 0;
+            return p || quando(a.s) - quando(b.s) || a.r - b.r; }).map(function (x) { return x.s; });
         if (l.length < p[1]) S.falta.push(p[0] + ': ' + l.length + ' de ' + p[1]);
         S.sug = S.sug.concat(l.slice(0, p[1])); S.fila[p[0]] = l.slice(p[1]);
       });
@@ -416,13 +429,13 @@
     var caixa = function (rot, val) { return '<div><b>' + esc(val || '—') + '</b>' + rot + '</div>'; };
     var h = '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="fechar">‹ ' + esc(v.voltar) + '</button>' +
       '<div class="rp-topo">' + capa(s) + '<div><h2 class="g-h2">' + esc(s.nome) + '</h2><div class="sb">' + esc(s.artista) + '</div>' + (s.album ? '<div class="sb">Álbum: ' + esc(s.album) + '</div>' : '') +
-      (s.pessoa ? '<div class="sb">Com ' + esc(s.pessoa) + '</div>' : '') + '</div></div>';
+      (s.versao ? '<div class="sb">Versão: ' + esc(s.versao) + '</div>' : '') + (s.pessoa ? '<div class="sb">Com ' + esc(s.pessoa) + '</div>' : '') + '</div></div>';
     if (lk.length) h += '<div class="rp-atalhos">' + lk.map(function (l) { return '<a class="g-btn g-btn--outline g-btn--sm" href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer">' + l[1].split(' ')[0] + '</a>'; }).join('') + '</div>';
     h += '<div class="rp-3">' + caixa(s.noEvento ? 'Tom neste evento' : 'Tom', tom) + caixa('BPM', s.bpm) + caixa('Duração', mmss(s.duracao)) + '</div>';
     if (s.tomOriginal && s.tomOriginal !== tom) h += '<div class="sb">Tom original: ' + esc(s.tomOriginal) + '</div>';
     var marcas = [['Classificação', s.classificacao], ['Tema', s.tema], ['Pasta', s.pasta]].filter(function (x) { return x[1]; });
     var dest = s.destaqueNomes || [];
-    if (dest.length) h += '<div class="rp-ref"><span>Funções em destaque (' + dest.length + ')<span class="sb">' + esc(dest.join(', ')) + '</span></span></div>';
+    if (dest.length) h += '<button type="button" class="rp-ref rp-ref--btn" data-rp="destaques"><span>Funções em destaque (' + dest.length + ')<span class="sb">' + esc(dest.join(', ')) + '</span></span><b aria-hidden="true">›</b></button>';
     h += marcas.map(function (x) { return '<div class="rp-ref"><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('');
     h += lk.length ? lk.map(function (l) { return '<a class="rp-ref" href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer"><span>' + l[1] + '<span class="sb">' + esc(site(s[l[0]])) + '</span></span><b>abrir ↗</b></a>'; }).join('')
       : '<div class="g-empty">Nenhum link cadastrado.</div>';
@@ -432,10 +445,18 @@
     if ((S.rep[S.mid] || {}).podeEditar) h += '<div class="gap"></div><button type="button" class="g-btn g-btn--outline" data-rp="editar" data-v="' + esc(s.id) + '">Editar música</button>';
     U().modal(h);
   }
+  function destaques() {
+    var v = S.ver, s = v.itens[v.i], rs = (s.noEvento && S.evAtual && U().escalados && U().escalados(S.evAtual.id)) || [];
+    U().modal('<button type="button" class="g-btn g-btn--outline g-btn--sm" data-rp="voltarMusica">‹ ' + esc(s.nome) + '</button><h2 class="g-h2">Funções em destaque</h2>' +
+      (s.destaqueNomes || []).map(function (f) {
+        var quem = rs.filter(function (q) { return q.funcao === f; }).map(function (q) { return q.nome; }).join(', ');
+        return '<div class="rp-ref"><span>' + esc(f) + (s.noEvento ? '<span class="sb">' + esc(quem || 'Ninguém escalado neste evento') + '</span>' : '') + '</span></div>';
+      }).join(''));
+  }
   function passar(d) { var n = S.ver.i + Number(d); if (n >= 0 && n < S.ver.itens.length) { S.ver.i = n; mostrarMusica(); } }
 
   var ACOES = {
-    verRep: verRep, verEv: verEv, passar: passar, dest: marcarDestaque,
+    destaques: destaques, voltarMusica: mostrarMusica, verRep: verRep, verEv: verEv, passar: passar, dest: marcarDestaque,
     nova: function () { form(null); },
     editar: function (v) { var s = ((S.rep[S.mid] || {}).musicas || []).filter(function (x) { return x.id === v; })[0]; if (s) form(JSON.parse(JSON.stringify(s))); },
     buscar: buscar, usar: usar, multitracks: multitracks, salvar: salvar, situacao: situacao,
@@ -470,7 +491,7 @@
     st.textContent = '.rp-ver,.rp-nm{background:none;border:0;padding:0;color:var(--g-ink);cursor:pointer;text-align:left}.rp-ver{flex:none}.rp-nm{font:inherit;min-height:28px}' +
       '.rp-topo{display:flex;gap:14px;align-items:center;margin:12px 0}.rp-topo .rp-capa{width:96px;height:96px}.rp-atalhos{display:flex;flex-wrap:wrap;gap:8px}' +
       '.rp-ref{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--g-line);color:var(--g-ink);text-decoration:none;font:14px var(--g-font-ui)}.rp-ref .sb{display:block}' +
-      '.rp-nav{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.rp-nav .g-btn{min-width:56px}' +
+      '.rp-ref--btn{width:100%;background:none;border:0;border-top:1px solid var(--g-line);text-align:left;cursor:pointer}.rp-nav{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.rp-nav .g-btn{min-width:56px}' +
       '.rp-acoes{display:flex;gap:8px;margin-top:6px}.rp-busca{width:100%;margin-bottom:8px}.rp-linha{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--g-line)}.rp-linha[hidden]{display:none}' +
       '.rp-linha:first-child{border-top:0}.rp-linha .info{flex:1;min-width:0}.rp-capa{width:48px;height:48px;flex:none;border-radius:12px;background:var(--g-cloud) center/cover no-repeat}' +
       '.rp-tom{border:1px solid var(--g-line);border-radius:var(--g-r-full);padding:2px 10px;font:700 13px var(--g-font-ui)}' +
