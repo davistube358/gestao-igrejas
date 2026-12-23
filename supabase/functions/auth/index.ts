@@ -58,6 +58,9 @@ const first = (...names: string[]) => { for (const n of names) { const v = dep.e
 // ---------- mensagens (as do v38, quando existem) ----------
 const M = {
   informe: "Informe usuário e senha.",
+  bloqueioTotal: "Conta bloqueada por muitas senhas erradas. Toque em “Esqueci minha senha” ou fale com o Master da sua igreja.",
+  muitas: "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+  tempVencida: "Sua senha temporária venceu. Toque em “Esqueci minha senha” ou peça outra à liderança.",
   bloqueio: "Muitas tentativas. Aguarde 10 minutos e tente de novo.",
   invalido: "Usuário ou senha incorretos.",
   pendente: "Seu cadastro ainda está aguardando aprovação.",
@@ -65,7 +68,7 @@ const M = {
   bloqueado: "Usuário bloqueado. Fale com a liderança.",
   usuarioFormato: "Usuário deve ter de 3 a 30 caracteres: letras, números, ponto, hífen ou _.",
   nome: "Informe o nome completo.",
-  senhaMin: "A senha precisa ter pelo menos 6 caracteres.",
+  senhaMin: "A senha precisa ter pelo menos 8 caracteres.",
   aceite: "Para se cadastrar é preciso ler e aceitar a Política de Privacidade.",
   email: "Informe um e-mail válido — ele é usado para recuperar a senha.",
   usuarioExiste: "Este usuário já existe. Escolha outro.",
@@ -82,7 +85,7 @@ const M = {
   emailJaCadastrado: "Este e-mail já tem um cadastro no 2Gather. Use outro e-mail ou, se o cadastro for seu, entre com seu usuário ou toque em “Esqueci a senha ou o usuário”.",
   emailGoogleSemPedido: "Este e-mail já entrou com o Google, mas o pedido de acesso não foi concluído. Volte ao login, toque em “Entrar com Google” e preencha o “Solicitar acesso”.",
   senhaAtual: "Senha atual incorreta.",
-  senhaNova: "Nova senha inválida. Use pelo menos 6 caracteres.",
+  senhaNova: "Nova senha inválida. Use pelo menos 8 caracteres.",
   esqueci: "Se houver cadastro com esse e-mail ou usuário, enviamos um link para o e-mail cadastrado criar uma senha nova (confira também o spam). O pedido também foi registrado para a liderança.",
   emailNaoConfirmado: "Confirme seu e-mail para entrar: abra a mensagem que enviamos no cadastro e toque no link. Não encontrou? Use o botão para reenviar.",
   identificador: "Informe o e-mail ou o usuário.",
@@ -141,6 +144,32 @@ async function fingerprint(req: Request): Promise<string> {
   return (await sha256hex(ip + "|" + (req.headers.get("user-agent") || ""))).slice(0, 32);
 }
 const norm = (s: unknown) => String(s ?? "").toLowerCase().trim();
+
+// SENHA_BANCO_1: limite de tentativas por IP e por identificador (contagem no banco, so hash). Sem a funcao no banco
+//   ou com erro, deixa passar (o login nao pode parar por causa do contador).
+async function ipHash(req: Request): Promise<string> {
+  const ip = (req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0]).trim();
+  return (await sha256hex("ip|" + ip)).slice(0, 32);
+}
+async function dentroDoLimite(c: Clients, bucket: string, max: number, segundos: number, registrar: boolean): Promise<boolean> {
+  const r = await rpc(c.admin, "edge_rate_check", { p_bucket: bucket, p_max: max, p_window: segundos, p_hit: registrar });
+  return r.code ? true : r.data !== false;
+}
+// senha errada: conta no IP e no usuario informado (inclui cadastro pendente, que nao tem bloqueio de conta)
+async function chavesLogin(req: Request, usuario: string): Promise<[string, string]> {
+  return ["login:ip:" + await ipHash(req), "login:id:" + (await sha256hex(usuario)).slice(0, 32)];
+}
+// por IP vale para todos; por usuario so para quem ainda nao tem conta (cadastro pendente): a conta tem o bloqueio proprio
+async function loginPermitido(c: Clients, k: [string, string]): Promise<boolean> {
+  return await dentroDoLimite(c, k[0], 60, 900, false);
+}
+async function semContaPermitido(c: Clients, k: [string, string]): Promise<boolean> {
+  return await dentroDoLimite(c, k[1], 5, 600, false);
+}
+async function loginErrou(c: Clients, k: [string, string]) {
+  await dentroDoLimite(c, k[0], 60, 900, true);
+  await dentroDoLimite(c, k[1], 5, 600, true);
+}
 
 function tempPassword(): string {
   const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"; // sem 0 O 1 l I
@@ -208,14 +237,18 @@ async function logRecusa(c: Clients, usuario: string, motivo: string) {
 async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) {
   const usuario = norm(b.usuario), senha = String(b.senha ?? "");
   if (!usuario || !senha) return fail(400, M.informe, origin);
+  const lim = await chavesLogin(req, usuario);
+  if (!await loginPermitido(c, lim)) return fail(429, M.muitas, origin);
 
   const pre = await rpc(c.admin, "edge_login_precheck", { p_username: usuario });
   if (pre.code) return fail(500, M.erroGeral, origin);
   const st = pre.data?.state as string;
   const fp = await fingerprint(req);
 
-  if (st === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, M.bloqueio, origin); }
+  if (st === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, pre.data?.permanent ? M.bloqueioTotal : M.bloqueio, origin); }
+  if (!pre.data?.user_account_id && !await semContaPermitido(c, lim)) return fail(429, M.muitas, origin);
   if (st === "unknown" || !pre.data?.login_email) {
+    await loginErrou(c, lim);
     if (st === "unknown") await logRecusa(c, usuario, "usuario_inexistente");
     return fail(401, M.invalido, origin);
   }
@@ -227,6 +260,7 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
     return fail(403, M.emailNaoConfirmado, origin, { codigo: "EMAIL_NAO_CONFIRMADO" });
   }
   if (error || !data?.session) {
+    await loginErrou(c, lim);
     if (pre.data.user_account_id) {
       await rpc(c.admin, "edge_login_register_failure", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
     }
@@ -242,6 +276,12 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
     return fail(403, M.bloqueado, origin);
   }
 
+  // SENHA_BANCO_1: senha temporaria vale 72h
+  if (pre.data.temp_expired) {
+    await c.admin.auth.admin.signOut(data.session.access_token).catch(() => {});
+    await logRecusa(c, usuario, "conta_bloqueada");
+    return fail(403, M.tempVencida, origin, { codigo: "TEMP_PASSWORD_EXPIRED" });
+  }
   await rpc(c.admin, "edge_login_register_success", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
   const s = data.session;
   return out(200, {
@@ -256,7 +296,7 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
   const senha = String(b.senha ?? ""), email = norm(b.email);
   if (!RE_USER.test(usuario)) return fail(400, M.usuarioFormato, origin);
   if (!nome) return fail(400, M.nome, origin);
-  if (senha.length < 6) return fail(400, M.senhaMin, origin);
+  if (senha.length < 8) return fail(400, M.senhaMin, origin);
   if (b.aceite !== true) return fail(400, M.aceite, origin);
   if (!RE_MAIL.test(email)) return fail(400, M.email, origin);
   const church = await igrejaDe(c, b);
@@ -276,6 +316,9 @@ async function aRegister(c: Clients, b: Json, req: Request, origin: string | nul
   const av = await rpc(c.admin, "edge_username_available", { p_username: usuario });
   if (av.code) return fail(500, M.erroGeral, origin);
   if (av.data !== true) return fail(409, M.usuarioExiste, origin, { codigo: "USERNAME_TAKEN", sugestoes: await sugerirUsuarios(c, usuario, nome) });
+
+  // SENHA_BANCO_1: ate 20 cadastros por hora no mesmo IP (folga para o Wi-Fi da igreja)
+  if (!await dentroDoLimite(c, "cad:ip:" + await ipHash(req), 20, 3600, true)) return fail(429, M.muitas, origin);
 
   // EMAIL-1: conta com e-mail NAO confirmado; o e-mail de confirmacao sai depois que o pedido estiver gravado
   const created = await c.admin.auth.admin.createUser({ email, password: senha, email_confirm: false });
@@ -408,11 +451,12 @@ async function aGoogleEntrar(c: Clients, user: Chamador, req: Request, origin: s
   }
   if (st.estado === "active") {
     await rpc(c.admin, "edge_login_register_success", { p_user_account_id: st.conta!.id, p_request_fingerprint: await fingerprint(req) });
-    return out(200, { ok: true, estado: "ativo", usuario: st.conta!.username, must_change_password: false }, origin);
+    const pg = await rpc(c.admin, "edge_login_precheck", { p_username: st.conta!.username });
+    return out(200, { ok: true, estado: "ativo", usuario: st.conta!.username, must_change_password: !!pg.data?.must_change_password }, origin);
   }
   // pendente, recusado, travado ou bloqueado: a sessao do Google nao fica valendo
   await c.admin.auth.admin.signOut(user.jwt).catch(() => {});
-  if (st.estado === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, M.bloqueio, origin); }
+  if (st.estado === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, st.pre?.permanent ? M.bloqueioTotal : M.bloqueio, origin); }
   await logRecusa(c, usuario, st.estado === "pending" ? "cadastro_pendente" : st.estado === "refused" ? "cadastro_recusado" : "conta_bloqueada");
   if (st.estado === "pending") return fail(403, M.pendente, origin, { codigo: "PENDENTE" });
   if (st.estado === "refused") return fail(403, M.recusado, origin, { codigo: "RECUSADO" });
@@ -435,7 +479,7 @@ async function aPasskeyEntrar(c: Clients, user: Chamador, req: Request, origin: 
     return out(200, { ok: true, usuario: ua.data.username, must_change_password: !!pre.data?.must_change_password }, origin);
   }
   await c.admin.auth.admin.signOut(user.jwt).catch(() => {});
-  if (st === "locked") { await logRecusa(c, ua.data.username, "conta_travada"); return fail(429, M.bloqueio, origin); }
+  if (st === "locked") { await logRecusa(c, ua.data.username, "conta_travada"); return fail(429, pre.data?.permanent ? M.bloqueioTotal : M.bloqueio, origin); }
   await logRecusa(c, ua.data.username, st === "pending" ? "cadastro_pendente" : st === "refused" ? "cadastro_recusado" : "conta_bloqueada");
   if (st === "pending") return fail(403, M.pendente, origin, { codigo: "PENDENTE" });
   if (st === "refused") return fail(403, M.recusado, origin, { codigo: "RECUSADO" });
@@ -494,7 +538,7 @@ async function aGoogleVincular(c: Clients, b: Json, user: Chamador, req: Request
   if (pre.code) return fail(500, M.erroGeral, origin);
   const pst = pre.data?.state as string;
   const fp = await fingerprint(req);
-  if (pst === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, M.bloqueio, origin); }
+  if (pst === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, pre.data?.permanent ? M.bloqueioTotal : M.bloqueio, origin); }
   if (pst === "unknown" || !pre.data?.login_email) {
     if (pst === "unknown") await logRecusa(c, usuario, "usuario_inexistente");
     return fail(401, M.invalido, origin);
@@ -578,10 +622,13 @@ async function aUsernameCheck(c: Clients, b: Json, origin: string | null) {
 async function aResendConfirm(c: Clients, b: Json, req: Request, origin: string | null) {
   const usuario = norm(b.usuario), senha = String(b.senha ?? "");
   if (!usuario || !senha) return fail(400, M.informe, origin);
+  const lim = await chavesLogin(req, usuario);
+  if (!await loginPermitido(c, lim)) return fail(429, M.muitas, origin);
   const pre = await rpc(c.admin, "edge_login_precheck", { p_username: usuario });
   if (pre.code) return fail(500, M.erroGeral, origin);
-  if (pre.data?.state === "locked") return fail(429, M.bloqueio, origin);
-  if (!pre.data?.login_email) return fail(401, M.invalido, origin);
+  if (pre.data?.state === "locked") return fail(429, pre.data?.permanent ? M.bloqueioTotal : M.bloqueio, origin);
+  if (!pre.data?.user_account_id && !await semContaPermitido(c, lim)) return fail(429, M.muitas, origin);
+  if (!pre.data?.login_email) { await loginErrou(c, lim); return fail(401, M.invalido, origin); }
   const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
   if (!error && data?.session) {
     await c.admin.auth.admin.signOut(data.session.access_token).catch(() => {});
@@ -592,6 +639,7 @@ async function aResendConfirm(c: Clients, b: Json, req: Request, origin: string 
     if ((env as any)?.error) return fail(429, "Aguarde um minuto e tente reenviar de novo.", origin);
     return out(200, { ok: true, enviado: true }, origin);
   }
+  await loginErrou(c, lim);
   if (pre.data.user_account_id) await rpc(c.admin, "edge_login_register_failure", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: await fingerprint(req) });
   return fail(401, M.invalido, origin);
 }
@@ -599,6 +647,7 @@ async function aResendConfirm(c: Clients, b: Json, req: Request, origin: string 
 async function aForgot(c: Clients, b: Json, req: Request, origin: string | null) {
   const chave = norm(b.chave);
   if (chave.length < 3) return fail(400, M.identificador, origin);
+  if (!await dentroDoLimite(c, "rec:ip:" + await ipHash(req), 10, 900, true)) return fail(429, M.muitas, origin);
   const r = await rpc(c.admin, "edge_request_password_reset", { p_identifier: chave, p_fingerprint: await fingerprint(req) });
   if (r.code && r.code !== "IDENTIFIER_REQUIRED") return fail(500, M.erroGeral, origin);
   // EMAIL-1: link de nova senha pelo Supabase Auth. Por usuario, o e-mail vem do banco (so conta ativa).
@@ -610,6 +659,8 @@ async function aForgot(c: Clients, b: Json, req: Request, origin: string | null)
   }
   // ESQUECI-USUARIO-1: o e-mail traz o link E o usuario de login. Link gerado aqui (generateLink) e enviado pelo Resend.
   //   Sem Resend, conta nao ativa ou falha: volta ao e-mail padrao do Supabase (so o link), como antes.
+  // SENHA_BANCO_1: a trava de 2 min vale ANTES de gerar o link (gerar de novo invalida o anterior). Resposta igual.
+  if (email && !await dentroDoLimite(c, "rec:id:" + (await sha256hex(norm(email))).slice(0, 32), 1, 120, true)) email = "";
   if (email && !(await enviarLinkComUsuario(c, email))) await c.anon().auth.resetPasswordForEmail(email, { redirectTo: appUrl() }).catch(() => {});
   return out(200, { ok: true, msg: M.esqueci, link: true }, origin); // resposta sempre igual
 }
@@ -1083,7 +1134,7 @@ async function aExcluirMinhaConta(c: Clients, b: Json, user: { id: string }, ori
 
 async function aChangePassword(c: Clients, b: Json, user: { id: string; email?: string }, origin: string | null) {
   const atual = String(b.atual ?? ""), nova = String(b.nova ?? "");
-  if (nova.length < 6) return fail(400, M.senhaNova, origin);
+  if (nova.length < 8) return fail(400, M.senhaNova, origin);
   const acc = await rpc(c.admin, "edge_account_by_auth_user", { p_auth_user_id: user.id });
   if (acc.code || !acc.data) return fail(404, M.naoEncontrado, origin);
   if (acc.data.status !== "active") return fail(403, M.bloqueado, origin);
@@ -1235,7 +1286,7 @@ async function aConviteAceitar(c: Clients, b: Json, req: Request, origin: string
   if (!h) return fail(400, M_CONVITE.INVITE_INVALID, origin, { codigo: "INVITE_INVALID" });
   const usuario = norm(b.usuario), senha = String(b.senha ?? ""), email = norm(b.email), politicaV = String(b.politicaV ?? "").trim();
   if (!RE_USER.test(usuario)) return fail(400, M.usuarioFormato, origin);
-  if (senha.length < 6) return fail(400, M.senhaMin, origin);
+  if (senha.length < 8) return fail(400, M.senhaMin, origin);
   if (!RE_MAIL.test(email)) return fail(400, M.email, origin);
   if (b.aceite !== true) return fail(400, M.aceite, origin);
   if (!RE_VERSAO.test(politicaV)) return fail(409, M.politicaAtualizada, origin, { codigo: "PRIVACY_VERSION_NOT_CURRENT" });

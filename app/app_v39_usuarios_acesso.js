@@ -88,7 +88,7 @@
   // USUARIOS-43 (PERFIS_SEG_1): nível Pastor e os acessos sensíveis só o Master dá ou tira; a tela não oferece o que o banco recusa.
   var SENSIVEIS = ['treasury', 'health_professional', 'secretary', 'atend_manager'];
   function soMaster(code) { return !ehMaster() && SENSIVEIS.indexOf(code) >= 0; }
-  var VERSAO = 'USUARIOS-45';   // USUARIOS-44 (MODULOS-CLARO-1): aba Funções e textos claros. Antes: USUARIOS-43 (PERFIS_SEG_1). Antes: USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-46';   // USUARIOS-46 (SENHA-BANCO-1: desbloquear conta). Antes: USUARIOS-44 (MODULOS-CLARO-1): aba Funções e textos claros. Antes: USUARIOS-43 (PERFIS_SEG_1). Antes: USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -734,6 +734,7 @@
       (sp.conta ? '<div class="g-alert g-alert--warning" style="margin-top:12px">Conta suspensa em todas as igrejas' + (x.suspension_reason ? ': ' + esc(x.suspension_reason) : '') + '.</div>' : '') +
       '<div style="height:12px"></div><button class="g-btn ' + (susp ? 'g-btn--primary' : 'g-btn--danger') + '" id="g2u-susp" style="width:100%">' + (susp ? 'Reativar acesso' : 'Suspender acesso') + '</button>' +
       // USUARIOS-32 (USU_GESTAO_1): login e e-mail; excluir só master
+      '<div id="g2u-travada"></div>' +   // SENHA-BANCO-1: conta bloqueada por senha errada (so o Master ve)
       '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-senha" style="width:100%">Enviar senha temporária</button>' +   // SENHA-TEMP-1
       (x.must_change_password ? '<div class="g-sm g-muted" style="margin-top:4px">Já tem uma senha temporária: a pessoa ainda não criou a senha nova.</div>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-login" style="width:100%">Corrigir usuário ou e-mail</button>' +
@@ -758,6 +759,15 @@
       });
     });
     o.querySelector('#g2u-senha').addEventListener('click', function () { abrirSenhaTemp(x); });   // SENHA-TEMP-1
+    if (ehMaster()) rpc('v39_user_lock_get', { p_church_id: igrejaId(), p_user_account_id: id }).then(function (travada) {
+      var area = o.querySelector('#g2u-travada'); if (travada !== true || !area) return;
+      area.innerHTML = '<div class="g-alert g-alert--warning" style="margin-top:12px">Conta bloqueada por muitas senhas erradas.</div><div class="gap"></div><button class="g-btn g-btn--primary" id="g2u-liberar" style="width:100%">Desbloquear conta</button>';
+      area.querySelector('#g2u-liberar').addEventListener('click', function () {
+        rpc('v39_user_unlock', { p_church_id: igrejaId(), p_user_account_id: id })
+          .then(function () { area.innerHTML = ''; toast('Conta desbloqueada ✓'); })
+          .catch(function (e) { toast(traduz(e), 5000); });
+      });
+    }).catch(function () { /* sem a funcao no banco: nada aparece */ });
     o.querySelector('#g2u-login').addEventListener('click', function () { abrirCorrigirLogin(x); });
     if (o.querySelector('#g2u-excluir')) o.querySelector('#g2u-excluir').addEventListener('click', function () { abrirExcluirUsuario(x); });
     var box = o.querySelector('#g2u-mods');

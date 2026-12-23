@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.G2_GAB) return;
-  var P = window.G2_GAB = { versao: 'GAB-2B' };
+  var P = window.G2_GAB = { versao: 'GAB-3' };
   console.info('[2Gather] gabinete ' + P.versao);
 
   var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -102,6 +102,29 @@
     Array.prototype.forEach.call(document.querySelectorAll('iframe[data-gab-print]'), function (f) { if (f.parentNode) f.parentNode.removeChild(f); });
   };
   P.pode = function () { var a = acesso(); return !!(a && a.virada === true && (a.agendar || a.atender)); };
+
+  /* ───── GAB-3: tocar no aviso abre o dia do item (ou a aba Remarcar) ───── */
+  var alvo = null;
+  function irAlvo() {
+    if (!alvo) return;
+    if (!P.virou()) {   // app recém-aberto: o acesso ainda está sendo conferido
+      if (Date.now() - alvo.em < 20000) setTimeout(irAlvo, 500); else { if (alvo.senao) alvo.senao(); alvo = null; }
+      return;
+    }
+    var x = alvo; alvo = null;
+    if (!P.pode()) { if (x.senao) x.senao(); return; }
+    var dia = /^\d{4}-\d{2}-\d{2}$/.test(x.data || '') ? x.data : hoje();
+    if (x.agendaId) S.agenda = x.agendaId;
+    S.aba = x.aba === 'remarcar' ? 'remarcar' : 'semana'; S.dia = dia; S.ini = semanaDe(dia);
+    if (dia < (S.de || soma(hoje(), -365)) || dia > (S.ate || soma(hoje(), 365))) { S.de = soma(dia, -365); S.ate = soma(dia, 365); }
+    var g = G(); if (g && g.irAba) g.irAba('gabinete');
+    carregar(true).then(pintar);
+  }
+  P.abrirAviso = function (n, senao) {
+    var m = (n && n.meta) || {};
+    alvo = { agendaId: m.agendaId, data: String(m.data || '').slice(0, 10), aba: m.aba, senao: senao, em: Date.now() };
+    acesso(); irAlvo();
+  };
 
   /* ───── dados ───── */
   function carregar(forcar) {
@@ -468,7 +491,7 @@
       cartao('<div><b>Com:</b> ' + esc(ag.pastor) + '</div><div><b>Quando:</b> ' + DIAS[pd(c.data).getDay()] + ', ' + br(c.data) + ' · ' + esc(c.inicio) + '</div>' +
         (ag.local ? '<div><b>Local:</b> ' + esc(ag.local) + '</div>' : '') + '<div><b>Pessoa:</b> ' + esc(f.pessoa.nome) + '</div>') +
       (av.length ? '<div class="g-alert g-alert--warning">Atenção: o pastor tem ' + av.map(function (x) { return esc(x.nome); }).join(', ') + ' neste mesmo horário.</div>' : '') +
-      (window.G2_AUTO ? window.G2_AUTO.marca('gab_agendamento') : '') +   // etiqueta de envio automático (a ação pastoral entra na GAB_3)
+      (window.G2_AUTO ? window.G2_AUTO.marca('gab_agendamento') : '') +   // etiqueta de envio automático (GAB_3: ação gab_agendamento)
       grande('compartilhar|', 'Enviar comprovante (WhatsApp)') + grande('agendar|', 'Novo agendamento', 'outline') + grande('fechar|', 'Concluir', 'ghost'));
   }
 

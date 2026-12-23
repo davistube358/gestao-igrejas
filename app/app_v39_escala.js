@@ -17,7 +17,7 @@
    O WhatsApp continua pelo wa.me do líder (na sala do culto, módulo Kids); depois vira mensagem automática pela API. */
 (function () {
   'use strict';
-  var VERSAO = 'ESCALA-10';   // ESCALA-10 (MIN-PADRAO-1): escalas e trocas de todos os ministérios no Início, nos Avisos e no ministério.   // ESCALA-9 (AVISOS-LIMPAR-1): botão Limpar lidas nos Avisos. Antes: ESCALA-8 (MIN-ESC-1): aviso min_* abre o ministério. Antes: ESCALA-7
+  var VERSAO = 'ESCALA-12';   // ESCALA-12 (GAB-3): aviso gab_* abre o item no Gabinete. Antes: ESCALA-10 (MIN-PADRAO-1): escalas e trocas de todos os ministérios no Início, nos Avisos e no ministério.   // ESCALA-9 (AVISOS-LIMPAR-1): botão Limpar lidas nos Avisos. Antes: ESCALA-8 (MIN-ESC-1): aviso min_* abre o ministério. Antes: ESCALA-7
   if (window.G2_ESCALA) return;
   console.info('[2Gather] escala ' + VERSAO);
 
@@ -57,7 +57,7 @@
       }).catch(function () { /* sem a lista, o card só aparece com escala */ }))
     ]).catch(function (e) { if (semFuncao(e)) E.desligado = true; else { falhou = true; console.warn('[2Gather][escala]', e); } })
       .then(function () {
-        E.carregando = false; E.em = falhou ? 0 : Date.now(); pintarSino(); pintarCard();
+        E.carregando = false; E.em = falhou ? 0 : Date.now(); pintarSino(); pintarCard(); verPush();
         if (falhou && E.tentativas++ < 6) setTimeout(carregar, 4000 * E.tentativas);   // ESCALA-4: sessão ainda carregando
         else if (!falhou) E.tentativas = 0;
       });
@@ -155,10 +155,26 @@
     (n.status === 'unread' ? lerAviso(id) : Promise.resolve()).then(function () {
       if (n.tipo === 'membro_pedido' && window.G2_PUBLICO) { fechar(); G2_PUBLICO.pedidos('membro'); }   // PUBLICO-7: abre a aprovacao; "Quero conhecer" responde no proprio aviso
       else if (/^kids_/.test(n.tipo || '')) { fechar(); irInicio(); }
+      else if (/^gab_/.test(n.tipo || '') && window.G2_GAB && G2_GAB.abrirAviso) { fechar(); G2_GAB.abrirAviso(n, listaAvisos); }   // GAB-3
       else if (/^min_/.test(n.tipo || '') && n.meta && n.meta.ministry_id && window.G2_MIN && G2_MIN.abrir) { fechar(); G2_MIN.abrir(n.meta.ministry_id, 'agenda'); }   // MIN-ESC-1: escala dos outros ministérios
       else listaAvisos();
     });
   }
+  /* GAB-3: toque na notificação do celular. Só os avisos do Gabinete abrem o item; os demais seguem como antes. */
+  var doPush = null;
+  function abrirDoPush(id) { if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(id || ''))) { doPush = { id: String(id), ate: Date.now() + 120000 }; E.em = 0; if (E.carregando) setTimeout(function () { E.em = 0; carregar(); }, 1500); else carregar(); } }
+  function verPush() {
+    if (!doPush) return;
+    if (Date.now() > doPush.ate) { doPush = null; return; }
+    var id = doPush.id, n = (E.itens || []).filter(function (x) { return x.id === id; })[0]; if (!n) return;
+    doPush = null;
+    if (/^gab_/.test(n.tipo || '')) abrirAviso(id);
+  }
+  /* app fechado: a notificação abre ./?aviso=<id> */
+  try {
+    var qs = new URLSearchParams(location.search), qa = qs.get('aviso');
+    if (qa) { qs.delete('aviso'); history.replaceState(null, document.title, location.pathname + (qs.toString() ? '?' + qs.toString() : '') + location.hash); doPush = { id: qa, ate: Date.now() + 120000 }; }
+  } catch (e) { /* segue */ }
   function irInicio() {
     var g = G(), c = cfg();
     if (E.inicio) { var el = $('g2esc'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
@@ -311,6 +327,7 @@
   /* chamado no fim do render() do app.js */
   window.G2_ESCALA = {
     versao: VERSAO,
+    abrirDoPush: abrirDoPush,
     blocoMin: blocoMin,
     minhas: escalasMin,
     aposRender: function (ehInicio) {

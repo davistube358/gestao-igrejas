@@ -128,7 +128,7 @@
       var ctx = typeof V.sessionContext === 'function' ? await V.sessionContext() : null;
       V.context = ctx;
       // a partir daqui a pessoa já entrou: erro da sincronização é tratado pelo próprio app (não derruba a sessão)
-      Promise.resolve(window.g2EntrarComAuth(r.usuario, { data: { must_change_password: false, usuario: { username: r.usuario } }, session: ses, context: ctx }))
+      Promise.resolve(window.g2EntrarComAuth(r.usuario, { data: { must_change_password: !!r.must_change_password, usuario: { username: r.usuario } }, session: ses, context: ctx }))
         .catch(function (x) { console.warn('[2Gather][google] sincronização', x && x.message); });
       if (ida && ida.modo === 'vincularEntrar') setTimeout(function () { toast('Conta Google vinculada ✓. Seus dados, GC e ministérios continuam os mesmos. Da próxima vez, é só tocar em “Entrar com Google”.', 8000); }, 1500);
     } catch (e) {
