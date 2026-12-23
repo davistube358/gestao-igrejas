@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `gabinete2` · GAB-2B (Gabinete: ficha, foto, bairro/cidade, via de impressão; agenda alheia só leitura).
 - `minvoltar1` · MIN-VOLTAR-1 (voltar do celular fecha só a tela aberta nos ministérios).
 - `gabinete1` · GAB-2 (Gabinete: agenda pastoral própria).
 - `destaque1` · REP-5 (funções em destaque por música).
