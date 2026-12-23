@@ -1516,7 +1516,7 @@ function cadastrar() {
   var u = v('c-usuario').toLowerCase();
   if (!v('c-nome')) return erroEm('c-erro', 'Informe o nome completo.');
   if (!/^[a-z0-9._-]{3,30}$/.test(u)) return erroEm('c-erro', 'Usuário: de 3 a 30 caracteres, sem espaços ou acentos (letras, números, ponto, hífen).');
-  if ($('c-senha').value.length < 6) return erroEm('c-erro', 'A senha precisa ter pelo menos 6 caracteres.');
+  if ($('c-senha').value.length < 8) return erroEm('c-erro', 'A senha precisa ter pelo menos 8 caracteres.');
   if ($('c-senha').value !== $('c-senha2').value) return erroEm('c-erro', 'As senhas não conferem.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(($('c-email').value || '').trim())) return erroEm('c-erro', 'Informe um e-mail válido — ele é usado para recuperar a senha.');
   if (!$('c-aceite').checked) return erroEm('c-erro', 'Para se cadastrar, leia e aceite a Política de Privacidade.');
@@ -2561,7 +2561,7 @@ function salvarCorrecao(id, btn) {
   if (!/^[a-z0-9._-]{3,30}$/.test(login)) return toast('Usuário: 3 a 30 caracteres, sem espaços ou acentos.');
   if (login !== orig) {
     var sn = $('cu-senha').value;
-    if (sn.length < 6) { $('cu-senhawrap').classList.remove('hide'); return toast('Defina uma nova senha (mínimo 6 caracteres) para o novo usuário de acesso.', 4500); }
+    if (sn.length < 8) { $('cu-senhawrap').classList.remove('hide'); return toast('Defina uma nova senha (mínimo 8 caracteres) para o novo usuário de acesso.', 4500); }
     d.h = hashSenha(login, sn);
   }
   carregando(true, 'Salvando...');
@@ -2596,8 +2596,8 @@ function salvarUsuario(id) {
 }
 function redefinirSenha(id) {
   var u = (usuariosCache || []).filter(function (x) { return x.id === id; })[0]; if (!u) return;
-  gPedirTexto({ texto: 'Nova senha provisória para @' + u.usuario + ' (mínimo 6 caracteres).\nInforme a pessoa e peça para trocar em Conta.', senha: true,   // PROMPT-1
-    erro: function (v) { return v.length < 6 ? 'A senha precisa ter pelo menos 6 caracteres.' : ''; } }).then(function (s) {
+  gPedirTexto({ texto: 'Nova senha provisória para @' + u.usuario + ' (mínimo 8 caracteres).\nInforme a pessoa e peça para trocar em Conta.', senha: true,   // PROMPT-1
+    erro: function (v) { return v.length < 8 ? 'A senha precisa ter pelo menos 8 caracteres.' : ''; } }).then(function (s) {
     if (s === null) return;
     carregando(true, 'Redefinindo...');
     chamar('redefinirSenha', { id: id, h: hashSenha(u.usuario, s) }).then(function () { toast('Senha redefinida ✓'); fechar(); })
@@ -2792,7 +2792,7 @@ function v39TrocarSenha(atual, nova) {
 }
 function confirmarSenha() {
   var a = $('ts-a').value, n = $('ts-n').value, c = $('ts-c').value, us = eu().usuario;
-  if (n.length < 6) return toast('A nova senha precisa ter pelo menos 6 caracteres.');
+  if (n.length < 8) return toast('A nova senha precisa ter pelo menos 8 caracteres.');
   if (n !== c) return toast('As senhas não conferem.');
   carregando(true, 'Salvando...');
   var tr = cfg.token === 'supabase-v39' ? v39TrocarSenha(a, n) : chamar('trocarSenha', { atual: hashSenha(us, a), nova: hashSenha(us, n) });
@@ -9668,13 +9668,13 @@ setInterval(function () {
 function verificarSenhaTemp() {
   if (!cfg.token || !cfg.usuario || !cfg.usuario.trocarSenha || senhaObrig) return;
   senhaObrig = true;
-  abrirModal('<h2 class="g-h2">Crie sua nova senha</h2><div class="g-alert g-alert--warning" style="margin-top:6px">Você entrou com uma <b>senha temporária</b>. Para continuar, defina uma senha nova (mínimo 6 caracteres).</div>' +
+  abrirModal('<h2 class="g-h2">Crie sua nova senha</h2><div class="g-alert g-alert--warning" style="margin-top:6px">Você entrou com uma <b>senha temporária</b>. Para continuar, defina uma senha nova (mínimo 8 caracteres).</div>' +
     '<label>Nova senha</label><input id="ns-n" type="password" autocomplete="new-password"><label>Confirmar nova senha</label><input id="ns-c" type="password" autocomplete="new-password">' +
     '<div style="height:14px"></div><button class="g-btn g-btn--primary" data-a="salvarSenhaNova">Salvar e continuar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="sairSenhaTemp">Sair</button>');
 }
 function salvarSenhaNova() {
   var n = $('ns-n').value, c = $('ns-c').value, us = eu().usuario;
-  if (n.length < 6) return toast('A senha precisa ter pelo menos 6 caracteres.');
+  if (n.length < 8) return toast('A senha precisa ter pelo menos 8 caracteres.');
   if (n !== c) return toast('As senhas não conferem.');
   carregando(true, 'Salvando...');
   (cfg.token === 'supabase-v39' ? v39TrocarSenha('', n) : chamar('trocarSenha', { atual: '', nova: hashSenha(us, n) })).then(function () {

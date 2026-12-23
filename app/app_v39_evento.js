@@ -1,0 +1,249 @@
+/* 2Gather — EVT-1: telas do evento que faltavam (mockup aprovado).
+   Detalhes (horário e equipe, minha agenda, histórico, comentários), Salas do Kids (orientações),
+   Local (onde, sobre a atividade, mapa) e cadastro de locais do ministério.
+   Dados: v39_min_event_extra (mesmo cache do repertório), v39_min_event_comment, v39_min_event_info_set,
+   v39_min_location_note_set, v39_kids_room_guidance_set e v39_min_locations (MIN_SALAS_1). */
+(function () {
+  'use strict';
+  var VERSAO = 'EVT-1';
+  var S = { m: null, e: null, pend: [], loc: {}, locCarga: {}, aba: 'active', q: '', salvando: false };
+  function U() { return (window.G2_MIN && window.G2_MIN._u) || null; }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function msg(e) { return U().traduz ? U().traduz(e) : (e && e.message) || 'Erro'; }
+  function quando(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function hora(iso) { var d = new Date(iso); return iso && !isNaN(d) ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''; }
+  function texto(t) { return esc(t).replace(/\r?\n/g, '<br>'); }
+  function aberto(e) { return e.status !== 'completed' && e.status !== 'cancelled' && !e.travado; }
+
+  var IC = {
+    time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v5l3 2"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.7 7L3 21l2-6.3A8 8 0 1 1 21 12z"/>'
+  };
+  function icone(n) { return '<span class="evx-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + IC[n] + '</svg></span>'; }
+  function item(ic, titulo, sub, attrs) {
+    return '<button type="button" class="evx-item" ' + attrs + '>' + icone(ic) + '<span class="info"><b>' + titulo + '</b><span class="sb">' + sub + '</span></span><span aria-hidden="true">›</span></button>';
+  }
+  function guardar(m, e) { S.m = m; S.e = e; estilos(); }
+  function dados(m, e) { guardar(m, e); return window.G2_REP ? G2_REP.dados(m, e) : null; }
+
+  /* ───────── Detalhes ───────── */
+  function detalhes(m, e, rs) {
+    var d = dados(m, e), n = d && !d.erro ? (d.comentarios || []).length : 0;
+    var eq = rs && rs.total ? rs.confirmados + ' de ' + rs.total + ' confirmados' : 'Ninguém escalado ainda';
+    var h = '<div class="g-card evx-lista">' +
+      item('time', 'Horário e equipe', esc(hora(e.inicio)) + (e.fim ? ' às ' + esc(hora(e.fim)) : '') + ' · ' + eq, 'data-m="abaEv" data-v="e"') +
+      item('cal', 'Minha agenda', 'Adicionar ao calendário do celular', 'data-m="agendaCel" data-v="' + esc(e.id) + '"');
+    if (d && !d.erro) h += item('hist', 'Histórico de alterações', 'Quem mudou o quê', 'data-evx="historico"') +
+      item('chat', 'Comentários', n ? n + (n === 1 ? ' recado' : ' recados') : 'Recados da equipe', 'data-evx="comentarios"');
+    return h + '</div>';
+  }
+  /* lê de novo antes de abrir: outra pessoa pode ter escrito */
+  function fresco(f) {
+    var m = S.m, e = S.e;
+    U().rpc('v39_min_event_extra', { p_ministry_id: m.id, p_event_id: e.id })
+      .then(function (r) { G2_REP.guardar(e.id, r); f(r || {}); U().pintar(); })
+      .catch(function (x) { U().toast(msg(x), true); });
+  }
+  function fechar() { return '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>'; }
+  function historico() {
+    fresco(function (d) {
+      var l = d.historico || [];
+      U().modal('<h2 class="g-h2">Histórico de alterações</h2>' + (l.length ? l.map(function (x) {
+        return '<div class="evx-reg"><div><b>' + esc(x.por || 'Sistema') + '</b> ' + esc(x.acao) + (x.detalhe ? ': ' + esc(x.detalhe) : '') + '</div><div class="sb">' + esc(quando(x.em)) + '</div></div>';
+      }).join('') : '<div class="g-empty">Nenhuma alteração registrada.</div>') + fechar());
+    });
+  }
+  function telaComentarios(d) {
+    var l = d.comentarios || [];
+    U().modal('<h2 class="g-h2">Comentários</h2>' + (l.length ? l.map(function (c) {
+      return '<div class="evx-reg"><div><b>' + esc(c.nome) + '</b> <span class="sb">' + esc(quando(c.em)) + '</span></div><div>' + texto(c.texto) + '</div>' +
+        (c.meu || d.podeEditar ? '<button type="button" class="evx-link" data-evx="apagar" data-v="' + esc(c.id) + '">Remover</button>' : '') + '</div>';
+    }).join('') : '<div class="g-empty">Nenhum recado ainda.</div>') +
+      (S.e.status === 'cancelled' ? '' : '<label>Novo recado</label><textarea id="evx-com" rows="3" maxlength="1000"></textarea><div class="gap"></div><button class="g-btn g-btn--primary" data-evx="comentar">Enviar</button>') + fechar());
+  }
+  function comentarios() { fresco(telaComentarios); }
+  function gravar(nome, p, ok, depois) {
+    if (S.salvando) return; S.salvando = true;
+    U().rpc(nome, { p: p }).then(function () { if (ok) U().toast(ok); depois(); })
+      .catch(function (x) { U().toast(msg(x), true); }).then(function () { S.salvando = false; });
+  }
+  function comentar() {
+    var t = $('evx-com').value.trim(); if (!t) return U().toast('Escreva o recado.', true);
+    gravar('v39_min_event_comment', { ministerioId: S.m.id, eventoId: S.e.id, texto: t }, 'Recado enviado.', comentarios);
+  }
+  function apagar(id) {
+    if (!window.confirm('Remover este recado?')) return;
+    gravar('v39_min_event_comment', { ministerioId: S.m.id, eventoId: S.e.id, removerId: id }, 'Recado removido.', comentarios);
+  }
+
+  /* ───────── Escala: lembrar quem não respondeu (abre o WhatsApp de cada pessoa) ───────── */
+  function botaoLembrar(m, e, rs) {
+    guardar(m, e);
+    var vistos = {};
+    S.pend = ((rs && rs.escalados) || []).filter(function (q) { if (q.resposta !== 'pending' || vistos[q.pessoaId]) return false; vistos[q.pessoaId] = 1; return true; });
+    return S.pend.length && aberto(e) ? '<div class="gap"></div><button type="button" class="g-btn g-btn--outline" style="width:100%" data-evx="lembrar">Lembrar quem não respondeu (' + S.pend.length + ')</button>' : '';
+  }
+  function lembrar() {
+    var d = new Date(S.e.inicio), dia = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    U().modal('<h2 class="g-h2">Lembrar quem não respondeu</h2>' + S.pend.map(function (q) {
+      var tel = U().telefone ? U().telefone(q.pessoaId) : '';
+      if (tel && tel.length <= 11) tel = '55' + tel;
+      var t = 'Oi, ' + String(q.nome).split(' ')[0] + '! Você está na escala de ' + S.e.nome + ' (' + dia + ' ' + hora(S.e.inicio) + '). Pode confirmar no 2Gather?';
+      return '<div class="evx-reg evx-lado"><b>' + esc(q.nome) + '</b>' + (tel ? '<a class="g-btn g-btn--outline g-btn--sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + esc(tel) + '?text=' + encodeURIComponent(t) + '">WhatsApp</a>' : '<span class="sb">sem WhatsApp cadastrado</span>') + '</div>';
+    }).join('') + fechar());
+  }
+
+  /* ───────── Kids: Salas do culto ───────── */
+  function idades(r) { return r.idadeMax == null ? '' : r.idadeMin + ' a ' + r.idadeMax + (r.unidade === 'meses' ? ' meses' : ' anos'); }
+  function salas(m, e, rs) {
+    var d = dados(m, e);
+    if (!d) return '<div class="g-card"><div class="g-empty">Carregando as salas…</div></div>';
+    if (d.erro) return '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div>';
+    var l = d.salas || [], esc_ = (rs && rs.escalados) || [], aviso = d.info && d.info.orientacoes;
+    var h = aviso ? '<div class="g-card"><div class="g-eyebrow">Aviso deste culto</div>' + texto(aviso) + '</div>' : '';
+    h += l.length ? l.map(function (r) {
+      var equipe = esc_.filter(function (q) { return q.sala === r.nome; }).map(function (q) { return (q.funcao ? esc(q.funcao) + ': ' : '') + esc(q.nome); }).join(' · ');
+      return '<div class="g-card"><div class="nm">' + esc(r.nome) + (idades(r) ? ' · ' + esc(idades(r)) : '') + '</div><div class="sb">' + (equipe || 'Sem professor escalado') + '</div>' +
+        '<div class="evx-ori"><b>Orientações da sala</b>' + (r.orientacoes ? texto(r.orientacoes) : '<span class="sb">Sem orientações cadastradas.</span>') + '</div></div>';
+    }).join('') : '<div class="g-card"><div class="g-empty">Salas ainda não montadas.</div></div>';
+    if (d.podeEditar) h += '<button type="button" class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" data-evx="editarSalas">Editar orientações</button>';
+    return h;
+  }
+  function editarSalas() {
+    fresco(function (d) {
+      var ev = aberto(S.e);
+      U().modal('<h2 class="g-h2">Orientações</h2>' +
+        (ev ? '<label>Aviso deste culto (lição, lanche…)</label><textarea id="evx-aviso" rows="3" maxlength="2000">' + esc(d.info && d.info.orientacoes) + '</textarea>' : '') +
+        (d.salas || []).filter(function (r) { return r.salaId; }).map(function (r) { return '<label>' + esc(r.nome) + ' · vale para todos os cultos</label><textarea class="evx-sala" rows="3" maxlength="2000" data-sala="' + esc(r.salaId) + '" data-antes="' + esc(r.orientacoes) + '">' + esc(r.orientacoes) + '</textarea>'; }).join('') +
+        '<div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarSalas">Salvar</button>' + fechar());
+      S.antes = (d.info && d.info.orientacoes) || '';
+    });
+  }
+  function salvarSalas() {
+    if (S.salvando) return; S.salvando = true;
+    var passos = [], av = $('evx-aviso');
+    if (av && av.value.trim() !== S.antes) passos.push(['v39_min_event_info_set', { ministerioId: S.m.id, eventoId: S.e.id, orientacoes: av.value.trim() }]);
+    Array.prototype.forEach.call(document.querySelectorAll('.evx-sala'), function (t) {
+      if (t.value.trim() !== t.getAttribute('data-antes')) passos.push(['v39_kids_room_guidance_set', { salaId: t.getAttribute('data-sala'), orientacoes: t.value.trim() }]);
+    });
+    passos.reduce(function (p, x) { return p.then(function () { return U().rpc(x[0], { p: x[1] }); }); }, Promise.resolve())
+      .then(function () { U().fecharModal(); U().toast('Orientações salvas.'); }).catch(function (x) { U().toast(msg(x), true); })
+      .then(function () { S.salvando = false; G2_REP.esquecer(S.e.id); U().pintar(); });
+  }
+
+  /* ───────── Demais ministérios: Local ───────── */
+  function mapa(nome) {
+    var g = window.__gc || {}, c = {}; try { c = (g.cfg && g.cfg()) || {}; } catch (x) { c = {}; }
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([nome, c.endereco].filter(Boolean).join(', '));
+  }
+  function local(m, e) {
+    var d = dados(m, e), info = (d && !d.erro && d.info) || {}, loc = d && !d.erro ? d.local : null, nome = (loc && loc.nome) || e.local;
+    var h = '<div class="g-card"><div class="g-eyebrow">Onde</div>' + (nome ? '<div class="nm">' + esc(nome) + '</div>' : '<div class="g-empty">Local ainda não informado.</div>') +
+      (info.chegada ? '<div class="sb">' + esc(info.chegada) + '</div>' : '') +
+      (window.G2_LOC ? '<div style="margin-top:8px">' + G2_LOC.seloAprovacao(e) + '</div>' : '') + '</div>';
+    if (!d) return h + '<div class="g-card"><div class="g-empty">Carregando as orientações…</div></div>';
+    if (d.erro) return h + '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div>';
+    var sobre = [info.orientacoes, loc && loc.orientacoes].filter(Boolean);
+    h += '<div class="g-card"><div class="g-eyebrow">Sobre a atividade</div>' + (sobre.length ? sobre.map(function (t) { return '<p style="margin:4px 0">' + texto(t) + '</p>'; }).join('') : '<div class="sb">Sem orientações ainda.</div>') + '</div>';
+    if (nome) h += '<a class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" target="_blank" rel="noopener noreferrer" href="' + esc(mapa(nome)) + '">Abrir no mapa</a>';
+    if (d.podeEditar && aberto(e)) h += '<button type="button" class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" data-evx="editarLocal">Editar local e orientações</button>';
+    return h;
+  }
+  function editarLocal() {
+    fresco(function (d) {
+      var info = d.info || {}, loc = d.local;
+      S.antes = { chegada: info.chegada || '', ori: info.orientacoes || '', nota: (loc && loc.orientacoes) || '', loc: loc && loc.id };
+      U().modal('<h2 class="g-h2">Local e orientações</h2><div class="sb">' + esc((loc && loc.nome) || S.e.local || 'Sem local') + '</div>' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-m="ajustarEv" data-v="' + esc(S.e.id) + '">Trocar o local</button>' +
+        '<label>Chegada (só neste evento)</label><input id="evx-cheg" maxlength="200" placeholder="Ex.: chegar 30 minutos antes" value="' + esc(S.antes.chegada) + '">' +
+        '<label>Sobre a atividade (só neste evento)</label><textarea id="evx-ori" rows="3" maxlength="2000">' + esc(S.antes.ori) + '</textarea>' +
+        (loc ? '<label>Orientações do local (todos os eventos)</label><textarea id="evx-nota" rows="3" maxlength="2000">' + esc(S.antes.nota) + '</textarea>' : '') +
+        '<div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarLocal">Salvar</button>' + fechar());
+    });
+  }
+  function salvarLocal() {
+    if (S.salvando) return; S.salvando = true;
+    var a = S.antes, c = $('evx-cheg').value.trim(), o = $('evx-ori').value.trim(), n = $('evx-nota'), p = Promise.resolve();
+    if (c !== a.chegada || o !== a.ori) p = U().rpc('v39_min_event_info_set', { p: { ministerioId: S.m.id, eventoId: S.e.id, chegada: c, orientacoes: o } });
+    if (n && n.value.trim() !== a.nota) p = p.then(function () { return U().rpc('v39_min_location_note_set', { p: { ministerioId: S.m.id, localId: a.loc, orientacoes: n.value.trim() } }); });
+    p.then(function () { U().fecharModal(); U().toast('Salvo.'); delete S.loc[S.m.id]; }).catch(function (x) { U().toast(msg(x), true); })
+      .then(function () { S.salvando = false; G2_REP.esquecer(S.e.id); U().pintar(); });
+  }
+
+  /* ───────── cadastro de locais do ministério ───────── */
+  function carregarLocais(mid) {
+    if (S.locCarga[mid]) return; S.locCarga[mid] = true;
+    if (window.G2_LOC && G2_LOC.carregar) G2_LOC.carregar().then(function () { U().pintar(); });   // para saber se pode cadastrar local
+    U().rpc('v39_min_locations', { p_ministry_id: mid }).then(function (r) { S.loc[mid] = r || { locais: [] }; })
+      .catch(function (x) { S.loc[mid] = { erro: msg(x), locais: [] }; }).then(function () { S.locCarga[mid] = false; U().pintar(); });
+  }
+  function filtrar() {
+    var q = S.q.toLowerCase();
+    Array.prototype.forEach.call(document.querySelectorAll('.evx-item[data-nome]'), function (el) { el.hidden = el.getAttribute('data-nome').indexOf(q) < 0; });
+  }
+  function locais(m) {
+    S.m = m; estilos();
+    var d = S.loc[m.id];
+    if (!d) { carregarLocais(m.id); return '<div class="g-card"><div class="g-empty">Carregando os locais…</div></div>'; }
+    if (d.erro) return '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div><button class="g-btn g-btn--outline" data-evx="recarregarLocais">Tentar de novo</button>';
+    var ativos = d.locais.filter(function (l) { return l.status === 'active'; }), inat = d.locais.filter(function (l) { return l.status !== 'active'; });
+    var chip = function (v, t) { return '<button type="button" data-evx="abaLoc" data-v="' + v + '" class="' + (S.aba === v ? 'on' : '') + '">' + t + '</button>'; };
+    var lista = S.aba === 'active' ? ativos : inat;
+    var h = '<input type="search" class="evx-busca" id="evx-busca" placeholder="Nome do local" aria-label="Buscar local" value="' + esc(S.q) + '">' +
+      '<div class="mn-chips">' + chip('active', 'Locais ' + ativos.length) + chip('inactive', 'Inativos ' + inat.length) + '</div>';
+    h += lista.length ? '<div class="g-card evx-lista">' + lista.map(function (l) {
+      var sub = l.orientacoes ? esc(String(l.orientacoes).split('\n')[0].slice(0, 80)) : 'Orientações e materiais';
+      return '<button type="button" class="evx-item" data-evx="verLocal" data-v="' + esc(l.id) + '" data-nome="' + esc(String(l.nome).toLowerCase()) + '"><span class="info"><b>' + esc(l.nome) + '</b><span class="sb">' + sub + '</span></span><span aria-hidden="true">›</span></button>';
+    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Nenhum local aqui.</div></div>';
+    // o cadastro de locais é da igreja: só quem tem a permissão de Locais cria ou inativa
+    if (window.G2_LOC && G2_LOC.podeGerir && G2_LOC.podeGerir()) h += '<button type="button" class="g-btn g-btn--primary" style="width:100%" data-loc="tela">+ Cadastrar local</button>';
+    if (S.q) setTimeout(filtrar, 0);
+    return h;
+  }
+  function verLocal(id) {
+    var d = S.loc[S.m.id], l = d.locais.filter(function (x) { return x.id === id; })[0]; if (!l) return;
+    var h = '<h2 class="g-h2">' + esc(l.nome) + '</h2>' + (l.capacidade ? '<div class="sb">Até ' + esc(l.capacidade) + ' pessoas</div>' : '') + (l.obs ? '<div class="sb">' + texto(l.obs) + '</div>' : '');
+    h += d.podeEditar ? '<label>Orientações e materiais deste ministério</label><textarea id="evx-nota" rows="5" maxlength="2000">' + esc(l.orientacoes) + '</textarea><div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarNota" data-v="' + esc(l.id) + '">Salvar</button>'
+      : '<div class="evx-ori"><b>Orientações e materiais</b>' + (l.orientacoes ? texto(l.orientacoes) : '<span class="sb">Sem orientações ainda.</span>') + '</div>';
+    U().modal(h + '<div class="gap"></div><a class="g-btn g-btn--outline" style="width:100%" target="_blank" rel="noopener noreferrer" href="' + esc(mapa(l.nome)) + '">Abrir no mapa</a>' + fechar());
+  }
+  function salvarNota(id) {
+    var mid = S.m.id;
+    gravar('v39_min_location_note_set', { ministerioId: mid, localId: id, orientacoes: $('evx-nota').value.trim() }, 'Orientações salvas.',
+      function () { U().fecharModal(); delete S.loc[mid]; carregarLocais(mid); });
+  }
+
+  var ACOES = {
+    historico: historico, comentarios: comentarios, comentar: comentar, apagar: apagar, lembrar: lembrar,
+    editarSalas: editarSalas, salvarSalas: salvarSalas, editarLocal: editarLocal, salvarLocal: salvarLocal,
+    abaLoc: function (v) { S.aba = v; U().pintar(); }, verLocal: verLocal, salvarNota: salvarNota,
+    recarregarLocais: function () { delete S.loc[S.m.id]; U().pintar(); }
+  };
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-evx]'); if (!t || !U()) return;
+    var a = t.getAttribute('data-evx'); if (!ACOES[a]) return;
+    ev.preventDefault(); ev.stopPropagation(); ACOES[a](t.getAttribute('data-v'));
+  }, true);
+  /* ao entrar em Locais, ou ir ao cadastro da igreja, a lista é lida de novo */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-loc],[data-m="abaMin"][data-v="locais"]'); if (t) S.loc = {};
+  }, true);
+  document.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'evx-busca') { S.q = ev.target.value; filtrar(); } });
+
+  function estilos() {
+    if ($('evx-css')) return;
+    var st = document.createElement('style'); st.id = 'evx-css';
+    st.textContent = '.evx-lista{padding:4px 16px}.evx-item{display:flex;gap:12px;align-items:center;width:100%;min-height:56px;padding:10px 0;background:none;border:0;border-top:1px solid var(--g-line);color:var(--g-ink);text-align:left;font:14px var(--g-font-ui);cursor:pointer}' +
+      '.evx-item:first-child{border-top:0}.evx-item[hidden]{display:none}.evx-item .info{flex:1;min-width:0}.evx-item .info span,.evx-item .info b{display:block}.evx-ic{width:44px;height:44px;flex:none;border-radius:12px;background:var(--g-cloud);display:flex;align-items:center;justify-content:center}' +
+      '.evx-reg{padding:10px 0;border-top:1px solid var(--g-line);font:14px var(--g-font-ui)}.evx-lado{display:flex;justify-content:space-between;align-items:center;gap:12px}' +
+      '.evx-link{background:none;border:0;padding:6px 0;font:12px var(--g-font-ui);color:var(--g-muted);text-decoration:underline;cursor:pointer}' +
+      '.evx-ori{background:var(--g-cloud);border-radius:14px;padding:10px 12px;margin-top:8px}.evx-ori b,.evx-ori span{display:block}.evx-busca{width:100%;min-height:44px;margin-bottom:8px;padding:8px 14px;border:1px solid var(--g-line);border-radius:14px;background:var(--g-surface);color:var(--g-ink);font:14px var(--g-font-ui)}';
+    document.head.appendChild(st);
+  }
+
+  window.G2_EVX = { versao: VERSAO, detalhes: detalhes, lembrar: botaoLembrar, salas: salas, local: local, locais: locais, limpar: function () { S.loc = {}; } };
+  try { console.info('[2Gather] evento ' + VERSAO); } catch (e) { /* sem console */ }
+})();
