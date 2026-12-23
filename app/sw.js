@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-senha1';   // SENHA-2 (senha mínima de 8 caracteres; limite de tentativas; desbloquear conta). Antes: evento1 · EVT-1 (Detalhes, Salas e Local do evento; repertório por pasta e artista).
+var VERSAO = '2gather-v39-gabinete3';   // GAB-3 (avisos da agenda pastoral, lembretes e toque que abre o item). Antes: senha1 · SENHA-2 (senha mínima de 8 caracteres; limite de tentativas; desbloquear conta).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {
@@ -49,15 +49,17 @@ self.addEventListener('push', function (e) {
   try { d = e.data.json(); } catch (x) {}
   e.waitUntil(self.registration.showNotification(d.titulo || '2Gather', {
     body: d.corpo || 'Você tem um novo aviso.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
-    tag: d.id || 'g2-push', data: { aba: 'avisos' }
+    tag: d.id || 'g2-push', data: { aba: 'avisos', id: d.id || '' }
   }));
 });
 
 /* Toque na notificação: abre o app e leva aos avisos */
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
+  var id = String((e.notification.data || {}).id || '');   // GAB-3: só o identificador do aviso, nada do conteúdo
+  if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)) id = '';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (l) {
-    for (var i = 0; i < l.length; i++) { l[i].postMessage({ tipo: 'ABRIR' }); if ('focus' in l[i]) return l[i].focus(); }
-    return self.clients.openWindow('./');
+    for (var i = 0; i < l.length; i++) { l[i].postMessage({ tipo: 'ABRIR', aviso: id }); if ('focus' in l[i]) return l[i].focus(); }
+    return self.clients.openWindow(id ? './?aviso=' + id : './');
   }));
 });
