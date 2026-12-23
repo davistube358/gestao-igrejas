@@ -3,7 +3,7 @@
    Líder: botão "Acesso da equipe" na aba Mais do GC. Quem decide é sempre o banco (DELEG_GC_1). */
 (function () {
   'use strict';
-  var VERSAO = 'DELEG-1';
+  var VERSAO = 'DELEG-2';
 
   function cfg() { try { return (window.__gcConvite && window.__gcConvite.cfg()) || {}; } catch (e) { return {}; } }
   function igrejaId() { var u = cfg().usuario; return u && u.igrejaId; }
@@ -48,7 +48,7 @@
           var ativa = l.situacao === 'ativa';
           return '<div class="g-card" style="margin-top:8px;padding:10px 14px"><div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1;min-width:0">' +
             '<b style="font-size:13.5px">' + esc(l.pessoa) + ' · ' + esc(l.permissaoNome) + '</b>' +
-            '<div style="' + PEQ + '">GC ' + esc(l.gc) + ' · por ' + esc(l.liberadoPor || '—') + ' em ' + dataBr(l.quando) + (l.valeAte ? ' · vale até ' + dataBr(l.valeAte) : '') + '</div>' +
+            '<div style="' + PEQ + '">' + (/^gc\b/i.test(l.gc || '') ? '' : 'GC ') + esc(l.gc) + ' · por ' + esc(l.liberadoPor || '—') + ' em ' + dataBr(l.quando) + (l.valeAte ? ' · vale até ' + dataBr(l.valeAte) : '') + '</div>' +
             '<div style="' + PEQ + '">Motivo: ' + esc(l.motivo || '—') + (ativa ? '' : ' · ' + esc(l.situacao) + (l.motivoFim ? ' (' + esc(l.motivoFim) + ')' : '')) + '</div>' +
             (ativa && !l.quemLiberouAindaLidera ? '<span class="g-badge g-badge--warning">quem liberou não lidera mais: revise</span>' : '') + '</div>' +
             (ativa ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-dl-undo="' + esc(l.gcId + '|' + l.pessoaId + '|' + l.permissao) + '" data-nome="' + esc(l.pessoa + ' · ' + l.permissaoNome) + '">Desfazer</button>' : '') +
