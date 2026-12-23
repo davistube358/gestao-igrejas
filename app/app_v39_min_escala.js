@@ -8,7 +8,7 @@
    Sem o SQL aplicado, tudo some em silêncio (as telas antigas seguem iguais). */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-ESC-3';   // MIN-PADRAO-1: aba Hoje; minhas escalas e resumo agora são os mesmos do Kids
+  var VERSAO = 'MIN-ESC-4';   // MIN-PADRAO-1: aba Hoje; minhas escalas e resumo agora são os mesmos do Kids
   var M = window.G2_MIN;
   if (!M || !M._u) return;
   function U() { return M._u; }
@@ -71,8 +71,10 @@
       if (bq) { feriados.push(dm(k) + ' · Sem atividade: ' + bq); estilo += 'background:var(--g-lavender-soft);'; }
       var fd = window.G2_FERIADOS ? G2_FERIADOS.dica(k) : '';   // FERIADOS-1
       if (fd) { feriados.push(dm(k) + ' · ' + fd); estilo += 'background:var(--g-warning-soft);' + (marc || sel ? '' : 'border-color:var(--g-warning);'); }
+      var temEv = S.evDias && S.evDias[k];
       h += '<button type="button" ' + (passado ? 'disabled ' : 'data-x="' + onAttr + '" data-v="' + k + '" ') + 'style="' + estilo + '"' +
         (marc ? ' title="Indisponível' + (marc.motivo ? ': ' + esc(marc.motivo) : '') + (fd ? ' · ' + esc(fd) : '') + '"' : fd ? ' title="' + esc(fd) + '"' : '') + '>' + d +
+        (temEv && !marc ? '<span aria-hidden="true" style="position:absolute;bottom:4px;left:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:var(--g-lavender-ink)"></span>' : '') +
         (n ? '<span style="position:absolute;top:2px;right:4px;font-size:10px;font-weight:800;color:var(--g-danger)">' + n + '</span>' : '') +
         (marc ? '<span style="position:absolute;bottom:1px;left:0;right:0;font-size:9px;color:var(--g-danger);font-weight:800">não posso</span>' : '') + '</button>';
     }
@@ -84,13 +86,12 @@
     if (o.erro) return '<div class="g-alert g-alert--danger">' + esc(o.erro) + '</div>';
     if (!o.podeMarcar) return '<div class="g-card"><div class="g-empty">Só quem está na equipe deste ministério marca indisponibilidade.</div></div>';
     var mp = {}; o.dias.forEach(function (d) { mp[d.dia] = d; });
-    var h = '<div class="ini-sub" style="margin:0 0 8px">Toque nos dias em que você <b>não consegue participar</b>. Toque de novo para desmarcar. Só o líder do ministério vê.</div>' +
-      '<label>Motivo (opcional, vale para o próximo dia que você marcar)</label><input id="mx-motivo" maxlength="300" placeholder="Ex.: viagem, trabalho, prova">' +
-      '<div class="gap"></div>' + calendario(m, mp, null, 'dia');
+    var h = '<div class="ini-sub" style="margin:0 0 8px">Toque no dia em que você <b>não pode</b>. Só o líder do ministério vê.</div>' + calendario(m, mp, null, 'dia') +
+      (S.evDias && Object.keys(S.evDias).length ? '<div class="sb" style="margin:0 2px 6px">O ponto marca os dias com evento do ministério.</div>' : '');
     var l = o.dias.slice(); h += '<div class="nm" style="margin:10px 2px 6px">Meus dias marcados (' + l.length + ')</div>';
     h += l.length ? '<div class="g-card" style="padding:2px 14px">' + l.map(function (d) {
       return '<div class="row" style="padding:8px 0"><div class="info"><div class="nm">' + esc(dm(d.dia)) + '</div>' + (d.motivo ? '<div class="sb">' + esc(d.motivo) + '</div>' : '') + '</div>' +
-        '<button class="g-btn g-btn--outline g-btn--sm" data-x="dia" data-v="' + esc(d.dia) + '">Desmarcar</button></div>';
+        '<button class="g-btn g-btn--outline g-btn--sm" data-x="dia" data-v="' + esc(d.dia) + '">Tirar</button></div>';
     }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Nenhum dia marcado.</div></div>';
     return h;
   }
@@ -107,7 +108,15 @@
     }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Ninguém marcou indisponibilidade.</div></div>';
     return h;
   }
-  function telaIndisp(m, lid) {
+  function diasDeEvento(evs) { var o = {}; (Array.isArray(evs) ? evs : []).forEach(function (e) { if (e.status !== 'cancelled') o[diaDe(e.inicio)] = 1; }); return o; }
+  /* dias marcados de uma pessoa (só líder), para a tela da pessoa */
+  function diasDe(m, pid) {
+    if (S.off || !isLid(m)) return null;
+    if (!S.team[m.id]) { if (!S.pedindoTeam) { S.pedindoTeam = true; carregarTeam(m); } return null; }
+    return S.team[m.id].filter(function (x) { return x.pessoaId === pid; });
+  }
+  function telaIndisp(m, lid, evs) {
+    S.evDias = diasDeEvento(evs);
     if (S.off) return '<div class="g-card"><div class="g-empty">Este recurso ainda não está disponível no servidor.</div></div>';
     carregarUn(m, false);
     var h = '';
@@ -115,17 +124,49 @@
       '<button data-x="modo" data-v="meus" class="' + (S.tabMode === 'meus' ? 'on' : '') + '">Meus dias</button></div>';
     return h + (lid && S.tabMode !== 'meus' ? painelEquipe(m) : painelMeus(m));
   }
+  /* MIN-TELAS-1: tocar num dia livre abre a folha de motivo; tocar num marcado tira. Mesma RPC de antes. */
+  var MOTIVOS = ['Viagem', 'Trabalho', 'Estudo', 'Saúde', 'Outro'];
+  function meusMinisterios() { var l = (window.G2_MIN && G2_MIN._s && G2_MIN._s.lista) || []; return l.filter(function (x) { return x.status === 'active' && x.meuPapel && x.meuPapel !== 'admin'; }); }
   function marcarDia(v) {
     var m = U().minAtual(); if (!m) return;
     var o = S.un[m.id]; if (!o || !o.dias) return;
-    var ja = o.dias.filter(function (d) { return d.dia === v; })[0], campo = $('mx-motivo'), p = { ministerioId: m.id };
-    if (ja) p.desmarcar = [v]; else p.marcar = [{ dia: v, motivo: campo && campo.value.trim() || null }];
-    if (campo && !ja) campo.value = '';
+    if (o.dias.some(function (d) { return d.dia === v; })) return gravarDias(m, v, { ministerioId: m.id, desmarcar: [v] }, []);
+    S.novo = { dia: v, motivo: '' };
+    var outros = meusMinisterios().filter(function (x) { return x.id !== m.id; });
+    var mine = window.G2_ESCALA && G2_ESCALA.minhas ? G2_ESCALA.minhas().filter(function (x) { return diaDe(x.inicio) === v && x.resposta !== 'declined'; }) : [];
+    U().modal('<h2 class="g-h2">Não posso em ' + esc(dm(v)) + '</h2><label>Motivo (opcional)</label><div class="mn-chips">' +
+      MOTIVOS.map(function (t) { return '<button type="button" data-x="motivo" data-v="' + t + '">' + t + '</button>'; }).join('') + '</div>' +
+      '<input id="mx-motivo" maxlength="300" placeholder="Escreva o motivo" hidden>' +
+      (outros.length ? '<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="mx-todos" style="width:20px;height:20px;margin:0"> Vale para todos os meus ministérios (' + (outros.length + 1) + ')</label>' : '') +
+      (mine.length ? '<div class="g-alert g-alert--warning">Você está escalado(a) nesse dia. O líder será avisado.</div>' : '') +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-x="confirmarDia">Marcar dia</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+  }
+  function escolherMotivo(v, t) {
+    if (!S.novo) return; S.novo.motivo = S.novo.motivo === v ? '' : v;
+    t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === S.novo.motivo); });
+    var c = $('mx-motivo'); if (c) c.hidden = S.novo.motivo !== 'Outro';
+  }
+  function confirmarDia() {
+    var m = U().minAtual(); if (!m || !S.novo) return;
+    var v = S.novo.dia, c = $('mx-motivo'), mot = S.novo.motivo === 'Outro' ? (c && c.value.trim()) || 'Outro' : S.novo.motivo;
+    var outros = $('mx-todos') && $('mx-todos').checked ? meusMinisterios().filter(function (x) { return x.id !== m.id; }) : [];
+    U().fecharModal(); S.novo = null;
+    gravarDias(m, v, { ministerioId: m.id, marcar: [{ dia: v, motivo: mot || null }] }, outros);
+  }
+  function gravarDias(m, v, p, outros) {
+    var tirando = !!p.desmarcar;
     rpc('v39_min_unavail_set', { p: p }).then(function (r) {
       S.un[m.id] = { podeMarcar: !!(r && r.podeMarcar), dias: (r && r.dias) || [] };
-      if (r && r.conflitos && r.conflitos.length) toast('Você já está escalado(a) em ' + r.conflitos.map(function (c) { return c.evento; }).join(', ') + '. O líder foi avisado.', true);
-      else toast(ja ? 'Dia desmarcado.' : 'Dia marcado: ' + dm(v) + '.');
-      if (isLid(m)) carregarTeam(m); U().pintar();
+      var conflitos = (r && r.conflitos) || [], falhas = [];
+      return Promise.all(outros.map(function (x) {
+        return rpc('v39_min_unavail_set', { p: { ministerioId: x.id, marcar: p.marcar } }).then(function (o) { delete S.un[x.id]; conflitos = conflitos.concat((o && o.conflitos) || []); })
+          .catch(function () { falhas.push(x.nome); });
+      })).then(function () {
+        if (falhas.length) toast('Dia marcado, mas não em: ' + falhas.join(', ') + '.', true);
+        else if (conflitos.length) toast('Você já está escalado(a) em ' + conflitos.map(function (c) { return c.evento; }).join(', ') + '. O líder foi avisado.', true);
+        else toast(tirando ? 'Dia desmarcado.' : 'Dia marcado: ' + dm(v) + (outros.length ? ' em todos os seus ministérios' : '') + '.');
+        if (isLid(m)) carregarTeam(m); U().pintar();
+      });
     }).catch(function (e) { toast(msg(e), true); });
   }
 
@@ -155,11 +196,25 @@
     if (x.whatsappEm) h += '<div class="sb" style="margin-top:4px">WhatsApp enviado em ' + esc(diaHora(x.whatsappEm)) + '</div>';
     return h;
   }
-  function telaHoje(m, lid, evs) {
+  /* MIN-TELAS-1: "Minha escala" (voluntário): a próxima dele primeiro; depois quem está servindo (o mesmo "Hoje") */
+  function minha(m, lid, evs) {
+    var tem = window.G2_ESCALA && G2_ESCALA.minhas;
+    var l = tem ? G2_ESCALA.minhas().filter(function (x) { return x.ministerioId === m.id && !x.transferencia; }).sort(function (a, b) { return String(a.inicio).localeCompare(String(b.inicio)); }) : [];
+    var x = l[0], h = '';
+    if (x) h += '<div class="mn-next"><div class="mn-next__eb">Sua próxima escala</div><div class="mn-next__nm">' + esc(diaHora(x.inicio)) + '</div><div class="mn-next__s">' + esc(x.culto || x.evento) + ' · ' + esc(x.funcao) +
+      (x.resposta === 'confirmed' ? ' · confirmado' : x.resposta === 'declined' ? ' · você avisou que não pode' : '') + '</div><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary" data-e="mConfirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
+      (x.resposta !== 'declined' ? '<button class="g-btn g-btn--secondary" data-e="mNaoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') +
+      (x.podeTrocar ? '<button class="g-btn g-btn--secondary" data-e="mTransferir" data-v="' + esc(x.staffId) + '">Passar para outro</button>' : '') + '</div></div>';
+    h += '<div class="g-card mn-pp--abre" role="button" tabindex="0" data-m="abaMin" data-v="indisp" style="display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:12px"><div style="flex:1"><div class="nm">Informar dias que não posso</div><div class="sb">Viagem, trabalho, prova…</div></div><span class="mn-chev" aria-hidden="true">›</span></div>';
+    var resto = window.G2_ESCALA && G2_ESCALA.blocoMin ? G2_ESCALA.blocoMin(m.id, x && x.staffId) : '';
+    return h + resto + telaHoje(m, lid, evs, true);
+  }
+  function telaHoje(m, lid, evs, semMinhas) {
     if (!evs) return '<div class="g-empty">Carregando agenda…</div>';
     if (evs.erro) return '<div class="g-alert g-alert--danger">' + esc(evs.erro) + '</div>';
     var atualizar = '<button class="g-btn g-btn--outline g-btn--sm" data-x="hojeAtualizar">Atualizar</button>';
-    var minhasH = window.G2_ESCALA && G2_ESCALA.blocoMin ? G2_ESCALA.blocoMin(m.id) : '';
+    var minhasH = !semMinhas && window.G2_ESCALA && G2_ESCALA.blocoMin ? G2_ESCALA.blocoMin(m.id) : '';
     var h0 = eventosHoje(evs);
     if (!h0.lista.length) return minhasH + atualizar + '<div class="g-card" style="margin-top:8px"><div class="g-empty">Nenhum evento à frente.' + (m.acompanhaCultos ? ' Os eventos aparecem sozinhos quando o culto é criado.' : '') + '</div></div>';
     var e = h0.lista.filter(function (x) { return x.id === S.hojeEv; })[0] || h0.lista[0];
@@ -251,6 +306,7 @@
   var ACOES = {
     mes: function (v) { var c = mesAtual(); var d = new Date(c.a, c.m + Number(v), 1); S.mes = { a: d.getFullYear(), m: d.getMonth() }; U().pintar(); },
     modo: function (v) { S.tabMode = v === 'meus' ? 'meus' : 'equipe'; S.sel = null; U().pintar(); },
+    motivo: escolherMotivo, confirmarDia: confirmarDia,
     dia: marcarDia,
     diaEq: function (v) { S.sel = S.sel === v ? null : v; U().pintar(); },
     hojeAtualizar: function () { var a = U().minAtual(); S.hoje = {}; if (a) window.G2_MIN.abrir(a.id, 'hoje'); if (window.G2_ESCALA) G2_ESCALA.recarregar(); },
@@ -279,7 +335,7 @@
     x.funcaoId = t.value; x.funcao = t.value ? t.options[t.selectedIndex].textContent : 'Voluntário'; S.ed.sujo = true; pintarEd();
   });
 
-  window.G2_MINESC = { versao: VERSAO, ativo: function () { return !S.off; }, tela: telaIndisp, hoje: telaHoje, blocoEvento: blocoEvento, limparHoje: function () { S.hoje = {}; },
-    limpar: function () { S.un = {}; S.team = {}; S.hoje = {}; S.hojeEv = null; S.hojeAtual = null; S.ed = null; } };
+  window.G2_MINESC = { versao: VERSAO, ativo: function () { return !S.off; }, tela: telaIndisp, hoje: telaHoje, minha: minha, diasDe: diasDe, blocoEvento: blocoEvento, limparHoje: function () { S.hoje = {}; },
+    limpar: function () { S.un = {}; S.team = {}; S.pedindoTeam = false; S.hoje = {}; S.hojeEv = null; S.hojeAtual = null; S.ed = null; } };
   console.info('[2Gather] ministérios ' + VERSAO);
 })();
