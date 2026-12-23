@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `bloqueio2` · BLOQUEIO-2 (líder bloqueia a agenda do próprio GC ou ministério).
 - `minpadrao1` · MIN-PADRAO-1 (funções do Kids em todos os ministérios).
 - `bloqueio1` · BLOQUEIO-1 (bloqueio de agenda: recesso).
 - `pubatalhos1` · PUBLICO-ATALHOS-1 (Pastores e Ministérios em telas separadas; sem o atalho GCs).
