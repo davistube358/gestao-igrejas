@@ -52,7 +52,7 @@
     USERNAME_INVALID: 'Usuário inválido: use de 3 a 30 letras, números, ponto, hífen ou _.',
     EMAIL_INVALID: 'Informe um e-mail válido.',
     EMAIL_TAKEN: 'Este e-mail já está cadastrado. Use "Esqueci a senha" ou outro e-mail.',
-    PASSWORD_WEAK: 'A senha precisa ter pelo menos 6 caracteres.',
+    PASSWORD_WEAK: 'A senha precisa ter pelo menos 8 caracteres.',
     CONSENT_REQUIRED: 'Para se cadastrar, leia e aceite a Política de Privacidade.',
     ACCESS_REQUEST_LIMIT: 'Há muitos pedidos aguardando aprovação. Tente novamente mais tarde.',
     GC_SCOPE_INVALID: 'O GC escolhido não está disponível. Escolha outro ou deixe em branco.'
@@ -409,7 +409,7 @@
     var u = v('c-usuario').toLowerCase(), senha = $('c-senha') ? $('c-senha').value : '';
     if (!v('c-nome')) return erroEm('c-erro', 'Informe o nome completo.');
     if (!/^[a-z0-9._-]{3,30}$/.test(u)) return erroEm('c-erro', 'Usuário: de 3 a 30 caracteres, sem espaços ou acentos (letras, números, ponto, hífen).');
-    if (!google && senha.length < 6) return erroEm('c-erro', 'A senha precisa ter pelo menos 6 caracteres.');   // ACESSO-13: Google sem senha
+    if (!google && senha.length < 8) return erroEm('c-erro', 'A senha precisa ter pelo menos 8 caracteres.');   // ACESSO-13: Google sem senha
     if (!google && $('c-senha2') && senha !== $('c-senha2').value) return erroEm('c-erro', 'As senhas não conferem.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v('c-email'))) return erroEm('c-erro', 'Informe um e-mail válido. Ele é usado para recuperar a senha.');
     if ($('c-aceite') && !$('c-aceite').checked) return erroEm('c-erro', 'Para se cadastrar, leia e aceite a Política de Privacidade.');
