@@ -664,7 +664,7 @@
       esc(Object.keys(m).map(function (k) { return m[k] + ' ' + (MOTIVO_NAO[k] || k); }).join(', ')) + '</span>';
   }
   var MODULOS = { pessoas: 'Pessoas', gcs: 'GCs', lar_de_vida: 'Lar de Vida', escala: 'Escala', eventos: 'Cultos e eventos', kids: 'Kids',
-    treinamentos: 'Treinamentos', financeiro: 'Financeiro', instituto: 'Instituto, Mercado e Farmácia', atendimento: 'Atendimento' };
+    treinamentos: 'Treinamentos', financeiro: 'Financeiro', instituto: 'Instituto, Mercado e Farmácia', gabinete: 'Gabinete', atendimento: 'Atendimento' };
   var GATILHO = { event: 'Quando acontece', date: 'Antes de uma data', manual_only: 'Só manual' };
   function pintarAutos() {
     if (S.aba !== 'auto') return;
