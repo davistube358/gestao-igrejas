@@ -26,6 +26,7 @@
     atendimento: '<path d="M21 12a8 8 0 0 1-12 7l-6 2 2-5a8 8 0 1 1 16-4z"/>',
     instituto: '<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6"/>',
     treinamentos: '<path d="M4 4h7a1 1 0 0 1 1 1v15a2 2 0 0 0-2-2H4zM20 4h-7a1 1 0 0 0-1 1v15a2 2 0 0 1 2-2h6z"/>',
+    gabinete: '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/>',
     planejamento: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     financeiro: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h4"/>',
     relatorios: '<path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/>',
@@ -38,7 +39,7 @@
     busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
     fechar: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
-  var DE = { gcs: ['gcs', 'Grupos de crescimento'], chamada: ['agenda', 'Encontros e eventos'], lvnovo: ['visitantes', 'Acompanhamento'], lv: ['lar', 'Visitas'], lar: ['lar', 'Visitas'], lvcasas: ['lar', 'Visitas'], cultos: ['cultos', 'Presença e escalas'], instituto: ['instituto', 'Cursos e atendimentos'], membros: ['pessoas', 'Cadastro de pessoas'], pessoas: ['pessoas', 'Pessoas do GC'], financeiro: ['financeiro', 'Lançamentos'], cursos: ['treinamentos', 'Reuniões'], relatorios: ['relatorios', 'Indicadores'], ministerios: ['ministerios', 'Equipes'], planejamento: ['planejamento', 'Metas e calendário'], atendimento: ['atendimento', 'Atendimento e envios'], mensagens: ['mensagens', 'Envios'] };
+  var DE = { gcs: ['gcs', 'Grupos de crescimento'], chamada: ['agenda', 'Encontros e eventos'], lvnovo: ['visitantes', 'Acompanhamento'], lv: ['lar', 'Visitas'], lar: ['lar', 'Visitas'], lvcasas: ['lar', 'Visitas'], cultos: ['cultos', 'Presença e escalas'], instituto: ['instituto', 'Cursos e atendimentos'], membros: ['pessoas', 'Cadastro de pessoas'], pessoas: ['pessoas', 'Pessoas do GC'], financeiro: ['financeiro', 'Lançamentos'], cursos: ['treinamentos', 'Reuniões'], relatorios: ['relatorios', 'Indicadores'], ministerios: ['ministerios', 'Equipes'], planejamento: ['planejamento', 'Metas e calendário'], gabinete: ['gabinete', 'Agenda pastoral'], atendimento: ['atendimento', 'Atendimento e envios'], mensagens: ['mensagens', 'Envios'] };
   function ic(k) { return '<svg class="g2-i" viewBox="0 0 24 24" aria-hidden="true">' + (P[k] || P.mais) + '</svg>'; }
   function cont(n) { return n ? '<b class="g-count g2-n">' + (n > 99 ? '99+' : n) + '</b>' : ''; }
 
@@ -185,6 +186,7 @@
     { t: 'Financeiro', o: 'financeir dizim ofert despes receit pagament pagar receber conta boleto pix caixa banco reembols compra nota gasto doac campanha convenio', v: 'lanc registr ver pag', para: [['financeiro', 'Lançamentos']] },
     { t: 'Enviar mensagem', o: 'mensage whatsapp zap comunicad convite divulg atendiment robo', v: 'envi mand dispar respond program', para: [['atendimento', 'Atendimento e envios'], ['mensagens', 'Envios']] },
     { t: 'Cursos e treinamentos', o: 'curso treinament aula capacitac', v: 'inscrev cri cadastr ver', para: [['cursos', 'Reuniões e treinamentos'], ['instituto', 'Cursos do Instituto']] },
+    { t: 'Gabinete', o: 'gabinete pastor pastoral aconselhament', v: 'agend marc cadastr ver', para: [['gabinete', 'Agenda pastoral']] },
     { t: 'Instituto', o: 'institut psicolog medic consulta saude atendid farmacia remedio mercado cesta pastoral aconselhament', v: 'agend marc cadastr entreg', para: [['instituto', 'Cursos e atendimentos']] },
     { t: 'Planejamento', o: 'planejament meta objetivo estrategi plano', v: 'ver cri acompanh', para: [['planejamento', 'Metas e calendário']] },
     { t: 'Mural e alertas', o: 'mural aviso alerta recado aniversari notificac lembrete', v: 'ver publi post', para: [['@avisos', 'Recados da igreja']] },
@@ -206,7 +208,8 @@
     var achados = [];
     INTENCOES.forEach(function (it, i) {
       var o = 0, v = 0;
-      palavras.forEach(function (w) { if (bate(w, it.o)) o++; else if (bate(w, it.v)) v++; });
+      var obj = it.t === 'Instituto' && tem.gabinete ? it.o.replace(' pastoral aconselhament', '') : it.o;   // GAB-2
+      palavras.forEach(function (w) { if (bate(w, obj)) o++; else if (bate(w, it.v)) v++; });
       if (!o || (it.se && !B().pode(it.se))) return;
       var d = it.para.filter(function (p) { return p[0].charAt(0) === '@' || tem[p[0]]; })[0];
       if (d) achados.push({ n: o * 3 + v * 2, i: i, t: it.t, id: d[0] === '@avisos' ? idAvisos() : d[0] === '@ajustes' ? idAjustes() : d[0], dica: d[1] });
