@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-30';   // MUS-EV-1: abas Músicas e Roteiro. Antes: MIN-29   // ESCALA-EV-1: confirmar presença no evento e escala por Membros/Funções. Antes: MIN-28   // MIN-TELAS-1: linha abre a pessoa (tela única), busca e filtros; voluntário vê "Minha escala". Antes: MIN-27   // MIN-PADRAO-1: abas Hoje, Equipe, Escala e Mais e a escala completa do Kids em todos os ministérios.   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
+  var VERSAO = 'MIN-31';   // ESCALA-GERAL-1: cartão da escala (horário, sua função, três contadores) e Panorama por pessoa. Antes: MIN-30   // MUS-EV-1: abas Músicas e Roteiro. Antes: MIN-29   // ESCALA-EV-1: confirmar presença no evento e escala por Membros/Funções. Antes: MIN-28   // MIN-TELAS-1: linha abre a pessoa (tela única), busca e filtros; voluntário vê "Minha escala". Antes: MIN-27   // MIN-PADRAO-1: abas Hoje, Equipe, Escala e Mais e a escala completa do Kids em todos os ministérios.   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
   var VERSAO_ANT3 = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
   var VERSAO_ANT1 = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
@@ -283,6 +283,8 @@
     '.mn-mc__sb{color:var(--g-muted);font-size:13px;margin-top:2px}.mn-mc__tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}' +
     '.mn-dayh{display:flex;align-items:baseline;gap:10px;margin:18px 0 8px}.mn-dayh__d{font:800 30px/1 var(--g-font-display);color:var(--g-ink);min-width:38px}' +
     '.mn-dayh__w{font:600 15px var(--g-font-ui);color:var(--g-ink)}.mn-dayh__r{font-size:13px;color:var(--g-muted)}.mn-dayh__ln{flex:1;border-top:1px solid var(--g-line);align-self:center}' +
+    '.mn-ev__h{font:800 14px/20px var(--g-font-display);color:var(--g-muted)}.mn-pan{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}' +
+    '.mn-pan__c{background:var(--g-surface);color:var(--g-ink);border:2px solid var(--g-line);border-radius:var(--g-r-full);padding:2px 10px;min-height:32px;font:600 12px var(--g-font-ui);cursor:pointer}' +
     '.g-card.mn-ev{border-radius:var(--g-r-lg);padding:14px 16px;margin:0 0 10px}.mn-ev__nm{font:800 18px/24px var(--g-font-display);color:var(--g-ink)}' +
     '.mn-pp{display:flex;align-items:center;gap:12px;padding:12px 0}.mn-pp+.mn-pp{border-top:1px solid var(--g-line)}.mn-pp .info{flex:1;min-width:0}' +
     '.mn-av{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:var(--g-lavender);color:var(--g-lavender-ink);display:grid;place-items:center;font:800 13px var(--g-font-display)}' +
@@ -452,6 +454,9 @@
     troca: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg>',
     semEscala: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 13-6M3 3l18 18"/></svg>'
   };
+  function minhasFuncoes(es) {   // ESCALA-GERAL-1
+    return es.filter(function (p) { return p.eu; }).map(function (p) { return p.funcao || p.sala || ''; }).filter(function (f, i, a) { return f && a.indexOf(f) === i; }).join(', ');
+  }
   function linhaEscala(m, e) {
     var kids = m.tipo === 'kids', mp = AG.resumo[m.id];
     if (mp === null) return '';
@@ -465,10 +470,11 @@
           : '<span class="sb" style="display:inline-flex;align-items:center;gap:5px;color:var(--g-danger);margin-left:-6px">' + IC.semEscala + ' Ninguém escalado</span>') + '</div>' +
       '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;align-items:center">' +
         (x.semResposta24h ? cont(IC.sino, x.confirmados + '/' + x.total, 'var(--g-danger)', 'Sem resposta e o evento é em menos de 24 h') : cont(IC.ok, x.confirmados + '/' + x.total, x.total && x.confirmados === x.total ? 'var(--g-success)' : null, 'Confirmados / escalados')) +
-        (x.recusados ? cont('✕ ', x.recusados, 'var(--g-danger)', 'Não podem') : '') +
+        cont('? ', es.filter(function (p) { return p.resposta === 'pending'; }).length, 'var(--g-warning-ink)', 'Aguardando resposta') +
+        cont('✕ ', x.recusados || 0, x.recusados ? 'var(--g-danger)' : null, 'Não podem') +
         (kids ? cont(IC.sala, x.salas, x.salasSemProfessor ? 'var(--g-danger)' : null, x.salasSemProfessor ? x.salasSemProfessor + ' sala(s) sem professor' : 'Salas abertas') : '') +
         (x.trocas ? cont(IC.troca, x.trocas, 'var(--pri)', 'Trocas em andamento') : '') +
-        (x.euEscalado ? '<span class="g-badge g-badge--coral">você está escalado</span>' : '') +
+        (x.euEscalado || minhasFuncoes(es) ? '<span class="g-badge g-badge--coral">' + (minhasFuncoes(es) ? 'você: ' + esc(minhasFuncoes(es)) : 'você está escalado') + '</span>' : '') +
       '</div>';
   }
   function acaoEvento(m, lid, e) {   // MIN-17: o que o clique no evento faz (antes dentro do cardEvento; mesma regra na lista e no calendário)
@@ -483,9 +489,9 @@
     var acao = acaoEvento(m, lid, e);
     return '<div class="g-card mn-ev"' + ' data-m="abrirEv" data-v="' + esc(e.id) + '" style="cursor:pointer;' + (e.status === 'cancelled' ? 'opacity:.6;' : '') + '">' +
       '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
+        '<div class="mn-ev__h">' + esc(horaBr(e.inicio)) + (e.fim ? '–' + esc(horaBr(e.fim)) : '') + '</div>' +
         '<div class="mn-ev__nm">' + (e.travado ? '🔒 ' : '') + esc(e.nome) + '</div>' +
-        '<div class="sb" style="margin-top:2px">' + esc(horaBr(e.inicio)) + (e.fim ? '–' + esc(horaBr(e.fim)) : '') + (e.local ? ' · ' + esc(e.local) : '') +
-          (e.cultoId ? ' · acompanha: ' + esc(e.cultoNome || 'culto') : ' · evento próprio') + '</div>' + (window.G2_LOC ? G2_LOC.seloAprovacao(e) : '') + '</div>' + pill(s[0], s[1]) + '</div>' +   // CAL-1B: Quem vê / aprovação
+        '<div class="sb" style="margin-top:2px">' + (e.local ? esc(e.local) + ' · ' : '') + (e.cultoId ? 'acompanha: ' + esc(e.cultoNome || 'culto') : 'evento próprio') + '</div>' + (window.G2_LOC ? G2_LOC.seloAprovacao(e) : '') + '</div>' + pill(s[0], s[1]) + '</div>' +   // CAL-1B: Quem vê / aprovação
       (e.status === 'cancelled' && e.motivoCancelamento ? '<div class="sb">Motivo: ' + esc(e.motivoCancelamento) + '</div>' : '') + res + linhaEscala(m, e) +
       
       (acao ? '<div style="margin-top:8px;text-align:right"><span class="sb" style="font-weight:700;color:var(--pri)">' +
@@ -507,8 +513,10 @@
     var hj = dia(new Date().toISOString());
     var prox = ev.filter(function (e) { return dia(e.inicio) >= hj; }), pass = ev.filter(function (e) { return dia(e.inicio) < hj; }).reverse();
     if (m.acompanhaCultos) h += '<div class="ini-sub" style="margin:0 0 8px">Cada culto da igreja gera automaticamente um evento deste ministério (mesma data e horário).</div>';
-    h += '<div class="mn-seg mn-seg--sm"><button data-m="agAba" data-v="prox" class="' + (AG.aba !== 'ant' ? 'on' : '') + '">Próximas (' + prox.length + ')</button>' +
-      '<button data-m="agAba" data-v="ant" class="' + (AG.aba === 'ant' ? 'on' : '') + '">Anteriores (' + pass.length + ')</button></div>';
+    h += '<div class="mn-seg mn-seg--sm"><button data-m="agAba" data-v="prox" class="' + (AG.aba !== 'ant' && AG.aba !== 'pan' ? 'on' : '') + '">Próximas (' + prox.length + ')</button>' +
+      '<button data-m="agAba" data-v="ant" class="' + (AG.aba === 'ant' ? 'on' : '') + '">Anteriores (' + pass.length + ')</button>' +
+      '<button data-m="agAba" data-v="pan" class="' + (AG.aba === 'pan' ? 'on' : '') + '">Panorama</button></div>';
+    if (AG.aba === 'pan') return h + panorama(m, lid, prox);
     var arr = AG.aba === 'ant' ? pass : prox;
     if (!arr.length) return h + '<div class="g-card"><div class="g-empty">Nenhum evento.</div></div>';
     arr.forEach(function (e) {
@@ -516,6 +524,41 @@
       h += '<div class="mn-dayh"><span class="mn-dayh__d">' + d.getDate() + '</span><span class="mn-dayh__w">' + SEMANA[d.getDay()] + '</span>' +
         '<span class="mn-dayh__r">' + MESES[d.getMonth()].toLowerCase() + ' · ' + esc(relativo(e.inicio)) + '</span><span class="mn-dayh__ln"></span></div>' + cardEvento(m, lid, e);
     });
+    return h;
+  }
+  /* ESCALA-GERAL-1: quem está em quê nos próximos eventos */
+  var PAN_MAX = 8;
+  function diaMes(iso) { var d = new Date(iso); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function panorama(m, lid, prox) {
+    var mp = AG.resumo[m.id], evs = prox.filter(function (e) { return e.status !== 'cancelled'; }).slice(0, PAN_MAX);
+    if (mp === undefined) return '<div class="g-card"><div class="g-empty">Carregando escala…</div></div>';
+    if (mp === null || !evs.length) return '<div class="g-card"><div class="g-empty">Nada para mostrar nos próximos eventos.</div></div>';
+    var pes = {}, vazios = [];
+    evs.forEach(function (e) {
+      var es = (mp[e.id] && mp[e.id].escalados) || [];
+      if (!es.length) vazios.push(e);
+      es.forEach(function (q) {
+        var p = pes[q.pessoaId] || (pes[q.pessoaId] = { id: q.pessoaId, nome: q.nome, eu: false, evs: [], por: {} });
+        var x = p.por[e.id]; if (!x) { x = p.por[e.id] = { e: e, f: [], r: q.resposta }; p.evs.push(x); }
+        var f = q.funcao || q.sala; if (f && x.f.indexOf(f) < 0) x.f.push(f);
+        if (q.resposta === 'declined' || (q.resposta === 'pending' && x.r === 'confirmed')) x.r = q.resposta;
+        if (q.eu) p.eu = true;
+      });
+    });
+    var lista = Object.keys(pes).map(function (k) { return pes[k]; }).sort(function (a, b) { return (b.eu - a.eu) || (b.evs.length - a.evs.length) || String(a.nome).localeCompare(String(b.nome)); });
+    var h = '<div class="ini-sub" style="margin:0 0 8px">' + (evs.length === 1 ? 'Próximo evento' : 'Próximos ' + evs.length + ' eventos') + '. Verde confirmou, amarelo aguarda, vermelho não pode.</div>';
+    var chip = function (e, texto, cor, tit) { return '<button type="button" class="mn-pan__c" data-m="abrirEv" data-v="' + esc(e.id) + '" title="' + esc(tit) + '" style="border-color:' + cor + '">' + esc(texto) + '</button>'; };
+    h += lista.length ? '<div class="g-card" style="padding:4px 16px">' + lista.map(function (p) {
+      var u = AG.fotos[p.id];
+      return '<div class="mn-pp"><span class="mn-av"' + (u ? ' style="background:var(--g-cloud) center/cover no-repeat url(\'' + esc(u) + '\')"' : '') + '>' + (u ? '' : esc(iniciais(p.nome))) + '</span><div class="info"><div class="nm">' + esc(p.nome) + (p.eu ? ' ' + pill('Você', 'var(--g-lavender-ink)') : '') + '</div>' +
+        '<div class="mn-pan">' + p.evs.map(function (x) { return chip(x.e, diaMes(x.e.inicio) + (x.f.length ? ' · ' + x.f.join(', ') : ''), COR_RESP[x.r] || 'var(--g-line)', (x.e.nome || '') + ' · ' + (RESP_TXT[x.r] || '')); }).join('') + '</div></div>' +
+        '<b title="Escalas">' + p.evs.length + '</b></div>';
+    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Ninguém escalado ainda.</div></div>';
+    if (lid && vazios.length) h += '<div class="g-card"><b>Eventos sem ninguém escalado</b><div class="mn-pan">' + vazios.map(function (e) { return chip(e, diaMes(e.inicio) + ' · ' + (e.nome || ''), 'var(--g-danger)', 'Sem escala'); }).join('') + '</div></div>';
+    if (lid && Array.isArray(S.membros[m.id])) {
+      var fora = S.membros[m.id].filter(function (x) { return x.status === 'active' && !pes[x.pessoaId]; });
+      if (fora.length) h += '<div class="g-card"><b>Sem escala nestes eventos (' + fora.length + ')</b><div class="sb">' + fora.map(function (x) { return esc(x.nome); }).join(' · ') + '</div></div>';
+    }
     return h;
   }
   /* MIN-17 (CAL-1A): Agenda do ministério em calendário */
@@ -1230,7 +1273,7 @@
     ajustarEv: function (v) { var l = S.eventos[S.atual]; var e = Array.isArray(l) && l.filter(function (x) { return x.id === v; })[0]; if (e) formEvento(e); },
     salvarEv: salvarEv,
     excluirEv: excluirEv,
-    agAba: function (v) { AG.aba = v === 'ant' ? 'ant' : 'prox'; pintar(); },
+    agAba: function (v) { AG.aba = v === 'ant' || v === 'pan' ? v : 'prox'; pintar(); },
     agModo: function (v) { AG.modo = v === 'cal' ? 'cal' : 'lista'; pintar(); },   // MIN-17
     calCulto: calCulto, calInfoEv: calInfoEv,
     calIrCultos: function (v) { fecharModal(); var g = G(); window.filtroCulto = 'cal'; if (g.irAba) g.irAba('cultos'); setTimeout(function () { if (window.G2_CAL) G2_CAL.irPara('cultos', v, 'dia'); }, 80); },
