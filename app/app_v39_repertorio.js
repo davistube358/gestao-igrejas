@@ -3,10 +3,11 @@
    Nome, artista, álbum, capa e duração vêm da busca (Edge "musica"); BPM e tom quando a fonte tiver.
    REP-3 (MIN_SUG_1): sugestões dos participantes, tema da música, trocar e ordem no gerador.
    REP-4: tela da música (capa, tom, BPM, duração, referências e passar de música).
-   REP-5 (MIN_DEST_1): funções em destaque por música. */
+   REP-5 (MIN_DEST_1): funções em destaque por música.
+   REP-6: visões por pasta e artista, incluir com tom e quem ministra, ouvir o evento no YouTube. */
 (function () {
   'use strict';
-  var VERSAO = 'REP-5';
+  var VERSAO = 'REP-6';
   var S = { rep: {}, carregando: {}, q: '', ed: null, achados: [], ev: {}, evCarga: {}, sugs: {}, sugCarga: {} };
   function U() { return (window.G2_MIN && window.G2_MIN._u) || null; }
   function $(id) { return document.getElementById(id); }
@@ -97,16 +98,42 @@
     window.gPedirTexto({ titulo: 'Motivo (quem sugeriu vê)', ok: 'Recusar' }).then(function (m) { if (m && String(m).trim()) decidir(id, 'rejected', String(m).trim().slice(0, 300)); });
   }
 
+  /* REP-6: o repertório visto por música, pasta ou artista */
+  var ROTULO = { musicas: 'Músicas', pasta: 'Pastas', artista: 'Artistas' };
+  function doGrupo(lista, campo, valor) { return lista.filter(function (s) { return String(s[campo] || '').trim() === valor; }); }
+  function nomes(lista, campo) {
+    var n = {}; lista.forEach(function (s) { var v = String(s[campo] || '').trim(); if (v) n[v] = (n[v] || 0) + 1; });
+    return Object.keys(n).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }).map(function (k) { return [k, n[k]]; });
+  }
+  function abasRep(acao, lista, atual) {
+    return '<div class="mn-chips">' + Object.keys(ROTULO).map(function (k) {
+      return '<button type="button" data-rp="' + acao + '" data-v="' + k + '" class="' + (atual === k ? 'on' : '') + '">' + ROTULO[k] + ' ' + (k === 'musicas' ? lista.length : nomes(lista, k).length) + '</button>'; }).join('') + '</div>';
+  }
+  function grupos(lista, campo, acao) {
+    var l = nomes(lista, campo);
+    if (!l.length) return '<div class="g-card"><div class="g-empty">' + (campo === 'pasta' ? 'Nenhuma pasta ainda. Preencha o campo Pasta no cadastro da música.' : 'Nenhum artista ainda.') + '</div></div>';
+    return '<div class="g-card" style="padding:4px 16px">' + l.map(function (g) {
+      return '<div class="rp-linha" data-tipo="" data-nome="' + esc(g[0].toLowerCase()) + '"><div class="info"><button type="button" class="rp-nm" data-rp="' + acao + '" data-v="' + esc(g[0]) + '">' + esc(g[0]) + '</button><div class="sb">' + g[1] + (g[1] === 1 ? ' música' : ' músicas') + '</div></div><span aria-hidden="true">›</span></div>';
+    }).join('') + '</div>';
+  }
+
   function tela(m) {
     S.mid = m.id; estilos();
     var r = S.rep[m.id];
     if (!r) { carregar(m.id); return '<div class="g-card"><div class="g-empty">Carregando o repertório…</div></div>'; }
     if (r.erro) return '<div class="g-alert g-alert--danger">' + esc(r.erro) + '</div><button class="g-btn g-btn--outline" data-rp="recarregar">Tentar de novo</button>';
     var h = sugestoes(m.id) + '<input class="rp-busca" id="rp-filtro" placeholder="Título ou artista" value="' + esc(S.q) + '">';
-    h += '<div class="mn-chips">' + [''].concat(TIPOS).map(function (t) {
-      return '<button type="button" data-rp="tipo" data-v="' + esc(t) + '" class="' + ((S.tipo || '') === t ? 'on' : '') + '">' + (t || 'Todos') + '</button>'; }).join('') + '</div>';
-    h += r.musicas.length ? '<div class="g-card" style="padding:4px 16px">' + r.musicas.map(linha).join('') + '</div>'
-      : '<div class="g-card"><div class="g-empty">Nenhuma música no repertório ainda.</div></div>';
+    var vis = S.vis || 'musicas';
+    h += abasRep('vis', r.musicas, vis);
+    if (vis !== 'musicas' && !S.grupo) h += grupos(r.musicas, vis, 'grupo');
+    else {
+      var lista = vis === 'musicas' ? r.musicas : doGrupo(r.musicas, vis, S.grupo);
+      if (vis !== 'musicas') h += '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-rp="grupo" data-v="">‹ ' + ROTULO[vis] + '</button> <b>' + esc(S.grupo) + '</b><div class="gap"></div>';
+      h += '<div class="mn-chips">' + [''].concat(TIPOS).map(function (t) {
+        return '<button type="button" data-rp="tipo" data-v="' + esc(t) + '" class="' + ((S.tipo || '') === t ? 'on' : '') + '">' + (t || 'Todos') + '</button>'; }).join('') + '</div>';
+      h += lista.length ? '<div class="g-card" style="padding:4px 16px">' + lista.map(linha).join('') + '</div>'
+        : '<div class="g-card"><div class="g-empty">Nenhuma música no repertório ainda.</div></div>';
+    }
     if (r.podeEditar) h += '<button class="g-btn g-btn--primary" style="width:100%" data-rp="nova">+ Cadastrar música</button>';
     if (S.q || S.tipo) setTimeout(filtrar, 0);
     return h;
@@ -226,10 +253,13 @@
   }
   function podeMexer(d, e) { return d.podeEditar && e.status !== 'completed' && e.status !== 'cancelled' && !e.travado; }
   function total(m, eid) { var d = S.ev[eid]; return d && !d.erro ? d.musicas.length : null; }
+  function idYoutube(u) { var x = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/))([A-Za-z0-9_-]{11})/); return x ? x[1] : ''; }
   function abaEvento(m, e) {
     var d = dadosEv(m, e), a = aviso(d); if (a) return a;
     var lid = podeMexer(d, e);
-    var h = d.musicas.length ? '<div class="g-card" style="padding:4px 16px">' + d.musicas.map(function (s, i) {
+    var yt = d.musicas.map(function (s) { return idYoutube(s.video); }).filter(Boolean);
+    var h = yt.length ? '<a class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/watch_videos?video_ids=' + yt.join(',') + '">Ouvir no YouTube · ' + yt.length + '</a>' : '';
+    h += d.musicas.length ? '<div class="g-card" style="padding:4px 16px">' + d.musicas.map(function (s, i) {
       var lk = LINKS.filter(function (l) { return /^https?:\/\//i.test(s[l[0]] || ''); }).map(function (l) {
         return '<a href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer">' + l[1].split(' ')[0] + '</a>'; }).join(' · ');
       return '<div class="rp-linha"><b>' + (i + 1) + '</b>' + abrir('verEv', s.musicaId, s, 'rp-ver') + '<div class="info"><div class="nm">' + abrir('verEv', s.musicaId, s, 'rp-nm') + '</div><div class="sb">' + esc(s.artista) + (s.classificacao ? ' · ' + esc(s.classificacao) : '') +
@@ -265,21 +295,40 @@
     if (S.rep[S.mid] && !S.rep[S.mid].erro) return f(S.rep[S.mid].musicas);
     U().rpc('v39_min_repertoire', { p_ministry_id: S.mid }).then(function (r) { S.rep[S.mid] = r; f((r && r.musicas) || []); }).catch(function (x) { U().toast(msg(x), true); });
   }
-  function disponiveis(lista) {
-    var ja = {}; ((S.ev[S.evAtual.id] || {}).musicas || []).forEach(function (x) { ja[x.musicaId] = 1; });
-    return lista.filter(function (s) { return s.status !== 'inactive' && !ja[s.id]; });
-  }
+  function noEvento() { var ja = {}; ((S.ev[S.evAtual.id] || {}).musicas || []).forEach(function (x) { ja[x.musicaId] = 1; }); return ja; }
   function incluir() {
-    comRepertorio(function (lista) {
-      var l = disponiveis(lista);
-      U().modal('<h2 class="g-h2">Incluir música</h2><input class="rp-busca" id="rp-filtro" placeholder="Título ou artista">' +
-        (l.length ? l.map(function (s) {
-          return '<div class="rp-linha" data-tipo="" data-nome="' + esc((s.nome + ' ' + s.artista).toLowerCase()) + '">' + capa(s) + '<div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">' + esc(s.artista) + '</div></div>' +
-            '<button class="g-btn g-btn--outline g-btn--sm" data-rp="por" data-v="' + esc(s.id) + '">Incluir</button></div>';
-        }).join('') : '<div class="g-empty">Não há músicas para incluir. Cadastre no Repertório do ministério.</div>') +
+    comRepertorio(function () {
+      S.q = ''; S.tipo = ''; S.inc = { vis: 'musicas', grupo: '', sel: '' };
+      U().modal('<h2 class="g-h2">Incluir na escala</h2><input class="rp-busca" id="rp-filtro" placeholder="Buscar no repertório"><div id="rp-inc"></div>' +
+        ((S.rep[S.mid] || {}).podeEditar ? '<div class="gap"></div><button class="g-btn g-btn--outline" style="width:100%" data-rp="nova">+ Cadastrar música nova</button>' : '') +
         '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
-      S.q = ''; S.tipo = '';
+      pintarIncluir();
     });
+  }
+  function pintarIncluir() {
+    var box = $('rp-inc'); if (!box) return;
+    var v = S.inc, ja = noEvento(), todas = ((S.rep[S.mid] || {}).musicas || []).filter(function (s) { return s.status !== 'inactive'; });
+    var h = abasRep('incVis', todas, v.vis);
+    if (v.vis !== 'musicas' && !v.grupo) h += grupos(todas, v.vis, 'incGrupo');
+    else {
+      var l = v.vis === 'musicas' ? todas : doGrupo(todas, v.vis, v.grupo);
+      if (v.vis !== 'musicas') h += '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-rp="incGrupo" data-v="">‹ ' + ROTULO[v.vis] + '</button> <b>' + esc(v.grupo) + '</b>';
+      h += l.length ? l.map(function (s) {
+        var tom = s.tomAlterado || s.tomOriginal;
+        return '<div class="rp-linha" data-tipo="" data-nome="' + esc((s.nome + ' ' + s.artista).toLowerCase()) + '">' + capa(s) + '<div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">' + esc(s.artista) + (ja[s.id] ? ' · já na lista' : '') + '</div>' +
+          (v.sel === s.id ? formIncluir(s, tom) : '') + '</div>' + (tom ? '<span class="rp-tom">' + esc(tom) + '</span>' : '') +
+          (ja[s.id] || v.sel === s.id ? '' : '<button class="g-btn g-btn--outline g-btn--sm" data-rp="incSel" data-v="' + esc(s.id) + '">Incluir</button>') + '</div>';
+      }).join('') : '<div class="g-empty">Não há músicas no repertório. Cadastre a primeira.</div>';
+    }
+    box.innerHTML = h;
+    var f = $('rp-filtro'); if (f) { S.q = f.value; filtrar(); }
+  }
+  function formIncluir(s, tom) {
+    var membros = ((U().membros && U().membros(S.mid)) || []);
+    membros = Array.isArray(membros) ? membros.filter(function (p) { return p.status === 'active'; }) : [];
+    return '<label>Tom neste culto' + (tom ? ' (no repertório: ' + esc(tom) + ')' : '') + '</label><input id="rp-i-tom" maxlength="12" value="' + esc(tom || '') + '" data-antes="' + esc(tom || '') + '">' +
+      '<label>Quem ministra</label><select id="rp-i-quem"><option value="">Ninguém definido</option>' + membros.map(function (p) { return '<option value="' + esc(p.pessoaId) + '">' + esc(p.nome) + '</option>'; }).join('') + '</select>' +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-rp="por" data-v="' + esc(s.id) + '">Incluir</button>';
   }
   function gerar() {
     var campos = TIPOS.map(function (t, i) { return '<div><label>' + t + '</label><input type="number" min="0" max="10" inputmode="numeric" id="rp-q' + i + '" value="' + (i < 2 ? 2 : 0) + '"></div>'; }).join('');
@@ -393,7 +442,17 @@
     tipo: function (v) { S.tipo = v; U().pintar(); },
     gerar: gerar, sugerir: sugerir, aceitar: aceitar, incluir: incluir, tom: tom, trocar: trocar,
     sugerirNova: formSugestao, enviarSug: enviarSug, aprovar: function (v) { decidir(v, 'approved'); }, recusar: recusar,
-    por: function (v) { U().fecharModal(); mudarMusica(v, {}, 'Música incluída.'); },
+    por: function (v) {
+      var extra = {}, t = $('rp-i-tom'), q = $('rp-i-quem');
+      if (t && t.value.trim() !== t.getAttribute('data-antes')) extra.tom = t.value.trim();   // igual ao repertório: não fixa o tom no evento
+      if (q && q.value) extra.pessoaId = q.value;
+      U().fecharModal(); mudarMusica(v, extra, 'Música incluída.');
+    },
+    incVis: function (v) { S.inc = { vis: v, grupo: '', sel: '' }; pintarIncluir(); },
+    incGrupo: function (v) { S.inc.grupo = v; S.inc.sel = ''; pintarIncluir(); },
+    incSel: function (v) { S.inc.sel = v; pintarIncluir(); },
+    vis: function (v) { S.vis = v; S.grupo = ''; S.tipo = ''; U().pintar(); },
+    grupo: function (v) { S.grupo = v; S.q = ''; S.tipo = ''; U().pintar(); },
     tirar: function (v) { mudarMusica(v, { remover: true }, 'Música retirada.'); },
     recarregarEv: function () { delete S.ev[S.evAtual.id]; U().pintar(); },
     recarregar: function () { delete S.rep[S.mid]; delete S.sugs[S.mid]; U().pintar(); }
@@ -424,6 +483,6 @@
     document.head.appendChild(st);
   }
 
-  window.G2_REP = { versao: VERSAO, tela: tela, evento: abaEvento, roteiro: roteiro, total: total, limpar: function () { S.rep = {}; S.ev = {}; S.sugs = {}; } };
+  window.G2_REP = { versao: VERSAO, dados: dadosEv, guardar: function (eid, r) { S.ev[eid] = r || { musicas: [] }; }, esquecer: function (eid) { delete S.ev[eid]; }, tela: tela, evento: abaEvento, roteiro: roteiro, total: total, limpar: function () { S.rep = {}; S.ev = {}; S.sugs = {}; } };
   try { console.info('[2Gather] repertório ' + VERSAO); } catch (e) { /* sem console */ }
 })();
