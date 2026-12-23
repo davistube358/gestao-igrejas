@@ -181,9 +181,9 @@
       '<div class="sb" style="margin-top:6px">Depois de confirmar, a escala fica no sino (Avisos), com lembretes 24 h, 12 h e 2 h antes.</div></div>';
   }
   /* bloco dentro da tela do ministério (abas Hoje e Escala) */
-  function blocoMin(minId) {
+  function blocoMin(minId, semId) {
     var rm = E.min; if (!rm) { if (!E.carregando && Date.now() - E.em > 15000) carregar().then(repintarMin); return ''; }
-    var es = escalasMin().filter(function (x) { return x.ministerioId === minId; });
+    var es = escalasMin().filter(function (x) { return x.ministerioId === minId && x.staffId !== semId; });   // MIN-TELAS-1: a do destaque não repete
     var f = function (t) { return t.ministerioId === minId; };
     var pm = marcaMin((rm.paraMim || []).filter(f)), au = marcaMin((rm.autorizar || []).filter(f));
     if (!es.length && !pm.length && !au.length) return '';
@@ -312,6 +312,7 @@
   window.G2_ESCALA = {
     versao: VERSAO,
     blocoMin: blocoMin,
+    minhas: escalasMin,
     aposRender: function (ehInicio) {
       var u = cfg().usuario || {}, ch = v39() ? [u.igrejaId, u.pessoaId || u.id || u.email || u.nome].join('|') : '';
       if (ch !== E.chave) { E.chave = ch; E.n = 0; E.itens = []; E.esc = null; E.min = null; E.kids = []; E.kidsEm = 0; E.em = 0; E.tentativas = 0; }   // ESCALA-4: entrou/trocou de conta ou igreja
