@@ -38,7 +38,7 @@
   function hoje() { return iso(new Date()); }
   /* FERIADOS-1: marca o dia e mostra o nome. Feriado não é evento: não entra na contagem, na busca nem no .ics */
   function fer(k) { return window.G2_FERIADOS ? window.G2_FERIADOS.texto(k) : ''; }
-  function ferCls(k) { return (fer(k) ? ' fer' : '') + (blq(k) ? ' blq' : ''); }
+  function ferCls(k) { return (fer(k) ? ' fer' : '') + (window.G2_BLOQ && window.G2_BLOQ.pintaDia(k, CTXD) ? ' blq' : ''); }
   /* BLOQUEIO-1: dias sem atividade, conforme o calendário que está sendo desenhado */
   var CTXD = '';
   function blq(k) { return window.G2_BLOQ ? window.G2_BLOQ.noCalendario(k, CTXD) : ''; }
