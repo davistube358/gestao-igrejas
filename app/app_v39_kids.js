@@ -921,7 +921,7 @@
     var h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px">' +
       chip((alerta ? '🔔 ' : '👍 ') + conf + '/' + tot + ' confirmados', alerta ? 'var(--g-danger)' : (tot && conf === tot ? 'var(--g-success)' : null), alerta ? 'var(--g-danger-soft)' : null) +
       chip(ab.length + ' sala(s)') + (sem ? chip(sem + ' sem professor', 'var(--g-danger)', 'var(--g-danger-soft)') : '') + (rec ? chip(rec + ' não pode(m)', 'var(--g-danger)', 'var(--g-danger-soft)') : '') + '</div>' +
-      (ld && window.G2_AUTO ? G2_AUTO.marca('kids_escala') : '');   // ATEND-ETQ-1
+      (ld && window.G2_AUTO ? G2_AUTO.marca('min_escala') : '');   // ATEND-ETQ-1
     if (!l.length) h += '<div class="g-card" style="text-align:center;padding:18px"><div class="sb">Nenhuma sala. Cadastre as salas padrão na aba Salas.</div></div>';
     l.forEach(function (r) {
       var fechada = r.status === 'closed', cf = r.professores.filter(function (x) { return x.resposta === 'confirmed'; }).length;

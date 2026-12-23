@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-26';   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
+  var VERSAO = 'MIN-29';   // ESCALA-EV-1: confirmar presença no evento e escala por Membros/Funções. Antes: MIN-28   // MIN-TELAS-1: linha abre a pessoa (tela única), busca e filtros; voluntário vê "Minha escala". Antes: MIN-27   // MIN-PADRAO-1: abas Hoje, Equipe, Escala e Mais e a escala completa do Kids em todos os ministérios.   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
   var VERSAO_ANT3 = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
   var VERSAO_ANT1 = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
@@ -275,7 +275,7 @@
   /* MIN-APP-1: visual de app (referência docs/mockups/ministerios-app-1.html). Só tokens; sem regra de negócio. */
   var CSS_MIN = '' +
     '.mn-seg{display:flex;gap:4px;padding:4px;background:var(--g-cloud);border-radius:var(--g-r-full);margin:12px 0;overflow-x:auto}.mn-seg::-webkit-scrollbar{height:0}' +
-    '.mn-seg button{flex:1 0 auto;min-height:44px;padding:0 16px;border-radius:var(--g-r-full);border:0;background:none;font:600 14px var(--g-font-ui);color:var(--g-muted);white-space:nowrap;cursor:pointer}' +
+    '.mn-seg button{flex:1 0 auto;min-height:44px;padding:0 12px;border-radius:var(--g-r-full);border:0;background:none;font:600 14px var(--g-font-ui);color:var(--g-muted);white-space:nowrap;cursor:pointer}' +
     '.mn-seg button.on{background:var(--g-surface);color:var(--g-ink);box-shadow:0 0 0 1px var(--g-line),var(--g-shadow)}' +
     '.mn-mc{position:relative;display:block;background:var(--g-surface);border:1px solid var(--g-line);border-radius:var(--g-r-lg);box-shadow:var(--g-shadow);overflow:hidden;margin-bottom:12px;cursor:pointer}' +
     '.mn-mc__cv{height:84px;background:var(--g-cloud) center/cover no-repeat}.mn-mc__lg{position:absolute;left:14px;top:56px;border:3px solid var(--g-surface);border-radius:var(--g-r-lg);background:var(--g-surface);line-height:0}' +
@@ -286,6 +286,14 @@
     '.g-card.mn-ev{border-radius:var(--g-r-lg);padding:14px 16px;margin:0 0 10px}.mn-ev__nm{font:800 18px/24px var(--g-font-display);color:var(--g-ink)}' +
     '.mn-pp{display:flex;align-items:center;gap:12px;padding:12px 0}.mn-pp+.mn-pp{border-top:1px solid var(--g-line)}.mn-pp .info{flex:1;min-width:0}' +
     '.mn-av{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:var(--g-lavender);color:var(--g-lavender-ink);display:grid;place-items:center;font:800 13px var(--g-font-display)}' +
+    '.mn-pp--abre{cursor:pointer}.mn-pp[hidden]{display:none}.mn-chev{color:var(--g-muted);font-size:22px;line-height:1}' +
+    '#g2min .mn-busca{width:100%;margin:0 0 10px;min-height:44px;border-radius:var(--g-r-full);padding:0 16px}' +
+    '.mn-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.mn-chips button{min-height:44px;padding:0 16px;border-radius:var(--g-r-full);border:1px solid var(--g-line);background:var(--g-surface);font:600 14px var(--g-font-ui);color:var(--g-ink);cursor:pointer}' +
+    '.mn-chips button.on{background:var(--g-ink);border-color:var(--g-ink);color:var(--g-on-ink)}' +
+    '.mn-quem{display:flex;gap:14px;align-items:center;margin:8px 0 12px}.mn-av.mn-av--lg{width:64px;height:64px;font-size:20px}.mn-quem__nm{font:800 22px/28px var(--g-font-display);color:var(--g-ink)}' +
+    '.mn-2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:12px 0}.mn-2 .g-btn{width:100%;justify-content:center;text-align:center;text-decoration:none}' +
+    '.mn-sec{font:800 15px var(--g-font-display);color:var(--g-ink);margin:18px 0 8px}' +
+    '.mn-pres{padding:14px 16px;margin-bottom:8px}.mn-pres .mn-2{display:flex;flex-wrap:wrap;margin:10px 0 0}.mn-pres .mn-2 .g-btn{width:auto;flex:1}' +
     '.mn-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}' +
     '.mn-sel{height:44px;padding:0 14px;border-radius:var(--g-r-full);border:1px solid var(--g-line);background:var(--g-cloud);font:600 14px var(--g-font-ui);color:var(--g-ink);max-width:60%}' +
     '@media (min-width:769px){.mn-seg--sm{display:inline-flex;max-width:460px}.mn-seg--sm button{padding:0 22px}' +
@@ -296,7 +304,7 @@
     '.mn-hub{display:grid;gap:16px}.mn-hub__side:empty{display:none}' +
     '@media (min-width:1101px){.mn-hub{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}.mn-hub__main{grid-column:1;grid-row:1}.mn-hub__side{grid-column:2;grid-row:1}}' +
     '.mn-next{background:var(--g-ink);color:var(--g-on-ink);border-radius:var(--g-r-lg);padding:16px;margin-bottom:12px}.mn-next__eb{font:600 12px/16px var(--g-font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--g-lavender)}' +
-    '.mn-next__nm{font:800 20px/26px var(--g-font-display);margin:4px 0}.mn-next__s{font-size:13px;color:var(--g-lavender)}.mn-next .g-btn{margin-top:12px}' +
+    '.mn-next__nm{font:800 20px/26px var(--g-font-display);margin:4px 0}.mn-next__s{font-size:13px;color:var(--g-lavender)}.mn-next .g-btn{margin-top:12px}.mn-next .g-btn--secondary{background:var(--g-surface);color:var(--g-ink);border:0}' +
     '.mn-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;margin-bottom:12px}.mn-kpi{background:var(--g-cloud);border-radius:var(--g-r-lg);padding:10px 8px;text-align:center}' +
     '.mn-kpi b{display:block;font:800 22px/28px var(--g-font-display);color:var(--g-ink)}.mn-kpi span{font-size:12px;color:var(--g-muted)}' +
     '.mn-kv{display:flex;align-items:flex-start;gap:12px;padding:12px 0}.mn-kv+.mn-kv{border-top:1px solid var(--g-line)}.mn-kv b{display:block;font:600 15px var(--g-font-ui);color:var(--g-ink)}.mn-kv span{font-size:13px;color:var(--g-muted)}' +
@@ -342,26 +350,29 @@
     if (lid) l.push(['funcoes', 'Funções']);
     if (kids && window.G2_KIDS.telaSalas) l.push(['salas', 'Salas']);
     if (m.status === 'active' && window.G2_MINESC && G2_MINESC.ativo()) l.push(['indisp', 'Indisponibilidade']);
+    if (window.G2_REP && ehLouvor(m)) l.push(['rep', 'Repertório']);   // REP-1
     if (window.G2_VAQ) l.push(['vaq', 'Vaquinha']);   // VAQ-1: vaquinha e pedido ao pastor
     return l;
   }
   /* KIDS-24: a aba "Mais" substitui o menu ⋯ do Kids (cada função à vista, com uma frase) */
-  var DESC_MAIS = { equipe: 'Quem serve no ministério', funcoes: 'O que cada pessoa faz (professor, auxiliar…)', salas: 'Salas padrão, idades e capacidade',
-    indisp: 'Dias em que não dá para servir', vaq: 'Arrecadação e pedido ao pastor' };
+  var DESC_MAIS = { equipe: 'Quem serve no ministério', funcoes: 'O que cada pessoa faz', salas: 'Salas padrão, idades e capacidade',
+    indisp: 'Dias em que não dá para servir', rep: 'Músicas, tons e links', vaq: 'Arrecadação e pedido ao pastor' };
   function cardMais(acao, v, titulo, desc) {
     return '<button class="kd-card" data-m="' + acao + '" data-v="' + esc(v) + '"><span><b>' + titulo + '</b><span class="sb">' + desc + '</span></span><span class="chev">›</span></button>';
   }
   function telaMais(m, lid) {
     var edita = ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed');
-    var info = [m.tipo === 'kids' ? 'Kids · até ' + (m.idadeMax || 12) + ' anos' : '', m.acompanhaCultos ? 'acompanha os cultos' : '', m.liderNome ? 'líder: ' + m.liderNome : '', m.auxiliarNome ? 'auxiliar: ' + m.auxiliarNome : ''].filter(Boolean).join(' · ');
+    var kids = m.tipo === 'kids', st = ST_MIN[m.status] || [m.status];
+    var info = [m.status !== 'active' ? st[0] : '', m.tipo === 'kids' ? 'Kids · até ' + (m.idadeMax || 12) + ' anos' : '', m.acompanhaCultos ? 'acompanha os cultos' : '', m.liderNome ? 'líder: ' + m.liderNome : '', m.auxiliarNome ? 'auxiliar: ' + m.auxiliarNome : ''].filter(Boolean).join(' · ');
     return '<div class="ini-sub">' + esc(info) + '</div>' + (m.descricao ? '<div class="ini-sub">' + esc(m.descricao) + '</div>' : '') + (m.proposito ? '<div class="ini-sub"><b>Propósito:</b> ' + esc(m.proposito) + '</div>' : '') +
-      '<div class="kd-cards">' + extrasMin(m, lid, true).map(function (a) { return cardMais('abaMin', a[0], a[1], DESC_MAIS[a[0]] || ''); }).join('') +
-      (edita ? cardMais('editarMin', m.id, 'Editar ministério', 'Nome, líder, auxiliar, idade e imagens') : '') + '</div>' +
+      '<div class="kd-cards">' + extrasMin(m, lid, kids).filter(function (a) { return kids || a[0] !== 'equipe'; }).map(function (a) { return cardMais('abaMin', a[0], a[1], DESC_MAIS[a[0]] || ''); }).join('') +
+      (edita ? cardMais('editarMin', m.id, 'Editar ministério', kids ? 'Nome, líder, auxiliar, idade e imagens' : 'Nome, líder, auxiliar e imagens') : '') + '</div>' +
       (window.G2_KIDS && G2_KIDS.menuItens ? G2_KIDS.menuItens(m) : '');
   }
   function telaMinisterio(m) {
     var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'], lid = ehLider(m);
     if (S.evDet && Array.isArray(S.eventos[m.id])) { var ee = S.eventos[m.id].filter(function (x) { return x.id === S.evDet; })[0]; if (ee) return telaEvento(m, lid, ee); }   // MIN-APP-1: detalhe do evento em abas
+    if (S.pessoa && S.aba === 'equipe') { var pp = podeAbrirPessoa(m, lid) && membroDe(S.pessoa); if (pp) { carregarPerfisEq(m.id); return telaPessoa(m, lid, pp); } S.pessoa = null; }
     var h = '<div class="mn-top"><button class="g-btn g-btn--outline g-btn--sm" data-m="voltarLista">‹ Ministérios</button>' +
       ((S.lista || []).length > 1 ? '<select class="mn-sel" data-mn-sel aria-label="Trocar de ministério">' + (S.lista || []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === m.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select>' : '') + '</div>';
     if (temImagens(m)) {   // MIN-2: faixa no topo com o logo por cima (sem faixa, só o logo ao lado do nome)
@@ -370,36 +381,31 @@
         '<div style="position:absolute;left:16px;bottom:-28px;border:3px solid var(--g-surface);border-radius:20px;background:var(--g-surface)">' + logoHtml(m, 64) + '</div></div>';
       else h += '<div style="margin:4px 0 8px">' + logoHtml(m, 56) + '</div>';
     }
-    var bts = '';
+    // MIN-PADRAO-1: todos os ministérios usam o formato do Kids (KIDS-20/24); "Editar ministério", descrição e propósito ficam em "Mais"
+    var geral = m.tipo !== 'kids';
+    h += '<div class="mn-head"><div class="mn-head__t"><div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink)">' + esc(m.nome) + (m.status !== 'active' ? ' ' + pill(st[0], st[1]) : '') + '</div></div></div>';
+    if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="g-alert g-alert--danger">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
+    var temHoje = geral && m.status === 'active' && !!(window.G2_MINESC && G2_MINESC.ativo());
     var kids = m.tipo === 'kids' && m.status === 'active' && !!(window.G2_KIDS && window.G2_KIDS.telaSala);   // KIDS-20
-    // MIN-3: pastor/master editam tudo; líder/auxiliar abre o mesmo cadastro só para logo e faixa
-    if (ehAdmin() || podeDetalhes(m) || (lid && temImagens(m) && m.status !== 'closed')) bts += '<button class="g-btn g-btn--outline g-btn--sm" data-m="editarMin" data-v="' + esc(m.id) + '">Editar ministério</button>';
-    if (kids) {
-      h += '<div class="mn-head"><div class="mn-head__t"><div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink)">' + esc(m.nome) + '</div></div>' +
-        '</div>';
-    } else {
-      h += '<div class="mn-head"><div class="mn-head__t"><div class="h-page" style="font:800 28px/34px var(--g-font-display);color:var(--g-ink);letter-spacing:-.02em">' + esc(m.nome) + ' ' + pill(st[0], st[1]) + '</div>' +
-        '<div class="ini-sub">' + [m.tipo === 'kids' ? 'Kids · até ' + esc(m.idadeMax || 12) + ' anos' : '', m.acompanhaCultos ? 'acompanha os cultos' : '', m.liderNome ? 'líder: ' + esc(m.liderNome) : '', m.auxiliarNome ? 'auxiliar: ' + esc(m.auxiliarNome) : ''].filter(Boolean).join(' · ') + '</div></div>' + (bts ? '<div class="mn-head__a">' + bts + '</div>' : '') + '</div>';
-      if (m.descricao) h += '<div class="ini-sub" style="margin-top:4px">' + esc(m.descricao) + '</div>';   // MIN-14
-      if (m.proposito) h += '<div class="ini-sub" style="margin-top:2px"><b>Propósito:</b> ' + esc(m.proposito) + '</div>';
-      if (m.status === 'closed' && m.motivoEncerramento) h += '<div class="g-alert g-alert--danger">Encerrado: ' + esc(m.motivoEncerramento) + '</div>';
-    }
-    var abas = kids ? [['sala', 'Hoje'], ['criancas', 'Crianças'], ['agenda', 'Escala'], ['mais', 'Mais']] : [['agenda', 'Agenda']];   // KIDS-24: o resto na aba Mais
-    var extras = extrasMin(m, lid, kids), validas = abas.concat(extras).map(function (a) { return a[0]; });
-    if (!kids) abas = abas.concat(extras);
-    if (validas.indexOf(S.aba) < 0) S.aba = kids ? 'sala' : 'agenda';
-    var sub = kids && extras.filter(function (a) { return a[0] === S.aba; })[0];   // tela aberta a partir de "Mais": as abas continuam à vista
+    var abas = kids ? [['sala', 'Hoje'], ['criancas', 'Crianças'], ['agenda', 'Escala'], ['mais', 'Mais']]
+      : (temHoje ? [['hoje', lid ? 'Hoje' : 'Minha escala']] : []).concat([['equipe', 'Equipe'], ['agenda', geral ? 'Escala' : 'Agenda'], ['mais', 'Mais']]);
+    var extras = extrasMin(m, lid, kids).filter(function (a) { return !abas.some(function (b) { return b[0] === a[0]; }); });
+    var validas = abas.concat(extras).map(function (a) { return a[0]; });
+    if (validas.indexOf(S.aba) < 0) S.aba = kids ? 'sala' : temHoje ? 'hoje' : 'agenda';
+    var sub = extras.filter(function (a) { return a[0] === S.aba; })[0];   // tela aberta a partir de "Mais": as abas continuam à vista
     h += '<div class="mn-seg mn-tabs">' + abas.map(function (a) {
       return '<button data-m="abaMin" data-v="' + a[0] + '" class="' + (S.aba === a[0] || (sub && a[0] === 'mais') ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>';
     if (sub) h += '<div class="mn-volta"><button class="g-btn g-btn--outline g-btn--sm" data-m="abaMin" data-v="mais">‹ Mais</button><b>' + sub[1] + '</b></div>';
-    if (S.aba === 'agenda') h += '<div class="mn-hub"><div class="mn-hub__side">' + hubLado(m) + '</div><div class="mn-hub__main">' + telaAgenda(m, lid) + '</div></div>';
+    if (S.aba === 'hoje') { carregarResumo(m); h += (!lid && G2_MINESC.minha ? G2_MINESC.minha : G2_MINESC.hoje)(m, lid, S.eventos[m.id]); }
+    else if (S.aba === 'agenda') h += '<div class="mn-hub"><div class="mn-hub__side">' + hubLado(m) + '</div><div class="mn-hub__main">' + telaAgenda(m, lid) + '</div></div>';
     else if (S.aba === 'criancas') h += window.G2_KIDS.tela(m);
     else if (S.aba === 'sala') h += window.G2_KIDS.telaSala(m);
     else if (S.aba === 'mais') h += telaMais(m, lid);
     else if (S.aba === 'salas') h += window.G2_KIDS.telaSalas(m);
     else if (S.aba === 'equipe') h += telaEquipe(m, lid);
     else if (S.aba === 'vaq') h += window.G2_VAQ.tela(m);   // VAQ-1
-    else if (S.aba === 'indisp') h += G2_MINESC.tela(m, lid);   // MIN-21
+    else if (S.aba === 'rep' && window.G2_REP) h += G2_REP.tela(m);
+    else if (S.aba === 'indisp') h += G2_MINESC.tela(m, lid, S.eventos[m.id]);   // MIN-21
     else h += telaFuncoes(m);
     return h;
   }
@@ -414,9 +420,9 @@
     return n === 0 ? 'Hoje' : n === 1 ? 'Amanhã' : n === -1 ? 'Ontem' : n > 1 ? 'daqui a ' + n + ' dias' : 'há ' + (-n) + ' dias';
   }
   function carregarResumo(m) {
-    if (!m || m.tipo !== 'kids' || AG.carregando[m.id] || AG.resumo[m.id] !== undefined) return;
+    if (!m || AG.carregando[m.id] || AG.resumo[m.id] !== undefined) return;
     AG.carregando[m.id] = true;
-    rpc('v39_kids_schedule_summary', { p_ministry_id: m.id }).then(function (l) {
+    rpc(m.tipo === 'kids' ? 'v39_kids_schedule_summary' : 'v39_min_schedule_summary', { p_ministry_id: m.id }).then(function (l) {
       var mp = {}; (Array.isArray(l) ? l : []).forEach(function (x) { mp[x.eventoId] = x; }); AG.resumo[m.id] = mp; carregarFotosAg(l || []);
     }).catch(function (e) { AG.resumo[m.id] = semFuncao(e) ? null : {}; })
       .then(function () { AG.carregando[m.id] = false; pintar(); });
@@ -447,21 +453,20 @@
     semEscala: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 13-6M3 3l18 18"/></svg>'
   };
   function linhaEscala(m, e) {
-    if (m.tipo !== 'kids') return '';
-    var mp = AG.resumo[m.id];
+    var kids = m.tipo === 'kids', mp = AG.resumo[m.id];
     if (mp === null) return '';
     if (mp === undefined) return '<div class="sb" style="margin-top:6px">Carregando escala…</div>';
     var x = mp[e.id];
-    if (!x || !x.salas) return e.status === 'cancelled' ? '' : '<div class="sb" style="margin-top:8px;display:flex;align-items:center;gap:5px;color:var(--g-muted)">' + IC.semEscala + ' Salas e escala ainda não montadas</div>';
+    if (!x || (kids && !x.salas)) return e.status === 'cancelled' ? '' : '<div class="sb" style="margin-top:8px;display:flex;align-items:center;gap:5px;color:var(--g-muted)">' + IC.semEscala + (kids ? ' Salas e escala ainda não montadas' : ' Equipe ainda não escalada') + '</div>';
     var es = x.escalados || [], mostra = es.slice(0, 6), mais = es.length - mostra.length;
     var cont = function (ic, txt, cor, tit) { return '<span title="' + esc(tit) + '" style="display:inline-flex;align-items:center;gap:3px;color:' + (cor || 'var(--g-muted)') + ';font-size:12.5px;font-weight:700">' + ic + txt + '</span>'; };
     return '<div style="display:flex;align-items:center;margin-top:8px;padding-left:6px;min-height:30px">' +
         (es.length ? mostra.map(avatar).join('') + (mais > 0 ? '<span style="margin-left:4px;font-size:11.5px;font-weight:800;color:var(--g-muted);background:var(--g-cloud);border-radius:99px;padding:3px 7px">+' + mais + '</span>' : '')
           : '<span class="sb" style="display:inline-flex;align-items:center;gap:5px;color:var(--g-danger);margin-left:-6px">' + IC.semEscala + ' Ninguém escalado</span>') + '</div>' +
       '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;align-items:center">' +
-        (x.semResposta24h ? cont(IC.sino, x.confirmados + '/' + x.total, 'var(--g-danger)', 'Sem resposta e o culto é em menos de 24 h') : cont(IC.ok, x.confirmados + '/' + x.total, x.total && x.confirmados === x.total ? 'var(--g-success)' : null, 'Confirmados / escalados')) +
+        (x.semResposta24h ? cont(IC.sino, x.confirmados + '/' + x.total, 'var(--g-danger)', 'Sem resposta e o evento é em menos de 24 h') : cont(IC.ok, x.confirmados + '/' + x.total, x.total && x.confirmados === x.total ? 'var(--g-success)' : null, 'Confirmados / escalados')) +
         (x.recusados ? cont('✕ ', x.recusados, 'var(--g-danger)', 'Não podem') : '') +
-        cont(IC.sala, x.salas, x.salasSemProfessor ? 'var(--g-danger)' : null, x.salasSemProfessor ? x.salasSemProfessor + ' sala(s) sem professor' : 'Salas abertas') +
+        (kids ? cont(IC.sala, x.salas, x.salasSemProfessor ? 'var(--g-danger)' : null, x.salasSemProfessor ? x.salasSemProfessor + ' sala(s) sem professor' : 'Salas abertas') : '') +
         (x.trocas ? cont(IC.troca, x.trocas, 'var(--pri)', 'Trocas em andamento') : '') +
         (x.euEscalado ? '<span class="g-badge g-badge--coral">você está escalado</span>' : '') +
       '</div>';
@@ -481,7 +486,7 @@
         '<div class="mn-ev__nm">' + (e.travado ? '🔒 ' : '') + esc(e.nome) + '</div>' +
         '<div class="sb" style="margin-top:2px">' + esc(horaBr(e.inicio)) + (e.fim ? '–' + esc(horaBr(e.fim)) : '') + (e.local ? ' · ' + esc(e.local) : '') +
           (e.cultoId ? ' · acompanha: ' + esc(e.cultoNome || 'culto') : ' · evento próprio') + '</div>' + (window.G2_LOC ? G2_LOC.seloAprovacao(e) : '') + '</div>' + pill(s[0], s[1]) + '</div>' +   // CAL-1B: Quem vê / aprovação
-      (e.status === 'cancelled' && e.motivoCancelamento ? '<div class="sb">Motivo: ' + esc(e.motivoCancelamento) + '</div>' : '') + res + linhaEscala(m, e) + (m.tipo !== 'kids' && window.G2_MINESC ? G2_MINESC.linha(m, e) : '') +   // MIN-21: escala dos outros ministérios
+      (e.status === 'cancelled' && e.motivoCancelamento ? '<div class="sb">Motivo: ' + esc(e.motivoCancelamento) + '</div>' : '') + res + linhaEscala(m, e) +
       
       (acao ? '<div style="margin-top:8px;text-align:right"><span class="sb" style="font-weight:700;color:var(--pri)">' +
         (acao === 'ajustarEv' ? (e.cultoId ? 'Ajustar' : 'Editar') + (m.tipo === 'kids' ? ' · salas e escala' : ' · escala') : 'Salas e escala') + ' ›</span></div>' : '') +
@@ -489,8 +494,9 @@
   }
   function telaAgenda(m, lid) {
     var ev = S.eventos[m.id], h = '';
-    if (m.tipo !== 'kids' && window.G2_MINESC) h += G2_MINESC.minhas(m);   // MIN-21: minhas escalas neste ministério (Confirmo / Não posso)
+    if (m.tipo !== 'kids' && window.G2_ESCALA && G2_ESCALA.blocoMin) h += G2_ESCALA.blocoMin(m.id);   // minhas escalas e trocas neste ministério
     if (window.G2_ESCAUTO) h += G2_ESCAUTO.botao(m, lid);   // ESC-AUTO-1
+    if (window.G2_BLOQ && m.status === 'active') h += G2_BLOQ.botaoDe({ min: m.id });   // BLOQUEIO-2
     if (lid && m.status === 'active') h += '<button class="g-btn g-btn--outline" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
     if (!ev) return h + '<div class="g-empty">Carregando agenda…</div>';
     if (ev.erro) return h + '<div class="g-alert g-alert--danger">' + esc(ev.erro) + '</div>';
@@ -618,24 +624,108 @@
       .then(function (r) { S.padroes[m.id] = r || null; fecharModal(); toast('Perfis padrão salvos ✓'); pintar(); })
       .catch(function (e) { toast(traduz(e), true); });
   }
+  /* MIN-TELAS-1: equipe (a linha abre a pessoa) e tela única da pessoa. Mesmas RPCs e permissões de antes. */
+  var MOTIVOS = ['Viagem', 'Saúde', 'Estudo', 'Outro'];
+  function membroDe(pid) { var l = S.membros[S.atual]; return Array.isArray(l) && l.filter(function (x) { return x.pessoaId === pid; })[0] || null; }
+  function podeAbrirPessoa(m, lid) { return !!(lid && m.status !== 'closed'); }
   function telaEquipe(m, lid) {
     var mb = S.membros[m.id], h = '';
     if ((lid || ehAdmin()) && m.status !== 'closed') carregarPerfisEq(m.id);   // MIN-15 (PERFIS_FIM_B): sem o quadro Perfis padrão (CAD-MIN-1)
-    if (lid && m.status !== 'closed') h += '<button class="g-btn g-btn--outline" data-m="novoMembro">+ Incluir pessoa na equipe</button><div class="gap"></div>';
+    var incluir = lid && m.status !== 'closed' ? '<div class="gap"></div><button class="g-btn g-btn--outline" style="width:100%" data-m="novoMembro">+ Incluir pessoa na equipe</button>' : '';
     if (!mb) return h + '<div class="g-empty">Carregando equipe…</div>';
     if (mb.erro) return h + '<div class="g-alert g-alert--danger">' + esc(mb.erro) + '</div>';
-    if (!mb.length) return h + '<div class="g-card"><div class="g-empty">Ninguém na equipe ainda.</div></div>';
+    if (!mb.length) return h + '<div class="g-card"><div class="g-empty">Ninguém na equipe ainda.</div></div>' + incluir;
+    var temFun = (m.funcoes || []).length > 0, abre = podeAbrirPessoa(m, lid);
+    var semFun = mb.filter(function (p) { return !(p.funcoes || []).length; }).length, paus = mb.filter(function (p) { return p.status === 'paused'; }).length;
+    var chip = function (v, t) { return '<button type="button" data-m="filtroEq" data-v="' + v + '" class="' + ((S.fEq || '') === v ? 'on' : '') + '">' + t + '</button>'; };
+    h += '<input type="search" id="mn-busca" class="mn-busca" data-mn-busca placeholder="Buscar na equipe" aria-label="Buscar na equipe" value="' + esc(S.qEq || '') + '">';
+    if ((temFun && semFun) || paus) h += '<div class="mn-chips">' + chip('', 'Todos ' + mb.length) + (temFun && semFun ? chip('sem', 'Sem função ' + semFun) : '') + (paus ? chip('paus', 'Pausados ' + paus) : '') + '</div>';
     h += '<div class="g-card" style="padding:4px 16px">' + mb.map(function (p) {
-      var fun = (p.funcoes || []).map(function (f) { return f.nome; }).join(', ');
-      var pausa = p.status === 'paused';
-      return '<div class="mn-pp"><span class="mn-av" aria-hidden="true">' + esc(iniciais(p.nome)) + '</span><div class="info"><div class="nm">' + esc(p.nome) + ' ' + pill(TIPO[p.tipo] || p.tipo, 'var(--pri)') + (pausa ? ' ' + pill('Pausado', 'var(--g-warning-ink)') : '') + '</div>' +
-        '<div class="sb">' + (fun ? esc(fun) : 'sem função definida') + (p.temLogin ? '' : ' · sem acesso ao app (não pode ser escalado)') + '</div>' +
-        (function () { var x = perfisDe(m, p.pessoaId); return x && x.perfis.length ? '<div class="sb">Perfis: <b>' + x.perfis.map(function (f) { return esc(f.name); }).join(', ') + '</b></div>' : ''; })() +
+      var fun = (p.funcoes || []).map(function (f) { return f.nome; }).join(', '), pausa = p.status === 'paused';
+      var x = perfisDe(m, p.pessoaId);
+      return '<div class="mn-pp' + (abre ? ' mn-pp--abre" role="button" tabindex="0" data-m="verPessoa" data-v="' + esc(p.pessoaId) + '"' : '"') +
+        ' data-nome="' + esc(String(p.nome).toLowerCase()) + '" data-semf="' + (fun ? '' : '1') + '" data-paus="' + (pausa ? '1' : '') + '"' + (linhaVisivel(p) ? '' : ' hidden') + '>' +
+        '<span class="mn-av" aria-hidden="true">' + esc(iniciais(p.nome)) + '</span><div class="info"><div class="nm">' + esc(p.nome) + (pausa ? ' ' + pill('Pausado', 'var(--g-warning-ink)') : '') + '</div>' +
+        '<div class="sb">' + (p.tipo !== 'volunteer' ? esc(TIPO[p.tipo] || p.tipo) + ' · ' : '') + (fun ? esc(fun) : 'sem função definida') + (p.temLogin ? '' : ' · sem acesso ao app (não pode ser escalado)') + '</div>' +
+        (x && x.perfis.length ? '<div class="sb">Perfis: <b>' + x.perfis.map(function (f) { return esc(f.name); }).join(', ') + '</b></div>' : '') +
         (pausa && p.motivoPausa ? '<div class="sb">Pausa: ' + esc(p.motivoPausa) + '</div>' : '') + (lid && window.G2_ESCAUTO ? G2_ESCAUTO.info(m, 'regras', p.pessoaId) : '') + '</div>' +
-        (lid && m.status !== 'closed' ? '<button class="g-btn g-btn--outline g-btn--sm" data-m="acoesMembro" data-v="' + esc(p.pessoaId) + '" aria-label="Ações de ' + esc(p.nome) + '">Ações</button>' : '') + '</div>';
+        (abre ? '<span class="mn-chev" aria-hidden="true">›</span>' : '') + '</div>';
     }).join('') + '</div>';
+    return h + incluir;
+  }
+  function linhaVisivel(p) {
+    var q = String(S.qEq || '').trim().toLowerCase(), f = S.fEq || '';
+    if (q && String(p.nome).toLowerCase().indexOf(q) < 0) return false;
+    return !(f === 'sem' && (p.funcoes || []).length) && !(f === 'paus' && p.status !== 'paused');
+  }
+  function filtrarEquipe() {   // esconde linhas sem repintar (o campo de busca não perde o foco)
+    var l = S.membros[S.atual]; if (!Array.isArray(l)) return;
+    document.querySelectorAll('#g2min .mn-pp[data-nome]').forEach(function (el, i) { if (l[i]) el.hidden = !linhaVisivel(l[i]); });
+  }
+  function telefoneDe(m, pid) {
+    var t = '', evs = (AG.resumo || {})[m.id];
+    (Array.isArray(evs) ? evs : []).forEach(function (e) { (e.equipe || []).forEach(function (x) { if (x.pessoaId === pid && x.whatsapp) t = x.whatsapp; }); });
+    if (!t) { var g = G(), l = []; try { l = (g.pessoas && g.pessoas()) || []; } catch (e) { l = []; } l.forEach(function (x) { if (x.id === pid) t = x.whatsapp || x.telefone || x.celular || t; }); }
+    return String(t || '').replace(/\D/g, '');
+  }
+  function telaPessoa(m, lid, p) {
+    var ativo = m.status === 'active', pausa = p.status === 'paused', x = perfisDe(m, p.pessoaId), pe = S.perfisEq[m.id];
+    var tel = telefoneDe(m, p.pessoaId), tem = {}; (p.funcoes || []).forEach(function (f) { tem[f.id] = true; });
+    var dias = window.G2_MINESC && G2_MINESC.diasDe ? G2_MINESC.diasDe(m, p.pessoaId) : null;
+    var linha = function (titulo, sub, attr) { return '<div class="mn-pp' + (attr ? ' mn-pp--abre" role="button" tabindex="0" ' + attr : '"') + '><div class="info"><div class="nm">' + titulo + '</div><div class="sb">' + sub + '</div></div>' + (attr ? '<span class="mn-chev" aria-hidden="true">›</span>' : '') + '</div>'; };
+    var h = '<div class="mn-top"><button class="g-btn g-btn--outline g-btn--sm" data-m="verEquipe">‹ Equipe</button></div>' +
+      '<div class="mn-quem"><span class="mn-av mn-av--lg" aria-hidden="true">' + esc(iniciais(p.nome)) + '</span><div><div class="mn-quem__nm">' + esc(p.nome) + '</div><div class="sb">' + esc(TIPO[p.tipo] || p.tipo) + ' · ' + (pausa ? 'pausado' : 'ativo') + (p.temLogin ? '' : ' · sem acesso ao app') + '</div></div></div>' +
+      (pausa && p.motivoPausa ? '<div class="g-alert g-alert--warning">Pausa: ' + esc(p.motivoPausa) + '</div>' : '');
+    var bts = (tel ? '<a class="g-btn g-btn--outline" href="https://wa.me/' + (tel.length <= 11 ? '55' : '') + tel + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
+      (ativo && !pausa && p.temLogin ? '<button class="g-btn g-btn--outline" data-m="abaMin" data-v="agenda">Escalar</button>' : '');
+    if (bts) h += '<div class="mn-2">' + bts + '</div>';
+    h += '<div class="mn-sec">Funções na escala</div>';
+    h += (m.funcoes || []).length ? '<div class="mn-chips">' + (m.funcoes || []).map(function (f) {
+      return '<button type="button" data-m="funcaoPessoa" data-v="' + esc(f.id) + '" class="' + (tem[f.id] ? 'on' : '') + '" aria-pressed="' + !!tem[f.id] + '">' + esc(f.nome) + '</button>'; }).join('') + '</div>'
+      : '<div class="ini-sub">Cadastre as funções em Mais › Funções para marcar aqui.</div>';
+    if (dias !== null || (window.G2_ESCAUTO && ativo)) {
+      h += '<div class="mn-sec">Disponibilidade</div><div class="g-card" style="padding:0 16px">';
+      if (dias !== null) h += linha(dias.length ? 'Não pode em ' + dias.map(function (d) { return d.dia.slice(8, 10) + '/' + d.dia.slice(5, 7); }).join(', ') : 'Nenhum dia marcado',
+        dias.map(function (d) { return d.motivo; }).filter(Boolean).map(esc).join(' · ') || 'Dias informados pela própria pessoa', '');
+      if (window.G2_ESCAUTO && ativo) h += linha('Restrições da escala', G2_ESCAUTO.info(m, 'regras', p.pessoaId) || 'Nenhuma', 'data-ea="regra" data-v="' + esc(p.pessoaId) + '"');
+      h += '</div>';
+    }
+    h += '<div class="mn-sec">No ministério</div><div class="g-card" style="padding:0 16px">' + linha('Papel', esc(TIPO[p.tipo] || p.tipo), 'data-m="papelMembro"') +
+      (x && !x.eu && (x.perfis.length || (pe && (pe.disponiveis || []).length)) ? linha('Perfis de acesso', x.perfis.length ? x.perfis.map(function (f) { return esc(f.name); }).join(', ') : 'Nenhum neste ministério', 'data-m="perfisMembro" data-v="' + esc(p.pessoaId) + '"') : '') + '</div>';
+    var retirar = p.pessoaId !== m.liderId && p.pessoaId !== m.auxiliarId;
+    h += '<div class="mn-2">' + (pausa ? '<button class="g-btn g-btn--primary" data-m="reativarMembro">Reativar</button>' : '<button class="g-btn g-btn--outline" data-m="pausarMembro">Pausar</button>') +
+      (retirar ? '<button class="g-btn g-btn--outline" style="color:var(--g-danger)" data-m="retirarMembro" data-v="' + esc(p.pessoaId) + '">Retirar</button>' : '') + '</div>';
     return h;
   }
+  /* grava o vínculo mantendo tudo o que não foi mudado (mesma RPC do formulário) */
+  function gravarMembro(p, muda, aviso) {
+    var d = { ministerioId: S.atual, pessoaId: p.pessoaId, tipo: muda.tipo || p.tipo, funcoes: muda.funcoes || (p.funcoes || []).map(function (f) { return f.id; }),
+              status: muda.status || p.status, motivo: 'motivo' in muda ? muda.motivo : (p.status === 'paused' ? p.motivoPausa || 'Pausado' : null) };
+    if (S.salvandoMb) return; S.salvandoMb = true;
+    var id = S.atual;
+    rpc('v39_min_member_set', { p: d }).then(function () { fecharModal(); toast(aviso); return rpc('v39_min_members', { p_ministry_id: id, p_incluir_encerrados: false }).then(function (r) { S.membros[id] = r || []; }); })
+      .catch(function (e) { toast(traduz(e), true); }).then(function () { S.salvandoMb = false; pintar(); });
+  }
+  function alternarFuncao(fid) {
+    var p = membroDe(S.pessoa), m = minAtual(); if (!p || !m) return;
+    var ids = (p.funcoes || []).map(function (f) { return f.id; }), i = ids.indexOf(fid);
+    if (i < 0) ids.push(fid); else ids.splice(i, 1);
+    gravarMembro(p, { funcoes: ids }, i < 0 ? 'Função marcada ✓' : 'Função desmarcada ✓');
+  }
+  function formPapel() {
+    var p = membroDe(S.pessoa); if (!p) return;
+    modal('<h2 class="g-h2">Papel de ' + esc(p.nome) + '</h2><select id="mn-tipo">' + opcoesTipo(p.tipo) + '</select>' +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarPapel">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+  }
+  function formPausar() {
+    var p = membroDe(S.pessoa), m = minAtual(); if (!p || !m) return;
+    S.motivoPausar = '';
+    modal('<h2 class="g-h2">Pausar ' + esc(p.nome) + '</h2><div class="ini-sub">Não entra em escalas até você reativar. O histórico fica.' + (m.tipo === 'kids' ? ' <b>No Kids, sai das escalas dos próximos cultos.</b>' : '') + '</div>' +
+      '<label>Motivo *</label><div class="mn-chips">' + MOTIVOS.map(function (t) { return '<button type="button" data-m="motivoPausar" data-v="' + t + '">' + t + '</button>'; }).join('') + '</div>' +
+      '<input id="mn-motivo" maxlength="300" placeholder="Escreva o motivo" hidden>' +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="confirmarPausar">Pausar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+  }
+
   function telaFuncoes(m) {
     var f = m.funcoes || [], h = '';
     if (m.status !== 'closed') h += '<button class="g-btn g-btn--outline" data-m="novaFuncao">+ Nova função</button><div class="gap"></div>';
@@ -661,12 +751,59 @@
       '<div class="mn-kpis">' + kp(m.membrosAtivos || 0, 'Equipe') + kp(prox.length, 'Próximos') + (rs && rs.total != null ? kp(rs.confirmados + '/' + rs.total, 'Confirmados') : '') + (rs && rs.salas != null ? kp(rs.salas, 'Salas') : '') + '</div>';
   }
   var RESP_TXT = { confirmed: 'Confirmado', pending: 'Aguardando resposta', declined: 'Não pode' };
+  /* ESCALA-EV-1: minha presença no evento (mesmas respostas do card "Minhas escalas") */
+  function minhaPresenca(m, e) {
+    var l = window.G2_ESCALA && G2_ESCALA.minhas ? G2_ESCALA.minhas().filter(function (x) { return x.eventoId === e.id; }) : [];
+    return l.map(function (x) {
+      var tr = x.transferencia, ok = x.resposta === 'confirmed';
+      return '<div class="g-card mn-pres"><div class="nm">' + (ok ? 'Presença confirmada' : x.resposta === 'declined' ? 'Você avisou que não pode' : 'Você está na escala') + '</div><div class="sb">' + esc(x.funcao) +
+        (tr ? ' · troca pedida para ' + esc(tr.para) : '') + '</div>' + (tr ? '' : '<div class="mn-2">' +
+          (ok ? '' : '<button class="g-btn g-btn--primary" data-e="mConfirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>') +
+          (x.resposta === 'declined' ? '' : '<button class="g-btn g-btn--outline" data-e="mNaoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>') +
+          (x.podeTrocar ? '<button class="g-btn g-btn--outline" data-e="mTransferir" data-v="' + esc(x.staffId) + '">Passar para outro</button>' : '') + '</div>') + '</div>';
+    }).join('');
+  }
+  function linhaEv(q, sub) {
+    var u = AG.fotos[q.pessoaId];
+    return '<div class="mn-pp"><span class="mn-av"' + (u ? ' style="background:var(--g-cloud) center/cover no-repeat url(\'' + esc(u) + '\')"' : '') + '>' + (u ? '' : esc(iniciais(q.nome))) + '</span><div class="info"><div class="nm">' + esc(q.nome) +
+      (q.eu ? ' ' + pill('Você', 'var(--g-lavender-ink)') : '') + '</div><div class="sb">' + sub + '</div></div>' + pill(RESP_TXT[q.resposta] || '', COR_RESP[q.resposta] || 'var(--g-muted)') + '</div>';
+  }
+  function abaEscalaEv(m, e, rs, acao) {
+    var l = (rs && rs.escalados) || [];
+    if (!l.length) return '<div class="g-card">' + (linhaEscala(m, e) || '<div class="g-empty">Ninguém escalado ainda.</div>') + '</div>';
+    var fun = {}, pes = {}, ordem = [];
+    l.forEach(function (q) { var f = q.funcao || q.sala || 'Sem função'; (fun[f] = fun[f] || []).push(q); if (!pes[q.pessoaId]) { pes[q.pessoaId] = []; ordem.push(q); } pes[q.pessoaId].push(f); });
+    var vagas = m.tipo === 'kids' ? [] : (m.funcoes || []).map(function (f) { return f.nome; }).filter(function (n) { return !fun[n]; });
+    var nomes = Object.keys(fun), porFun = S.evVer === 'f';
+    var chip = function (v, t) { return '<button type="button" data-m="verEscala" data-v="' + v + '" class="' + ((porFun ? 'f' : 'm') === v ? 'on' : '') + '">' + t + '</button>'; };
+    var h = '<div class="mn-chips">' + chip('m', 'Membros ' + ordem.length) + chip('f', 'Funções ' + (nomes.length + vagas.length)) + '</div><div class="g-card" style="padding:4px 16px">';
+    if (!porFun) h += ordem.map(function (q) { return linhaEv(q, esc(pes[q.pessoaId].join(', '))); }).join('');
+    else h += nomes.map(function (f) { return '<div class="mn-sec">' + esc(f) + '</div>' + fun[f].map(function (q) { return linhaEv(q, ''); }).join(''); }).join('') +
+      vagas.map(function (f) {
+        var pode = acao === 'ajustarEv';
+        return '<div class="mn-pp' + (pode ? ' mn-pp--abre" role="button" tabindex="0" data-m="ajustarEv" data-v="' + esc(e.id) + '"' : '"') + '><div class="info"><div class="nm">' + esc(f) + '</div><div class="sb">Sem ninguém escalado</div></div>' + (pode ? '<span class="mn-chev" aria-hidden="true">›</span>' : '') + '</div>';
+      }).join('');
+    return h + '</div>';
+  }
+  /* arquivo .ics gerado no aparelho; nada é enviado */
+  function agendaCel(id) {
+    var m = minAtual(), e = m && (S.eventos[m.id] || []).filter(function (x) { return x.id === id; })[0]; if (!e) return;
+    var dt = function (d) { return new Date(d).toISOString().replace(/[-:]|\.\d{3}/g, ''); }, tx = function (t) { return String(t || '').replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n'); };
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//2Gather//PT-BR', 'BEGIN:VEVENT', 'UID:' + e.id + '@2gather', 'DTSTAMP:' + dt(Date.now()), 'DTSTART:' + dt(e.inicio),
+      'DTEND:' + dt(e.fim || new Date(new Date(e.inicio).getTime() + 36e5)), 'SUMMARY:' + tx(e.nome + ' · ' + m.nome), 'LOCATION:' + tx(e.local), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' })); a.download = 'escala.ics';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+
+  // provisório: não há tipo "louvor" no cadastro; na fase 2 as abas viram configuração do ministério
+  function ehLouvor(m) { return /louvor|m[uú]sica/i.test(m.nome || ''); }
   function telaEvento(m, lid, e) {
     var s = ST_EV[e.status] || [e.status, 'var(--g-muted)'], d = new Date(e.inicio), acao = acaoEvento(m, lid, e), kids = m.tipo === 'kids';
     carregarResumo(m);
     var rs = AG.resumo[m.id] && AG.resumo[m.id][e.id];
-    var abas = [['d', 'Detalhes'], ['e', 'Escala' + (rs && rs.total != null ? ' ' + rs.confirmados + '/' + rs.total : '')]];
+    var abas = [['d', 'Detalhes'], ['e', 'Escala' + (rs && rs.total != null ? ' ' + rs.confirmados + '/' + rs.total : '')]];   // ESCALA-EV-1: mesmo layout em todos; abas extras por ministério entram aqui
     if (kids) abas.push(['s', 'Salas' + (rs && rs.salas != null ? ' ' + rs.salas : '')]);
+    else if (!ehLouvor(m)) abas.push(['l', 'Local']);   // ESCALA-EV-1: "Local" nos demais (Kids tem Salas; Louvor terá Músicas e Roteiro)
     if (!abas.some(function (a) { return a[0] === S.evTab; })) S.evTab = 'd';
     var h = '<button class="g-btn g-btn--outline g-btn--sm" data-m="fecharEv" style="margin-bottom:8px">‹ Agenda · ' + esc(m.nome) + '</button>' +
       '<div class="g-eyebrow">' + SEMANA[d.getDay()] + ' · ' + esc(horaBr(e.inicio)) + ' · ' + d.getDate() + ' ' + MESES[d.getMonth()].toLowerCase() + ' ' + d.getFullYear() + '</div>' +
@@ -675,22 +812,23 @@
       '<div class="mn-seg">' + abas.map(function (a) { return '<button data-m="abaEv" data-v="' + a[0] + '" class="' + (S.evTab === a[0] ? 'on' : '') + '">' + esc(a[1]) + '</button>'; }).join('') + '</div>';
     if (S.evTab === 'd') {
       var r = e.resumo || null, kv = function (t, sb) { return '<div class="mn-kv"><div><b>' + t + '</b>' + (sb ? '<span>' + sb + '</span>' : '') + '</div></div>'; };
+      h += minhaPresenca(m, e);
       h += '<div class="g-card" style="padding:4px 16px">' + kv(esc(horaBr(e.inicio)) + (e.fim ? ' às ' + esc(horaBr(e.fim)) : ''), 'Situação: ' + esc(s[0])) +
         (e.local ? kv(esc(e.local), '') : '') + kv(e.cultoId ? 'Acompanha: ' + esc(e.cultoNome || 'culto') : 'Evento próprio', '') +
         (window.G2_LOC ? '<div class="mn-kv"><div>' + G2_LOC.seloAprovacao(e) + '</div></div>' : '') +
         (e.status === 'cancelled' && e.motivoCancelamento ? kv('Cancelado', 'Motivo: ' + esc(e.motivoCancelamento)) : '') +
         (r && (r.presentes != null || r.dizimo || r.oferta || r.outras) ? kv((r.presentes != null ? r.presentes + ' presentes' : 'Resumo'), (r.dizimo ? 'dízimos ' + moeda(r.dizimo) : '') + (r.oferta ? ' · ofertas ' + moeda(r.oferta) : '') + (r.outras ? ' · outras ' + moeda(r.outras) : '')) : '') +
         (rs && rs.trocas ? kv(rs.trocas + ' troca(s) em andamento', '') : '') + '</div>';
+      h += '<button class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" data-m="agendaCel" data-v="' + esc(e.id) + '">Adicionar à minha agenda</button>';
       if (rs && rs.semResposta24h) h += '<div class="g-alert g-alert--danger">Há pessoas sem resposta e o evento é em menos de 24 h.</div>';
       if (acao) h += '<button class="g-btn g-btn--primary" data-m="' + acao + '" data-v="' + esc(e.id) + '">' + (acao === 'ajustarEv' ? (e.cultoId ? 'Ajustar' : 'Editar') + (kids ? ' salas e escala' : ' escala') : 'Salas e escala') + '</button>';
     } else if (S.evTab === 'e') {
-      if (kids && rs && (rs.escalados || []).length) {
-        h += '<div class="g-card" style="padding:4px 16px">' + rs.escalados.map(function (q) {
-          var u = AG.fotos[q.pessoaId];
-          return '<div class="mn-pp"><span class="mn-av"' + (u ? ' style="background:var(--g-cloud) center/cover no-repeat url(\'' + esc(u) + '\')"' : '') + '>' + (u ? '' : esc(iniciais(q.nome))) + '</span><div class="info"><div class="nm">' + esc(q.nome) + '</div>' +
-            '<div class="sb">' + esc(q.sala || '') + '</div></div>' + pill(RESP_TXT[q.resposta] || '', COR_RESP[q.resposta] || 'var(--g-muted)') + '</div>';
-        }).join('') + '</div>';
-      } else h += '<div class="g-card">' + (kids ? linhaEscala(m, e) || '<div class="g-empty">Ninguém escalado ainda.</div>' : (window.G2_MINESC ? G2_MINESC.linha(m, e) : '') || '<div class="g-empty">Ninguém escalado ainda.</div>') + '</div>';
+      h += abaEscalaEv(m, e, rs, acao);
+      if (!kids && acao === 'ajustarEv') h += '<button class="g-btn g-btn--outline" data-m="ajustarEv" data-v="' + esc(e.id) + '">Montar ou ajustar a escala</button>';
+    } else if (S.evTab === 'l') {
+      h += '<div class="g-card">' + (e.local ? '<div class="nm">' + esc(e.local) + '</div>' : '<div class="g-empty">Local ainda não informado.</div>') +
+        (window.G2_LOC ? '<div style="margin-top:8px">' + G2_LOC.seloAprovacao(e) + '</div>' : '') + '</div>';
+      if (acao === 'ajustarEv') h += '<button class="g-btn g-btn--outline" style="width:100%" data-m="ajustarEv" data-v="' + esc(e.id) + '">' + (e.local ? 'Trocar o local' : 'Informar o local') + '</button>';
     } else {
       h += '<div class="g-card">' + (rs && rs.salas ? '<div class="nm">' + rs.salas + ' sala(s) aberta(s)</div>' + (rs.salasSemProfessor ? '<div class="g-alert g-alert--danger" style="margin-top:8px">' + rs.salasSemProfessor + ' sala(s) sem professor.</div>' : '<div class="sb">Todas as salas têm professor.</div>') : '<div class="g-empty">Salas ainda não montadas.</div>') + '</div>';
       if (acao) h += '<button class="g-btn g-btn--outline" data-m="' + (window.G2_KIDS ? 'verSalasEv' : acao) + '" data-v="' + esc(e.id) + '">Abrir salas e escala</button>';
@@ -954,7 +1092,7 @@
   }
   function excluirEv(id) {
     var sel = $('me-status'); if (!sel) return;
-    window.gPedirTexto({ texto: 'Excluir este evento? Ele deixa de aparecer nas salas e escalas e fica no histórico como Cancelado.\nInforme o motivo (mín. 3 letras):', valor: '' }).then(function (mot) {
+    window.gPedirTexto({ texto: 'Excluir este evento? Ele deixa de aparecer na agenda e nas escalas e fica no histórico como Cancelado.\nInforme o motivo (mín. 3 letras):', valor: '' }).then(function (mot) {
       mot = String(mot || '').trim();
       if (mot === '') return;
       if (mot.length < 3) return toast('Informe o motivo (mín. 3 letras).', true);
@@ -968,7 +1106,7 @@
     if (filho) {
       modal('<h2 class="g-h2">Ajustar evento</h2><div class="ini-sub">' + esc(e.nome) + ' · ' + esc(dataBr(e.inicio)) + ' ' + esc(horaBr(e.inicio)) + '<br>Data e horário acompanham o culto.</div>' +
         (window.G2_LOC ? G2_LOC.select('me-locid', e.localId, e.localNome, 'Local (cadastro de Locais)') : '') +   // CAL-1B
-        '<label>' + (window.G2_LOC && G2_LOC.disponivel() ? 'Local (descrição)' : 'Local') + '</label><input id="me-local" value="' + esc(e.local) + '" placeholder="Ex.: Sala Kids">' +
+        '<label>' + (window.G2_LOC && G2_LOC.disponivel() ? 'Local (descrição)' : 'Local') + '</label><input id="me-local" value="' + esc(e.local) + '" placeholder="' + ((minAtual() || {}).tipo === 'kids' ? 'Ex.: Sala Kids' : 'Ex.: Templo') + '">' +
         '<label>Observação</label><input id="me-obs" value="' + esc(e.obs) + '">' +
         '<label>Situação</label><select id="me-status">' + [['planned', 'Planejado'], ['open', 'Aberto'], ['cancelled', 'Cancelar (não haverá neste culto)']].map(function (o) {
           return '<option value="' + o[0] + '"' + (e.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
@@ -1051,21 +1189,24 @@
     salvarMin: salvarMin,
     escolherImg: function (v) { var a = $('mi-arq'); if (!a) return; a.setAttribute('data-tipo', v); a.click(); },
     removerImg: function (v) { if (!S.imgNova) return; S.imgNova[v] = '__remover__'; pintarPrevImg(v, ''); },
-    abrirMin: function (v) { S.atual = v; S.evDet = null; S.aba = ''; pintar(); window.scrollTo(0, 0); carregarDetalhe(v, false); },
-    voltarLista: function () { S.atual = null; S.evDet = null; pintar(); window.scrollTo(0, 0); carregarLista(true); },
-    abaMin: function (v) { S.aba = v; S.evDet = null; pintar(); },
+    abrirMin: function (v) { S.pessoa = null; S.qEq = ''; S.fEq = ''; S.atual = v; S.evDet = null; S.aba = ''; pintar(); window.scrollTo(0, 0); carregarDetalhe(v, false); },
+    voltarLista: function () { S.pessoa = null; S.atual = null; S.evDet = null; pintar(); window.scrollTo(0, 0); carregarLista(true); },
+    abaMin: function (v) { S.aba = v; S.evDet = null; S.pessoa = null; pintar(); },
     abrirEv: function (v) { S.evDet = v; S.evTab = 'd'; pintar(); window.scrollTo(0, 0); },   // MIN-APP-1
     fecharEv: function () { S.evDet = null; pintar(); },
     abaEv: function (v) { S.evTab = v; pintar(); },
-    acoesMembro: function (v) {   // MIN-APP-1: folha de ações (mesmas ações e permissões de antes)
-      var l = S.membros[S.atual], m = minAtual(), p = Array.isArray(l) && l.filter(function (x) { return x.pessoaId === v; })[0]; if (!p || !m) return;
-      var x = perfisDe(m, p.pessoaId), pode = p.pessoaId !== m.liderId && p.pessoaId !== m.auxiliarId;
-      modal('<h2 class="g-h2">' + esc(p.nome) + '</h2><div class="ini-sub">' + esc(TIPO[p.tipo] || p.tipo) + (p.status === 'paused' ? ' · Pausado' : '') + '</div><div class="mn-acts">' +
-        '<button data-m="editarMembro" data-v="' + esc(p.pessoaId) + '">Alterar papel, funções e situação (pausar no ministério)</button>' +
-        (x && !x.eu && x.perfis.length ? '<button data-m="perfisMembro" data-v="' + esc(p.pessoaId) + '">Perfis de acesso</button>' : '') +
-        (pode ? '<button class="is-danger" data-m="retirarMembro" data-v="' + esc(p.pessoaId) + '">Retirar da equipe</button>' : '') +
-        '</div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
-    },
+    verEscala: function (v) { S.evVer = v; pintar(); },
+    agendaCel: agendaCel,
+    verPessoa: function (v) { S.pessoa = v; pintar(); window.scrollTo(0, 0); },
+    verEquipe: function () { S.pessoa = null; pintar(); },
+    filtroEq: function (v, t) { S.fEq = v; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); }); filtrarEquipe(); },
+    funcaoPessoa: alternarFuncao,
+    papelMembro: formPapel,
+    salvarPapel: function () { var p = membroDe(S.pessoa); if (p && $('mn-tipo')) gravarMembro(p, { tipo: $('mn-tipo').value }, 'Papel atualizado ✓'); },
+    pausarMembro: formPausar,
+    motivoPausar: function (v, t) { S.motivoPausar = v; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); }); var c = $('mn-motivo'); if (c) c.hidden = v !== 'Outro'; },
+    confirmarPausar: function () { var p = membroDe(S.pessoa), c = $('mn-motivo'), mot = S.motivoPausar === 'Outro' ? (c ? c.value.trim() : '') : S.motivoPausar; if (!p) return; if (!mot) return toast('Informe o motivo.', true); gravarMembro(p, { status: 'paused', motivo: mot }, 'Pausado ✓'); },
+    reativarMembro: function () { var p = membroDe(S.pessoa); if (p) gravarMembro(p, { status: 'active', motivo: null }, 'Reativado ✓'); },
     novaFuncao: function () { formFuncao(null); },
     editarFuncao: function (v) { var m = minAtual(); var f = m && (m.funcoes || []).filter(function (x) { return x.id === v; })[0]; if (f) formFuncao(f); },
     salvarFuncao: salvarFuncao,
@@ -1103,6 +1244,8 @@
     ev.preventDefault(); ev.stopPropagation();
     try { ACOES[a](t.getAttribute('data-v'), t); } catch (e) { console.warn('[2Gather] ministerios', e); toast('Não foi possível concluir.', true); }
   });
+  document.addEventListener('input', function (ev) { var t = ev.target; if (t && t.hasAttribute && t.hasAttribute('data-mn-busca')) { S.qEq = t.value; filtrarEquipe(); } });
+  document.addEventListener('keydown', function (ev) { var t = ev.target; if ((ev.key === 'Enter' || ev.key === ' ') && t && t.matches && t.matches('#g2min .mn-pp--abre')) { ev.preventDefault(); t.click(); } });
   document.addEventListener('change', function (ev) {   // MIN-APP-1: trocar de ministério pelo seletor do topo
     var t = ev.target; if (t && t.hasAttribute && t.hasAttribute('data-mn-sel')) ACOES.abrirMin(t.value);
   });
@@ -1113,7 +1256,8 @@
 
   M.html = html;
   M.montar = montar;
-  M.recarregar = function () { if (window.G2_MINESC) G2_MINESC.limpar(); S.lista = null; S.eventos = {}; S.membros = {}; S.perfisEq = {}; return carregarLista(true); };
+  M.mudouEscala = function () { AG.resumo = {}; if (window.G2_MINESC) G2_MINESC.limparHoje(); pintar(); };
+  M.recarregar = function () { if (window.G2_MINESC) G2_MINESC.limpar(); AG.resumo = {}; S.lista = null; S.eventos = {}; S.membros = {}; S.perfisEq = {}; return carregarLista(true); };
   M._t = { traduz: traduz, corpo: corpo, telaLista: telaLista, telaMinisterio: telaMinisterio };
   // KIDS-2: utilitários para o módulo app_v39_kids.js (mesma conexão, modal e toast)
   M._u = { rpc: rpc, cliente: cliente, toast: toast, modal: modal, fecharModal: fecharModal, traduz: traduz, pintar: pintar,
@@ -1123,7 +1267,7 @@
   M.excluirEventoDireto = function (minId, evId, depois) {
     var l = S.eventos[minId], e = Array.isArray(l) && l.filter(function (x) { return x.id === evId; })[0];
     if (!e) { toast('Evento não encontrado. Atualize a tela.', true); return; }
-    window.gPedirTexto({ texto: 'Excluir o evento "' + e.nome + '"? Ele deixa de aparecer nas salas e escalas e fica no histórico como Cancelado.\nInforme o motivo (mín. 3 letras):', valor: '' }).then(function (mot) {
+    window.gPedirTexto({ texto: 'Excluir o evento "' + e.nome + '"? Ele deixa de aparecer na agenda e nas escalas e fica no histórico como Cancelado.\nInforme o motivo (mín. 3 letras):', valor: '' }).then(function (mot) {
       mot = String(mot || '').trim(); if (mot === '') return;
       if (mot.length < 3) return toast('Informe o motivo (mín. 3 letras).', true);
       var p = { id: e.id, ministerioId: minId, local: e.local || null, obs: e.obs || null, status: 'cancelled', motivo: mot };
