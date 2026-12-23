@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-29';   // ESCALA-EV-1: confirmar presença no evento e escala por Membros/Funções. Antes: MIN-28   // MIN-TELAS-1: linha abre a pessoa (tela única), busca e filtros; voluntário vê "Minha escala". Antes: MIN-27   // MIN-PADRAO-1: abas Hoje, Equipe, Escala e Mais e a escala completa do Kids em todos os ministérios.   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
+  var VERSAO = 'MIN-30';   // MUS-EV-1: abas Músicas e Roteiro. Antes: MIN-29   // ESCALA-EV-1: confirmar presença no evento e escala por Membros/Funções. Antes: MIN-28   // MIN-TELAS-1: linha abre a pessoa (tela única), busca e filtros; voluntário vê "Minha escala". Antes: MIN-27   // MIN-PADRAO-1: abas Hoje, Equipe, Escala e Mais e a escala completa do Kids em todos os ministérios.   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
   var VERSAO_ANT3 = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
   var VERSAO_ANT1 = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
@@ -803,6 +803,8 @@
     var rs = AG.resumo[m.id] && AG.resumo[m.id][e.id];
     var abas = [['d', 'Detalhes'], ['e', 'Escala' + (rs && rs.total != null ? ' ' + rs.confirmados + '/' + rs.total : '')]];   // ESCALA-EV-1: mesmo layout em todos; abas extras por ministério entram aqui
     if (kids) abas.push(['s', 'Salas' + (rs && rs.salas != null ? ' ' + rs.salas : '')]);
+    else if (ehLouvor(m) && window.G2_REP) {   // MUS-EV-1
+      var nm = G2_REP.total(m, e.id); abas.splice(1, 0, ['m', 'Músicas' + (nm != null ? ' ' + nm : '')]); abas.push(['r', 'Roteiro']); }
     else if (!ehLouvor(m)) abas.push(['l', 'Local']);   // ESCALA-EV-1: "Local" nos demais (Kids tem Salas; Louvor terá Músicas e Roteiro)
     if (!abas.some(function (a) { return a[0] === S.evTab; })) S.evTab = 'd';
     var h = '<button class="g-btn g-btn--outline g-btn--sm" data-m="fecharEv" style="margin-bottom:8px">‹ Agenda · ' + esc(m.nome) + '</button>' +
@@ -825,6 +827,10 @@
     } else if (S.evTab === 'e') {
       h += abaEscalaEv(m, e, rs, acao);
       if (!kids && acao === 'ajustarEv') h += '<button class="g-btn g-btn--outline" data-m="ajustarEv" data-v="' + esc(e.id) + '">Montar ou ajustar a escala</button>';
+    } else if (S.evTab === 'm') {
+      h += G2_REP.evento(m, e);
+    } else if (S.evTab === 'r') {
+      h += G2_REP.roteiro(m, e);
     } else if (S.evTab === 'l') {
       h += '<div class="g-card">' + (e.local ? '<div class="nm">' + esc(e.local) + '</div>' : '<div class="g-empty">Local ainda não informado.</div>') +
         (window.G2_LOC ? '<div style="margin-top:8px">' + G2_LOC.seloAprovacao(e) + '</div>' : '') + '</div>';

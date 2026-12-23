@@ -1,10 +1,11 @@
 /* 2Gather — REP-1: repertório do ministério de música e cadastro da música.
    Dados pelas RPCs v39_min_repertoire / v39_min_song_save / v39_min_song_set_status (ESCALA_EV_2).
-   Nome, artista, álbum, capa e duração vêm da busca (Edge "musica"); BPM e tom quando a fonte tiver. */
+   Nome, artista, álbum, capa e duração vêm da busca (Edge "musica"); BPM e tom quando a fonte tiver.
+   REP-3 (MIN_SUG_1): sugestões dos participantes, tema da música, trocar e ordem no gerador. */
 (function () {
   'use strict';
-  var VERSAO = 'REP-1';
-  var S = { rep: {}, carregando: {}, q: '', ed: null, achados: [] };
+  var VERSAO = 'REP-3';
+  var S = { rep: {}, carregando: {}, q: '', ed: null, achados: [], ev: {}, evCarga: {}, sugs: {}, sugCarga: {} };
   function U() { return (window.G2_MIN && window.G2_MIN._u) || null; }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -14,6 +15,8 @@
   var LINKS = [['letra', 'Letra'], ['cifra', 'Cifra'], ['audio', 'Áudio / VS'], ['video', 'Vídeo']];
 
   var TIPOS = ['Louvor', 'Adoração', 'Worship'];
+  var TEMAS = ['Ceia', 'Missões', 'Gratidão', 'Batismo', 'Natal', 'Páscoa'];
+  var SIT = { pending: 'Aguardando', approved: 'Aprovada', rejected: 'Não aprovada' };
   function tipos(atual) { return atual && TIPOS.indexOf(atual) < 0 ? TIPOS.concat(atual) : TIPOS; }
   function carregar(mid) {
     if (S.carregando[mid]) return; S.carregando[mid] = true;
@@ -31,7 +34,7 @@
     }).join(' · ');
     return '<div class="rp-linha" data-tipo="' + esc(s.classificacao || '') + '" data-nome="' + esc((s.nome + ' ' + s.artista).toLowerCase()) + '">' + capa(s) +
       '<div class="info"><div class="nm">' + esc(s.nome) + (s.status === 'inactive' ? ' <span class="sb">(inativa)</span>' : '') + '</div>' +
-      '<div class="sb">' + esc(s.artista) + (s.classificacao ? ' · ' + esc(s.classificacao) : '') + (s.bpm ? ' · ' + s.bpm + ' BPM' : '') + (s.duracao ? ' · ' + mmss(s.duracao) : '') + '</div>' +
+      '<div class="sb">' + esc(s.artista) + (s.classificacao ? ' · ' + esc(s.classificacao) : '') + (s.bpm ? ' · ' + s.bpm + ' BPM' : '') + (s.duracao ? ' · ' + mmss(s.duracao) : '') + (s.tema ? ' · ' + esc(s.tema) : '') + '</div>' +
       (lk ? '<div class="sb">' + lk + '</div>' : '') + '</div>' + (tom ? '<span class="rp-tom">' + esc(tom) + '</span>' : '') +
       ((S.rep[S.mid] || {}).podeEditar ? '<button class="g-btn g-btn--outline g-btn--sm" data-rp="editar" data-v="' + esc(s.id) + '">Editar</button>' : '') + '</div>';
   }
@@ -39,12 +42,62 @@
     var q = S.q.toLowerCase();
     Array.prototype.forEach.call(document.querySelectorAll('.rp-linha[data-nome]'), function (el) { el.hidden = el.getAttribute('data-nome').indexOf(q) < 0 || !!(S.tipo && el.getAttribute('data-tipo') !== S.tipo); });
   }
+  function carregarSug(mid) {
+    if (S.sugCarga[mid]) return; S.sugCarga[mid] = true;
+    U().rpc('v39_min_suggestions', { p_ministry_id: mid }).then(function (r) { S.sugs[mid] = r || { itens: [] }; })
+      .catch(function (e) { S.sugs[mid] = { erro: msg(e), itens: [] }; })
+      .then(function () { S.sugCarga[mid] = false; U().pintar(); });
+  }
+  function sugestao(x, decide) {
+    var link = /^https?:\/\//i.test(x.link || '') ? '<a href="' + esc(x.link) + '" target="_blank" rel="noopener noreferrer">Ouvir</a>' : '';
+    return '<div class="rp-linha"><div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + esc(x.artista) + (decide ? ' · sugerida por ' + esc(x.por) : '') + '</div>' +
+      '<div class="sb">' + link + (x.motivo ? ' · ' + esc(x.motivo) : '') + '</div>' +
+      (decide ? '<div class="rp-acoes"><button class="g-btn g-btn--primary g-btn--sm" data-rp="aprovar" data-v="' + esc(x.id) + '">Aprovar</button>' +
+        '<button class="g-btn g-btn--outline g-btn--sm" data-rp="recusar" data-v="' + esc(x.id) + '">Recusar</button></div>' : '') + '</div>' +
+      (decide ? '' : '<span class="g-badge g-badge--' + (x.situacao === 'approved' ? 'lavender' : 'neutral') + '">' + SIT[x.situacao] + '</span>') + '</div>';
+  }
+  function sugestoes(mid) {
+    var d = S.sugs[mid];
+    if (!d) { carregarSug(mid); return ''; }
+    if (d.erro) return '<div class="g-alert g-alert--warning">Sugestões indisponíveis: ' + esc(d.erro) + '</div>';
+    var lista = d.podeDecidir ? d.itens.filter(function (x) { return x.situacao === 'pending'; }) : d.itens.filter(function (x) { return x.minha; });
+    var h = lista.length ? '<div class="g-card" style="padding:12px 16px 4px"><b>' + (d.podeDecidir ? 'Sugestões para avaliar (' + lista.length + ')' : 'Minhas sugestões') + '</b>' +
+      lista.map(function (x) { return sugestao(x, d.podeDecidir); }).join('') + '</div>' : '';
+    if (!d.podeDecidir) h = '<button class="g-btn g-btn--primary" style="width:100%" data-rp="sugerirNova">+ Sugerir música</button><div class="gap"></div>' + h;
+    return h;
+  }
+  function formSugestao() {
+    U().modal('<h2 class="g-h2">Sugerir música</h2><div class="ini-sub">O líder ouve, avalia e você é avisado se ela entrar no repertório.</div>' +
+      campo('rp-s-nome', 'Música *', '', 'maxlength="200"') + campo('rp-s-artista', 'Cantor ou banda *', '', 'maxlength="200"') +
+      campo('rp-s-link', 'Link de vídeo ou áudio *', '', 'type="url" placeholder="https://…" maxlength="500"') +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-rp="enviarSug">Enviar sugestão</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+  }
+  function enviarSug() {
+    var p = { ministerioId: S.mid, nome: $('rp-s-nome').value.trim(), artista: $('rp-s-artista').value.trim(), link: $('rp-s-link').value.trim() };
+    if (!p.nome || !p.artista || !p.link) return U().toast('Informe a música, o cantor e o link.', true);
+    if (!/^https?:\/\/[^ ]+$/i.test(p.link)) return U().toast('O link precisa começar com http:// ou https://', true);
+    if (S.salvando) return; S.salvando = true;
+    U().rpc('v39_min_suggestion_add', { p: p }).then(function () { U().fecharModal(); U().toast('Sugestão enviada ao líder.'); delete S.sugs[S.mid]; carregarSug(S.mid); })
+      .catch(function (e) { U().toast(msg(e), true); }).then(function () { S.salvando = false; });
+  }
+  function decidir(id, decisao, motivo) {
+    var mid = S.mid; if (S.salvando) return; S.salvando = true;
+    U().rpc('v39_min_suggestion_decide', { p: { id: id, decisao: decisao, motivo: motivo || null } })
+      .then(function () { U().toast(decisao === 'approved' ? 'Música no repertório. Quem sugeriu foi avisado.' : 'Sugestão recusada.'); })
+      .catch(function (e) { U().toast(msg(e), true); })
+      .then(function () { S.salvando = false; delete S.sugs[mid]; delete S.rep[mid]; carregar(mid); carregarSug(mid); });
+  }
+  function recusar(id) {
+    if (!window.gPedirTexto) return U().toast('Atualize o app para recusar.', true);
+    window.gPedirTexto({ titulo: 'Motivo (quem sugeriu vê)', ok: 'Recusar' }).then(function (m) { if (m && String(m).trim()) decidir(id, 'rejected', String(m).trim().slice(0, 300)); });
+  }
+
   function tela(m) {
     S.mid = m.id; estilos();
     var r = S.rep[m.id];
     if (!r) { carregar(m.id); return '<div class="g-card"><div class="g-empty">Carregando o repertório…</div></div>'; }
     if (r.erro) return '<div class="g-alert g-alert--danger">' + esc(r.erro) + '</div><button class="g-btn g-btn--outline" data-rp="recarregar">Tentar de novo</button>';
-    var h = '<input class="rp-busca" id="rp-filtro" placeholder="Título ou artista" value="' + esc(S.q) + '">';
+    var h = sugestoes(m.id) + '<input class="rp-busca" id="rp-filtro" placeholder="Título ou artista" value="' + esc(S.q) + '">';
     h += '<div class="mn-chips">' + [''].concat(TIPOS).map(function (t) {
       return '<button type="button" data-rp="tipo" data-v="' + esc(t) + '" class="' + ((S.tipo || '') === t ? 'on' : '') + '">' + (t || 'Todos') + '</button>'; }).join('') + '</div>';
     h += r.musicas.length ? '<div class="g-card" style="padding:4px 16px">' + r.musicas.map(linha).join('') + '</div>'
@@ -67,7 +120,8 @@
       '<div class="rp-2"><div>' + campo('rp-tom', 'Tom original', e.tomOriginal, 'maxlength="12"') + '</div><div>' + campo('rp-tom2', 'Tom alterado', e.tomAlterado, 'maxlength="12"') + '</div>' +
       '<div>' + campo('rp-bpm', 'BPM', e.bpm, 'type="number" min="20" max="300" inputmode="numeric"') + '</div><div>' + campo('rp-dur', 'Duração (min:seg)', mmss(e.duracao), 'placeholder="05:05"') + '</div></div>' +
       '<div class="rp-consulta"><span id="rp-fonte"></span><button type="button" class="rp-mt" data-rp="multitracks">Consultar tom e BPM no MultiTracks ↗</button></div>' +
-      '<label>Tipo</label><select id="rp-class"><option value="">Sem tipo</option>' + tipos(e.classificacao).map(function (t) { return '<option' + (t === e.classificacao ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' + campo('rp-pasta', 'Pasta', e.pasta, 'maxlength="80"') +
+      '<label>Tipo</label><select id="rp-class"><option value="">Sem tipo</option>' + tipos(e.classificacao).map(function (t) { return '<option' + (t === e.classificacao ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' + campo('rp-tema', 'Tema (opcional)', e.tema, 'maxlength="80" list="rp-temas"') +
+      '<datalist id="rp-temas">' + TEMAS.map(function (t) { return '<option value="' + t + '">'; }).join('') + '</datalist>' + campo('rp-pasta', 'Pasta', e.pasta, 'maxlength="80"') +
       LINKS.map(function (l) { return campo('rp-' + l[0], 'Link: ' + l[1], e[l[0]], 'type="url" placeholder="https://…" maxlength="500"'); }).join('') +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-rp="salvar">Salvar</button>' +
       (e.id ? '<div class="gap"></div><button class="g-btn g-btn--outline" data-rp="situacao">' + (e.status === 'inactive' ? 'Reativar música' : 'Inativar música') + '</button>' : '') +
@@ -114,7 +168,7 @@
   function salvar() {
     var p = { id: S.ed.id || null, ministerioId: S.mid, nome: $('rp-nome').value.trim(), artista: $('rp-artista').value.trim(), album: $('rp-album').value.trim(),
       capa: S.ed.capa || '', tomOriginal: $('rp-tom').value.trim(), tomAlterado: $('rp-tom2').value.trim(), bpm: $('rp-bpm').value, duracao: seg($('rp-dur').value),
-      classificacao: $('rp-class').value.trim(), pasta: $('rp-pasta').value.trim() };
+      classificacao: $('rp-class').value.trim(), tema: $('rp-tema').value.trim(), pasta: $('rp-pasta').value.trim() };
     LINKS.forEach(function (l) { p[l[0]] = $('rp-' + l[0]).value.trim(); });
     if (!p.nome || !p.artista) return U().toast('Informe o nome e o grupo ou banda.', true);
     if (p.duracao !== null && !(p.duracao > 0)) return U().toast('Duração no formato minutos:segundos.', true);
@@ -133,12 +187,145 @@
     window.gPedirTexto({ titulo: 'Motivo para inativar', ok: 'Inativar' }).then(function (m) { if (m && String(m).trim()) seguir(String(m).trim()); });
   }
 
+  /* ───────── MUS-EV-1: músicas e roteiro do evento; gerador (renovação, sem repetir em 3 semanas) ───────── */
+  var SEMANAS = 3;
+  function carregarEv(mid, eid) {
+    if (S.evCarga[eid]) return; S.evCarga[eid] = true;
+    U().rpc('v39_min_event_extra', { p_ministry_id: mid, p_event_id: eid }).then(function (r) { S.ev[eid] = r || { musicas: [] }; })
+      .catch(function (e) { S.ev[eid] = { erro: msg(e), musicas: [] }; }).then(function () { S.evCarga[eid] = false; U().pintar(); });
+  }
+  function dadosEv(m, e) { S.mid = m.id; S.evAtual = e; estilos(); var d = S.ev[e.id]; if (!d) carregarEv(m.id, e.id); return d; }
+  function aviso(d) {
+    if (!d) return '<div class="g-card"><div class="g-empty">Carregando…</div></div>';
+    return d.erro ? '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div><button class="g-btn g-btn--outline" data-rp="recarregarEv">Tentar de novo</button>' : '';
+  }
+  function podeMexer(d, e) { return d.podeEditar && e.status !== 'completed' && e.status !== 'cancelled' && !e.travado; }
+  function total(m, eid) { var d = S.ev[eid]; return d && !d.erro ? d.musicas.length : null; }
+  function abaEvento(m, e) {
+    var d = dadosEv(m, e), a = aviso(d); if (a) return a;
+    var lid = podeMexer(d, e);
+    var h = d.musicas.length ? '<div class="g-card" style="padding:4px 16px">' + d.musicas.map(function (s, i) {
+      var lk = LINKS.filter(function (l) { return /^https?:\/\//i.test(s[l[0]] || ''); }).map(function (l) {
+        return '<a href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer">' + l[1].split(' ')[0] + '</a>'; }).join(' · ');
+      return '<div class="rp-linha"><b>' + (i + 1) + '</b>' + capa(s) + '<div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">' + esc(s.artista) + (s.classificacao ? ' · ' + esc(s.classificacao) : '') +
+        (s.bpm ? ' · ' + s.bpm + ' BPM' : '') + (s.pessoa ? ' · ' + esc(s.pessoa) : '') + '</div>' + (lk ? '<div class="sb">' + lk + '</div>' : '') +
+        (lid ? '<button type="button" class="rp-mt" data-rp="tirar" data-v="' + esc(s.musicaId) + '">Tirar da escala</button>' : '') + '</div>' +
+        (lid ? '<button type="button" class="rp-tom" data-rp="tom" data-v="' + esc(s.musicaId) + '" aria-label="Mudar o tom">' + esc(s.tom || 'Tom') + '</button>' : (s.tom ? '<span class="rp-tom">' + esc(s.tom) + '</span>' : '')) + '</div>';
+    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Nenhuma música neste evento ainda.</div></div>';
+    if (lid) h += '<button class="g-btn g-btn--primary" style="width:100%" data-rp="gerar">Gerar repertório</button><div class="gap"></div><button class="g-btn g-btn--outline" style="width:100%" data-rp="incluir">+ Incluir música</button>';
+    return h;
+  }
+  function roteiro(m, e) {
+    var d = dadosEv(m, e), a = aviso(d); if (a) return a;
+    if (!d.musicas.length) return '<div class="g-card"><div class="g-empty">O roteiro aparece quando o evento tiver músicas.</div></div>';
+    var t = new Date(e.inicio).getTime(), ini = t, semDur = 0, hm = function (x) { return new Date(x).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+    var linhas = d.musicas.map(function (s, i) {
+      var dur = Number(s.duracao) || 0, h = '<div class="rp-linha"><b class="rp-hora">' + hm(t) + '</b>' + capa(s) + '<div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">Música ' + (i + 1) + (s.tom ? ' · Tom ' + esc(s.tom) : '') + '</div></div><span class="sb">' + (dur ? mmss(dur) : '5:00*') + '</span></div>';
+      if (!dur) semDur++; t += (dur || 300) * 1000; return h;
+    }).join('');
+    return '<div class="rp-3"><div><b>' + hm(ini) + '</b>início</div><div><b>' + Math.round((t - ini) / 60000) + ' min</b>duração</div><div><b>' + hm(t) + '</b>término</div></div>' +
+      '<div class="g-card" style="padding:4px 16px">' + linhas + '</div>' + (semDur ? '<div class="sb">* sem duração no repertório: contamos 5 minutos.</div>' : '');
+  }
+  function mudarMusica(musicaId, extra, texto) {
+    var eid = S.evAtual.id, p = { ministerioId: S.mid, eventoId: eid, musicaId: musicaId };
+    Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; });
+    return U().rpc('v39_min_event_song_set', { p: p }).then(function () { if (texto) U().toast(texto); delete S.ev[eid]; carregarEv(S.mid, eid); })
+      .catch(function (x) { U().toast(msg(x), true); });
+  }
+  function tom(v) {
+    var s = S.ev[S.evAtual.id].musicas.filter(function (x) { return x.musicaId === v; })[0]; if (!s || !window.gPedirTexto) return;
+    window.gPedirTexto({ titulo: 'Tom neste evento: ' + s.nome, valor: s.tom || '', ok: 'Salvar' }).then(function (t) { if (t !== null && t !== undefined) mudarMusica(v, { tom: String(t).trim().slice(0, 12) }, 'Tom atualizado.'); });
+  }
+  function comRepertorio(f) {
+    if (S.rep[S.mid] && !S.rep[S.mid].erro) return f(S.rep[S.mid].musicas);
+    U().rpc('v39_min_repertoire', { p_ministry_id: S.mid }).then(function (r) { S.rep[S.mid] = r; f((r && r.musicas) || []); }).catch(function (x) { U().toast(msg(x), true); });
+  }
+  function disponiveis(lista) {
+    var ja = {}; ((S.ev[S.evAtual.id] || {}).musicas || []).forEach(function (x) { ja[x.musicaId] = 1; });
+    return lista.filter(function (s) { return s.status !== 'inactive' && !ja[s.id]; });
+  }
+  function incluir() {
+    comRepertorio(function (lista) {
+      var l = disponiveis(lista);
+      U().modal('<h2 class="g-h2">Incluir música</h2><input class="rp-busca" id="rp-filtro" placeholder="Título ou artista">' +
+        (l.length ? l.map(function (s) {
+          return '<div class="rp-linha" data-tipo="" data-nome="' + esc((s.nome + ' ' + s.artista).toLowerCase()) + '">' + capa(s) + '<div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">' + esc(s.artista) + '</div></div>' +
+            '<button class="g-btn g-btn--outline g-btn--sm" data-rp="por" data-v="' + esc(s.id) + '">Incluir</button></div>';
+        }).join('') : '<div class="g-empty">Não há músicas para incluir. Cadastre no Repertório do ministério.</div>') +
+        '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+      S.q = ''; S.tipo = '';
+    });
+  }
+  function gerar() {
+    var campos = TIPOS.map(function (t, i) { return '<div><label>' + t + '</label><input type="number" min="0" max="10" inputmode="numeric" id="rp-q' + i + '" value="' + (i < 2 ? 2 : 0) + '"></div>'; }).join('');
+    comRepertorio(function (lista) {
+      var temas = lista.map(function (s) { return s.tema; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }).sort();
+      S.sug = [];
+      U().modal('<h2 class="g-h2">Gerar repertório</h2><div class="ini-sub">Escolhe entre as músicas que estão há mais tempo sem tocar e deixa de fora o que tocou nas últimas ' + SEMANAS + ' semanas. Você confere antes de incluir.</div>' +
+        '<div class="rp-3">' + campos + '</div>' +
+        (temas.length ? '<label>Tema</label><select id="rp-g-tema"><option value="">Qualquer tema</option>' + temas.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>' : '') +
+        '<div id="rp-sug"></div><div class="gap"></div><button class="g-btn g-btn--primary" data-rp="sugerir">Sugerir</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+    });
+  }
+  /* ordem do culto: Louvor, Worship e depois Adoração; em cada bloco, do BPM mais alto para o mais baixo (sem BPM no fim) */
+  var ORDEM = { 'Louvor': 0, 'Worship': 1, 'Adoração': 2 };
+  function ordenar() {
+    S.sug.sort(function (a, b) { return (ORDEM[a.classificacao] - ORDEM[b.classificacao]) || ((Number(b.bpm) || 0) - (Number(a.bpm) || 0)); });
+  }
+  function mostrarSug() {
+    var box = $('rp-sug'); if (!box) return;
+    ordenar();
+    box.innerHTML = (S.sug.length ? S.sug.map(function (s, i) {
+      var u = s.ultima ? 'última vez em ' + new Date(s.ultima).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : 'ainda sem registro';
+      return '<div class="rp-linha"><b>' + (i + 1) + '</b>' + capa(s) + '<div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">' + esc(s.classificacao) +
+        (s.bpm ? ' · ' + s.bpm + ' BPM' : '') + ' · ' + u + '</div></div><button class="g-btn g-btn--outline g-btn--sm" data-rp="trocar" data-v="' + esc(s.id) + '">Trocar</button></div>';
+    }).join('') + '<button class="g-btn g-btn--primary" style="width:100%" data-rp="aceitar">Incluir estas ' + S.sug.length + '</button>' : '<div class="g-empty">Nenhuma música disponível com esses filtros.</div>') +
+      (S.falta.length ? '<div class="g-alert g-alert--warning">Faltaram músicas (' + esc(S.falta.join(' · ')) + '). Confira o tipo e o tema no Repertório.</div>' : '');
+  }
+  function sugerir() {
+    var pedidos = TIPOS.map(function (t, i) { return [t, Math.max(0, Math.min(10, Number($('rp-q' + i).value) || 0))]; }).filter(function (p) { return p[1]; });
+    var box = $('rp-sug'); if (!pedidos.length) return U().toast('Informe quantas músicas de cada tipo.', true);
+    var tema = $('rp-g-tema') ? $('rp-g-tema').value : '';
+    box.innerHTML = '<div class="sb">Montando…</div>';
+    U().rpc('v39_min_gen_context', { p_ministry_id: S.mid, p_event_id: S.evAtual.id }).then(function (d) {
+      var livres = ((d && d.musicas) || []).filter(function (s) { return !s.recente && !s.noEvento && (!tema || s.tema === tema); });
+      var quando = function (s) { return s.ultima ? new Date(s.ultima).getTime() : 0; };
+      S.sug = []; S.falta = []; S.fila = {};
+      pedidos.forEach(function (p) {
+        var l = livres.filter(function (s) { return s.classificacao === p[0]; })
+          .map(function (s) { return { s: s, r: Math.random() }; })
+          .sort(function (a, b) { return quando(a.s) - quando(b.s) || a.r - b.r; }).map(function (x) { return x.s; });
+        if (l.length < p[1]) S.falta.push(p[0] + ': ' + l.length + ' de ' + p[1]);
+        S.sug = S.sug.concat(l.slice(0, p[1])); S.fila[p[0]] = l.slice(p[1]);
+      });
+      mostrarSug();
+    }).catch(function (x) { if ($('rp-sug')) $('rp-sug').innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(x)) + '</div>'; });
+  }
+  /* troca pela próxima da fila do mesmo tipo; a que sai volta para o fim */
+  function trocar(id) {
+    var i = S.sug.map(function (s) { return s.id; }).indexOf(id); if (i < 0) return;
+    var atual = S.sug[i], fila = S.fila[atual.classificacao] || [];
+    if (!fila.length) return U().toast('Não há outra música desse tipo disponível.', true);
+    S.sug[i] = fila.shift(); fila.push(atual); mostrarSug();
+  }
+  function aceitar() {
+    var ids = (S.sug || []).map(function (s) { return s.id; }), eid = S.evAtual.id; if (!ids.length || S.salvando) return; S.salvando = true;
+    ids.reduce(function (p, id) { return p.then(function () { return U().rpc('v39_min_event_song_set', { p: { ministerioId: S.mid, eventoId: eid, musicaId: id } }); }); }, Promise.resolve())
+      .then(function () { U().fecharModal(); U().toast('Músicas incluídas.'); }).catch(function (x) { U().toast(msg(x), true); })
+      .then(function () { S.salvando = false; delete S.ev[eid]; carregarEv(S.mid, eid); });
+  }
+
   var ACOES = {
     nova: function () { form(null); },
     editar: function (v) { var s = ((S.rep[S.mid] || {}).musicas || []).filter(function (x) { return x.id === v; })[0]; if (s) form(JSON.parse(JSON.stringify(s))); },
     buscar: buscar, usar: usar, multitracks: multitracks, salvar: salvar, situacao: situacao,
     tipo: function (v) { S.tipo = v; U().pintar(); },
-    recarregar: function () { delete S.rep[S.mid]; U().pintar(); }
+    gerar: gerar, sugerir: sugerir, aceitar: aceitar, incluir: incluir, tom: tom, trocar: trocar,
+    sugerirNova: formSugestao, enviarSug: enviarSug, aprovar: function (v) { decidir(v, 'approved'); }, recusar: recusar,
+    por: function (v) { U().fecharModal(); mudarMusica(v, {}, 'Música incluída.'); },
+    tirar: function (v) { mudarMusica(v, { remover: true }, 'Música retirada.'); },
+    recarregarEv: function () { delete S.ev[S.evAtual.id]; U().pintar(); },
+    recarregar: function () { delete S.rep[S.mid]; delete S.sugs[S.mid]; U().pintar(); }
   };
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest && ev.target.closest('[data-rp]'); if (!t || !U()) return;
@@ -150,17 +337,18 @@
   function estilos() {
     if ($('rp-css')) return;
     var st = document.createElement('style'); st.id = 'rp-css';
-    st.textContent = '.rp-busca{width:100%;margin-bottom:8px}.rp-linha{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--g-line)}.rp-linha[hidden]{display:none}' +
+    st.textContent = '.rp-acoes{display:flex;gap:8px;margin-top:6px}.rp-busca{width:100%;margin-bottom:8px}.rp-linha{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--g-line)}.rp-linha[hidden]{display:none}' +
       '.rp-linha:first-child{border-top:0}.rp-linha .info{flex:1;min-width:0}.rp-capa{width:48px;height:48px;flex:none;border-radius:12px;background:var(--g-cloud) center/cover no-repeat}' +
       '.rp-tom{border:1px solid var(--g-line);border-radius:var(--g-r-full);padding:2px 10px;font:700 13px var(--g-font-ui)}' +
       '.rp-2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.rp-2--busca{grid-template-columns:1fr auto;align-items:center;gap:8px}' +
       '.rp-achado{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--g-line);padding:8px 0;min-height:44px;color:var(--g-ink);font:14px var(--g-font-ui);cursor:pointer}' +
       '.rp-achado span span{display:block}' +
+      '.rp-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.rp-3>div{background:var(--g-cloud);border-radius:14px;padding:10px;font:12px var(--g-font-ui)}.rp-3 b{display:block;font-size:17px}.rp-3 input{width:100%}.rp-hora{min-width:44px;font-size:13px}button.rp-tom{background:var(--g-surface);color:var(--g-ink);min-height:36px;cursor:pointer}' +
       '.rp-consulta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:4px 0 8px;font:12px var(--g-font-ui);color:var(--g-muted)}' +
       '.rp-mt{margin-left:auto;background:none;border:0;padding:6px 0;font:12px var(--g-font-ui);color:var(--g-muted);text-decoration:underline;cursor:pointer}';
     document.head.appendChild(st);
   }
 
-  window.G2_REP = { versao: VERSAO, tela: tela, limpar: function () { S.rep = {}; } };
+  window.G2_REP = { versao: VERSAO, tela: tela, evento: abaEvento, roteiro: roteiro, total: total, limpar: function () { S.rep = {}; S.ev = {}; S.sugs = {}; } };
   try { console.info('[2Gather] repertório ' + VERSAO); } catch (e) { /* sem console */ }
 })();
