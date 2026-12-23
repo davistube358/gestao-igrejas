@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-24';   // KIDS-24: funções à vista (salas e excluir na tela Hoje, Editar família na ficha; o menu ⋯ virou a aba Mais). Antes: KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-25';   // KIDS-24: funções à vista (salas e excluir na tela Hoje, Editar família na ficha; o menu ⋯ virou a aba Mais). Antes: KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -1513,8 +1513,8 @@
     atualizarSala: function () { fechar(); carregarSala({ id: S.min }, true); },
     excluirEvento: function () { fechar(); if (!SALA.ev || !U() || !window.G2_MIN || !G2_MIN.excluirEventoDireto) return; G2_MIN.excluirEventoDireto(S.min, SALA.ev, function () { SALA.ev = null; SALA.board = null; pintar(); }); },
     novaCrianca: function () { if (S.lista === null) carregar({ id: S.min }, false); formNovaCrianca(null); },
-    abrirCrianca: function (v) { S.crianca = v; S.links = {}; pintar(); window.scrollTo(0, 0); },
-    voltarCriancas: function () { S.crianca = null; S.aberta = null; pintar(); },
+    abrirCrianca: function (v) { S.crianca = v; S.links = {}; if (window.g2Sub) g2Sub.abrir('crianca', function () { if (!S.crianca) return false; S.crianca = null; S.aberta = null; pintar(); }); pintar(); window.scrollTo(0, 0); },
+    voltarCriancas: function () { if (window.g2Sub && g2Sub.voltar('crianca')) return; S.crianca = null; S.aberta = null; pintar(); },
     escolherBase: function (v, t) { marcarEscolhido(t.getAttribute('data-campo'), v, t.getAttribute('data-nome')); },
     salvarNovaCrianca: salvarNovaCrianca,
     addVinculo: function (v) { formVinculoKids(v); },
