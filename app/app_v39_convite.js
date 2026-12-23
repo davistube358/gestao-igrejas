@@ -155,7 +155,7 @@
         '<div class="g-hint" id="cvt-sug"></div>' +
         '<label class="g-label" for="cvt-email" style="margin-top:8px">E-mail</label><input class="g-input" id="cvt-email" type="email" autocomplete="email" placeholder="seu@email.com">' +
         '<div class="g-hint">Usado para confirmar o acesso e recuperar a senha.</div>' +
-        '<label class="g-label" for="cvt-senha" style="margin-top:8px">Senha</label><input class="g-input" id="cvt-senha" type="password" autocomplete="new-password" placeholder="mínimo 6 caracteres">' +
+        '<label class="g-label" for="cvt-senha" style="margin-top:8px">Senha</label><input class="g-input" id="cvt-senha" type="password" autocomplete="new-password" placeholder="mínimo 8 caracteres">' +
         '<label class="g-label" for="cvt-senha2" style="margin-top:8px">Repita a senha</label><input class="g-input" id="cvt-senha2" type="password" autocomplete="new-password">' +
         '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Ler a Política de Privacidade</summary>' +
         '<div style="white-space:pre-wrap;max-height:220px;overflow:auto;font-size:12.5px;border:1px solid var(--g-line,#ddd);border-radius:8px;padding:8px;margin-top:6px">' + esc(pol.texto || '') + '</div></details>' +
@@ -171,7 +171,7 @@
         var usuario = v('#cvt-usuario').toLowerCase(), email = v('#cvt-email').toLowerCase(), senha = corpo.querySelector('#cvt-senha').value;
         if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return falha('Usuário: 3 a 30 caracteres, só letras sem acento, números, ponto, hífen ou _.');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return falha('Informe um e-mail válido.');
-        if (senha.length < 6) return falha('A senha precisa ter pelo menos 6 caracteres.');
+        if (senha.length < 8) return falha('A senha precisa ter pelo menos 8 caracteres.');
         if (senha !== corpo.querySelector('#cvt-senha2').value) return falha('As duas senhas não são iguais.');
         if (!corpo.querySelector('#cvt-aceite').checked) return falha('Para continuar é preciso ler e aceitar a Política de Privacidade.');
         var btn = this; btn.disabled = true; btn.textContent = 'Criando...';
