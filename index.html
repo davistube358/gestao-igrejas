@@ -52,6 +52,9 @@ a{color:inherit}
 .s-dot{width:44px;height:44px;border-radius:50%;background:var(--g-ink);color:var(--g-surface);display:grid;place-items:center;flex-shrink:0}
 .s-dot svg,.s-ic svg{width:20px;height:20px}
 .s-sec{padding:88px 0}
+.s-video{padding-bottom:0}
+.s-video video{display:block;width:100%;max-width:960px;height:auto;aspect-ratio:16/9;margin:0 auto;background:var(--g-cloud);border:var(--g-border);border-radius:var(--g-r-xl);box-shadow:var(--g-shadow-lg)}
+.s-video video.s-em-pe{max-width:360px;aspect-ratio:9/16}
 .s-tit{max-width:680px;margin:0 auto 44px;text-align:center}
 .s-tit h2{font:800 40px/46px var(--g-font-display);letter-spacing:-.03em;margin:0 0 12px}
 .s-tit p{margin:0;font-size:18px;line-height:28px;color:var(--g-graphite)}
@@ -116,6 +119,7 @@ a{color:inherit}
   <div class="s-wrap">
     <a class="g-logo" href="./" aria-label="2Gather, início"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></a>
     <nav class="s-links" aria-label="Principal">
+      <a href="#video">Vídeo</a>
       <a href="#modulos">Módulos</a>
       <a href="#seguranca">Segurança</a>
       <a href="#como">Como funciona</a>
@@ -152,6 +156,19 @@ a{color:inherit}
       <div class="s-feat"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>Uma base única de pessoas</div>
       <div class="s-feat"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>Permissão conferida no servidor</div>
       <div class="s-feat"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>Instala como app no celular</div>
+    </div>
+  </section>
+
+  <section id="video" class="s-sec s-video" aria-labelledby="s-video-t">
+    <div class="s-wrap">
+      <div class="s-tit">
+        <h2 id="s-video-t">Conheça o 2Gather em menos de 2 minutos</h2>
+        <p>Veja como pessoas, GCs, Kids, escalas, financeiro e ação social funcionam no mesmo lugar.</p>
+      </div>
+      <video id="s-video-app" controls playsinline preload="none" width="1920" height="1080"
+             poster="video/capa-horizontal.jpg" src="video/2gather-horizontal.mp4">
+        <a href="video/2gather-horizontal.mp4">Assistir ao vídeo do 2Gather</a>
+      </video>
     </div>
   </section>
 
@@ -238,6 +255,6 @@ a{color:inherit}
   </div>
 </footer>
 
-<script src="landing.js?v=INSTALAR-1"></script>
+<script src="landing.js?v=SITE-VIDEO-1"></script>
 </body>
 </html>
