@@ -18,7 +18,7 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
 (function () {
   'use strict';
-  var VERSAO = 'CAL-1I';   // CAL-1I (FERIADOS-1): feriados marcados com o nome em todas as visões. Antes: CAL-1H · CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
+  var VERSAO = 'CAL-CLIQUE-1';   // CAL-1I (FERIADOS-1): feriados marcados com o nome em todas as visões. Antes: CAL-1H · CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
   var VERSAO_ANT = 'CAL-1F';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
   if (window.G2_CAL) return;
   var C = window.G2_CAL = { versao: VERSAO };
@@ -38,7 +38,7 @@
   function hoje() { return iso(new Date()); }
   /* FERIADOS-1: marca o dia e mostra o nome. Feriado não é evento: não entra na contagem, na busca nem no .ics */
   function fer(k) { return window.G2_FERIADOS ? window.G2_FERIADOS.texto(k) : ''; }
-  function ferCls(k) { return (fer(k) ? ' fer' : '') + (blq(k) ? ' blq' : ''); }
+  function ferCls(k) { return (fer(k) ? ' fer' : '') + (window.G2_BLOQ && window.G2_BLOQ.pintaDia(k, CTXD) ? ' blq' : ''); }
   /* BLOQUEIO-1: dias sem atividade, conforme o calendário que está sendo desenhado */
   var CTXD = '';
   function blq(k) { return window.G2_BLOQ ? window.G2_BLOQ.noCalendario(k, CTXD) : ''; }
@@ -112,7 +112,7 @@
     c.fonte = fonte; c.opts = opts; c.mob = mobile();
     estilo();
     setTimeout(function () { ajustar(ctx); }, 0);
-    return '<div class="gcal' + (c.mob ? ' gcal--m' : '') + '" id="gcal-' + esc(ctx) + '" data-ctx="' + esc(ctx) + '">' + interno(c, ctx) + '</div>';
+    return '<div class="gcal' + (c.mob ? ' gcal--m' : '') + (opts.novoAttrs ? ' gcal--novo' : '') + '" id="gcal-' + esc(ctx) + '" data-ctx="' + esc(ctx) + '">' + interno(c, ctx) + '</div>';
   };
   C.repintar = function (ctx) {
     var c = CTX[ctx], el = document.getElementById('gcal-' + ctx);
@@ -412,7 +412,7 @@
     else if (a === 'mbusca') { st.mBusca = !st.mBusca; if (!st.mBusca) st.busca = ''; }
     else if (a === 'mvis') { st.mvis = v; st.vis = v; st.mMenu = false; st.mExp = false; }
     else if (a === 'mdia') { st.ref = pd(v); if (t.getAttribute('data-fechar')) st.mExp = false; }
-    else if (a === 'mabrir') { if (c.opts.mesLista) st.selDia = v; else { st.ref = pd(v); st.mvis = 'dia'; } }   // CAL-1D
+    else if (a === 'mabrir') { if (c.opts.mesLista && st.selDia === v && c.opts.novoAttrs) return criar(c, ctx, v, null); if (c.opts.mesLista) st.selDia = v; else { st.ref = pd(v); st.mvis = 'dia'; } }   // CAL-1D
     else return;
     C.repintar(ctx);
     if (a === 'mbusca' && st.mBusca) foco(ctx);
@@ -559,6 +559,40 @@
       try { ov.querySelector('[data-x="1"]').focus(); } catch (x) { /* sem foco */ }
     });
   }
+  /* CAL-CLIQUE-1: tocar num dia ou horário vazio abre o mesmo "novo" do botão, com data e hora. Só quem tem o botão. */
+  var PEND = null;
+  var CAMPOS = [['ev-data', 'ev-ini', 'ev-fim'], ['me-data', 'me-ini', 'me-fim'], ['ag-data', 'ag-hora', null], ['et-data', 'et-ini', 'et-fim']];
+  function por(id, v) { var el = id && document.getElementById(id); if (!el) return; el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }
+  function preencher(q) {
+    var f = CAMPOS.filter(function (x) { return document.getElementById(x[0]); })[0];
+    if (!f) return false;
+    por(f[0], q.data);
+    if (q.ini != null) { por(f[1], hm(q.ini)); por(f[2], hm(Math.min(q.ini + 60, 1439))); }
+    return true;
+  }
+  function criar(c, ctx, data, ini) {
+    var raiz = document.getElementById('gcal-' + ctx); if (!raiz || !c.opts.novoAttrs) return;
+    var d = document.createElement('div'); d.hidden = true; d.innerHTML = '<button type="button" ' + c.opts.novoAttrs + '></button>';
+    raiz.appendChild(d); PEND = null; d.firstChild.click(); d.remove();
+    var q = { data: data, ini: ini };
+    if (!preencher(q)) PEND = q;   // agenda do GC pergunta antes: encontro ou evento
+  }
+  document.addEventListener('click', function (ev) {
+    if (!PEND) return;
+    var q = PEND, esc2 = ev.target.closest && ev.target.closest('[data-a="agNovoEnc"],[data-a="agNovoEvt"]');
+    PEND = null;
+    if (esc2) setTimeout(function () { preencher(q); }, 200);
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var t = ev.target; if (!t.closest) return;
+    var cel = t.closest('.gcal--novo .gcal-mes .cel, .gcal--novo .gcal-tl .col, .gcal--novo .gcal-allday .c'); if (!cel) return;
+    var x = t.closest('button,a,input,select,label,[role="button"],[data-cal],[data-a],[data-m]');
+    if (x && cel.contains(x)) return;   // clicou num evento, no número do dia ou num botão
+    var ctx = cel.closest('.gcal').getAttribute('data-ctx'), c = CTX[ctx]; if (!c) return;
+    var ini = null;
+    if (cel.classList.contains('col')) { var r = cel.getBoundingClientRect(); ini = Math.max(0, Math.min(1410, Math.floor((ev.clientY - r.top) / r.height * 48) * 30)); }
+    criar(c, ctx, cel.getAttribute('data-k'), ini);
+  });
   document.addEventListener('pointerdown', function (ev) {
     if (ARR || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
     var el = ev.target.closest && ev.target.closest('.gcal [data-mov]'); if (!el) return;
@@ -654,6 +688,7 @@
       '.gcal-mtop .strip .n.fer:not(.sel) span{background:var(--g-warning-soft);color:var(--g-warning-ink,var(--g-graphite))}',
       '.gcal-mes .cel.blq,.gcal-mes .cel.fora.blq,.gcal-allday .c.blq,.gcal-th button.blq,.gcal--m .mcel.blq{background:var(--g-lavender-soft)}',
       '.gcal-mini .d.blq:not(.sel),.gcal-mtop .strip .n.blq:not(.sel) span{background:var(--g-lavender-soft);color:var(--g-lavender-ink,var(--g-graphite));font-weight:800}',
+      '.gcal--novo .gcal-mes .cel,.gcal--novo .gcal-tl .col,.gcal--novo .gcal-allday .c{cursor:pointer}',
       '.gcal-blq{display:block;font-size:10.5px;font-weight:800;line-height:1.25;color:var(--g-lavender-ink,var(--g-graphite));margin:1px 2px 3px;overflow-wrap:anywhere;text-align:left;text-transform:none;letter-spacing:0}',
       '.gcal--m .mcel .gcal-blq{font-size:9px}.gcal-ag .g .gcal-blq{display:inline}',
       '.gcal-th{display:grid;border-bottom:1px solid var(--g-line)}',

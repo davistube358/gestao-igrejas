@@ -1,11 +1,11 @@
-/* 2Gather v39 · Bloqueio de agenda (recesso e outros) · BLOQUEIO-2
+/* 2Gather v39 · Bloqueio de agenda (recesso e outros) · BLOQUEIO-3
    Criado em Cultos e eventos (quem cria eventos: qualquer abrangência) ou na agenda do GC / do ministério (o líder: só o próprio).
    Nada é apagado: eventos já marcados continuam; o bloqueio é cancelado com motivo. Banco: sql/BLOQUEIO_1_aplicar.sql.
-   API: G2_BLOQ.motivo(data, {gc} | {min} | {}) · .diasGC(gc, de, ate) · .noCalendario(data, ctx) · .selo(data, alvo) · .botao() */
+   API: G2_BLOQ.motivo(data, {gc} | {min} | {}) · .diasGC(gc, de, ate) · .noCalendario(data, ctx) · .pintaDia(data, ctx) · .selo(data, alvo) · .botao() */
 (function () {
   'use strict';
   if (window.G2_BLOQ) return;
-  var B = window.G2_BLOQ = { versao: 'BLOQUEIO-2' };
+  var B = window.G2_BLOQ = { versao: 'BLOQUEIO-3' };
   console.info('[2Gather] bloqueios ' + B.versao);
 
   var S = { igreja: null, itens: [], podeGerir: false, meusGcs: [], meusMins: [], em: 0, lendo: false, off: false, ed: null };
@@ -73,12 +73,28 @@
     return n;
   };
   /* rótulos do dia em um calendário: o geral (e o de envios) mostra todos com o alcance; GC e ministério, só os seus */
+  function alvoCtx(ctx) {
+    if (ctx === 'gcag') { try { return { gc: window.gcA() }; } catch (e) { return null; } }
+    return /^min-/.test(ctx || '') ? { min: ctx.slice(4) } : null;
+  }
+  /* no geral, sem os cultos bloqueados, o texto diz quem para (GCs / ministérios) */
+  function rotuloGeral(b) {
+    if (b.cultos) return 'Sem atividade: ' + b.motivo + ' (' + alcance(b) + ')';
+    var l = [];
+    if (b.gcEscopo === 'all') l.push('GCs sem encontro'); else if (b.gcEscopo === 'selected') l.push(b.gcIds.length + ' GC(s) sem encontro');
+    if (b.minEscopo === 'all') l.push('ministérios sem atividade'); else if (b.minEscopo === 'selected') l.push(b.minIds.length + ' ministério(s) sem atividade');
+    var t = l.join(', ');
+    return t.charAt(0).toUpperCase() + t.slice(1) + ': ' + b.motivo;
+  }
   B.noCalendario = function (data, ctx) {
-    var alvo = null;
-    if (ctx === 'gcag') { try { alvo = { gc: window.gcA() }; } catch (e) { alvo = null; } }
-    else if (/^min-/.test(ctx || '')) alvo = { min: ctx.slice(4) };
+    var alvo = alvoCtx(ctx);
     return vigentes(data).filter(function (b) { return !alvo || atinge(b, alvo); })
-      .map(function (b) { return 'Sem atividade: ' + b.motivo + (alvo ? '' : ' (' + alcance(b) + ')'); }).join(' · ');
+      .map(function (b) { return alvo ? 'Sem atividade: ' + b.motivo : rotuloGeral(b); }).join(' · ');
+  };
+  /* pinta o dia só quando quem é dono do calendário para: no geral, os cultos */
+  B.pintaDia = function (data, ctx) {
+    var alvo = alvoCtx(ctx);
+    return vigentes(data).some(function (b) { return atinge(b, alvo); });
   };
   B.selo = function (data, alvo) {
     var m = B.motivo(data, alvo);
