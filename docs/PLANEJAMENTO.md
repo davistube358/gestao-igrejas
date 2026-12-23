@@ -4,7 +4,12 @@
 e entram nos calendários como mais uma camada (`app.v39_sp_calendar`). Um evento = uma linha, sem cópias;
 alterar ou cancelar reflete em todos os calendários. Nenhuma tabela, política ou função existente é alterada.
 
-**Hierarquia (PLAN_2):** plano → estratégia → objetivo → metas e ações → devolutiva. O ciclo é do objetivo; a ação entra no ciclo pelo prazo (visão Ano).
+**Hierarquia (PLAN_5):** plano → objetivo; cada ciclo tem estratégias, e cada estratégia atende um objetivo, com metas,
+ações da liderança e um pedido aos grupos. Cada GC tem o **combinado** (`sp_group_agreements`), ações próprias
+(`sp_actions.group_id`) e o registro por encontro (`sp_group_checkins`). Ciclo em rascunho só aparece para quem gerencia.
+Telas novas leem `app.v39_sp_ciclo` e gravam por `app.v39_sp_ciclo_save`; `v39_sp_plan` segue alimentando as demais abas.
+Estratégia sem área vale para todos os GCs (ações do grupo); o formulário completo do líder continua exigindo área que cubra.
+SQL: `sql/PLAN_5_*` (gerados por `PLAN_5_gerar.py`). Aplicar junto com o front PLAN-5.
 **Áreas** (`app.sp_areas`): igreja, setor, ministério ou GC, ligadas a estratégia, ação ou evento.
 
 **Quem faz o quê** (validado no banco):
