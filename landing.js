@@ -11,6 +11,16 @@
   var ano = document.getElementById('ano');
   if (ano) ano.textContent = String(new Date().getFullYear());
 
+  // no celular em pé entra a versão vertical do vídeo (textos maiores); nada é baixado antes do play
+  var video = document.getElementById('s-video-app');
+  if (video && window.matchMedia && window.matchMedia('(max-width:767px) and (orientation:portrait)').matches) {
+    video.classList.add('s-em-pe');
+    video.width = 1080;
+    video.height = 1920;
+    video.poster = 'video/capa-vertical.jpg';
+    video.src = 'video/2gather-vertical.mp4';
+  }
+
   var link = '';
   if (/^\d{12,13}$/.test(CONTATO.whatsapp)) {
     link = 'https://wa.me/' + CONTATO.whatsapp + '?text=' + encodeURIComponent('Olá! Quero conhecer o 2Gather para a minha igreja.');
