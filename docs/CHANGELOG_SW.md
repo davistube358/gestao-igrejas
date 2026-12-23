@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `destaque1` · REP-5 (funções em destaque por música).
 - `deleg1` · DELEG-1 (líder de GC libera à equipe) + MODULOS-CLARO-1 (aba Funções).
 - `escalas1` · ESCALA-GERAL-1 (cartões da escala e Panorama por pessoa).
 - `musicas1` · MUS-EV-1 + MIN_SUG_1 (músicas e roteiro do evento, gerador e sugestões de músicas).

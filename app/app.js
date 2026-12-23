@@ -1675,7 +1675,23 @@ function irRaiz(id) {
   if (id === cfg.aba && !cursoAberto) { window.scrollTo(0, 0); return; }
   navegar(function () { cfg.aba = id; cursoAberto = ''; });        // Voltar retorna exatamente à tela de onde o usuário saiu
 }
+/* MIN-VOLTAR-1: telas internas de um módulo (ministério, pessoa, evento, criança) entram no histórico, para o Voltar do celular fechar só a tela aberta.
+   f() fecha a tela e devolve false se já não havia o que fechar. */
+window.g2Sub = {
+  abrir: function (nome, f) {
+    if (!HIST_OK) return;
+    var t = navStack[navStack.length - 1];
+    if (t && t.sub === nome) { t.f = f; return; }
+    navStack.push({ sub: nome, f: f }); empilhar('nav');
+  },
+  voltar: function (nome) {   // botão "‹" da própria tela
+    var t = navStack[navStack.length - 1];
+    if (!t || t.sub !== nome || !HIST_OK || !histTipos.length) return false;
+    history.back(); return true;
+  }
+};
 function restaurar(f) {
+  if (f.sub) { if (f.f() === false) voltar(); return; }
   if (window.G2_NAV) G2_NAV.transicao('volta');   // NAV-1
   cfg.modo = f.modo; cfg.gcAtual = f.gcAtual; cfg.aba = f.aba; cursoAberto = f.curso || '';
   if (f.f) { filtroCulto = f.f.culto || filtroCulto; filtroGC = f.f.gc || filtroGC; buscaGC = f.f.busca || ''; filtroP = f.f.p || filtroP; buscaP = f.f.buscaP || ''; }

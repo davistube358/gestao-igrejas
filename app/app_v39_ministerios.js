@@ -722,7 +722,7 @@
     var bts = (tel ? '<a class="g-btn g-btn--outline" href="https://wa.me/' + (tel.length <= 11 ? '55' : '') + tel + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
       (ativo && !pausa && p.temLogin ? '<button class="g-btn g-btn--outline" data-m="abaMin" data-v="agenda">Escalar</button>' : '');
     if (bts) h += '<div class="mn-2">' + bts + '</div>';
-    h += '<div class="mn-sec">Funções na escala</div>';
+    h += '<div class="mn-sec">Funções na escala</div>' + ((m.funcoes || []).length ? '<div class="ini-sub" style="margin:-4px 0 8px">Toque para marcar ou desmarcar. Salva na hora.</div>' : '');
     h += (m.funcoes || []).length ? '<div class="mn-chips">' + (m.funcoes || []).map(function (f) {
       return '<button type="button" data-m="funcaoPessoa" data-v="' + esc(f.id) + '" class="' + (tem[f.id] ? 'on' : '') + '" aria-pressed="' + !!tem[f.id] + '">' + esc(f.nome) + '</button>'; }).join('') + '</div>'
       : '<div class="ini-sub">Cadastre as funções em Mais › Funções para marcar aqui.</div>';
@@ -1238,16 +1238,16 @@
     salvarMin: salvarMin,
     escolherImg: function (v) { var a = $('mi-arq'); if (!a) return; a.setAttribute('data-tipo', v); a.click(); },
     removerImg: function (v) { if (!S.imgNova) return; S.imgNova[v] = '__remover__'; pintarPrevImg(v, ''); },
-    abrirMin: function (v) { S.pessoa = null; S.qEq = ''; S.fEq = ''; S.atual = v; S.evDet = null; S.aba = ''; pintar(); window.scrollTo(0, 0); carregarDetalhe(v, false); },
-    voltarLista: function () { S.pessoa = null; S.atual = null; S.evDet = null; pintar(); window.scrollTo(0, 0); carregarLista(true); },
+    abrirMin: function (v) { S.pessoa = null; S.qEq = ''; S.fEq = ''; S.atual = v; S.evDet = null; S.aba = ''; if (window.g2Sub) g2Sub.abrir('min', function () { if (!S.atual) return false; S.pessoa = null; S.atual = null; S.evDet = null; pintar(); carregarLista(true); }); pintar(); window.scrollTo(0, 0); carregarDetalhe(v, false); },
+    voltarLista: function () { if (window.g2Sub && g2Sub.voltar('min')) return; S.pessoa = null; S.atual = null; S.evDet = null; pintar(); window.scrollTo(0, 0); carregarLista(true); },
     abaMin: function (v) { S.aba = v; S.evDet = null; S.pessoa = null; pintar(); },
-    abrirEv: function (v) { S.evDet = v; S.evTab = 'd'; pintar(); window.scrollTo(0, 0); },   // MIN-APP-1
-    fecharEv: function () { S.evDet = null; pintar(); },
+    abrirEv: function (v) { S.evDet = v; S.evTab = 'd'; if (window.g2Sub) g2Sub.abrir('ev', function () { if (!S.evDet) return false; S.evDet = null; pintar(); }); pintar(); window.scrollTo(0, 0); },   // MIN-APP-1
+    fecharEv: function () { if (window.g2Sub && g2Sub.voltar('ev')) return; S.evDet = null; pintar(); },
     abaEv: function (v) { S.evTab = v; pintar(); },
     verEscala: function (v) { S.evVer = v; pintar(); },
     agendaCel: agendaCel,
-    verPessoa: function (v) { S.pessoa = v; pintar(); window.scrollTo(0, 0); },
-    verEquipe: function () { S.pessoa = null; pintar(); },
+    verPessoa: function (v) { S.pessoa = v; if (window.g2Sub) g2Sub.abrir('pessoa', function () { if (!S.pessoa) return false; S.pessoa = null; pintar(); }); pintar(); window.scrollTo(0, 0); },
+    verEquipe: function () { if (window.g2Sub && g2Sub.voltar('pessoa')) return; S.pessoa = null; pintar(); },
     filtroEq: function (v, t) { S.fEq = v; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); }); filtrarEquipe(); },
     funcaoPessoa: alternarFuncao,
     papelMembro: formPapel,
