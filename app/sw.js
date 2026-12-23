@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-senha1';   // SENHA-2 (senha mínima de 8 caracteres; limite de tentativas; desbloquear conta). Antes: evento1 · EVT-1 (Detalhes, Salas e Local do evento; repertório por pasta e artista).
+var VERSAO = '2gather-v39-mockup1';   // EVT-2 (escala por função, versão da música, paleta, gerador, salas por culto, lembrete, locais). Antes: senha1 · SENHA-2 (senha mínima de 8 caracteres; limite de tentativas; desbloquear conta).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {

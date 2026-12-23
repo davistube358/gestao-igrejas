@@ -8,7 +8,7 @@
    Sem o SQL aplicado, tudo some em silêncio (as telas antigas seguem iguais). */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-ESC-4';   // MIN-PADRAO-1: aba Hoje; minhas escalas e resumo agora são os mesmos do Kids
+  var VERSAO = 'MIN-ESC-5';   // MIN-ESC-5: escolher quem faz a função direto da escala. Antes: MIN-ESC-4 · MIN-PADRAO-1: aba Hoje; minhas escalas e resumo agora são os mesmos do Kids
   var M = window.G2_MIN;
   if (!M || !M._u) return;
   function U() { return M._u; }
@@ -302,8 +302,43 @@
     rpc('v39_min_schedule_whatsapp_sent', { p: { staffId: x.staffId } }).catch(function () { /* só registro */ });
   }
 
+  /* ───────── MIN-ESC-5: escolher quem faz uma função, direto da linha da escala ───────── */
+  function trocarFuncao(v) {
+    var a = String(v || '').split('|'), m = U().minAtual(); if (!m) return;
+    var t = { mid: m.id, eid: a[0], pid: a[1], nome: a.slice(2).join('|') };
+    var f = (m.funcoes || []).filter(function (x) { return x.nome === t.nome; })[0];
+    t.fid = f ? f.id : '';
+    var ev = (U().eventos(m.id) || []).filter(function (x) { return x.id === t.eid; })[0];
+    Promise.all([rpc('v39_min_event_staff', { p_ministry_id: t.mid, p_event_id: t.eid }), rpc('v39_min_unavail_team', { p_ministry_id: t.mid })]).then(function (r) {
+      t.equipe = (r[0] && r[0].equipe) || []; S.team[t.mid] = r[1] || []; S.troca = t;
+      var na = {}; t.equipe.forEach(function (x) { na[x.pessoaId] = x.funcao; });
+      var mb = (U().membros(t.mid) || []).filter(function (p) { return p.status !== 'paused' && p.temLogin && p.pessoaId !== t.pid; });
+      var atual = t.equipe.filter(function (x) { return x.pessoaId === t.pid; })[0];
+      U().modal('<h2 class="g-h2">' + esc(t.nome) + '</h2><div class="sb">' + (atual ? 'Hoje: ' + esc(atual.nome) : 'Sem ninguém escalado') + '</div>' +
+        (mb.length ? mb.map(function (p) {
+          var ind = ev && indisponivel({ mid: t.mid, ev: ev }, p.pessoaId);
+          return '<div class="mn-pp"><div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' + (ind ? 'Indisponível neste dia' : na[p.pessoaId] ? 'Já está em ' + esc(na[p.pessoaId]) + ' (muda para cá)' : 'Disponível') + '</div></div>' +
+            '<button class="g-btn g-btn--outline g-btn--sm" data-x="trocaPor" data-v="' + esc(p.pessoaId) + '">Escolher</button></div>';
+        }).join('') : '<div class="g-empty">Não há outra pessoa da equipe com acesso ao app.</div>') +
+        (atual ? '<div class="gap"></div><button class="g-btn g-btn--outline" style="width:100%;color:var(--g-danger-ink)" data-x="trocaPor" data-v="">Tirar ' + esc(atual.nome) + ' da escala</button>' : '') +
+        '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+    }).catch(function (x) { toast(msg(x), true); });
+  }
+  function trocaPor(pid) {
+    var t = S.troca; if (!t || S.gravandoTroca) return; S.gravandoTroca = true;
+    var equipe = t.equipe.filter(function (x) { return x.pessoaId !== t.pid && x.pessoaId !== pid; })
+      .map(function (x) { return { pessoaId: x.pessoaId, funcaoId: x.funcaoId || null, funcao: x.funcaoId ? null : x.funcao || 'Voluntário' }; });
+    if (pid) equipe.push({ pessoaId: pid, funcaoId: t.fid || null, funcao: t.fid ? null : t.nome });
+    rpc('v39_min_event_staff_set', { p: { ministerioId: t.mid, eventoId: t.eid, equipe: equipe } }).then(function (r) {
+      U().fecharModal(); S.hoje = {};
+      toast('Escala salva.' + (r && r.indisponiveis && r.indisponiveis.length ? ' Atenção: há quem marcou que não pode neste dia.' : ''), !!(r && r.indisponiveis && r.indisponiveis.length));
+      window.G2_MIN.mudouEscala();
+    }).catch(function (x) { toast(msg(x), true); }).then(function () { S.gravandoTroca = false; });
+  }
+
   /* ───────── cliques (data-x) ───────── */
   var ACOES = {
+    trocarFun: trocarFuncao, trocaPor: trocaPor,
     mes: function (v) { var c = mesAtual(); var d = new Date(c.a, c.m + Number(v), 1); S.mes = { a: d.getFullYear(), m: d.getMonth() }; U().pintar(); },
     modo: function (v) { S.tabMode = v === 'meus' ? 'meus' : 'equipe'; S.sel = null; U().pintar(); },
     motivo: escolherMotivo, confirmarDia: confirmarDia,
@@ -335,7 +370,7 @@
     x.funcaoId = t.value; x.funcao = t.value ? t.options[t.selectedIndex].textContent : 'Voluntário'; S.ed.sujo = true; pintarEd();
   });
 
-  window.G2_MINESC = { versao: VERSAO, ativo: function () { return !S.off; }, tela: telaIndisp, hoje: telaHoje, minha: minha, diasDe: diasDe, blocoEvento: blocoEvento, limparHoje: function () { S.hoje = {}; },
+  window.G2_MINESC = { versao: VERSAO, trocarFuncao: trocarFuncao, ativo: function () { return !S.off; }, tela: telaIndisp, hoje: telaHoje, minha: minha, diasDe: diasDe, blocoEvento: blocoEvento, limparHoje: function () { S.hoje = {}; },
     limpar: function () { S.un = {}; S.team = {}; S.pedindoTeam = false; S.hoje = {}; S.hojeEv = null; S.hojeAtual = null; S.ed = null; } };
   console.info('[2Gather] ministérios ' + VERSAO);
 })();

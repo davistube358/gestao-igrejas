@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-32';   // EVT-1: Detalhes, Salas e Local completos; cadastro de locais do ministério. Antes: MIN-31   // ESCALA-GERAL-1: cartão da escala (horário, sua função, três contadores) e Panorama por pessoa. Antes: MIN-30   // MUS-EV-1: abas Músicas e Roteiro. Antes: MIN-29   // ESCALA-EV-1: confirmar presença no evento e escala por Membros/Funções. Antes: MIN-28   // MIN-TELAS-1: linha abre a pessoa (tela única), busca e filtros; voluntário vê "Minha escala". Antes: MIN-27   // MIN-PADRAO-1: abas Hoje, Equipe, Escala e Mais e a escala completa do Kids em todos os ministérios.   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
+  var VERSAO = 'MIN-33';   // MIN-33: escala do líder por função, com troca direta na linha. Antes: MIN-32   // EVT-1: Detalhes, Salas e Local completos; cadastro de locais do ministério. Antes: MIN-31   // ESCALA-GERAL-1: cartão da escala (horário, sua função, três contadores) e Panorama por pessoa. Antes: MIN-30   // MUS-EV-1: abas Músicas e Roteiro. Antes: MIN-29   // ESCALA-EV-1: confirmar presença no evento e escala por Membros/Funções. Antes: MIN-28   // MIN-TELAS-1: linha abre a pessoa (tela única), busca e filtros; voluntário vê "Minha escala". Antes: MIN-27   // MIN-PADRAO-1: abas Hoje, Equipe, Escala e Mais e a escala completa do Kids em todos os ministérios.   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
   var VERSAO_ANT3 = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
   var VERSAO_ANT1 = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
@@ -819,10 +819,18 @@
     var fun = {}, pes = {}, ordem = [];
     l.forEach(function (q) { var f = q.funcao || q.sala || 'Sem função'; (fun[f] = fun[f] || []).push(q); if (!pes[q.pessoaId]) { pes[q.pessoaId] = []; ordem.push(q); } pes[q.pessoaId].push(f); });
     var vagas = m.tipo === 'kids' ? [] : (m.funcoes || []).map(function (f) { return f.nome; }).filter(function (n) { return !fun[n]; });
-    var nomes = Object.keys(fun), porFun = S.evVer === 'f';
+    // MIN-33: quem monta a escala começa vendo por função (como no mockup) e troca tocando na linha
+    var troca = acao === 'ajustarEv' && m.tipo !== 'kids' && !!(window.G2_MINESC && G2_MINESC.trocarFuncao);
+    var nomes = Object.keys(fun), porFun = S.evVer ? S.evVer === 'f' : troca;
+    var toca = function (pid, f) { return ' mn-pp--abre" role="button" tabindex="0" data-x="trocarFun" data-v="' + esc([e.id, pid, f].join('|')) + '"'; };
     var chip = function (v, t) { return '<button type="button" data-m="verEscala" data-v="' + v + '" class="' + ((porFun ? 'f' : 'm') === v ? 'on' : '') + '">' + t + '</button>'; };
     var h = '<div class="mn-chips">' + chip('m', 'Membros ' + ordem.length) + chip('f', 'Funções ' + (nomes.length + vagas.length)) + '</div><div class="g-card" style="padding:4px 16px">';
-    if (!porFun) h += ordem.map(function (q) { return linhaEv(q, esc(pes[q.pessoaId].join(', '))); }).join('');
+    if (porFun && troca) h += nomes.map(function (f) {
+      return fun[f].map(function (q) { return '<div class="mn-pp' + toca(q.pessoaId, f) + '><div class="info"><div class="nm">' + esc(f) + '</div><div class="sb">' + esc(q.nome) + ' · ' + esc((RESP_TXT[q.resposta] || '').toLowerCase()) + '</div></div><span class="mn-chev" aria-hidden="true">›</span></div>'; }).join('');
+    }).join('') + vagas.map(function (f) {
+      return '<div class="mn-pp' + toca('', f) + '><div class="info"><div class="nm">' + esc(f) + ' · vago</div><div class="sb">Tocar para escolher quem</div></div><span class="mn-chev" aria-hidden="true">›</span></div>';
+    }).join('');
+    else if (!porFun) h += ordem.map(function (q) { return linhaEv(q, esc(pes[q.pessoaId].join(', '))); }).join('');
     else h += nomes.map(function (f) { return '<div class="mn-sec">' + esc(f) + '</div>' + fun[f].map(function (q) { return linhaEv(q, ''); }).join(''); }).join('') +
       vagas.map(function (f) {
         var pode = acao === 'ajustarEv';
@@ -1318,6 +1326,7 @@
   // KIDS-2: utilitários para o módulo app_v39_kids.js (mesma conexão, modal e toast)
   M._u = { rpc: rpc, cliente: cliente, toast: toast, modal: modal, fecharModal: fecharModal, traduz: traduz, pintar: pintar,
            igrejaId: function () { return S.igreja; }, minAtual: minAtual, eventos: function (id) { return S.eventos[id]; }, membros: function (id) { return S.membros[id]; }, fotoUrl: function (id) { return AG.fotos[id]; },
+           escalados: function (eid) { var m2 = minAtual(), rs = m2 && AG.resumo[m2.id] && AG.resumo[m2.id][eid]; return (rs && rs.escalados) || []; },
            telefone: function (pid) { var mm = minAtual(); return mm ? telefoneDe(mm, pid) : ''; } };
   // KIDS-5: abrir um ministério numa aba (volta da tela de visitante)
   /* MIN-21: Excluir evento direto da tela da sala do Kids (cancela com motivo; nada é apagado do banco) */

@@ -5,7 +5,7 @@
    v39_min_location_note_set, v39_kids_room_guidance_set e v39_min_locations (MIN_SALAS_1). */
 (function () {
   'use strict';
-  var VERSAO = 'EVT-1';
+  var VERSAO = 'EVT-2';
   var S = { m: null, e: null, pend: [], loc: {}, locCarga: {}, aba: 'active', q: '', salvando: false };
   function U() { return (window.G2_MIN && window.G2_MIN._u) || null; }
   function $(id) { return document.getElementById(id); }
@@ -20,6 +20,7 @@
     time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v5l3 2"/>',
+    cor: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="16" cy="10" r="1"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.7 7L3 21l2-6.3A8 8 0 1 1 21 12z"/>'
   };
   function icone(n) { return '<span class="evx-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + IC[n] + '</svg></span>'; }
@@ -38,8 +39,36 @@
       item('cal', 'Minha agenda', 'Adicionar ao calendário do celular', 'data-m="agendaCel" data-v="' + esc(e.id) + '"');
     if (d && !d.erro) h += item('hist', 'Histórico de alterações', 'Quem mudou o quê', 'data-evx="historico"') +
       item('chat', 'Comentários', n ? n + (n === 1 ? ' recado' : ' recados') : 'Recados da equipe', 'data-evx="comentarios"');
+    var info = (d && !d.erro && d.info) || {}, cores = info.cores || [];
+    if (d && !d.erro && (cores.length || info.paleta || (d.podeEditar && aberto(e)))) h += item('cor', 'Paleta de cores', (info.paleta ? esc(info.paleta) + ' ' : '') + (cores.length ? bolinhas(cores) : info.paleta ? '' : 'Definir as cores da roupa'), 'data-evx="paleta"');
     return h + '</div>';
   }
+  /* as cores são escolhidas pela igreja: vêm do banco, não do tema */
+  function corOk(c) { return /^#[0-9A-Fa-f]{6}$/.test(c); }
+  function bolinhas(cores) { return '<span class="evx-cores">' + cores.filter(corOk).map(function (c) { return '<i style="background:' + c + '" title="' + c + '"></i>'; }).join('') + '</span>'; }
+  function paleta() {
+    fresco(function (d) {
+      var info = d.info || {}, cores = (info.cores || []).filter(corOk), pode = d.podeEditar && aberto(S.e);
+      if (!pode) return U().modal('<h2 class="g-h2">Paleta de cores</h2>' + (info.paleta ? '<div class="nm">' + esc(info.paleta) + '</div>' : '') + bolinhas(cores) + fechar());
+      S.cores = cores.slice();
+      U().modal('<h2 class="g-h2">Paleta de cores</h2><label>Nome (opcional)</label><input id="evx-pal" maxlength="80" placeholder="Ex.: tons terrosos" value="' + esc(info.paleta) + '"><label>Cores (até 5)</label><div id="evx-pal-l"></div>' +
+        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-evx="maisCor">+ Cor</button><div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarPaleta">Salvar</button>' + fechar());
+      pintarCores();
+    });
+  }
+  function pintarCores() {
+    var box = $('evx-pal-l'); if (!box) return;
+    box.innerHTML = S.cores.map(function (c, i) { return '<div class="evx-reg evx-lado"><input type="color" class="evx-cor" data-i="' + i + '" value="' + c + '" aria-label="Cor ' + (i + 1) + '"><button type="button" class="evx-link" data-evx="tirarCor" data-v="' + i + '">Tirar</button></div>'; }).join('');
+  }
+  function lerCores() { Array.prototype.forEach.call(document.querySelectorAll('.evx-cor'), function (el) { S.cores[Number(el.getAttribute('data-i'))] = el.value; }); }
+  function maisCor() { lerCores(); if (S.cores.length >= 5) return U().toast('São até 5 cores.', true); S.cores.push('#808080'); pintarCores(); } // ds-exception: cor inicial do seletor da igreja
+  function tirarCor(i) { lerCores(); S.cores.splice(Number(i), 1); pintarCores(); }
+  function salvarPaleta() {
+    lerCores();
+    gravar('v39_min_event_info_set', { ministerioId: S.m.id, eventoId: S.e.id, paleta: $('evx-pal').value.trim(), cores: S.cores }, 'Paleta salva.',
+      function () { U().fecharModal(); G2_REP.esquecer(S.e.id); U().pintar(); });
+  }
+
   /* lê de novo antes de abrir: outra pessoa pode ter escrito */
   function fresco(f) {
     var m = S.m, e = S.e;
@@ -88,12 +117,20 @@
   }
   function lembrar() {
     var d = new Date(S.e.inicio), dia = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    U().modal('<h2 class="g-h2">Lembrar quem não respondeu</h2>' + S.pend.map(function (q) {
+    U().modal('<h2 class="g-h2">Lembrar quem não respondeu</h2><button type="button" class="g-btn g-btn--primary" style="width:100%" data-evx="lembrarTodos">Enviar lembrete a todos pelo 2Gather (' + S.pend.length + ')</button><div class="sb" style="margin:8px 0">Ou chame um por um:</div>' + S.pend.map(function (q) {
       var tel = U().telefone ? U().telefone(q.pessoaId) : '';
       if (tel && tel.length <= 11) tel = '55' + tel;
       var t = 'Oi, ' + String(q.nome).split(' ')[0] + '! Você está na escala de ' + S.e.nome + ' (' + dia + ' ' + hora(S.e.inicio) + '). Pode confirmar no 2Gather?';
       return '<div class="evx-reg evx-lado"><b>' + esc(q.nome) + '</b>' + (tel ? '<a class="g-btn g-btn--outline g-btn--sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + esc(tel) + '?text=' + encodeURIComponent(t) + '">WhatsApp</a>' : '<span class="sb">sem WhatsApp cadastrado</span>') + '</div>';
     }).join('') + fechar());
+  }
+
+  function lembrarTodos() {
+    if (S.salvando) return; S.salvando = true;
+    U().rpc('v39_min_event_remind', { p: { ministerioId: S.m.id, eventoId: S.e.id } }).then(function (r) {
+      r = r || {}; U().fecharModal();
+      U().toast('Lembrete enviado a ' + (r.avisados || 0) + '.' + (r.jaAvisados ? ' ' + r.jaAvisados + ' já tinham recebido há pouco.' : '') + (r.semApp ? ' ' + r.semApp + ' sem acesso ao app.' : ''));
+    }).catch(function (x) { U().toast(msg(x), true); }).then(function () { S.salvando = false; });
   }
 
   /* ───────── Kids: Salas do culto ───────── */
@@ -107,7 +144,7 @@
     h += l.length ? l.map(function (r) {
       var equipe = esc_.filter(function (q) { return q.sala === r.nome; }).map(function (q) { return (q.funcao ? esc(q.funcao) + ': ' : '') + esc(q.nome); }).join(' · ');
       return '<div class="g-card"><div class="nm">' + esc(r.nome) + (idades(r) ? ' · ' + esc(idades(r)) : '') + '</div><div class="sb">' + (equipe || 'Sem professor escalado') + '</div>' +
-        '<div class="evx-ori"><b>Orientações da sala</b>' + (r.orientacoes ? texto(r.orientacoes) : '<span class="sb">Sem orientações cadastradas.</span>') + '</div></div>';
+        '<div class="evx-ori"><b>Orientações da sala</b>' + (r.doCulto ? '<p style="margin:0 0 4px">' + texto(r.doCulto) + '</p>' : '') + (r.orientacoes ? texto(r.orientacoes) : r.doCulto ? '' : '<span class="sb">Sem orientações cadastradas.</span>') + '</div></div>';
     }).join('') : '<div class="g-card"><div class="g-empty">Salas ainda não montadas.</div></div>';
     if (d.podeEditar) h += '<button type="button" class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" data-evx="editarSalas">Editar orientações</button>';
     return h;
@@ -116,8 +153,12 @@
     fresco(function (d) {
       var ev = aberto(S.e);
       U().modal('<h2 class="g-h2">Orientações</h2>' +
-        (ev ? '<label>Aviso deste culto (lição, lanche…)</label><textarea id="evx-aviso" rows="3" maxlength="2000">' + esc(d.info && d.info.orientacoes) + '</textarea>' : '') +
-        (d.salas || []).filter(function (r) { return r.salaId; }).map(function (r) { return '<label>' + esc(r.nome) + ' · vale para todos os cultos</label><textarea class="evx-sala" rows="3" maxlength="2000" data-sala="' + esc(r.salaId) + '" data-antes="' + esc(r.orientacoes) + '">' + esc(r.orientacoes) + '</textarea>'; }).join('') +
+        (ev && d.info && d.info.orientacoes ? '<label>Aviso deste culto para todas as salas</label><textarea id="evx-aviso" rows="3" maxlength="2000">' + esc(d.info && d.info.orientacoes) + '</textarea>' : '') +
+        (d.salas || []).map(function (r) {
+          return '<div class="evx-reg"><b>' + esc(r.nome) + '</b>' +
+            (ev && r.salaEventoId ? '<label>Só neste culto (lição, lanche…)</label><textarea class="evx-culto" rows="3" maxlength="2000" data-sala="' + esc(r.salaEventoId) + '" data-antes="' + esc(r.doCulto) + '">' + esc(r.doCulto) + '</textarea>' : '') +
+            (r.salaId ? '<label>Em todos os cultos</label><textarea class="evx-sala" rows="2" maxlength="2000" data-sala="' + esc(r.salaId) + '" data-antes="' + esc(r.orientacoes) + '">' + esc(r.orientacoes) + '</textarea>' : '') + '</div>';
+        }).join('') +
         '<div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarSalas">Salvar</button>' + fechar());
       S.antes = (d.info && d.info.orientacoes) || '';
     });
@@ -128,6 +169,9 @@
     if (av && av.value.trim() !== S.antes) passos.push(['v39_min_event_info_set', { ministerioId: S.m.id, eventoId: S.e.id, orientacoes: av.value.trim() }]);
     Array.prototype.forEach.call(document.querySelectorAll('.evx-sala'), function (t) {
       if (t.value.trim() !== t.getAttribute('data-antes')) passos.push(['v39_kids_room_guidance_set', { salaId: t.getAttribute('data-sala'), orientacoes: t.value.trim() }]);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.evx-culto'), function (t) {
+      if (t.value.trim() !== t.getAttribute('data-antes')) passos.push(['v39_kids_event_room_guidance_set', { ministerioId: S.m.id, eventoId: S.e.id, salaEventoId: t.getAttribute('data-sala'), orientacoes: t.value.trim() }]);
     });
     passos.reduce(function (p, x) { return p.then(function () { return U().rpc(x[0], { p: x[1] }); }); }, Promise.resolve())
       .then(function () { U().fecharModal(); U().toast('Orientações salvas.'); }).catch(function (x) { U().toast(msg(x), true); })
@@ -141,33 +185,46 @@
   }
   function local(m, e) {
     var d = dados(m, e), info = (d && !d.erro && d.info) || {}, loc = d && !d.erro ? d.local : null, nome = (loc && loc.nome) || e.local;
-    var h = '<div class="g-card"><div class="g-eyebrow">Onde</div>' + (nome ? '<div class="nm">' + esc(nome) + '</div>' : '<div class="g-empty">Local ainda não informado.</div>') +
+    var pts = (d && !d.erro && d.pontos) || [], onde = [nome].concat(pts.map(function (p) { return p.nome; })).filter(Boolean).join(' · ');
+    var h = '<div class="g-card"><div class="g-eyebrow">Onde</div>' + (onde ? '<div class="nm">' + esc(onde) + '</div>' : '<div class="g-empty">Local ainda não informado.</div>') +
       (info.chegada ? '<div class="sb">' + esc(info.chegada) + '</div>' : '') +
       (window.G2_LOC ? '<div style="margin-top:8px">' + G2_LOC.seloAprovacao(e) + '</div>' : '') + '</div>';
     if (!d) return h + '<div class="g-card"><div class="g-empty">Carregando as orientações…</div></div>';
     if (d.erro) return h + '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div>';
-    var sobre = [info.orientacoes, loc && loc.orientacoes].filter(Boolean);
+    var sobre = [info.orientacoes].concat(pts.map(function (p) { return p.orientacoes ? p.nome + ': ' + p.orientacoes : ''; }), [loc && loc.orientacoes]).filter(Boolean);
     h += '<div class="g-card"><div class="g-eyebrow">Sobre a atividade</div>' + (sobre.length ? sobre.map(function (t) { return '<p style="margin:4px 0">' + texto(t) + '</p>'; }).join('') : '<div class="sb">Sem orientações ainda.</div>') + '</div>';
-    if (nome) h += '<a class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" target="_blank" rel="noopener noreferrer" href="' + esc(mapa(nome)) + '">Abrir no mapa</a>';
+    if (nome || (pts[0] && pts[0].localNome)) h += '<a class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" target="_blank" rel="noopener noreferrer" href="' + esc(mapa(nome || pts[0].localNome)) + '">Abrir no mapa</a>';
     if (d.podeEditar && aberto(e)) h += '<button type="button" class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" data-evx="editarLocal">Editar local e orientações</button>';
     return h;
   }
   function editarLocal() {
-    fresco(function (d) {
-      var info = d.info || {}, loc = d.local;
-      S.antes = { chegada: info.chegada || '', ori: info.orientacoes || '', nota: (loc && loc.orientacoes) || '', loc: loc && loc.id };
-      U().modal('<h2 class="g-h2">Local e orientações</h2><div class="sb">' + esc((loc && loc.nome) || S.e.local || 'Sem local') + '</div>' +
-        '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-m="ajustarEv" data-v="' + esc(S.e.id) + '">Trocar o local</button>' +
-        '<label>Chegada (só neste evento)</label><input id="evx-cheg" maxlength="200" placeholder="Ex.: chegar 30 minutos antes" value="' + esc(S.antes.chegada) + '">' +
-        '<label>Sobre a atividade (só neste evento)</label><textarea id="evx-ori" rows="3" maxlength="2000">' + esc(S.antes.ori) + '</textarea>' +
-        (loc ? '<label>Orientações do local (todos os eventos)</label><textarea id="evx-nota" rows="3" maxlength="2000">' + esc(S.antes.nota) + '</textarea>' : '') +
-        '<div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarLocal">Salvar</button>' + fechar());
-    });
+    U().rpc('v39_min_locations', { p_ministry_id: S.m.id }).then(function (l) {
+      fresco(function (d) {
+        var info = d.info || {}, loc = d.local, marc = (d.pontos || []).map(function (p) { return p.id; });
+        var ativos = ((l && l.pontos) || []).filter(function (p) { return p.status === 'active'; });
+        S.antes = { chegada: info.chegada || '', ori: info.orientacoes || '', nota: (loc && loc.orientacoes) || '', loc: loc && loc.id, pts: marc.slice().sort().join() };
+        U().modal('<h2 class="g-h2">Local e orientações</h2><div class="sb">' + esc((loc && loc.nome) || S.e.local || 'Sem local da igreja') + '</div>' +
+          '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-m="ajustarEv" data-v="' + esc(S.e.id) + '">Trocar o local da igreja</button>' +
+          '<label>Onde a equipe atua</label>' + (ativos.length ? '<div class="mn-chips" id="evx-pts">' + ativos.map(function (p) {
+            var on = marc.indexOf(p.id) >= 0;
+            return '<button type="button" data-evx="ponto" data-v="' + esc(p.id) + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + esc(p.nome) + '</button>'; }).join('') + '</div>'
+            : '<div class="sb">Nenhum local do ministério ainda. Cadastre em Mais, Locais.</div>') +
+          '<label>Chegada (só neste evento)</label><input id="evx-cheg" maxlength="200" placeholder="Ex.: chegar 30 minutos antes" value="' + esc(S.antes.chegada) + '">' +
+          '<label>Sobre a atividade (só neste evento)</label><textarea id="evx-ori" rows="3" maxlength="2000">' + esc(S.antes.ori) + '</textarea>' +
+          (loc ? '<label>Orientações do local da igreja (todos os eventos)</label><textarea id="evx-nota" rows="3" maxlength="2000">' + esc(S.antes.nota) + '</textarea>' : '') +
+          '<div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarLocal">Salvar</button>' + fechar());
+      });
+    }).catch(function (x) { U().toast(msg(x), true); });
   }
+  function marcarPonto(id) { var b = document.querySelector('#evx-pts [data-v="' + id + '"]'); if (b) b.setAttribute('aria-pressed', b.classList.toggle('on')); }
   function salvarLocal() {
     if (S.salvando) return; S.salvando = true;
     var a = S.antes, c = $('evx-cheg').value.trim(), o = $('evx-ori').value.trim(), n = $('evx-nota'), p = Promise.resolve();
-    if (c !== a.chegada || o !== a.ori) p = U().rpc('v39_min_event_info_set', { p: { ministerioId: S.m.id, eventoId: S.e.id, chegada: c, orientacoes: o } });
+    var pts = Array.prototype.map.call(document.querySelectorAll('#evx-pts .on'), function (b) { return b.getAttribute('data-v'); });
+    var envio = { ministerioId: S.m.id, eventoId: S.e.id, chegada: c, orientacoes: o };
+    var mudouPts = !!$('evx-pts') && pts.slice().sort().join() !== a.pts;
+    if (mudouPts) envio.pontos = pts;
+    if (c !== a.chegada || o !== a.ori || mudouPts) p = U().rpc('v39_min_event_info_set', { p: envio });
     if (n && n.value.trim() !== a.nota) p = p.then(function () { return U().rpc('v39_min_location_note_set', { p: { ministerioId: S.m.id, localId: a.loc, orientacoes: n.value.trim() } }); });
     p.then(function () { U().fecharModal(); U().toast('Salvo.'); delete S.loc[S.m.id]; }).catch(function (x) { U().toast(msg(x), true); })
       .then(function () { S.salvando = false; G2_REP.esquecer(S.e.id); U().pintar(); });
@@ -184,24 +241,57 @@
     var q = S.q.toLowerCase();
     Array.prototype.forEach.call(document.querySelectorAll('.evx-item[data-nome]'), function (el) { el.hidden = el.getAttribute('data-nome').indexOf(q) < 0; });
   }
+  function linhaLocal(acao, l, sub) {
+    return '<button type="button" class="evx-item" data-evx="' + acao + '" data-v="' + esc(l.id) + '" data-nome="' + esc(String(l.nome).toLowerCase()) + '"><span class="info"><b>' + esc(l.nome) + '</b><span class="sb">' + sub + '</span></span><span aria-hidden="true">›</span></button>';
+  }
+  function resumoTexto(t) { return t ? esc(String(t).split('\n')[0].slice(0, 80)) : 'Orientações e materiais'; }
   function locais(m) {
     S.m = m; estilos();
     var d = S.loc[m.id];
     if (!d) { carregarLocais(m.id); return '<div class="g-card"><div class="g-empty">Carregando os locais…</div></div>'; }
     if (d.erro) return '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div><button class="g-btn g-btn--outline" data-evx="recarregarLocais">Tentar de novo</button>';
-    var ativos = d.locais.filter(function (l) { return l.status === 'active'; }), inat = d.locais.filter(function (l) { return l.status !== 'active'; });
+    var pts = d.pontos || [];
+    var ativos = pts.filter(function (l) { return l.status === 'active'; }), inat = pts.filter(function (l) { return l.status !== 'active'; });
     var chip = function (v, t) { return '<button type="button" data-evx="abaLoc" data-v="' + v + '" class="' + (S.aba === v ? 'on' : '') + '">' + t + '</button>'; };
     var lista = S.aba === 'active' ? ativos : inat;
     var h = '<input type="search" class="evx-busca" id="evx-busca" placeholder="Nome do local" aria-label="Buscar local" value="' + esc(S.q) + '">' +
       '<div class="mn-chips">' + chip('active', 'Locais ' + ativos.length) + chip('inactive', 'Inativos ' + inat.length) + '</div>';
     h += lista.length ? '<div class="g-card evx-lista">' + lista.map(function (l) {
-      var sub = l.orientacoes ? esc(String(l.orientacoes).split('\n')[0].slice(0, 80)) : 'Orientações e materiais';
-      return '<button type="button" class="evx-item" data-evx="verLocal" data-v="' + esc(l.id) + '" data-nome="' + esc(String(l.nome).toLowerCase()) + '"><span class="info"><b>' + esc(l.nome) + '</b><span class="sb">' + sub + '</span></span><span aria-hidden="true">›</span></button>';
-    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Nenhum local aqui.</div></div>';
-    // o cadastro de locais é da igreja: só quem tem a permissão de Locais cria ou inativa
-    if (window.G2_LOC && G2_LOC.podeGerir && G2_LOC.podeGerir()) h += '<button type="button" class="g-btn g-btn--primary" style="width:100%" data-loc="tela">+ Cadastrar local</button>';
+      return linhaLocal('verPonto', l, (l.localNome ? esc(l.localNome) + ' · ' : '') + resumoTexto(l.orientacoes));
+    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">' + (S.aba === 'active' ? 'Nenhum local do ministério ainda.' : 'Nenhum local inativo.') + '</div></div>';
+    if (d.podeEditar) h += '<button type="button" class="g-btn g-btn--primary" style="width:100%" data-evx="novoLocal">+ Cadastrar local</button>';
+    var igreja = d.locais.filter(function (l) { return l.status === 'active'; });
+    if (igreja.length) h += '<div class="g-eyebrow" style="margin-top:16px">Locais da igreja</div><div class="g-card evx-lista">' + igreja.map(function (l) { return linhaLocal('verLocal', l, resumoTexto(l.orientacoes)); }).join('') + '</div>';
     if (S.q) setTimeout(filtrar, 0);
     return h;
+  }
+  function formPonto(l) {
+    l = l || {};
+    var d = S.loc[S.m.id], igreja = d.locais.filter(function (x) { return x.status === 'active' || x.id === l.localId; });
+    S.ponto = l;
+    U().modal('<h2 class="g-h2">' + (l.id ? 'Editar local' : 'Novo local') + '</h2><label>Nome *</label><input id="evx-p-nome" maxlength="80" placeholder="Ex.: mesa de transmissão" value="' + esc(l.nome) + '">' +
+      '<label>Fica em (local da igreja, opcional)</label><select id="evx-p-loc"><option value="">Não informado</option>' + igreja.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === l.localId ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select>' +
+      '<label>Orientações e materiais</label><textarea id="evx-p-ori" rows="4" maxlength="2000">' + esc(l.orientacoes) + '</textarea>' +
+      '<div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarPonto">Salvar</button>' +
+      (l.id ? '<div class="gap"></div><button class="g-btn g-btn--outline" data-evx="situacaoPonto">' + (l.status === 'inactive' ? 'Reativar local' : 'Inativar local') + '</button>' : '') + fechar());
+  }
+  function novoLocal() { formPonto(null); }
+  function verPonto(id) {
+    var d = S.loc[S.m.id], l = (d.pontos || []).filter(function (x) { return x.id === id; })[0]; if (!l) return;
+    if (d.podeEditar) return formPonto(l);
+    U().modal('<h2 class="g-h2">' + esc(l.nome) + '</h2>' + (l.localNome ? '<div class="sb">' + esc(l.localNome) + '</div>' : '') +
+      '<div class="evx-ori"><b>Orientações e materiais</b>' + (l.orientacoes ? texto(l.orientacoes) : '<span class="sb">Sem orientações ainda.</span>') + '</div>' + fechar());
+  }
+  function gravarPonto(p, ok) {
+    var mid = S.m.id;
+    gravar('v39_min_spot_save', p, ok, function () { U().fecharModal(); delete S.loc[mid]; carregarLocais(mid); });
+  }
+  function dadosPonto() { return { ministerioId: S.m.id, id: S.ponto.id || null, nome: $('evx-p-nome').value.trim(), localId: $('evx-p-loc').value || null, orientacoes: $('evx-p-ori').value.trim(), status: S.ponto.status || 'active' }; }
+  function salvarPonto() { var p = dadosPonto(); if (!p.nome) return U().toast('Informe o nome do local.', true); gravarPonto(p, 'Local salvo.'); }
+  function situacaoPonto() {
+    var p = dadosPonto(); if (S.ponto.status === 'inactive') { p.status = 'active'; return gravarPonto(p, 'Local reativado.'); }
+    if (!window.gPedirTexto) return U().toast('Atualize o app para inativar.', true);
+    window.gPedirTexto({ titulo: 'Motivo para inativar', ok: 'Inativar' }).then(function (m) { if (m && String(m).trim()) { p.status = 'inactive'; p.motivo = String(m).trim(); gravarPonto(p, 'Local inativado.'); } });
   }
   function verLocal(id) {
     var d = S.loc[S.m.id], l = d.locais.filter(function (x) { return x.id === id; })[0]; if (!l) return;
@@ -217,6 +307,7 @@
   }
 
   var ACOES = {
+    paleta: paleta, maisCor: maisCor, tirarCor: tirarCor, salvarPaleta: salvarPaleta, lembrarTodos: lembrarTodos, novoLocal: novoLocal, ponto: marcarPonto, verPonto: verPonto, salvarPonto: salvarPonto, situacaoPonto: situacaoPonto,
     historico: historico, comentarios: comentarios, comentar: comentar, apagar: apagar, lembrar: lembrar,
     editarSalas: editarSalas, salvarSalas: salvarSalas, editarLocal: editarLocal, salvarLocal: salvarLocal,
     abaLoc: function (v) { S.aba = v; U().pintar(); }, verLocal: verLocal, salvarNota: salvarNota,
@@ -240,7 +331,7 @@
       '.evx-item:first-child{border-top:0}.evx-item[hidden]{display:none}.evx-item .info{flex:1;min-width:0}.evx-item .info span,.evx-item .info b{display:block}.evx-ic{width:44px;height:44px;flex:none;border-radius:12px;background:var(--g-cloud);display:flex;align-items:center;justify-content:center}' +
       '.evx-reg{padding:10px 0;border-top:1px solid var(--g-line);font:14px var(--g-font-ui)}.evx-lado{display:flex;justify-content:space-between;align-items:center;gap:12px}' +
       '.evx-link{background:none;border:0;padding:6px 0;font:12px var(--g-font-ui);color:var(--g-muted);text-decoration:underline;cursor:pointer}' +
-      '.evx-ori{background:var(--g-cloud);border-radius:14px;padding:10px 12px;margin-top:8px}.evx-ori b,.evx-ori span{display:block}.evx-busca{width:100%;min-height:44px;margin-bottom:8px;padding:8px 14px;border:1px solid var(--g-line);border-radius:14px;background:var(--g-surface);color:var(--g-ink);font:14px var(--g-font-ui)}';
+      '.evx-cores{display:inline-flex;gap:4px;vertical-align:middle}.evx-cores i{width:18px;height:18px;border-radius:var(--g-r-full);border:1px solid var(--g-line)}.evx-cor{width:64px;height:44px;border:0;background:none}.evx-ori{background:var(--g-cloud);border-radius:14px;padding:10px 12px;margin-top:8px}.evx-ori b,.evx-ori span{display:block}.evx-busca{width:100%;min-height:44px;margin-bottom:8px;padding:8px 14px;border:1px solid var(--g-line);border-radius:14px;background:var(--g-surface);color:var(--g-ink);font:14px var(--g-font-ui)}';
     document.head.appendChild(st);
   }
 
