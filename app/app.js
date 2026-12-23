@@ -4166,6 +4166,7 @@ function rMaisGC() {
     (g.discipulosNomes ? '<div class="ln"><b>Discípulos:</b> ' + esc(g.discipulosNomes) + '</div>' : '') +
     (g.supervisorNome ? '<div class="ln"><b>Supervisor:</b> ' + esc(g.supervisorNome) + '</div>' : '') +
     (podeEditarGC(g) ? '<div class="gap"></div><button class="g-btn g-btn--outline g-btn--sm" data-a="editarGC" data-v="' + esc(id) + '">Editar dados do GC</button>' : '') + '</div></div>';
+  if (papel() === 'lider' || g.liderId === eu().id) h += '<div id="g2-deleg-gc" data-gc="' + esc(id) + '"></div>';   // DELEG-1
   if (!ehGestor() && GCS().length > 1) {
     h += '<h2 class="g-section-title">Meus GCs</h2><div class="g-card">' + GCS().map(function (x) {
       return '<div class="row cl" data-a="trocarGC" data-v="' + esc(x.id) + '"><img class="av" src="' + iconeGC(x.id) + '"><div class="info"><div class="nm">' + esc(x.nome) + '</div></div>' +
