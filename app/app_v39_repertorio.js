@@ -2,10 +2,11 @@
    Dados pelas RPCs v39_min_repertoire / v39_min_song_save / v39_min_song_set_status (ESCALA_EV_2).
    Nome, artista, álbum, capa e duração vêm da busca (Edge "musica"); BPM e tom quando a fonte tiver.
    REP-3 (MIN_SUG_1): sugestões dos participantes, tema da música, trocar e ordem no gerador.
-   REP-4: tela da música (capa, tom, BPM, duração, referências e passar de música). */
+   REP-4: tela da música (capa, tom, BPM, duração, referências e passar de música).
+   REP-5 (MIN_DEST_1): funções em destaque por música. */
 (function () {
   'use strict';
-  var VERSAO = 'REP-4';
+  var VERSAO = 'REP-5';
   var S = { rep: {}, carregando: {}, q: '', ed: null, achados: [], ev: {}, evCarga: {}, sugs: {}, sugCarga: {} };
   function U() { return (window.G2_MIN && window.G2_MIN._u) || null; }
   function $(id) { return document.getElementById(id); }
@@ -112,6 +113,24 @@
   }
 
   /* ───────── cadastro ───────── */
+  function funcoesMin() { var m = (U().minAtual && U().minAtual()) || {}; return (m.funcoes || []).filter(function (f) { return f.ativa !== false && f.status !== 'inactive'; }); }
+  function campoDestaque(e) {
+    var l = funcoesMin(); if (!l.length) return '';
+    var marcadas = e.destaque || [];
+    return '<label>Funções em destaque</label><div class="mn-chips" id="rp-dest">' + l.map(function (f) {
+      var on = marcadas.indexOf(f.id) >= 0;
+      return '<button type="button" data-rp="dest" data-v="' + esc(f.id) + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + esc(f.nome) + '</button>'; }).join('') + '</div>';
+  }
+  /* marcadas de função inativa não aparecem como botão, mas continuam gravadas */
+  function lerDestaque() {
+    var ativas = funcoesMin().map(function (f) { return f.id; });
+    return (S.ed.destaque || []).filter(function (id) { return ativas.indexOf(id) < 0; })
+      .concat(Array.prototype.map.call(document.querySelectorAll('#rp-dest .on'), function (b) { return b.getAttribute('data-v'); }));
+  }
+  function marcarDestaque(v) {
+    var b = document.querySelector('#rp-dest [data-v="' + v + '"]'); if (!b) return;
+    b.setAttribute('aria-pressed', b.classList.toggle('on'));
+  }
   function campo(id, rot, v, extra) { return '<label>' + rot + '</label><input id="' + id + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '>'; }
   function form(s) {
     S.ed = s || {}; S.achados = [];
@@ -126,6 +145,7 @@
       '<div class="rp-consulta"><span id="rp-fonte"></span><button type="button" class="rp-mt" data-rp="multitracks">Consultar tom e BPM no MultiTracks ↗</button></div>' +
       '<label>Tipo</label><select id="rp-class"><option value="">Sem tipo</option>' + tipos(e.classificacao).map(function (t) { return '<option' + (t === e.classificacao ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' + campo('rp-tema', 'Tema (opcional)', e.tema, 'maxlength="80" list="rp-temas"') +
       '<datalist id="rp-temas">' + TEMAS.map(function (t) { return '<option value="' + t + '">'; }).join('') + '</datalist>' + campo('rp-pasta', 'Pasta', e.pasta, 'maxlength="80"') +
+      campoDestaque(e) +
       LINKS.map(function (l) { return campo('rp-' + l[0], 'Link: ' + l[1], e[l[0]], 'type="url" placeholder="https://…" maxlength="500"'); }).join('') +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-rp="salvar">Salvar</button>' +
       (e.id ? '<div class="gap"></div><button class="g-btn g-btn--outline" data-rp="situacao">' + (e.status === 'inactive' ? 'Reativar música' : 'Inativar música') + '</button>' : '') +
@@ -174,6 +194,7 @@
       capa: S.ed.capa || '', tomOriginal: $('rp-tom').value.trim(), tomAlterado: $('rp-tom2').value.trim(), bpm: $('rp-bpm').value, duracao: seg($('rp-dur').value),
       classificacao: $('rp-class').value.trim(), tema: $('rp-tema').value.trim(), pasta: $('rp-pasta').value.trim() };
     LINKS.forEach(function (l) { p[l[0]] = $('rp-' + l[0]).value.trim(); });
+    if ($('rp-dest')) p.destaque = lerDestaque();
     if (!p.nome || !p.artista) return U().toast('Informe o nome e o grupo ou banda.', true);
     if (p.duracao !== null && !(p.duracao > 0)) return U().toast('Duração no formato minutos:segundos.', true);
     if (S.salvando) return; S.salvando = true;
@@ -351,6 +372,8 @@
     h += '<div class="rp-3">' + caixa(s.noEvento ? 'Tom neste evento' : 'Tom', tom) + caixa('BPM', s.bpm) + caixa('Duração', mmss(s.duracao)) + '</div>';
     if (s.tomOriginal && s.tomOriginal !== tom) h += '<div class="sb">Tom original: ' + esc(s.tomOriginal) + '</div>';
     var marcas = [['Classificação', s.classificacao], ['Tema', s.tema], ['Pasta', s.pasta]].filter(function (x) { return x[1]; });
+    var dest = s.destaqueNomes || [];
+    if (dest.length) h += '<div class="rp-ref"><span>Funções em destaque (' + dest.length + ')<span class="sb">' + esc(dest.join(', ')) + '</span></span></div>';
     h += marcas.map(function (x) { return '<div class="rp-ref"><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('');
     h += lk.length ? lk.map(function (l) { return '<a class="rp-ref" href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer"><span>' + l[1] + '<span class="sb">' + esc(site(s[l[0]])) + '</span></span><b>abrir ↗</b></a>'; }).join('')
       : '<div class="g-empty">Nenhum link cadastrado.</div>';
@@ -363,7 +386,7 @@
   function passar(d) { var n = S.ver.i + Number(d); if (n >= 0 && n < S.ver.itens.length) { S.ver.i = n; mostrarMusica(); } }
 
   var ACOES = {
-    verRep: verRep, verEv: verEv, passar: passar,
+    verRep: verRep, verEv: verEv, passar: passar, dest: marcarDestaque,
     nova: function () { form(null); },
     editar: function (v) { var s = ((S.rep[S.mid] || {}).musicas || []).filter(function (x) { return x.id === v; })[0]; if (s) form(JSON.parse(JSON.stringify(s))); },
     buscar: buscar, usar: usar, multitracks: multitracks, salvar: salvar, situacao: situacao,
