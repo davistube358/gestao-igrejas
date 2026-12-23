@@ -1,11 +1,11 @@
-/* PLAN-4: Planejamento Estratégico (sql/PLAN_1 a PLAN_4; revisão mensal, meta por ministério e histórico; ordem Estratégia > Objetivo > Meta / Ação; contratos em docs/PLANEJAMENTO.md).
+/* PLAN-5: Planejamento Estratégico (sql/PLAN_1 a PLAN_5; objetivo no plano > estratégia no ciclo > meta, ações da liderança e ações dos GCs; contratos em docs/PLANEJAMENTO.md).
    Tela própria (aba "planejamento"); os compromissos entram como camada nos calendários da igreja, do ministério e do GC.
    Quem vê e quem edita é decidido pelo banco (app.v39_sp_*). Carregar DEPOIS do app.js e do app_v39_calendario.js. */
 (function () {
   'use strict';
   if (window.G2_PLAN) return;
-  var P = window.G2_PLAN = { versao: 'PLAN-4' };
-  var S = { igreja: null, acesso: null, planos: null, planoId: null, d: null, painel: null, cicloPainel: '', aba: 'painel', filtro: {}, abertos: {}, legenda: window.innerWidth > 760, guia: false, opc: null, carregando: false, erro: '', form: null, cal: {}, calItens: {} };
+  var P = window.G2_PLAN = { versao: 'PLAN-5' };
+  var S = { igreja: null, acesso: null, planos: null, planoId: null, d: null, painel: null, cicloPainel: '', aba: '', filtro: {}, abertos: {}, legenda: window.innerWidth > 760, guia: false, opc: null, carregando: false, erro: '', form: null, cal: {}, calItens: {}, c: null, cicloId: null, g: null, enc: null, passo: 0, obs: {} };
 
   function G() { return window.__gc || null; }
   function cfg() { var g = G(); return g ? g.cfg() : {}; }
@@ -44,7 +44,7 @@
   function acesso() {
     var id = igrejaId(); if (!id) return false;
     if (S.igreja !== id) {
-      S = { igreja: id, acesso: null, planos: null, planoId: null, d: null, painel: null, cicloPainel: '', aba: 'painel', filtro: {}, abertos: {}, legenda: window.innerWidth > 760, guia: false, opc: null, carregando: false, erro: '', form: null, cal: {}, calItens: {} };
+      S = { igreja: id, acesso: null, planos: null, planoId: null, d: null, painel: null, cicloPainel: '', aba: '', filtro: {}, abertos: {}, legenda: window.innerWidth > 760, guia: false, opc: null, carregando: false, erro: '', form: null, cal: {}, calItens: {}, c: null, cicloId: null, g: null, enc: null, passo: 0, obs: {} };
       rpc('v39_sp_access').then(function (a) { S.acesso = a; if (a && a.usa) repintar(); }).catch(function (e) { S.acesso = { usa: false }; console.warn('[PLAN] acesso', e); });
     }
     return !!(S.acesso && S.acesso.usa);
@@ -61,10 +61,19 @@
       return S.planoId ? rpc('v39_sp_plan', { p_plan_id: S.planoId }) : null;
     }).then(function (d) {
       S.d = d;
+      return d ? carregarCiclo() : (S.c = null);
+    }).then(function () {
+      var d = S.d;
       if (d && S.aba === 'rev' && S.acesso.vePlano) return rpc('v39_sp_checkins', { p_plan_id: S.planoId }).then(function (l) { S.revs = l || []; });
       if (d && S.aba === 'result' && S.acesso.vePlano) return rpc('v39_sp_panel', { p_plan_id: S.planoId, p_cycle_id: S.cicloPainel || null }).then(function (p) { S.painel = p; });
     }).catch(function (e) { S.erro = msg(e); if (!S.planos) S.planos = []; })
       .then(function () { S.carregando = false; pintar(); });
+  }
+
+  function carregarCiclo() {
+    var pede = function (id) { return rpc('v39_sp_ciclo', { p_plan_id: S.planoId, p_cycle_id: id }); };
+    return pede(S.cicloId).catch(function (e) { if (!S.cicloId) throw e; S.cicloId = null; return pede(null); })
+      .then(function (c) { S.c = c; S.cicloId = c.cicloId; });
   }
 
   /* ───── tela (mockup aprovado pelo Diogo em 21/12/2026) ───── */
@@ -101,10 +110,6 @@
   function todasEstr() { return S.d ? S.d.estrategias : []; }
   function todasAcoes() { var l = []; objetivos().forEach(function (o) { o.acoes.forEach(function (a) { var x = {}; Object.keys(a).forEach(function (k) { x[k] = a[k]; }); x.obj = o; x.estr = o.estr; l.push(x); }); }); return l; }
   function aAvaliar(a) { return a.devolutivas.some(function (r) { return r.situacao === 'submitted' && r.podeAvaliar; }); }
-  function cicloAtual(d) {
-    var h = hoje(), at = d.ciclos.filter(function (c) { return c.situacao === 'active'; });
-    return at.filter(function (c) { return c.inicio <= h && c.fim >= h; })[0] || at.filter(function (c) { return c.inicio > h; }).sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; })[0] || null;
-  }
 
   /* ───── níveis, situação e sinais ───── */
   var NIVEL = { e: 'Estratégia', o: 'Objetivo', m: 'Meta', a: 'Ação' };
@@ -113,7 +118,7 @@
   function legenda() {
     var b = '<button type="button" class="plan-nm g-muted" data-plan="legenda|">' + (S.legenda ? 'Esconder a explicação' : 'O que é estratégia, objetivo, meta e ação?') + '</button>';
     if (!S.legenda) return b;
-    return b + '<div class="plan-leg">' + [['e', 'A grande linha de trabalho', 'Multiplicar GCs'], ['o', 'Onde queremos chegar com ela', 'Fortalecer os GCs'], ['m', 'O número que mostra se chegamos', '160 pessoas em GCs'], ['a', 'Quem faz o quê, até quando', 'Treinar anfitriões até março']].map(function (x) {
+    return b + '<div class="plan-leg">' + [['o', 'Onde queremos chegar no ano', 'Fazer discípulos'], ['e', 'O caminho escolhido neste ciclo', 'Discipulado um a um'], ['m', 'O número que mostra se chegamos', '160 pessoas em GCs'], ['a', 'Quem faz o quê, até quando', 'Treinar anfitriões até março']].map(function (x) {
       return '<div class="g-card">' + tg(x[0]) + '<b>' + x[1] + '</b><span class="g-muted">Ex.: ' + x[2] + '</span></div>'; }).join('<span class="plan-seta" aria-hidden="true">→</span>') + '</div>';
   }
   /* resultado: compara o avanço desde a linha de base com o tempo que já passou; meta mensal ou em % compara direto */
@@ -155,24 +160,26 @@
   }
   function cicloDe(o) { var c = S.d.ciclos.filter(function (x) { return x.id === o.cicloId; })[0]; return c ? c.tema : 'Plano todo'; }
 
-  var ABAS = [['painel', 'Painel'], ['ano', 'Ano'], ['plano', 'Plano'], ['comp', 'Calendário'], ['rev', 'Revisões'], ['result', 'Resultados']];
+  var ABAS = [['plano', 'Plano'], ['ciclo', 'Ciclo'], ['grupos', 'Grupos'], ['reuniao', 'Reunião'], ['acoes', 'Ações'], ['ano', 'Ano'], ['comp', 'Calendário'], ['rev', 'Revisões'], ['result', 'Resultados']];
+  var ABAS_GC = [['semana', 'Esta semana'], ['meu', 'Nosso plano'], ['estudar', 'Estudar'], ['reuniao', 'Reunião'], ['acoes', 'Ações'], ['ano', 'Ano'], ['comp', 'Calendário']];
   function corpo() {
     if (!igrejaId() || !S.acesso || S.planos === null) return vazio('Carregando planejamento…');
     var ger = S.acesso.gerencia, d = S.d, h = '';
     if (S.erro) h += aviso(esc(S.erro) + ' ' + bt('recarregar', '', 'Tentar de novo'));
     if (!S.planos.length) {
-      return h + (ger ? cartao('<h2 class="g-h3">Comece o planejamento do ano</h2><ol><li>Tema, período e propósito</li><li>Estratégias e áreas responsáveis</li><li>Objetivos de cada estratégia</li><li>Metas e ações</li><li>Revisar e publicar</li></ol>' + pri('form', 'plano', 'Criar planejamento'))
+      return h + (ger ? cartao('<h2 class="g-h3">Comece o planejamento do ano</h2><ol><li>O plano: tema, período e propósito</li><li>Os objetivos do ano</li><li>O primeiro ciclo</li><li>Estratégias, metas e ações do ciclo</li><li>Revisar e publicar</li></ol>' + pri('form', 'plano', 'Criar planejamento'))
         : vazio('Nenhum planejamento publicado ainda.'));
     }
     h += linha('<select class="g-select g-select--compact" data-plan-sel="plano" aria-label="Planejamento">' + S.planos.map(function (x) {
       return '<option value="' + x.id + '"' + (x.id === S.planoId ? ' selected' : '') + '>' + esc(x.tema) + ' · ' + SIT_PLANO[x.situacao] + '</option>'; }).join('') + '</select>' +
-      (ger ? bt('form', 'plano', 'Novo plano') : '') + (ger && d && aberto(d) ? pri('guia', '', '+ Nova estratégia') : ''));
-    if (!d) return h + vazio('Carregando…');
-    h += '<div class="g-tabs" style="margin:var(--g-s4) 0">' + ABAS.filter(function (a) { return (a[0] !== 'result' && a[0] !== 'rev') || S.acesso.vePlano; }).map(function (a) {
-      var rot = a[0] === 'painel' && !S.acesso.vePlano ? 'Minha parte' : a[1];
-      return '<button type="button" class="g-tab' + (S.aba === a[0] ? ' is-active' : '') + '" data-plan="aba|' + a[0] + '">' + rot + '</button>'; }).join('') + '</div>';
-    var tela = { painel: S.acesso.vePlano ? telaPainel : telaLider, ano: telaAno, plano: telaPlano, comp: telaComp, rev: telaRev, result: telaResult }[S.aba] || telaPainel;
-    return h + '<div style="display:flex;flex-direction:column;gap:var(--g-s3)">' + (S.aba === 'comp' || S.aba === 'result' || S.aba === 'rev' ? '' : '<div>' + legenda() + '</div>') + tela(d, ger) + '</div>';
+      (ger ? bt('form', 'plano', 'Novo plano') : ''));
+    if (!d || !S.c) return h + vazio('Carregando…');
+    var abas = S.acesso.vePlano ? ABAS : ABAS_GC;
+    if (!abas.some(function (a) { return a[0] === S.aba; })) S.aba = S.acesso.vePlano ? 'ciclo' : 'semana';
+    h += '<div class="g-tabs" style="margin:var(--g-s4) 0;overflow-x:auto">' + abas.map(function (a) {
+      return '<button type="button" class="g-tab' + (S.aba === a[0] ? ' is-active' : '') + '" data-plan="aba|' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
+    var tela = { plano: telaPlanoAno, ciclo: telaCiclo, grupos: telaGrupos, reuniao: telaReuniao, semana: telaSemana, meu: telaMeu, estudar: telaEstudar, acoes: telaAcoes, ano: telaAno, comp: telaComp, rev: telaRev, result: telaResult }[S.aba];
+    return h + '<div style="display:flex;flex-direction:column;gap:var(--g-s3)">' + (S.aba === 'acoes' || S.aba === 'ano' ? '<div>' + legenda() + '</div>' : '') + tela(d, ger) + '</div>';
   }
 
   /* visão geral */
@@ -184,54 +191,19 @@
       p('Resumo do encerramento', x.resumo) + p('Aprendizados', x.aprendizados) +
       (ed ? botoes(x.situacao === 'draft' ? bt('cancelar', 'plano|' + x.id, 'Cancelar plano', 'g-btn--ghost') : bt('encerrar', 'plano|' + x.id, 'Encerrar plano', 'g-btn--ghost')) : ''));
   }
-  function cartaoCiclo(d, lider) {
-    var c = cicloAtual(d); if (!c) return '';
-    var h = hoje(), comecou = c.inicio <= h, dias = Math.round((new Date((comecou ? c.fim : c.inicio) + 'T12:00:00') - new Date(h + 'T12:00:00')) / 864e5);
-    var obrig = c.materiais.filter(function (m) { return m.obrigatorio; }), falta = obrig.filter(function (m) { return !m.lidoEm; });
-    var txt = (comecou ? 'Faltam ' : 'Começa em ') + dias + ' dia(s)';
-    var conf = obrig.filter(function (m) { return m.leituras != null; }).reduce(function (n, m) { return n + m.leituras; }, 0);
-    if (!lider && obrig.length) txt += ' · leitura obrigatória: ' + conf + ' confirmação(ões)';
-    return cartao(topo((comecou ? 'Ciclo atual · ' : 'Próximo ciclo · ') + esc(c.tema) + ' (' + dm(c.inicio) + ' a ' + dm(c.fim) + ')', lider ? '' : bt('verCiclo', c.id, 'Ver ciclo')) + mudo(txt) +
-      (lider ? p('Orientação', c.orientacoes) : '') +
-      (lider && falta.length && d.plano.situacao !== 'draft' ? '<div style="margin-top:var(--g-s3)">' + aviso('Você tem ' + falta.length + ' leitura(s) obrigatória(s). ' + bt('abrirMat', falta[0].id, 'Ler agora')) + '</div>' : ''));
+  function cartaoCiclo(d) {
+    var l = []; d.ciclos.forEach(function (c) { if (c.situacao === 'active') c.materiais.forEach(function (m) { if (m.obrigatorio && !m.lidoEm) l.push(m); }); });
+    return l.length && d.plano.situacao !== 'draft' ? aviso('Você tem ' + l.length + ' leitura(s) obrigatória(s). ' + bt('abrirMat', l[0].id, 'Ler agora')) : '';
   }
   function proximos(d) {
     var h = hoje(), l = d.compromissos.filter(function (e) { return e.situacao === 'planned' && e.data >= h; }).sort(function (a, b) { return (a.data + (a.inicio || '')) < (b.data + (b.inicio || '')) ? -1 : 1; }).slice(0, 3);
     return cartao(topo('Próximos compromissos', bt('aba', 'comp', 'Ver todos')) + (l.length ? l.map(function (e) { return sep('<b>' + dm(e.data) + (e.inicio ? ' · ' + e.inicio : '') + '</b> ' + esc(e.titulo)); }).join('') : mudo('Nenhum compromisso à frente.')));
   }
-  /* painel */
-  function telaPainel(d, ger) {
-    var objs = objetivos(), acs = vivas(todasAcoes());
-    var atras = acs.filter(function (a) { return a.atrasada; }), aval = acs.filter(aAvaliar), pend = acs.filter(function (a) { return a.atrasada || a.situacao === 'blocked' || aAvaliar(a); });
-    var semAcao = ger && aberto(d) ? objs.filter(function (o) { return !vivas(o.acoes).length; }) : [];
-    var metas = []; objs.forEach(function (o) { metas = metas.concat(o.metas); });
-    var com = metas.filter(function (m) { return m.atingimento != null; });
-    var precisa = pend.slice(0, 5).map(function (a) {
-      var r = a.devolutivas.filter(function (x) { return x.situacao === 'submitted' && x.podeAvaliar; })[0];
-      return sep(topo(tg('a') + ' ' + nome('abrir', a.id, a.titulo), seloAcao(a)) + mudo(esc(a.responsavel || 'Sem responsável') + (a.prazo ? ' · até ' + br(a.prazo) : '') + (r && r.resultados ? ' · "' + esc(r.resultados) + '"' : '')) +
-        botoes(r ? pri('aprovar', r.id, 'Aprovar') + bt('ajustar', r.id, 'Pedir ajustes') : ''));
-    }).join('') + semAcao.slice(0, 3).map(function (o) {
-      return sep(topo(tg('o') + ' ' + nome('verObj', o.id, o.titulo), selo('Sem ação', 'danger')) + mudo('Ninguém tem tarefa neste objetivo.') + botoes(bt('form', 'acao||' + o.id, 'Criar ação')));
-    }).join('') + (pend.length > 5 ? botoes(bt('aba', 'plano', 'Ver as ' + pend.length + ' pendências no Plano')) : '');
-    var blocos = d.estrategias.map(function (s) {
-      return '<div><p style="margin:0 0 var(--g-s2)">' + tg('e') + ' ' + nome('verEstr', s.id, s.titulo) + ' <span class="g-muted">' + esc(areasTxt(s.areas)) + '</span></p>' +
-        (s.objetivos.length ? '<div class="plan-cards">' + s.objetivos.map(function (o) {
-          var m = pior(o);
-          return '<section class="g-card">' + tg('o') + '<h3 class="g-card__title">' + nome('verObj', o.id, o.titulo) + '</h3>' +
-            (m ? '<p style="margin:var(--g-s2) 0 0">' + tg('m') + ' <b>' + num(m.realizado) + '</b> de ' + num(m.meta) + ' ' + esc(m.unidade || '') + ' · ' + esc(m.nome) + '</p>' + barra(m.atingimento) + (o.metas.length > 1 ? mudo('+ ' + (o.metas.length - 1) + ' outra(s). Aparece a que pede atenção.') : '') : mudo('Sem meta.')) +
-            botoes(sinais(o)) + '</section>';
-        }).join('') + '</div>' : mudo('Nenhum objetivo nesta estratégia.')) + '</div>';
-    }).join('');
-    return cartaoPlano(d, ger) +
-      kpis(kpi(com.length ? Math.round(com.reduce(function (n, m) { return n + Number(m.atingimento); }, 0) / com.length) + '%' : '—', 'Atingimento médio das metas') +
-        kpi(acs.filter(function (a) { return a.situacao === 'done'; }).length + '/' + acs.length, 'Ações concluídas') + kpi(atras.length, 'Ações atrasadas') + kpi(aval.length, 'Devolutivas a avaliar')) +
-      cartao(topo('Precisa de você') + (precisa || mudo('Nada pendente.'))) + (blocos || vazio('Nenhuma estratégia ainda.')) + cartaoCiclo(d, false) + proximos(d);
-  }
   function telaLider(d) {
     var minhas = vivas(todasAcoes()).filter(function (a) { return a.podeDevolver; }).sort(function (a, b) { return (a.situacao === 'done') - (b.situacao === 'done') || String(a.prazo || '9').localeCompare(String(b.prazo || '9')); });
     var podeNova = aberto(d) && d.estrategias.some(function (s) { return s.podeAcao && s.objetivos.length; });
     var apoio = objetivos().filter(function (o) { return o.metas.length && (o.estr.podeAcao || o.acoes.some(function (a) { return a.podeDevolver; })); });
-    return cartaoCiclo(d, true) +
+    return cartaoCiclo(d) +
       cartao(topo('Minhas ações', podeNova ? bt('form', 'acao', 'Nova ação') : '') + (minhas.length ? minhas.map(function (a) {
         return sep(topo(tg('a') + ' ' + nome('abrir', a.id, a.titulo), seloAcao(a)) + mudo(a.prazo ? 'Até ' + br(a.prazo) : 'Sem prazo') + p('Entregar', a.esperado) +
           '<p class="g-muted" style="margin:var(--g-s2) 0 0">' + tg('e') + ' ' + esc(a.estr.titulo) + ' › ' + tg('o') + ' ' + esc(a.obj.titulo) + '</p>' +
@@ -258,7 +230,7 @@
       var cont = l.length ? l.filter(function (a) { return a.situacao === 'done'; }).length + ' de ' + l.length + ' ações concluídas' : 'Nenhuma ação';
       if (!c) return '<div class="plan-head" style="--o:' + i * 1000 + '"><b>Sem prazo ou fora dos ciclos</b><span class="g-muted">' + cont + '</span></div>';
       var agora = c.inicio <= h && c.fim >= h;
-      return '<button type="button" class="plan-head' + (agora ? ' plan-head--agora' : '') + '" style="--o:' + i * 1000 + '" data-plan="verCiclo|' + c.id + '"><b>' + esc(c.tema) + '</b>' + selo(c.situacao === 'closed' ? 'Encerrado' : agora ? 'Agora' : c.inicio > h ? 'Por vir' : 'Período terminado', agora ? 'success' : 'neutral') +
+      return '<button type="button" class="plan-head' + (agora ? ' plan-head--agora' : '') + '" style="--o:' + i * 1000 + '" data-plan="ciclo|' + c.id + '"><b>' + esc(c.tema) + '</b>' + selo(c.situacao === 'closed' ? 'Encerrado' : agora ? 'Agora' : c.inicio > h ? 'Por vir' : 'Período terminado', agora ? 'success' : 'neutral') +
         '<span class="g-muted">' + dm(c.inicio) + ' a ' + dm(c.fim) + '</span><span class="g-muted">' + cont + '</span></button>';
     }).join('');
     var ult = null, n = 0;
@@ -269,26 +241,11 @@
       cols.forEach(function (x, i) {
         var l = x.f(o);
         out += '<div class="plan-cela" style="--o:' + (i * 1000 + n) + '"><span class="plan-nome">' + esc(o.estr.titulo + ' › ' + o.titulo) + '</span>' + (l.map(chip).join('') ||
-          (x.c && ed && x.c.situacao === 'active' ? '<button type="button" class="plan-chip plan-chip--vaga" data-plan="form|acao||' + o.id + '">Nada planejado<small>+ ação</small></button>' : '<span class="g-muted">Nada planejado</span>')) + '</div>';
+          (x.c && ed && x.c.situacao === 'active' ? '<button type="button" class="plan-chip plan-chip--vaga" data-plan="form|acao||' + o.estr.id + '">Nada planejado<small>+ ação</small></button>' : '<span class="g-muted">Nada planejado</span>')) + '</div>';
       });
     });
     return out + '</div>' + (objs.length ? '' : mudo('Nenhum objetivo ainda.')) + novo;
   }
-  function cicloHtml(d, c, ger) {
-    var x = d.plano, edc = ger && aberto(d) && c.situacao === 'active', hj = hoje(), nomes = [];
-    d.estrategias.forEach(function (s) { if (s.objetivos.some(function (o) { return o.cicloId === c.id; })) (s.areas || []).forEach(function (a) { if (nomes.indexOf(a.nome) < 0) nomes.push(a.nome); }); });
-    var sit = c.situacao === 'closed' ? selo('Encerrado') : c.inicio > hj ? selo('Começa em ' + dm(c.inicio)) : c.fim >= hj ? selo('Em andamento', 'success') : selo('Período terminado', 'warning');
-    return topo(esc(c.tema), sit) + mudo(br(c.inicio) + ' a ' + br(c.fim) + (nomes.length ? ' · ' + esc(nomes.join(', ')) : '')) + p('Orientação', c.orientacoes) + p('Resumo', c.resumo) + p('Aprendizados', c.aprendizados) +
-      c.materiais.map(function (m) {
-        return sep(topo(esc(m.titulo) + ' ' + (m.obrigatorio ? selo(m.lidoEm ? 'Lido' : 'Leitura obrigatória', m.lidoEm ? 'success' : 'warning') : ''),
-          bt('abrirMat', m.id, 'Abrir') + (edc ? bt('form', 'material|' + m.id, 'Editar') + bt('cancelar', 'material|' + m.id, 'Retirar', 'g-btn--ghost') : '')) +
-          (m.leituras != null ? mudo(m.leituras + ' confirmação(ões)') : ''));
-      }).join('') +
-      botoes((edc ? bt('form', 'ciclo|' + c.id, 'Editar ciclo') + bt('form', 'material||' + c.id, 'Adicionar material') +
-        (x.situacao === 'published' ? bt('encerrar', 'ciclo|' + c.id, 'Encerrar ciclo') : bt('cancelar', 'ciclo|' + c.id, 'Cancelar ciclo', 'g-btn--ghost')) : '') +
-        (c.situacao === 'closed' && S.acesso.vePlano ? bt('retrato', c.id, 'Ver retrato') : ''));
-  }
-
   /* objetivos, metas e o plano */
   function metaHtml(m, ed) {
     return sep(topo(tg('m') + ' ' + esc(m.nome), selo(FONTE[m.fonte], 'lavender')) +
@@ -302,12 +259,12 @@
   }
   function botoesObj(o, d, ger) {
     var ed = ger && aberto(d);
-    return (o.estr.podeAcao && aberto(d) ? bt('form', 'acao||' + o.id, '+ Ação') : '') +
-      (ed ? bt('form', 'meta||' + o.id, '+ Meta') + bt('form', 'objetivo|' + o.id, 'Editar objetivo') + bt('cancelar', 'objetivo|' + o.id, 'Excluir objetivo', 'g-btn--ghost') : '');
+    return (o.estr.podeAcao && aberto(d) ? bt('form', 'acao||' + o.estr.id, '+ Ação') : '') +
+      (ed ? bt('form', 'meta||' + o.estr.id, '+ Meta') + bt('form', 'objetivo|' + o.id, 'Editar objetivo') + bt('cancelar', 'objetivo|' + o.id, 'Excluir objetivo', 'g-btn--ghost') : '');
   }
-  function telaPlano(d, ger) {
+  function telaAcoes(d, ger) {
     var ed = ger && aberto(d);
-    if (!d.estrategias.length) return vazio('Nenhuma estratégia.' + (ed ? '<br>Comece por “+ Nova estratégia”.' : ''));
+    if (!d.estrategias.length) return vazio('Nenhuma estratégia.' + (ed ? '<br>Comece pelas abas Plano (objetivos) e Ciclo (estratégias).' : ''));
     var areas = {}, resps = {};
     todasAcoes().forEach(function (x) { x.areas.forEach(function (y) { areas[chaveArea(y)] = y.nome; }); if (x.responsavelId) resps[x.responsavelId] = x.responsavel; });
     var f = S.filtro, filtrando = !!(f.area || f.sit || f.resp), achou = 0;
@@ -327,7 +284,7 @@
       if (filtrando && !objs) return;
       h += '<div class="plan-estr"><p style="margin:0">' + tg('e') + ' ' + nome('verEstr', s.id, s.titulo) + ' <span class="g-muted">' + esc(areasTxt(s.areas) || 'Sem área definida') + '</span></p>' +
         (ed ? linha(bt('form', 'estrategia|' + s.id, 'Editar estratégia') + bt('cancelar', 'estrategia|' + s.id, 'Excluir estratégia', 'g-btn--ghost')) : '') +
-        (objs || mudo('Nenhum objetivo nesta estratégia.')) + botoes((ed ? bt('form', 'objetivo||' + s.id, '+ Objetivo') : '') + (s.podeAcao && aberto(d) ? bt('form', 'compromisso||' + s.id, '+ Compromisso') : '')) + '</div>';
+        (objs || mudo('Estratégia sem objetivo. Toque em “Editar estratégia” para escolher.')) + botoes((s.podeAcao && aberto(d) ? bt('form', 'compromisso||' + s.id, '+ Compromisso') : '')) + '</div>';
     });
     return h + (filtrando && !achou ? vazio('Nenhuma ação com esses filtros.') : '');
   }
@@ -335,16 +292,18 @@
   /* detalhes (abrem com um toque no nome, em qualquer aba) */
   function janela(h) { G().abrirModal(h + botoes('<button type="button" class="g-btn g-btn--ghost" data-plan="fechar|">Fechar</button>')); }
   function estrHtml(s, d, ger) {
-    var ed = ger && aberto(d);
-    return tg('e') + '<h2 class="g-h2">' + esc(s.titulo) + '</h2>' + mudo('Responsáveis: ' + esc(areasTxt(s.areas) || 'sem área definida')) + p('Orientação', s.descricao) +
-      sep('<b>Objetivos desta estratégia</b>' + (s.objetivos.length ? s.objetivos.map(function (o) { return sep(tg('o') + ' ' + nome('verObj', o.id, o.titulo) + ' ' + sinais(o)); }).join('') : mudo('Nenhum objetivo.'))) +
-      botoes((ed ? pri('form', 'estrategia|' + s.id, 'Editar estratégia') + bt('form', 'objetivo||' + s.id, '+ Objetivo') + bt('cancelar', 'estrategia|' + s.id, 'Excluir estratégia', 'g-btn--ghost') : '') + (s.podeAcao && aberto(d) ? bt('form', 'compromisso||' + s.id, '+ Compromisso') : ''));
+    var ed = ger && aberto(d), o = s.objetivos[0], c = cicloDoPlano(s.cicloId);
+    return tg('e') + '<h2 class="g-h2">' + esc(s.titulo) + '</h2>' + mudo(esc(c ? c.tema : 'Sem ciclo') + ' · ' + esc(areasTxt(s.areas) || 'vale para todos os GCs')) + p('Como', s.descricao) + p('Pedido aos grupos', s.pedido) +
+      (o ? sep(tg('o') + ' ' + nome('verObj', o.id, o.titulo) + ' ' + sinais(comEstr(o, s))) + (o.metas.length ? o.metas.map(function (m) { return metaHtml(m, ed); }).join('') : sep('<span class="g-muted">Nenhuma meta.</span>')) +
+        sep(tg('a') + (vivas(o.acoes).length ? vivas(o.acoes).map(linhaAcao).join('') : mudo('Nenhuma ação.'))) : sep('<span class="g-muted">Sem objetivo.</span>')) +
+      botoes((ed ? pri('form', 'estrategia|' + s.id, 'Editar estratégia') + (o ? bt('form', 'meta||' + s.id, '+ Meta') : '') + bt('cancelar', 'estrategia|' + s.id, 'Excluir estratégia', 'g-btn--ghost') : '') +
+        (o && s.podeAcao && aberto(d) ? bt('form', 'acao||' + s.id, '+ Ação') : '') + (s.podeAcao && aberto(d) ? bt('form', 'compromisso||' + s.id, '+ Compromisso') : ''));
   }
   function objHtml(o, d, ger) {
-    var ed = ger && aberto(d);
-    return '<p style="margin:0">' + tg('e') + ' ' + nome('verEstr', o.estr.id, o.estr.titulo) + '</p>' + tg('o') + '<h2 class="g-h2">' + esc(o.titulo) + '</h2>' + mudo(esc(cicloDe(o))) + p('Descrição', o.descricao) + botoes(sinais(o)) +
-      (o.metas.length ? o.metas.map(function (m) { return metaHtml(m, ed); }).join('') : sep('<span class="g-muted">Nenhuma meta.</span>')) +
-      sep(tg('a') + (vivas(o.acoes).length ? vivas(o.acoes).map(linhaAcao).join('') : mudo('Nenhuma ação.'))) + botoes(botoesObj(o, d, ger));
+    var ed = ger && aberto(d), es = d.estrategias.filter(function (s) { return s.objetivoId === o.id; });
+    return tg('o') + '<h2 class="g-h2">' + esc(o.titulo) + '</h2>' + p('Descrição', o.descricao) + sep('<b>Estratégias deste objetivo</b>' + (es.length ? es.map(function (s) {
+      var c = cicloDoPlano(s.cicloId); return sep(tg('e') + ' ' + nome('verEstr', s.id, s.titulo) + ' <span class="g-muted">' + esc(c ? c.tema : 'sem ciclo') + '</span> ' + (s.objetivos[0] ? sinais(comEstr(s.objetivos[0], s)) : ''));
+    }).join('') : mudo('Nenhuma estratégia.'))) + botoes(ed ? pri('form', 'objetivo|' + o.id, 'Editar objetivo') + bt('form', 'estrategia||' + o.id, '+ Estratégia') + bt('cancelar', 'objetivo|' + o.id, 'Excluir objetivo', 'g-btn--ghost') : '');
   }
   function acaoHtml(a) {
     var dep = todasAcoes().filter(function (x) { return (a.dependeDe || []).indexOf(x.id) >= 0; }).map(function (x) { return x.titulo + ' (' + SIT_ACAO[x.situacao].toLowerCase() + ')'; }).join(', ');
@@ -380,6 +339,10 @@
     'button.plan-head{cursor:pointer}.plan-head--agora{background:var(--g-lavender-soft)}.plan-nome{display:none}' +
     '.plan-chip{border:0;border-radius:var(--g-r-sm);padding:var(--g-s2);text-align:left;cursor:pointer;font:600 12px var(--g-font-ui)}.plan-chip small{display:block;font-weight:400}' +
     '.plan-chip--ok{background:var(--g-success-soft);color:var(--g-success-ink)}.plan-chip--ru{background:var(--g-danger-soft);color:var(--g-danger-ink)}.plan-chip--at{background:var(--g-warning-soft);color:var(--g-warning-ink)}.plan-chip--ne{background:var(--g-neutral-soft);color:var(--g-ink)}.plan-chip--vaga{background:transparent;border:2px dashed var(--g-line);color:var(--g-muted)}' +
+    '.plan-hero{background:var(--g-ink);color:var(--g-on-ink);border-radius:var(--g-r-md);padding:var(--g-s4)}.plan-hero h2{color:var(--g-on-ink);margin:var(--g-s1) 0}' +
+    '.plan-item{display:flex;gap:var(--g-s3);align-items:flex-start;border-top:var(--g-border);padding:var(--g-s2) 0;margin-top:var(--g-s2)}.plan-feito{opacity:.6}' +
+    '.plan-ck{flex:none;width:32px;height:32px;border-radius:50%;border:2px solid var(--g-line);background:transparent;color:transparent;cursor:pointer}.plan-ck--ok{background:var(--g-success);border-color:var(--g-success);color:var(--g-surface)}.plan-ck[disabled]{cursor:default}' +
+    '.plan-ciclos{display:flex;gap:var(--g-s2);overflow-x:auto}.plan-ciclo{flex:0 0 200px;display:flex;flex-direction:column;align-items:flex-start;gap:var(--g-s1);border:var(--g-border);border-radius:var(--g-r-md);background:var(--g-surface);padding:var(--g-s3);text-align:left;cursor:pointer;color:var(--g-ink);font:400 13px var(--g-font-ui)}.plan-ciclo--on{border-color:var(--g-ink);background:var(--g-lavender-soft)}' +
     '@media(max-width:760px){.plan-leg{flex-direction:column}.plan-seta{transform:rotate(90deg)}.plan-ac{grid-template-columns:1fr auto}.plan-ano{display:flex;flex-direction:column}.plan-ano>*{order:var(--o)}.plan-canto,.plan-olin,.plan-grupo{display:none}.plan-nome{display:block;font-weight:600}}';
   if (!document.getElementById('plan-css')) { var st = document.createElement('style'); st.id = 'plan-css'; st.textContent = CSS; document.head.appendChild(st); }
 
@@ -482,6 +445,207 @@
     return h;
   }
 
+  /* ───── PLAN-5: telas do ciclo (mockup 7 aprovado em 22/12/2026) ───── */
+  var TIPO_MAT = { book: 'Livro do ciclo', material: 'Material', message: 'Recado da liderança' };
+  var PASSOS = ['Relembrar o combinado', 'O que já foi feito?', 'Como o grupo está?', 'O que faremos agora?'];
+  function dia(x) { return new Date(x + 'T12:00:00').getTime(); }
+  function cicloSel() { return (S.c ? S.c.ciclos : []).filter(function (c) { return c.id === S.c.cicloId; })[0] || null; }
+  function cicloDoPlano(id) { return S.d.ciclos.filter(function (c) { return c.id === id; })[0] || null; }
+  function semana(c) {
+    if (!c) return null;
+    var total = Math.max(1, Math.ceil((dia(c.fim) - dia(c.inicio) + 864e5) / 6048e5)), n = Math.floor((dia(hoje()) - dia(c.inicio)) / 6048e5) + 1;
+    return { n: Math.max(0, Math.min(n, total)), total: total };
+  }
+  function seletorCiclo() {
+    var l = S.c.ciclos; if (l.length < 2) return '';
+    return '<select class="g-select g-select--compact" data-plan-sel="cic" aria-label="Ciclo">' + l.map(function (c) {
+      return '<option value="' + c.id + '"' + (c.id === S.c.cicloId ? ' selected' : '') + '>' + esc(c.titulo) + (c.situacao === 'draft' ? ' · rascunho' : c.situacao === 'closed' ? ' · encerrado' : '') + '</option>'; }).join('') + '</select>';
+  }
+  function cabecalhoCiclo(sub) {
+    var c = cicloSel(), w = semana(c);
+    return topo(esc(c ? c.titulo : 'Ciclo'), seletorCiclo() + (c && c.situacao === 'draft' ? selo('Rascunho', 'warning') : c && c.situacao === 'closed' ? selo('Encerrado') : '')) +
+      mudo((c ? br(c.inicio) + ' a ' + br(c.fim) + (w.n ? ' · semana ' + w.n + ' de ' + w.total : ' · ainda não começou') : '') + (sub ? ' · ' + sub : '')) + (w ? barra(Math.round(100 * w.n / w.total)) : '');
+  }
+  function semCiclo() {
+    var ed = S.acesso.gerencia && aberto(S.d);
+    return vazio('Nenhum ciclo ainda.' + (ed ? '<br>O ciclo é o período em que as estratégias acontecem.' : '')) + (ed ? linha(pri('form', 'ciclo', 'Criar o primeiro ciclo')) : '');
+  }
+  function encontros() { return S.c.encontros || []; }
+  function proximoEncontro() { var h = hoje(); return encontros().filter(function (e) { return e.data >= h; })[0] || null; }
+  function hero(sobre, titulo, sub, botao) {
+    return '<section class="plan-hero"><div>' + sobre + '</div><h2 class="g-h2">' + titulo + '</h2><div>' + sub + '</div>' + botoes(botao) + '</section>';
+  }
+  function podeMarcar(a, g) { return S.acesso.gerencia || (g && g.lidero) || a.responsavelId === S.c.euPessoaId; }
+  function marca(a, pode) {
+    var ok = a.situacao === 'done';
+    return '<button type="button" class="plan-ck' + (ok ? ' plan-ck--ok' : '') + '" aria-pressed="' + ok + '" aria-label="' + (ok ? 'Reabrir' : 'Concluir') + '"' + (pode ? ' data-plan="marca|' + a.id + '|' + (ok ? 'pending' : 'done') + '"' : ' disabled') + '>✓</button>';
+  }
+  function itemAcao(a, pode, extra) {
+    return '<div class="plan-item">' + marca(a, pode) + '<div><span class="' + (a.situacao === 'done' ? 'plan-feito' : '') + '">' + nome('abrir', a.id, a.titulo) + '</span><p class="g-muted" style="margin:0">' +
+      esc(a.responsavel || 'Sem responsável') + (a.semanal ? ' · toda semana' : a.prazo ? ' · até ' + br(a.prazo) : '') + (extra || '') + '</p></div></div>';
+  }
+  function situacaoGrupo(g) {
+    if (!g.combinado) return ['neutral', 'Sem combinado'];
+    var falta = g.estrategias.filter(function (id) { return !g.acoes.some(function (a) { return a.estrategiaId === id; }); }).length;
+    return falta ? ['warning', 'Falta ação em ' + falta] : ['success', 'Completo'];
+  }
+  function meuGrupo() {
+    var l = S.c.grupos, g = l.filter(function (x) { return x.id === S.g; })[0];
+    if (!g) { g = l.filter(function (x) { return x.lidero; })[0] || l[0] || null; S.g = g ? g.id : null; }
+    return g;
+  }
+  function chipsGrupo() {
+    if (S.c.grupos.length < 2) return '';
+    return linha(S.c.grupos.map(function (g) { return bt('grupo', g.id, esc(g.nome), g.id === S.g ? 'g-btn--secondary' : 'g-btn--outline'); }).join(''));
+  }
+
+  /* Plano: objetivos do ano e os ciclos */
+  function telaPlanoAno(d, ger) {
+    var ed = ger && aberto(d), objs = d.objetivos || [];
+    var cards = objs.map(function (o) {
+      var es = d.estrategias.filter(function (s) { return s.objetivoId === o.id; });
+      return cartao('<h3 class="g-card__title">' + nome('verObj', o.id, o.titulo) + '</h3>' + (es.length ? es.map(function (s) {
+        var m = s.objetivos[0] ? pior(s.objetivos[0]) : null, c = cicloDoPlano(s.cicloId);
+        return sep('<p class="g-muted" style="margin:0">' + esc(c ? c.tema : 'Sem ciclo') + '</p>' + nome('verEstr', s.id, s.titulo) + (m ? barra(m.atingimento) + mudo(num(m.realizado) + ' de ' + num(m.meta) + ' · ' + esc(m.nome)) : ''));
+      }).join('') : mudo('Nenhuma estratégia ainda.')) + (ed ? botoes(bt('form', 'estrategia||' + o.id, '+ Estratégia')) : ''));
+    }).join('');
+    var ciclos = S.c.ciclos.map(function (c) {
+      return '<button type="button" class="plan-ciclo' + (c.id === S.c.cicloId ? ' plan-ciclo--on' : '') + '" data-plan="ciclo|' + c.id + '"><b>' + esc(c.titulo) + '</b><span>' + dm(c.inicio) + ' a ' + dm(c.fim) + (c.situacao === 'draft' ? ' · rascunho' : c.situacao === 'closed' ? ' · encerrado' : '') + '</span></button>';
+    }).join('');
+    return cartaoPlano(d, ger) + '<h3 class="g-section-title">Objetivos do ano</h3>' + (objs.length ? '<div class="plan-cards">' + cards + '</div>' : vazio('Nenhum objetivo ainda.')) +
+      (ed ? linha(bt('form', 'objetivo', '+ Novo objetivo')) : '') + '<h3 class="g-section-title">Os ciclos do ano</h3>' +
+      (ciclos ? '<div class="plan-ciclos">' + ciclos + '</div>' : mudo('Nenhum ciclo ainda.')) + (ed ? linha(bt('form', 'ciclo', '+ Novo ciclo')) : '') + proximos(d);
+  }
+
+  /* Ciclo: o que entregamos, como vamos chegar lá, encontros */
+  function precisaDeVoce(d, ger) {
+    var pend = vivas(todasAcoes()).filter(function (a) { return a.atrasada || a.situacao === 'blocked' || aAvaliar(a); });
+    if (!pend.length) return '';
+    return cartao(topo('Precisa de você', pend.length > 5 ? bt('aba', 'acoes', 'Ver as ' + pend.length) : '') + pend.slice(0, 5).map(function (a) {
+      var r = a.devolutivas.filter(function (x) { return x.situacao === 'submitted' && x.podeAvaliar; })[0];
+      return sep(topo(nome('abrir', a.id, a.titulo), seloAcao(a)) + mudo(esc(a.responsavel || 'Sem responsável') + (a.prazo ? ' · até ' + br(a.prazo) : '') + (r && r.resultados ? ' · "' + esc(r.resultados) + '"' : '')) +
+        botoes(r ? pri('aprovar', r.id, 'Aprovar') + bt('ajustar', r.id, 'Pedir ajustes') : ''));
+    }).join(''));
+  }
+  function estrategiaCiclo(s, d, ger) {
+    var ed = ger && aberto(d), ab = !!S.abertos[s.id], o = s.objetivos[0], m = o ? pior(o) : null;
+    var grupos = S.c.grupos.filter(function (g) { return g.estrategias.indexOf(s.id) >= 0; });
+    var com = grupos.filter(function (g) { return g.acoes.some(function (a) { return a.estrategiaId === s.id; }); }).length;
+    var lider = o ? vivas(o.acoes).filter(function (a) { return !a.grupoId; }) : [];
+    var h = '<p class="g-muted" style="margin:0">' + (o ? 'Para ' + esc(o.titulo) : 'Sem objetivo') + '</p><h3 class="g-card__title">' + nome('verEstr', s.id, s.titulo) + '</h3>' +
+      (m ? barra(m.atingimento) + '<p style="margin:var(--g-s1) 0 0"><b>' + num(m.realizado) + ' de ' + num(m.meta) + '</b> ' + esc(m.nome) + '</p>' : mudo('Sem meta.')) +
+      botoes((grupos.length ? selo(com + ' de ' + grupos.length + ' grupos com ação', com === grupos.length ? 'success' : 'warning') : '') + bt('abre', s.id, ab ? 'Fechar' : 'Ver ações e grupos', 'g-btn--ghost'));
+    if (!ab) return cartao(h);
+    h += p('Como', s.descricao) + (o ? o.metas.map(function (x) { return metaHtml(x, ed); }).join('') : '') +
+      sep('<b>A liderança faz</b>' + (lider.length ? lider.map(function (a) { return itemAcao(a, a.podeDevolver && aberto(d), aAvaliar(a) ? ' · a avaliar' : ''); }).join('') : mudo('Nada registrado.')) +
+        botoes((s.podeAcao && aberto(d) ? bt('form', 'acao||' + s.id, '+ Ação') : '') + (ed ? bt('form', 'meta||' + s.id, '+ Meta') : ''))) +
+      sep('<b>Os grupos fazem:</b> ' + esc(s.pedido || 'cada grupo define a sua ação') + (grupos.length ? grupos.map(function (g) {
+        var l = g.acoes.filter(function (a) { return a.estrategiaId === s.id; });
+        return '<div class="plan-item"><div>' + nome('verGrupo', g.id, g.nome) + '<p class="g-muted" style="margin:0">' + (l.length ? l.filter(function (a) { return a.situacao === 'done'; }).length + ' de ' + l.length + ' feitas' : 'sem ação ainda') + '</p></div></div>';
+      }).join('') : mudo('Nenhum GC alcançado.'))) +
+      (ed ? botoes(bt('form', 'estrategia|' + s.id, 'Editar estratégia') + bt('cancelar', 'estrategia|' + s.id, 'Excluir estratégia', 'g-btn--ghost')) : '');
+    return cartao(h);
+  }
+  function materiaisHtml(c, ed) {
+    var l = c ? c.materiais : [];
+    return (l.length ? l.map(function (m) {
+      return sep(topo('<span class="g-muted">' + TIPO_MAT[m.tipo || 'material'] + (m.semana ? ' · semana ' + m.semana : '') + '</span><br>' + esc(m.titulo), (m.obrigatorio ? selo(m.lidoEm ? 'Lido' : 'Leitura obrigatória', m.lidoEm ? 'success' : 'warning') : '') +
+        bt('abrirMat', m.id, 'Abrir') + (ed ? bt('form', 'material|' + m.id, 'Editar') + bt('cancelar', 'material|' + m.id, 'Retirar', 'g-btn--ghost') : '')) + (m.leituras != null ? mudo(m.leituras + ' confirmação(ões)') : ''));
+    }).join('') : mudo('Nenhum material ainda.'));
+  }
+  function telaCiclo(d, ger) {
+    var c = cicloSel(); if (!c) return semCiclo();
+    var dc = cicloDoPlano(c.id), edc = ger && aberto(d) && c.situacao !== 'closed', ativo = ger && aberto(d) && c.situacao === 'active';
+    var es = d.estrategias.filter(function (s) { return s.cicloId === c.id; }), soltas = d.estrategias.filter(function (s) { return !s.cicloId; });
+    var px = proximoEncontro(), falta = S.c.grupos.filter(function (g) { return situacaoGrupo(g)[0] !== 'success'; }).length;
+    var h = cabecalhoCiclo() + (ger && c.situacao === 'draft' ? aviso('Só quem define o planejamento vê este ciclo. ' + pri('ativar', c.id, 'Ativar o ciclo'), 'info') : '');
+    if (ger) h += px ? hero('Seu próximo passo', esc(px.titulo) + ' em ' + dm(px.data), falta ? falta + ' grupo(s) precisam de atenção' : 'Todos os grupos em dia', pri('reuniao', px.id, 'Preparar a reunião'))
+      : (edc ? hero('Seu próximo passo', 'Marcar um encontro', 'Sem encontro marcado neste ciclo.', pri('encontro', c.id, 'Marcar encontro')) : '');
+    h += precisaDeVoce(d, ger) + '<h3 class="g-section-title">1. O que entregamos aos grupos</h3>' +
+      cartao(topo('Por que este ciclo', edc ? bt('form', 'ciclo|' + c.id, 'Editar') : '') + (c.orientacoes ? '<p style="margin:var(--g-s2) 0 0">' + esc(c.orientacoes).replace(/\n/g, '<br>') + '</p>' : mudo('Escreva onde a igreja está e qual o foco.'))) +
+      cartao(topo('Livros, materiais e recados', edc ? bt('form', 'material||' + c.id, 'Adicionar') : '') + materiaisHtml(dc, edc)) +
+      '<h3 class="g-section-title">2. Como vamos chegar lá</h3>' + (es.length ? es.map(function (s) { return estrategiaCiclo(s, d, ger); }).join('') : vazio('Nenhuma estratégia neste ciclo.')) +
+      (edc ? linha(pri('form', 'estrategia', '+ Nova estratégia')) : '') +
+      (ger && soltas.length ? cartao(topo('Estratégias sem ciclo') + soltas.map(function (s) { return sep(topo(nome('verEstr', s.id, s.titulo), bt('form', 'estrategia|' + s.id, 'Escolher o ciclo'))); }).join('')) : '') +
+      '<h3 class="g-section-title">3. Nossos encontros</h3>' + cartao((encontros().length ? encontros().map(function (e) {
+        return sep(topo(esc(e.titulo) + ' <span class="g-muted">' + br(e.data) + (e.inicio ? ' ' + String(e.inicio).slice(0, 5) : '') + '</span>', selo(e.data < hoje() ? 'Já passou' : px && px.id === e.id ? 'Próximo' : 'Marcado', px && px.id === e.id ? 'coral' : 'neutral') + bt('reuniao', e.id, 'Abrir')));
+      }).join('') : mudo('Nenhum encontro marcado.')) + botoes(edc ? bt('encontro', c.id, '+ Encontro') : ''));
+    h += linha((ativo && d.plano.situacao === 'published' ? bt('encerrar', 'ciclo|' + c.id, 'Encerrar ciclo') : edc ? bt('cancelar', 'ciclo|' + c.id, 'Cancelar ciclo', 'g-btn--ghost') : '') +
+      (c.situacao === 'closed' && S.acesso.vePlano ? bt('retrato', c.id, 'Ver retrato') : ''));
+    return h;
+  }
+
+  /* Grupos: combinado e ações de cada GC */
+  function planoGrupo(g, d) {
+    var c = cicloSel(), pode = (S.acesso.gerencia || g.lidero) && c.situacao === 'active' && aberto(d), k = g.combinado;
+    var h = cartao(topo('Nosso combinado', pode ? (k ? bt('combinado', g.id, 'Editar') : pri('combinado', g.id, 'Combinar agora')) : '') + (k ?
+      p('A liderança espera', k.espera) + p('O grupo se compromete', k.compromete) + p('O grupo precisa', k.precisa) : mudo('Primeiro passo: combinar o que se espera de cada lado.')));
+    var es = d.estrategias.filter(function (s) { return g.estrategias.indexOf(s.id) >= 0; });
+    return h + (es.length ? es.map(function (s) {
+      var l = g.acoes.filter(function (a) { return a.estrategiaId === s.id; });
+      return cartao('<h3 class="g-card__title">' + esc(s.titulo) + '</h3>' + (s.pedido ? mudo('Pedido: ' + esc(s.pedido)) : '') + l.map(function (a) {
+        return itemAcao(a, podeMarcar(a, g) && c.situacao === 'active' && aberto(d), pode ? ' · ' + bt('acaoGrupo', g.id + '|' + s.id + '|' + a.id, 'Editar', 'g-btn--ghost') + bt('acao', a.id + '|cancelled', 'Excluir', 'g-btn--ghost') : '');
+      }).join('') + (l.length ? '' : mudo('Sem ação ainda.')) + (pode ? botoes(bt('acaoGrupo', g.id + '|' + s.id, '+ Ação do grupo')) : ''));
+    }).join('') : vazio('Nenhuma estratégia neste ciclo para este grupo.'));
+  }
+  function telaGrupos(d) {
+    if (!cicloSel()) return semCiclo();
+    var g = meuGrupo(); if (!g) return cabecalhoCiclo() + vazio('Nenhum GC para mostrar.');
+    var lista = '<div class="plan-ciclos">' + S.c.grupos.map(function (x) {
+      var st = situacaoGrupo(x);
+      return '<button type="button" class="plan-ciclo' + (x.id === g.id ? ' plan-ciclo--on' : '') + '" data-plan="grupo|' + x.id + '"><b>' + esc(x.nome) + '</b><span>' + esc((x.lideres || []).join(', ')) + '</span>' + selo(st[1], st[0]) + '</button>';
+    }).join('') + '</div>';
+    return cabecalhoCiclo() + lista + '<h3 class="g-section-title">' + esc(g.nome) + '</h3>' + planoGrupo(g, d);
+  }
+
+  /* Reunião: um grupo por vez, em 4 perguntas */
+  function telaReuniao(d) {
+    if (!cicloSel()) return semCiclo();
+    var l = encontros(), c = cicloSel();
+    if (!l.length) return cabecalhoCiclo() + vazio('Nenhum encontro marcado neste ciclo.') + (S.acesso.gerencia && aberto(d) ? linha(pri('encontro', c.id, 'Marcar encontro')) : '');
+    var e = l.filter(function (x) { return x.id === S.enc; })[0] || proximoEncontro() || l[l.length - 1]; S.enc = e.id;
+    var g = meuGrupo(), h = topo(esc(e.titulo), '<select class="g-select g-select--compact" data-plan-sel="enc" aria-label="Encontro">' + l.map(function (x) {
+      return '<option value="' + x.id + '"' + (x.id === e.id ? ' selected' : '') + '>' + dm(x.data) + ' · ' + esc(x.titulo) + '</option>'; }).join('') + '</select>') + mudo(br(e.data) + ' · um grupo por vez, em 4 perguntas');
+    if (!g) return h + vazio('Nenhum GC para mostrar.');
+    var pode = (S.acesso.gerencia || g.lidero) && c.situacao === 'active' && aberto(d), reg = (g.registros || []).filter(function (x) { return x.eventoId === e.id; })[0];
+    var pend = g.acoes.filter(function (a) { return a.situacao !== 'done'; }), k = g.combinado, corpoP;
+    if (S.passo === 0) corpoP = k ? p('A liderança espera', k.espera) + p('O grupo se compromete', k.compromete) + p('O grupo precisa', k.precisa) : mudo('Este grupo ainda não combinou as expectativas.') + (pode ? botoes(pri('combinado', g.id, 'Combinar agora')) : '');
+    else if (S.passo === 1) corpoP = g.acoes.length ? g.acoes.map(function (a) { return itemAcao(a, podeMarcar(a, g) && pode); }).join('') : mudo('O grupo ainda não tem ações.');
+    else if (S.passo === 2) corpoP = '<div class="g-field"><label for="plan-obs">O que foi bom, o que travou e do que precisam</label><textarea class="g-textarea" rows="4" id="plan-obs"' + (pode ? '' : ' disabled') + '>' + esc(S.obs[e.id + g.id] != null ? S.obs[e.id + g.id] : reg ? reg.obs || '' : '') + '</textarea></div>';
+    else corpoP = (pend.length ? pend.map(function (a) { return itemAcao(a, podeMarcar(a, g) && pode); }).join('') : mudo('Nada em aberto.')) + (pode ? botoes(d.estrategias.filter(function (s) { return g.estrategias.indexOf(s.id) >= 0; }).map(function (s) {
+      return bt('acaoGrupo', g.id + '|' + s.id, '+ ' + esc(s.titulo)); }).join('')) : '');
+    return h + chipsGrupo() + cartao('<p class="g-muted" style="margin:0">Pergunta ' + (S.passo + 1) + ' de 4 · ' + esc(g.nome) + (reg ? ' · já registrado' : '') + '</p><h3 class="g-card__title">' + PASSOS[S.passo] + '</h3>' + corpoP +
+      botoes((S.passo ? bt('passo', S.passo - 1, 'Voltar', 'g-btn--ghost') : '') + (S.passo < 3 ? pri('passo', S.passo + 1, 'Próxima') : pode ? pri('registrar', g.id, 'Encerrar este grupo') : ''))) +
+      (e.ata ? cartao(topo('Ata') + '<p style="margin:var(--g-s2) 0 0">' + esc(e.ata).replace(/\n/g, '<br>') + '</p>') : '');
+  }
+
+  /* Líder de GC (e quem participa): esta semana, nosso plano, estudar */
+  function telaSemana(d) {
+    var c = cicloSel(), g = c ? meuGrupo() : null, h = '';
+    if (c) {
+      var w = semana(c), mats = (cicloDoPlano(c.id) || { materiais: [] }).materiais;
+      var m = mats.filter(function (x) { return x.semana === w.n; })[0] || mats.filter(function (x) { return x.tipo === 'book'; })[0] || mats[0];
+      h += cabecalhoCiclo(g ? esc(g.nome) : '');
+      if (m) h += hero('Nesta semana no grupo', esc(m.titulo), TIPO_MAT[m.tipo || 'material'], pri('abrirMat', m.id, 'Abrir o material'));
+      if (g) {
+        var pend = g.acoes.filter(function (a) { return a.situacao !== 'done'; });
+        h += cartao(topo('O que falta fazer no grupo', bt('aba', 'meu', 'Nosso plano')) + (pend.length ? pend.map(function (a) { return itemAcao(a, podeMarcar(a, g) && aberto(d)); }).join('') : mudo(g.combinado ? 'Tudo em dia.' : 'Comece combinando e criando as ações do grupo.')));
+      }
+      var px = proximoEncontro();
+      if (px) h += cartao(topo('Próximo encontro de líderes', bt('reuniao', px.id, 'Abrir')) + mudo(br(px.data) + ' · ' + esc(px.titulo)));
+    }
+    return h + telaLider(d);
+  }
+  function telaMeu(d) {
+    if (!cicloSel()) return semCiclo();
+    var g = meuGrupo();
+    return cabecalhoCiclo() + (g ? chipsGrupo() + '<h3 class="g-section-title">' + esc(g.nome) + '</h3>' + planoGrupo(g, d) : vazio('Você não está em um GC.'));
+  }
+  function telaEstudar(d) {
+    var c = cicloSel(); if (!c) return semCiclo();
+    return cabecalhoCiclo() + (c.orientacoes ? cartao(topo('Por que este ciclo') + '<p style="margin:var(--g-s2) 0 0">' + esc(c.orientacoes).replace(/\n/g, '<br>') + '</p>') : '') + cartao(topo('Para estudar') + materiaisHtml(cicloDoPlano(c.id), false));
+  }
+
   /* ───── formulários ───── */
   function opcoes(mapa) { return Object.keys(mapa).map(function (k) { return [k, mapa[k]]; }); }
   function campo(c, v) {
@@ -512,11 +676,11 @@
     var d = S.d, r = null;
     if (!d || !id) return {};
     if (tipo === 'plano') return d.plano;
+    if (tipo === 'objetivo') return (d.objetivos || []).filter(function (o) { return o.id === id; })[0] || {};
     d.ciclos.forEach(function (c) { if (tipo === 'ciclo' && c.id === id) r = c; c.materiais.forEach(function (m) { if (tipo === 'material' && m.id === id) r = m; }); });
     d.compromissos.forEach(function (e) { if (tipo === 'compromisso' && e.id === id) r = e; });
     todasEstr().forEach(function (s) { if (tipo === 'estrategia' && s.id === id) r = s; });
     objetivos().forEach(function (o) {
-      if (tipo === 'objetivo' && o.id === id) r = o;
       o.metas.forEach(function (m) { if (tipo === 'meta' && m.id === id) r = m; });
     });
     todasAcoes().forEach(function (a) { if (tipo === 'acao' && a.id === id) r = a; });
@@ -528,11 +692,13 @@
   function form(tipo, id, pai) {
     var novo = !id, v = novo ? {} : achar(tipo, id), revisao = S.corretiva || null; S.corretiva = null;
     var precisaOpc = ['meta', 'estrategia', 'acao', 'compromisso'].indexOf(tipo) >= 0;
+    var preCiclo = S.preCiclo || null; S.preCiclo = null;
     (precisaOpc ? opc() : Promise.resolve({ areas: [], pessoas: [] })).then(function (o) {
       var grupos = [['', 'Nenhum']].concat((o.grupos || []).map(function (g) { return [g.id, g.nome]; }));
       var locais = [['', 'Outro / não cadastrado']].concat((o.locais || []).map(function (l) { return [l.id, l.nome]; }));
       var areas = o.areas.map(function (a) { return [chaveArea(a), a.nome]; }), pessoas = o.pessoas.map(function (x) { return [x.id, x.nome]; });
       var ciclos = [['', 'Plano todo']].concat((S.d ? S.d.ciclos : []).filter(function (c) { return c.situacao === 'active'; }).map(function (c) { return [c.id, c.tema]; }));
+      var abertos = (S.d ? S.d.ciclos : []).filter(function (c) { return c.situacao === 'active' || c.situacao === 'draft'; }).map(function (c) { return [c.id, c.tema + (c.situacao === 'draft' ? ' (rascunho)' : '')]; });
       var T = { k: 'titulo', r: 'Título' }, val = {}, campos, extra = {}, nome;
       if (tipo === 'valor') {
         return abrirForm('Lançar realizado', [{ k: 'data', r: 'Referência', t: 'date' }, { k: 'valor', r: 'Valor', t: 'number' }, { k: 'nota', r: 'Fonte / observação' }], { data: new Date().toISOString().slice(0, 10) },
@@ -547,31 +713,32 @@
         var ano = new Date().getFullYear() + 1;
         val = novo ? { inicio: ano + '-01-01', fim: ano + '-12-31' } : { titulo: v.tema, inicio: v.inicio, fim: v.fim, proposito: v.proposito, direcionamento: v.direcionamento };
       } else if (tipo === 'ciclo') { nome = 'Ciclo';
-        campos = [{ k: 'titulo', r: 'Tema' }, { k: 'inicio', r: 'Início', t: 'date' }, { k: 'fim', r: 'Fim', t: 'date' }, { k: 'orientacoes', r: 'Orientações', t: 'area' }];
-        val = { titulo: v.tema, inicio: v.inicio, fim: v.fim, orientacoes: v.orientacoes };
+        campos = [{ k: 'titulo', r: 'Tema' }, { k: 'inicio', r: 'Início', t: 'date' }, { k: 'fim', r: 'Fim', t: 'date' }, { k: 'orientacoes', r: 'Por que este ciclo (contexto e foco)', t: 'area' }, { k: 'rascunho', r: 'Rascunho: só quem define o planejamento vê', t: 'check' }];
+        val = { titulo: v.tema, inicio: v.inicio, fim: v.fim, orientacoes: v.orientacoes, rascunho: v.situacao === 'draft' };
       } else if (tipo === 'material') { nome = 'Material'; extra.cicloId = pai || null;
-        campos = [T, { k: 'url', r: 'Link (https://…)' }, { k: 'texto', r: 'Texto', t: 'area' }, { k: 'obrigatorio', r: 'Leitura obrigatória', t: 'check' }];
-        val = v;
+        campos = [T, { k: 'tipo', r: 'O que é', t: 'sel', o: opcoes(TIPO_MAT) }, { k: 'semana', r: 'Semana do ciclo (opcional)', t: 'number' }, { k: 'url', r: 'Link (https://…)' }, { k: 'texto', r: 'Texto', t: 'area' }, { k: 'obrigatorio', r: 'Leitura obrigatória', t: 'check' }];
+        val = novo ? { tipo: 'material' } : v;
       } else if (tipo === 'objetivo') { nome = 'Objetivo';
-        campos = [T, { k: 'estrategiaId', r: 'Estratégia', t: 'sel', o: [['', 'Escolha…']].concat(todasEstr().map(function (s) { return [s.id, s.titulo]; })) }, { k: 'cicloId', r: 'Ciclo', t: 'sel', o: ciclos }, { k: 'descricao', r: 'Descrição', t: 'area' }];
-        val = { titulo: v.titulo, estrategiaId: novo ? pai : v.estr.id, cicloId: v.cicloId, descricao: v.descricao };
-      } else if (tipo === 'meta') { nome = 'Meta'; extra.objetivoId = v.objetivoId || pai;
+        campos = [{ k: 'titulo', r: 'Aonde queremos chegar no ano?' }, { k: 'descricao', r: 'Descrição', t: 'area' }];
+        val = { titulo: v.titulo, descricao: v.descricao };
+      } else if (tipo === 'meta') { nome = 'Meta'; extra.estrategiaId = v.estrategiaId || pai;
         campos = [{ k: 'titulo', r: 'Indicador' }, { k: 'fonte', r: 'Fonte do realizado', t: 'sel', o: opcoes(FONTE) }, { k: 'periodo', r: 'Período', t: 'sel', o: opcoes(PERIODO) },
           { k: 'area', r: 'Recorte', t: 'sel', o: [['church:', 'Igreja toda']].concat(areas.filter(function (a) { return /^(gc|sector|ministry):/.test(a[0]); }).map(function (a) { return [a[0], ({ gc: 'GC', sector: 'Setor', ministry: 'Ministério' })[a[0].split(':')[0]] + ' · ' + a[1]]; })) },
           { k: 'linhaBase', r: 'Linha de base', t: 'number' }, { k: 'meta', r: 'Meta', t: 'number' }, { k: 'unidade', r: 'Unidade' }, { k: 'formula', r: 'Fórmula / como se mede' }];
         if (!novo && S.d.plano.situacao === 'published') campos.push({ k: 'motivoAlteracao', r: 'Motivo da alteração (obrigatório para mudar meta, base, fonte ou período)' });
         val = novo ? { fonte: 'manual', periodo: 'annual', area: 'church:' } : { titulo: v.nome, fonte: v.fonte, periodo: v.periodo, area: v.areaTipo + ':' + (v.areaId || ''), linhaBase: v.linhaBase, meta: v.meta, unidade: v.unidade, formula: v.formula };
       } else if (tipo === 'estrategia') { nome = 'Estratégia';
-        campos = [T, { k: 'descricao', r: 'Orientação', t: 'area' }, { k: 'areas', r: 'Áreas responsáveis', t: 'multi', o: areas }];
-        val = { titulo: v.titulo, descricao: v.descricao, areas: (v.areas || []).map(chaveArea) };
-      } else if (tipo === 'acao') { nome = 'Ação'; extra.objetivoId = novo ? pai || null : v.obj.id;
+        campos = [{ k: 'objetivoId', r: 'Para qual objetivo?', t: 'sel', o: [['', 'Escolha…']].concat((S.d.objetivos || []).map(function (o) { return [o.id, o.titulo]; })) }, { k: 'cicloId', r: 'Em qual ciclo?', t: 'sel', o: [['', 'Escolha…']].concat(abertos) },
+          { k: 'titulo', r: 'O que vamos fazer?' }, { k: 'pedido', r: 'O que cada grupo vai fazer?' }, { k: 'descricao', r: 'Como (orientação)', t: 'area' }, { k: 'areas', r: 'Áreas responsáveis (nada marcado = todos os GCs)', t: 'multi', o: areas }];
+        val = novo ? { objetivoId: pai, cicloId: S.cicloId } : { objetivoId: v.objetivoId, cicloId: v.cicloId, titulo: v.titulo, pedido: v.pedido, descricao: v.descricao, areas: (v.areas || []).map(chaveArea) };
+      } else if (tipo === 'acao') { nome = 'Ação'; extra.estrategiaId = novo ? pai || null : v.estr.id;
         campos = [T, { k: 'descricao', r: 'Descrição', t: 'area' }, { k: 'areas', r: 'Áreas envolvidas', t: 'multi', o: areas },
           { k: 'responsavelId', r: 'Responsável principal', t: 'sel', o: [['', 'Escolha…']].concat(pessoas) }, { k: 'participantes', r: 'Participantes', t: 'multi', o: pessoas },
           { k: 'grupoId', r: 'Incluir um grupo do Mensagens', t: 'sel', o: grupos },
           { k: 'prazo', r: 'Prazo', t: 'date' }, { k: 'prioridade', r: 'Prioridade', t: 'sel', o: [['low', 'Baixa'], ['normal', 'Normal'], ['high', 'Alta']] },
           { k: 'dependeDe', r: 'Depende de', t: 'multi', o: todasAcoes().filter(function (a) { return a.id !== id && a.situacao !== 'cancelled'; }).map(function (a) { return [a.id, a.titulo]; }) },
           { k: 'esperado', r: 'Resultado esperado', t: 'area' }];
-        if (novo && !pai) { delete extra.objetivoId; campos.splice(1, 0, { k: 'objetivoId', r: 'Objetivo', t: 'sel', o: [['', 'Escolha…']].concat(objetivos().filter(function (o) { return o.estr.podeAcao; }).map(function (o) { return [o.id, o.estr.titulo + ' › ' + o.titulo]; })) }); }
+        if (novo && !pai) { delete extra.estrategiaId; campos.splice(1, 0, { k: 'estrategiaId', r: 'Estratégia', t: 'sel', o: [['', 'Escolha…']].concat(todasEstr().filter(function (s) { return s.podeAcao && s.objetivos.length; }).map(function (s) { return [s.id, s.titulo]; })) }); }
         val = novo ? { prioridade: 'normal' } : { titulo: v.titulo, descricao: v.descricao, areas: v.areas.map(chaveArea), responsavelId: v.responsavelId, participantes: v.participantes, prazo: v.prazo, prioridade: v.prioridade, dependeDe: v.dependeDe, esperado: v.esperado };
       } else { nome = 'Compromisso';
         var estr = [['', 'Nenhuma']].concat(todasEstr().filter(function (s) { return S.acesso.gerencia || s.podeAcao; }).map(function (s) { return [s.id, s.titulo]; }));
@@ -584,7 +751,7 @@
           { k: 'grupoId', r: 'Incluir um grupo do Mensagens em quem vê', t: 'sel', o: grupos },
           { k: 'lembretes', r: 'Lembretes no app', t: 'multi', o: LEMBRETE },
           { k: 'participacao', r: 'Participação', t: 'sel', o: opcoes(PART) }, { k: 'obs', r: 'Observações', t: 'area' }, { k: 'ata', r: 'Ata', t: 'area' }];
-        val = novo ? { tipo: 'meeting', modoData: 'absolute', participacao: 'info', estrategiaId: pai } : { titulo: v.titulo, tipo: v.tipo, cicloId: v.cicloId, estrategiaId: v.estrategiaId, modoData: v.modoData, data: v.modoData === 'absolute' ? v.data : '',
+        val = novo ? { tipo: 'meeting', modoData: 'absolute', participacao: 'info', estrategiaId: pai, cicloId: preCiclo } : { titulo: v.titulo, tipo: v.tipo, cicloId: v.cicloId, estrategiaId: v.estrategiaId, modoData: v.modoData, data: v.modoData === 'absolute' ? v.data : '',
           dias: v.dias, inicio: v.inicio, fim: v.fim, localId: v.localId, local: v.localTexto, lembretes: (v.lembretes || []).map(String), areas: v.areas.map(chaveArea), veIgreja: v.veIgreja, veAreas: v.veAreas, veLideres: v.veLideres, pessoas: v.pessoas, participacao: v.participacao, obs: v.obs, ata: v.ata };
       }
       if (!S.acesso.gerencia) campos = campos.filter(function (c) { return c.k !== 'grupoId' && c.k !== 'veIgreja'; });
@@ -595,11 +762,12 @@
           if (x.fonte === 'ministry_volunteers' && a.tipo !== 'ministry') return Promise.reject(new Error('Escolha o ministério no campo Recorte.'));
           if (x.meta === '') return Promise.reject(new Error('Informe a meta.')); }
         else if (x.areas) dados.areas = areasDe(x.areas);
-        if (tipo === 'acao' && novo && !dados.objetivoId) return Promise.reject(new Error('Escolha o objetivo.'));
-        if (tipo === 'objetivo' && !dados.estrategiaId) return Promise.reject(new Error('Escolha a estratégia.'));
+        if (tipo === 'acao' && novo && !dados.estrategiaId) return Promise.reject(new Error('Escolha a estratégia.'));
+        if (tipo === 'estrategia' && (!dados.objetivoId || !dados.cicloId)) return Promise.reject(new Error('Escolha o objetivo e o ciclo.'));
         if ((tipo === 'plano' || tipo === 'ciclo') && (!x.inicio || !x.fim || x.fim < x.inicio)) return Promise.reject(new Error('Confira o início e o fim.'));
         if (tipo === 'plano') dados.planoId = null; else dados.planoId = S.planoId;
-        return rpc('v39_sp_save', { p_entidade: tipo, p_id: novo ? null : id, p: dados }).then(function (nid) {
+        return rpc(tipo === 'plano' || tipo === 'compromisso' ? 'v39_sp_save' : 'v39_sp_ciclo_save', { p_entidade: tipo, p_id: novo ? null : id, p: dados }).then(function (nid) {
+          if (tipo === 'ciclo' && novo) S.cicloId = nid;
           if (tipo === 'plano' && novo) S.planoId = nid;
           if (!revisao || tipo !== 'acao' || !novo) return nid;
           return rpc('v39_sp_checkin_action', { p_checkin_id: revisao, p_action_id: nid }).then(function () { return nid; })
@@ -610,7 +778,7 @@
   }
 
   /* ───── ações ───── */
-  var PASSO = { estrategia: 'objetivo', objetivo: 'meta', meta: 'acao' };
+  var PASSO = { objetivo: 'estrategia', estrategia: 'meta', meta: 'acao' };
   function feito(txt) { return function () { toast(txt || 'Salvo ✓'); S.cal = {}; G().fechar(); return carregar(); }; }
   function proximoPasso(f, nid) {
     if (!S.guia || !PASSO[f.tipo]) { S.guia = false; return; }
@@ -622,15 +790,51 @@
     abrirForm(titulo, [{ k: 'txt', r: rotulo, t: 'area' }], {}, function (x) { if (obrig && !x.txt) return Promise.reject(new Error('Preencha: ' + rotulo)); return fn(x.txt || null); }, botao || 'Confirmar');
   }
 
+  function guardaObs() { var el = document.getElementById('plan-obs'); if (el && !el.disabled && S.enc && S.g) S.obs[S.enc + S.g] = el.value; }
+  function recarregaCiclo() { S.c = null; pintar(); carregarCiclo().then(pintar).catch(function (e) { S.erro = msg(e); S.cicloId = null; carregar(); }); }
   var A = {
-    aba: function (v) { S.aba = v; S.painel = null; S.revs = null; G().fechar(); pintar(); if (v === 'result' || v === 'rev') carregar(); },
+    aba: function (v) { guardaObs(); S.aba = v; S.painel = null; S.revs = null; S.passo = 0; G().fechar(); pintar(); if (v === 'result' || v === 'rev') carregar(); },
     legenda: function () { S.legenda = !S.legenda; pintar(); },
-    abre: function (id) { S.abertos[id] = S.abertos[id] === false; pintar(); },
+    abre: function (id) { S.abertos[id] = S.aba === 'acoes' ? S.abertos[id] === false : !S.abertos[id]; pintar(); },
+    ciclo: function (id) { S.cicloId = id; S.aba = 'ciclo'; S.abertos = {}; recarregaCiclo(); },
+    grupo: function (id) { guardaObs(); S.g = id; S.passo = 0; pintar(); },
+    verGrupo: function (id) { S.g = id; S.aba = 'grupos'; G().fechar(); pintar(); },
+    reuniao: function (id) { S.enc = id; S.passo = 0; S.aba = 'reuniao'; pintar(); },
+    passo: function (n) { guardaObs(); S.passo = Number(n); pintar(); },
+    encontro: function (cid) { S.preCiclo = cid; form('compromisso'); },
+    ativar: function (cid) {
+      var c = cicloDoPlano(cid);
+      rpc('v39_sp_ciclo_save', { p_entidade: 'ciclo', p_id: cid, p: { titulo: c.tema, inicio: c.inicio, fim: c.fim, orientacoes: c.orientacoes, rascunho: false } }).then(feito('Ciclo ativado ✓')).catch(falha);
+    },
+    marca: function (id, st) { rpc('v39_sp_status', { p_entidade: 'acao', p_id: id, p_status: st, p_motivo: null, p_resultado: null }).then(function () { return carregar(); }).catch(falha); },
+    combinado: function (gid) {
+      var g = S.c.grupos.filter(function (x) { return x.id === gid; })[0], cid = S.c.cicloId; if (!g) return;
+      abrirForm('Combinado · ' + esc(g.nome), [{ k: 'espera', r: 'A liderança espera', t: 'area' }, { k: 'compromete', r: 'O grupo se compromete', t: 'area' }, { k: 'precisa', r: 'O grupo precisa', t: 'area' }], g.combinado || {}, function (x) {
+        x.grupoId = gid; x.cicloId = cid; return rpc('v39_sp_ciclo_save', { p_entidade: 'combinado', p_id: null, p: x });
+      });
+    },
+    acaoGrupo: function (gid, estId, acaoId) {
+      var g = S.c.grupos.filter(function (x) { return x.id === gid; })[0]; if (!g) return;
+      var a = g.acoes.filter(function (x) { return x.id === acaoId; })[0];
+      var pessoas = (g.pessoas || []).map(function (x) { return [x.id, x.nome]; });
+      abrirForm((a ? 'Editar' : 'Nova') + ' ação · ' + esc(g.nome), [{ k: 'titulo', r: 'O que vamos fazer?' }, { k: 'responsavelId', r: 'Quem cuida disso?', t: 'sel', o: [['', 'Eu']].concat(pessoas) },
+        { k: 'prazo', r: 'Até quando?', t: 'date' }, { k: 'semanal', r: 'Repete toda semana', t: 'check' }], a ? { titulo: a.titulo, responsavelId: a.responsavelId, prazo: a.prazo, semanal: a.semanal } : { responsavelId: S.c.euPessoaId }, function (x) {
+        if (!x.titulo) return Promise.reject(new Error('Escreva o que vamos fazer.'));
+        x.grupoId = gid; x.estrategiaId = estId;
+        return rpc('v39_sp_ciclo_save', { p_entidade: 'acao_grupo', p_id: a ? a.id : null, p: x });
+      });
+    },
+    registrar: function (gid) {
+      var obs = S.obs[S.enc + gid], g = S.c.grupos.filter(function (x) { return x.id === gid; })[0];
+      var reg = (g.registros || []).filter(function (x) { return x.eventoId === S.enc; })[0];
+      rpc('v39_sp_ciclo_save', { p_entidade: 'reuniao_grupo', p_id: null, p: { grupoId: gid, eventoId: S.enc, obs: obs != null ? obs : reg ? reg.obs : null } }).then(function () {
+        toast('Registro salvo ✓'); delete S.obs[S.enc + gid];
+        var l = S.c.grupos, i = l.map(function (x) { return x.id; }).indexOf(gid); S.g = l[(i + 1) % l.length].id; S.passo = 0; return carregar();
+      }).catch(falha);
+    },
     abrir: function (id) { var a = todasAcoes().filter(function (x) { return x.id === id; })[0]; if (a) janela(acaoHtml(a)); },
-    verObj: function (id) { var o = objetivos().filter(function (x) { return x.id === id; })[0]; if (o) janela(objHtml(o, S.d, S.acesso.gerencia)); },
+    verObj: function (id) { var o = (S.d.objetivos || []).filter(function (x) { return x.id === id; })[0]; if (o) janela(objHtml(o, S.d, S.acesso.gerencia)); },
     verEstr: function (id) { var s = todasEstr().filter(function (x) { return x.id === id; })[0]; if (s) janela(estrHtml(s, S.d, S.acesso.gerencia)); },
-    verCiclo: function (id) { var c = S.d.ciclos.filter(function (x) { return x.id === id; })[0]; if (c) janela(cicloHtml(S.d, c, S.acesso.gerencia)); },
-    guia: function () { S.guia = true; form('estrategia'); },
     retrato: function (id) { S.cicloPainel = id; A.aba('result'); },
     abrirMat: function (id) {
       var m = achar('material', id); if (!m.id) return;
@@ -674,9 +878,10 @@
     cancelar: function (tipo, id) {
       var nomes = { plano: 'plano', ciclo: 'ciclo', material: 'material', estrategia: 'estratégia', objetivo: 'objetivo', meta: 'meta', compromisso: 'compromisso' };
       var objs = tipo === 'estrategia' ? objetivos().filter(function (o) { return o.estr.id === id; }) : tipo === 'objetivo' ? objetivos().filter(function (o) { return o.id === id; }) : [];
+      var estrs = tipo === 'objetivo' ? objs.length : 0;
       var metas = 0, acoes = 0; objs.forEach(function (o) { metas += o.metas.length; acoes += vivas(o.acoes).length; });
       var junto = [];
-      if (tipo === 'estrategia' && objs.length) junto.push(objs.length + ' objetivo(s)');
+      if (estrs) junto.push(estrs + ' estratégia(s)');
       if (metas) junto.push(metas + ' meta(s)');
       if (acoes) junto.push(acoes + ' ação(ões)');
       pedir('Excluir ' + nomes[tipo] + (junto.length ? ' e também ' + junto.join(', ') : ''), 'Motivo (fica no histórico)', true,
@@ -718,7 +923,9 @@
   document.addEventListener('change', function (ev) {
     var q = ev.target.getAttribute && ev.target.getAttribute('data-plan-sel'); if (!q) return;
     if (q.indexOf('f-') === 0) { S.filtro[q.slice(2)] = ev.target.value; pintar(); return; }
-    if (q === 'plano') { S.planoId = ev.target.value; S.d = null; S.cicloPainel = ''; S.filtro = {}; S.abertos = {}; S.guia = false; } else S.cicloPainel = ev.target.value;
+    if (q === 'cic') { S.cicloId = ev.target.value; S.abertos = {}; S.enc = null; S.passo = 0; recarregaCiclo(); return; }
+    if (q === 'enc') { S.enc = ev.target.value; S.passo = 0; pintar(); return; }
+    if (q === 'plano') { S.planoId = ev.target.value; S.d = null; S.c = null; S.cicloId = null; S.g = null; S.enc = null; S.passo = 0; S.obs = {}; S.cicloPainel = ''; S.filtro = {}; S.abertos = {}; S.guia = false; } else S.cicloPainel = ev.target.value;
     S.painel = null; S.revs = null; pintar(); carregar();
   });
 
