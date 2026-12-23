@@ -1,10 +1,11 @@
 /* 2Gather — REP-1: repertório do ministério de música e cadastro da música.
    Dados pelas RPCs v39_min_repertoire / v39_min_song_save / v39_min_song_set_status (ESCALA_EV_2).
    Nome, artista, álbum, capa e duração vêm da busca (Edge "musica"); BPM e tom quando a fonte tiver.
-   REP-3 (MIN_SUG_1): sugestões dos participantes, tema da música, trocar e ordem no gerador. */
+   REP-3 (MIN_SUG_1): sugestões dos participantes, tema da música, trocar e ordem no gerador.
+   REP-4: tela da música (capa, tom, BPM, duração, referências e passar de música). */
 (function () {
   'use strict';
-  var VERSAO = 'REP-3';
+  var VERSAO = 'REP-4';
   var S = { rep: {}, carregando: {}, q: '', ed: null, achados: [], ev: {}, evCarga: {}, sugs: {}, sugCarga: {} };
   function U() { return (window.G2_MIN && window.G2_MIN._u) || null; }
   function $(id) { return document.getElementById(id); }
@@ -27,13 +28,16 @@
   function capa(s) {
     return '<span class="rp-capa"' + (s.capa ? ' style="background-image:url(\'' + esc(encodeURI(s.capa)) + '\')"' : '') + ' aria-hidden="true"></span>';
   }
+  function abrir(acao, id, s, classe) {   // nome e capa abrem a tela da música
+    return '<button type="button" class="' + classe + '" data-rp="' + acao + '" data-v="' + esc(id) + '"' + (classe === 'rp-ver' ? ' aria-label="Abrir ' + esc(s.nome) + '">' + capa(s) : '>' + esc(s.nome)) + '</button>';
+  }
   function linha(s) {
     var tom = s.tomAlterado || s.tomOriginal;
     var lk = LINKS.filter(function (l) { return /^https?:\/\//i.test(s[l[0]] || ''); }).map(function (l) {
       return '<a href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer">' + l[1].split(' ')[0] + '</a>';
     }).join(' · ');
-    return '<div class="rp-linha" data-tipo="' + esc(s.classificacao || '') + '" data-nome="' + esc((s.nome + ' ' + s.artista).toLowerCase()) + '">' + capa(s) +
-      '<div class="info"><div class="nm">' + esc(s.nome) + (s.status === 'inactive' ? ' <span class="sb">(inativa)</span>' : '') + '</div>' +
+    return '<div class="rp-linha" data-tipo="' + esc(s.classificacao || '') + '" data-nome="' + esc((s.nome + ' ' + s.artista).toLowerCase()) + '" data-id="' + esc(s.id) + '">' + abrir('verRep', s.id, s, 'rp-ver') +
+      '<div class="info"><div class="nm">' + abrir('verRep', s.id, s, 'rp-nm') + (s.status === 'inactive' ? ' <span class="sb">(inativa)</span>' : '') + '</div>' +
       '<div class="sb">' + esc(s.artista) + (s.classificacao ? ' · ' + esc(s.classificacao) : '') + (s.bpm ? ' · ' + s.bpm + ' BPM' : '') + (s.duracao ? ' · ' + mmss(s.duracao) : '') + (s.tema ? ' · ' + esc(s.tema) : '') + '</div>' +
       (lk ? '<div class="sb">' + lk + '</div>' : '') + '</div>' + (tom ? '<span class="rp-tom">' + esc(tom) + '</span>' : '') +
       ((S.rep[S.mid] || {}).podeEditar ? '<button class="g-btn g-btn--outline g-btn--sm" data-rp="editar" data-v="' + esc(s.id) + '">Editar</button>' : '') + '</div>';
@@ -207,7 +211,7 @@
     var h = d.musicas.length ? '<div class="g-card" style="padding:4px 16px">' + d.musicas.map(function (s, i) {
       var lk = LINKS.filter(function (l) { return /^https?:\/\//i.test(s[l[0]] || ''); }).map(function (l) {
         return '<a href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer">' + l[1].split(' ')[0] + '</a>'; }).join(' · ');
-      return '<div class="rp-linha"><b>' + (i + 1) + '</b>' + capa(s) + '<div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">' + esc(s.artista) + (s.classificacao ? ' · ' + esc(s.classificacao) : '') +
+      return '<div class="rp-linha"><b>' + (i + 1) + '</b>' + abrir('verEv', s.musicaId, s, 'rp-ver') + '<div class="info"><div class="nm">' + abrir('verEv', s.musicaId, s, 'rp-nm') + '</div><div class="sb">' + esc(s.artista) + (s.classificacao ? ' · ' + esc(s.classificacao) : '') +
         (s.bpm ? ' · ' + s.bpm + ' BPM' : '') + (s.pessoa ? ' · ' + esc(s.pessoa) : '') + '</div>' + (lk ? '<div class="sb">' + lk + '</div>' : '') +
         (lid ? '<button type="button" class="rp-mt" data-rp="tirar" data-v="' + esc(s.musicaId) + '">Tirar da escala</button>' : '') + '</div>' +
         (lid ? '<button type="button" class="rp-tom" data-rp="tom" data-v="' + esc(s.musicaId) + '" aria-label="Mudar o tom">' + esc(s.tom || 'Tom') + '</button>' : (s.tom ? '<span class="rp-tom">' + esc(s.tom) + '</span>' : '')) + '</div>';
@@ -220,7 +224,7 @@
     if (!d.musicas.length) return '<div class="g-card"><div class="g-empty">O roteiro aparece quando o evento tiver músicas.</div></div>';
     var t = new Date(e.inicio).getTime(), ini = t, semDur = 0, hm = function (x) { return new Date(x).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
     var linhas = d.musicas.map(function (s, i) {
-      var dur = Number(s.duracao) || 0, h = '<div class="rp-linha"><b class="rp-hora">' + hm(t) + '</b>' + capa(s) + '<div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">Música ' + (i + 1) + (s.tom ? ' · Tom ' + esc(s.tom) : '') + '</div></div><span class="sb">' + (dur ? mmss(dur) : '5:00*') + '</span></div>';
+      var dur = Number(s.duracao) || 0, h = '<div class="rp-linha"><b class="rp-hora">' + hm(t) + '</b>' + abrir('verEv', s.musicaId, s, 'rp-ver') + '<div class="info"><div class="nm">' + abrir('verEv', s.musicaId, s, 'rp-nm') + '</div><div class="sb">Música ' + (i + 1) + (s.tom ? ' · Tom ' + esc(s.tom) : '') + '</div></div><span class="sb">' + (dur ? mmss(dur) : '5:00*') + '</span></div>';
       if (!dur) semDur++; t += (dur || 300) * 1000; return h;
     }).join('');
     return '<div class="rp-3"><div><b>' + hm(ini) + '</b>início</div><div><b>' + Math.round((t - ini) / 60000) + ' min</b>duração</div><div><b>' + hm(t) + '</b>término</div></div>' +
@@ -315,7 +319,51 @@
       .then(function () { S.salvando = false; delete S.ev[eid]; carregarEv(S.mid, eid); });
   }
 
+  /* ───────── REP-4: tela da música ───────── */
+  function site(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'link'; } }
+  function verRep(id) {
+    var ids = Array.prototype.map.call(document.querySelectorAll('.rp-linha[data-id]:not([hidden])'), function (el) { return el.getAttribute('data-id'); });
+    var lista = (S.rep[S.mid] || {}).musicas || [];
+    S.ver = { voltar: 'Repertório', itens: ids.map(function (i) { return lista.filter(function (s) { return s.id === i; })[0]; }).filter(Boolean) };
+    S.ver.i = Math.max(0, S.ver.itens.map(function (s) { return s.id; }).indexOf(id));
+    mostrarMusica();
+  }
+  function verEv(id) {
+    var l = (S.ev[S.evAtual.id] || {}).musicas || [];
+    comRepertorio(function (rep) {   // tema e dados do cadastro completam o que veio do evento
+      var por = {}; (rep || []).forEach(function (s) { por[s.id] = s; });
+      S.ver = { voltar: S.evAtual.nome || 'Evento', itens: l.map(function (x) {
+        var c = por[x.musicaId] || {}, o = {}; Object.keys(c).forEach(function (k) { o[k] = c[k]; }); Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+        o.id = x.musicaId; o.noEvento = true; return o; }) };
+      S.ver.i = Math.max(0, S.ver.itens.map(function (s) { return s.id; }).indexOf(id));
+      mostrarMusica();
+    });
+  }
+  function mostrarMusica() {
+    var v = S.ver, s = v.itens[v.i]; if (!s) return;
+    var tom = s.noEvento ? s.tom : (s.tomAlterado || s.tomOriginal);
+    var lk = LINKS.filter(function (l) { return /^https?:\/\//i.test(s[l[0]] || ''); });
+    var caixa = function (rot, val) { return '<div><b>' + esc(val || '—') + '</b>' + rot + '</div>'; };
+    var h = '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="fechar">‹ ' + esc(v.voltar) + '</button>' +
+      '<div class="rp-topo">' + capa(s) + '<div><h2 class="g-h2">' + esc(s.nome) + '</h2><div class="sb">' + esc(s.artista) + '</div>' + (s.album ? '<div class="sb">Álbum: ' + esc(s.album) + '</div>' : '') +
+      (s.pessoa ? '<div class="sb">Com ' + esc(s.pessoa) + '</div>' : '') + '</div></div>';
+    if (lk.length) h += '<div class="rp-atalhos">' + lk.map(function (l) { return '<a class="g-btn g-btn--outline g-btn--sm" href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer">' + l[1].split(' ')[0] + '</a>'; }).join('') + '</div>';
+    h += '<div class="rp-3">' + caixa(s.noEvento ? 'Tom neste evento' : 'Tom', tom) + caixa('BPM', s.bpm) + caixa('Duração', mmss(s.duracao)) + '</div>';
+    if (s.tomOriginal && s.tomOriginal !== tom) h += '<div class="sb">Tom original: ' + esc(s.tomOriginal) + '</div>';
+    var marcas = [['Classificação', s.classificacao], ['Tema', s.tema], ['Pasta', s.pasta]].filter(function (x) { return x[1]; });
+    h += marcas.map(function (x) { return '<div class="rp-ref"><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('');
+    h += lk.length ? lk.map(function (l) { return '<a class="rp-ref" href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer"><span>' + l[1] + '<span class="sb">' + esc(site(s[l[0]])) + '</span></span><b>abrir ↗</b></a>'; }).join('')
+      : '<div class="g-empty">Nenhum link cadastrado.</div>';
+    if (v.itens.length > 1) h += '<div class="rp-nav"><button type="button" class="g-btn g-btn--outline" data-rp="passar" data-v="-1" aria-label="Música anterior"' + (v.i ? '' : ' disabled') + '>‹</button>' +
+      '<span class="sb">Música ' + (v.i + 1) + ' de ' + v.itens.length + '</span>' +
+      '<button type="button" class="g-btn g-btn--outline" data-rp="passar" data-v="1" aria-label="Próxima música"' + (v.i < v.itens.length - 1 ? '' : ' disabled') + '>›</button></div>';
+    if ((S.rep[S.mid] || {}).podeEditar) h += '<div class="gap"></div><button type="button" class="g-btn g-btn--outline" data-rp="editar" data-v="' + esc(s.id) + '">Editar música</button>';
+    U().modal(h);
+  }
+  function passar(d) { var n = S.ver.i + Number(d); if (n >= 0 && n < S.ver.itens.length) { S.ver.i = n; mostrarMusica(); } }
+
   var ACOES = {
+    verRep: verRep, verEv: verEv, passar: passar,
     nova: function () { form(null); },
     editar: function (v) { var s = ((S.rep[S.mid] || {}).musicas || []).filter(function (x) { return x.id === v; })[0]; if (s) form(JSON.parse(JSON.stringify(s))); },
     buscar: buscar, usar: usar, multitracks: multitracks, salvar: salvar, situacao: situacao,
@@ -337,7 +385,11 @@
   function estilos() {
     if ($('rp-css')) return;
     var st = document.createElement('style'); st.id = 'rp-css';
-    st.textContent = '.rp-acoes{display:flex;gap:8px;margin-top:6px}.rp-busca{width:100%;margin-bottom:8px}.rp-linha{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--g-line)}.rp-linha[hidden]{display:none}' +
+    st.textContent = '.rp-ver,.rp-nm{background:none;border:0;padding:0;color:var(--g-ink);cursor:pointer;text-align:left}.rp-ver{flex:none}.rp-nm{font:inherit;min-height:28px}' +
+      '.rp-topo{display:flex;gap:14px;align-items:center;margin:12px 0}.rp-topo .rp-capa{width:96px;height:96px}.rp-atalhos{display:flex;flex-wrap:wrap;gap:8px}' +
+      '.rp-ref{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--g-line);color:var(--g-ink);text-decoration:none;font:14px var(--g-font-ui)}.rp-ref .sb{display:block}' +
+      '.rp-nav{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.rp-nav .g-btn{min-width:56px}' +
+      '.rp-acoes{display:flex;gap:8px;margin-top:6px}.rp-busca{width:100%;margin-bottom:8px}.rp-linha{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--g-line)}.rp-linha[hidden]{display:none}' +
       '.rp-linha:first-child{border-top:0}.rp-linha .info{flex:1;min-width:0}.rp-capa{width:48px;height:48px;flex:none;border-radius:12px;background:var(--g-cloud) center/cover no-repeat}' +
       '.rp-tom{border:1px solid var(--g-line);border-radius:var(--g-r-full);padding:2px 10px;font:700 13px var(--g-font-ui)}' +
       '.rp-2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.rp-2--busca{grid-template-columns:1fr auto;align-items:center;gap:8px}' +
