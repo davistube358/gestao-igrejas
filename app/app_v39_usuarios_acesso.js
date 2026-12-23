@@ -1905,7 +1905,7 @@
     'worship.view': 'Ver os cultos e eventos', 'worship.attendance.manage': 'Cadastrar visitantes no culto',
     'worship.create': 'Criar e liberar cultos e eventos', 'worship.update': 'Recados e tema do culto',
     'people.view_restricted': 'Consultar o cadastro completo (telefone, endereço)', 'people.update': 'Editar o cadastro de qualquer pessoa',
-    'people.journey.manage': 'Editar as etapas da jornada', 'pastoral.schedule': 'Agendar atendimentos pastorais',
+    'people.journey.manage': 'Editar as etapas da jornada', 'pastoral.schedule': 'Agendar atendimentos pastorais', 'pastoral.cabinet.view': 'Ver o Gabinete', 'pastoral.care': 'Ter agenda pastoral e atender',
     'general_meetings.create': 'Criar treinamentos e reuniões e fazer a chamada', 'access.request.approve': 'Aprovar usuários e acessos',
     'access.view': 'Ver as configurações da igreja' };
   var FN_OBS = { 'worship.update': 'Grava junto com o culto: precisa também de "Criar e liberar cultos e eventos".' };

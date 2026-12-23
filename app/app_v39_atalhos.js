@@ -33,7 +33,8 @@
   function escolhidos() {
     var por = {};
     opcoes().forEach(function (o) { por[o.id] = o; });
-    return (meus || []).map(function (id) { return por[id]; }).filter(Boolean).slice(0, MAX);
+    /* GAB-2: quem só tinha a agenda pastoral guardou o atalho "instituto"; sem o Instituto, ele leva ao Gabinete */
+    return (meus || []).map(function (id) { return por[id] || (id === 'instituto' && meus.indexOf('gabinete') < 0 ? por.gabinete : null); }).filter(Boolean).slice(0, MAX);
   }
   /** Grade do Inicio: so os escolhidos (pendencias aparecem no Menu e no sino). Sem escolha, null: a grade fica completa. */
   function lista(mods) {
