@@ -271,7 +271,7 @@
     var h = '<input type="search" class="evx-busca" id="evx-busca" placeholder="Nome do local" aria-label="Buscar local" value="' + esc(S.q) + '">' +
       '<div class="mn-chips">' + chip('active', 'Locais ' + ativos.length) + chip('inactive', 'Inativos ' + inat.length) + '</div>';
     h += lista.length ? '<div class="g-card evx-lista">' + lista.map(function (l) {
-      return linhaLocal('verPonto', l, (l.localNome ? esc(l.localNome) + ' · ' : '') + resumoTexto(l.orientacoes));
+      return linhaLocal('verPonto', l, (l.pessoas ? l.pessoas + (l.pessoas > 1 ? ' pessoas · ' : ' pessoa · ') : '') + (l.localNome ? esc(l.localNome) + ' · ' : '') + resumoTexto(l.orientacoes));
     }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">' + (S.aba === 'active' ? 'Nenhum local do ministério ainda.' : 'Nenhum local inativo.') + '</div></div>';
     if (d.podeEditar) h += '<button type="button" class="g-btn g-btn--primary" style="width:100%" data-evx="novoLocal">+ Cadastrar local</button>';
     var igreja = d.locais.filter(function (l) { return l.status === 'active'; });
@@ -285,6 +285,7 @@
     S.ponto = l;
     U().modal('<h2 class="g-h2">' + (l.id ? 'Editar local' : 'Novo local') + '</h2><label>Nome *</label><input id="evx-p-nome" maxlength="80" placeholder="Ex.: mesa de transmissão" value="' + esc(l.nome) + '">' +
       '<label>Fica em (local da igreja, opcional)</label><select id="evx-p-loc"><option value="">Não informado</option>' + igreja.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === l.localId ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select>' +
+      '<label for="evx-p-qtd">Quantas pessoas são necessárias</label><input id="evx-p-qtd" type="number" min="1" max="50" inputmode="numeric" value="' + esc(l.pessoas || 1) + '">' +
       '<label>Orientações e materiais</label><textarea id="evx-p-ori" rows="4" maxlength="2000">' + esc(l.orientacoes) + '</textarea>' +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarPonto">Salvar</button>' +
       (l.id ? '<div class="gap"></div><button class="g-btn g-btn--outline" data-evx="situacaoPonto">' + (l.status === 'inactive' ? 'Reativar local' : 'Inativar local') + '</button>' : '') + fechar());
@@ -300,7 +301,7 @@
     var mid = S.m.id;
     gravar('v39_min_spot_save', p, ok, function () { U().fecharModal(); delete S.loc[mid]; carregarLocais(mid); });
   }
-  function dadosPonto() { return { ministerioId: S.m.id, id: S.ponto.id || null, nome: $('evx-p-nome').value.trim(), localId: $('evx-p-loc').value || null, orientacoes: $('evx-p-ori').value.trim(), status: S.ponto.status || 'active' }; }
+  function dadosPonto() { return { ministerioId: S.m.id, id: S.ponto.id || null, nome: $('evx-p-nome').value.trim(), localId: $('evx-p-loc').value || null, orientacoes: $('evx-p-ori').value.trim(), pessoas: $('evx-p-qtd') ? Math.max(1, Math.min(50, parseInt($('evx-p-qtd').value, 10) || 1)) : null, status: S.ponto.status || 'active' }; }
   function salvarPonto() { var p = dadosPonto(); if (!p.nome) return U().toast('Informe o nome do local.', true); gravarPonto(p, 'Local salvo.'); }
   function situacaoPonto() {
     var p = dadosPonto(); if (S.ponto.status === 'inactive') { p.status = 'active'; return gravarPonto(p, 'Local reativado.'); }

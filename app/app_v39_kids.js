@@ -973,6 +973,7 @@
       }).catch(function (e) { var b = $('kse-box'); if (b) b.innerHTML = '<div class="g-alert g-alert--danger">' + esc(traduz(e)) + '</div>'; });
     }, 0);
     return '<h2 class="g-section-title" style="margin:16px 0 0">Salas e escala do Kids</h2><div class="sb">Vêm das salas padrão do Kids; o que mudar aqui vale só para este evento. Cada professor escalado recebe aviso no app para confirmar.</div>' +
+      (window.G2_ESCAUTO && G2_ESCAUTO.noEvento && window.G2_MIN && G2_MIN._u ? G2_ESCAUTO.noEvento(G2_MIN._u.minAtual(), (G2_MIN._u.eventos(S.min) || []).filter(function (x) { return x.id === eventoId; })[0]) : '') +
       '<div id="kse-box"><div class="g-empty">Carregando salas…</div></div>';
   };
   /* KIDS-8/12: resposta de cada professor à escala */

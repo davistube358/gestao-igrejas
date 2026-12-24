@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `gabinete9` · GAB-6 (cada pastor vê só a própria agenda; excluir agenda) + CALMIN-1.
 - `cadmsg1` · CAD-MSG-1 (mensagens animadas no cadastro; familiar salva; visita sem resposta marcada).
 - `hoje2` · HOJE-2 (Hoje com músicas e tons, sua função, chegada e recado).
 - `resumo1` · ESCALA-RESUMO-1 (Escala em resumo, Hoje só no dia, cores para tocar).
