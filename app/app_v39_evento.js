@@ -112,7 +112,7 @@
   function botaoLembrar(m, e, rs) {
     guardar(m, e);
     var vistos = {};
-    S.pend = ((rs && rs.escalados) || []).filter(function (q) { if (q.resposta !== 'pending' || vistos[q.pessoaId]) return false; vistos[q.pessoaId] = 1; return true; });
+    S.pend = ((rs && rs.escalados) || []).filter(function (q) { if (q.resposta !== 'pending' || q.rascunho || vistos[q.pessoaId]) return false; vistos[q.pessoaId] = 1; return true; });
     return S.pend.length && aberto(e) ? '<div class="gap"></div><button type="button" class="g-btn g-btn--outline" style="width:100%" data-evx="lembrar">Lembrar quem não respondeu (' + S.pend.length + ')</button>' : '';
   }
   function lembrar() {
