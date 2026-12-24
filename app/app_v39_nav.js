@@ -221,7 +221,8 @@
   function linhaSugestao(s) {
     var direto = s.id === 'lvnovo' || s.id === 'lvmeus' || s.id === idAvisos() || s.id === idAjustes() || principais().some(function (x) { return x.id === s.id; });
     var k = s.id === idAvisos() ? 'avisos' : s.id === idAjustes() ? 'ajustes' : s.id === 'lvnovo' ? 'visitantes' : s.id === 'lvmeus' ? 'cadastros' : (DE[s.id] || ['mais'])[0];
-    return linha(direto ? 'nav' : 'modulo', s.id, k, s.t, s.dica, 0);
+    var h = linha(direto ? 'nav' : 'modulo', s.id, k, s.t, s.dica, 0);
+    return s.id === 'gabinete' && s.dica === 'Agenda pastoral' ? h.replace('<button ', '<button data-gab-agenda ') : h;   // GAB-4: abre a aba Agenda
   }
 
   /* ── busca (embaixo no celular, paleta no computador) ── */
