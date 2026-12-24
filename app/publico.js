@@ -292,7 +292,8 @@
 
   function cabeca(titulo, volta) { return '<div class="head">' + (volta === false ? '' : '<a class="back" data-go="' + (volta || 'inicio') + '" aria-label="Voltar">' + ic('next') + '</a>') + '<h2>' + titulo + '</h2></div>'; }
   function palavraCard(w) {
-    if (!w) return '<div class="pb-card lav"><span class="mut">Palavra do pastor</span><p class="quote">A próxima mensagem chega aqui.</p><a class="pb-btn ink wide" data-go="palavra">Abrir</a></div>';
+    var v = !w && window.G2_VERSICULO ? window.G2_VERSICULO() : null;
+    if (!w) return '<div class="pb-card lav"><span class="mut">' + (v ? 'Versículo da semana' : 'Palavra do pastor') + '</span><p class="quote">' + (v ? '“' + esc(v.texto) + '”' : 'A próxima mensagem chega aqui.') + '</p>' + (v ? '<p class="mut">' + esc(v.ref) + '</p>' : '') + '<a class="pb-btn ink wide" data-go="palavra">Abrir</a></div>';
     var min = Math.max(1, Math.round(String(w.texto || '').split(/\s+/).length / 180));
     return '<div class="pb-card lav">' + (w.imagem ? '<img class="com-img" alt="" loading="lazy" src="' + esc(w.imagem) + '">' : '') + '<span class="mut">Palavra do pastor · ' + min + ' min de leitura</span><p class="quote">“' + esc(w.titulo) + '”</p><div class="row"><a class="pb-btn ink" data-go="palavra">Ler agora</a><a class="pb-btn white" data-enviar>' + ic('share') + 'Enviar</a></div></div>';
   }
@@ -387,7 +388,7 @@
       (mins.some(function (m) { return /kids|infantil|crian/i.test(m.nome); }) ? '<div class="gc"><b>Levando crianças?</b><p class="mut">O ministério Kids recebe as crianças.</p></div>' : '') +
       (temGcs ? '<a class="pb-btn coral wide" data-go="gcs">Conhecer um GC</a>' : '') + '</div>';
 
-    t.palavra = cabeca('Palavra do pastor') + '<div class="pad">' + (!w ? '<div class="pb-card dark"><p class="quote">A próxima mensagem chega aqui.</p></div><p class="mut" style="margin-top:14px">Volte durante a semana.</p>' : d.palavras.map(function (x, i) {
+    t.palavra = cabeca('Palavra do pastor') + '<div class="pad">' + (!w ? (window.G2_VERSICULO ? '<div class="pb-card dark"><span>' + esc(window.G2_VERSICULO().ref) + '</span><p class="quote">' + esc(window.G2_VERSICULO().texto) + '</p></div><p class="mut" style="margin-top:14px">A próxima mensagem do pastor chega aqui.</p>' : '<div class="pb-card dark"><p class="quote">A próxima mensagem chega aqui.</p></div>') : d.palavras.map(function (x, i) {
       var corpo = (x.imagem ? '<img class="com-img" alt="" loading="lazy" src="' + esc(x.imagem) + '">' : '') + '<p class="pre">' + esc(x.texto) + '</p>';   // PALAVRA-IMG-1
       var video = link(x.video) ? '<a class="pb-btn coral wide" target="_blank" rel="noopener" href="' + esc(x.video) + '">Assistir</a>' : '';
       var data = new Date(x.publicadoEm).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });

@@ -2615,14 +2615,13 @@ function blocoConta() {
      e remendada 0,7 s depois, a cada redesenho (sincronização, fotos...): aparecia a tela antiga e depois a nova. */
   var UA = v39 && window.G2_USUARIOS ? window.G2_USUARIOS : null, paHtml = '';
   if (UA && typeof UA.contaPerfisAcessos === 'function') { try { paHtml = UA.contaPerfisAcessos() || ''; } catch (eUA) { paHtml = ''; } }
-  /* AJUSTES-1: perfil no topo, Palavra, depois listas curtas. "Sobre" recolhido. ATALHOS-GRADE-1: atalhos so no Inicio. */
+  /* AJUSTES-1: perfil no topo e listas curtas. "Sobre" recolhido. ATALHOS-GRADE-1: atalhos so no Inicio. */
   cfgSec = '';
   var lin = function (k, t, sub, acao, valor) { return linhaIni(k, t, sub, '', acao, valor); };
   var grupo = function (t, l) { var h = l.filter(Boolean).join(''); return h ? '<h2 class="g-section-title">' + t + '</h2><div class="g-card g2-lista">' + h + '</div>' : ''; };
   return '<div class="g-card g-lista-acoes"><div class="row" style="padding-top:0"><div class="fp-click" ' + (u.pessoaId ? 'data-a="fotoDireta" data-v="' + esc(u.pessoaId) + '"' : '') + '>' + avatarU(u) + (u.pessoaId ? '<span aria-label="Trocar foto">' + SVG_CAMERA + '</span>' : '') + '</div><div class="info"><div class="nm">' + esc(u.nome) + '</div>' +
     '<div class="sb">@' + esc(u.usuario) + ' · ' + esc(PAPEL_NOME[u.papel] || '') + (u.gcId ? ' · ' + esc(gcNome(u.gcId)) : '') + '</div></div>' +
     (UA && typeof UA.meusDados === 'function' ? '<button class="g-btn g-btn--secondary g-btn--sm" id="g2-btn-meus" data-a="meusDados">Meus dados</button>' : '') + '</div></div>' +
-    (v39 && window.G2_PUBLICO && G2_PUBLICO.destaque ? G2_PUBLICO.destaque() : '') +
     grupo('Igreja', [
       pode('config') ? lin('ajustes', 'Configurações da igreja', 'Identidade, endereço, cultos, página pública, LGPD', 'aba', 'config') : '',
       ehAdmin() && !paHtml ? (v39 ? lin('pessoas', 'Cadastros aguardando liberação', '', 'abrirPedidosAcesso')
@@ -2640,6 +2639,7 @@ function blocoConta() {
 /* SOBRE-1: Configurações › Sobre. Sincronização (saiu do cabeçalho), versão do app e dos módulos, últimas atualizações.
    A lista de novidades é atualizada a cada versão publicada (texto para o usuário, sem código). */
 var NOVIDADES = [
+  ['24/12/2026', 'A Palavra do pastor passa na faixa do topo do Início; toque para ler a mensagem inteira. Sem mensagem, aparece um versículo. O botão dela saiu de Ajustes (escreva pelo Gabinete).'],
   ['24/12/2026', 'Delegação: líder e auxiliar de ministério podem liberar funções para voluntários da própria equipe, quando o Master ligar.'],
   ['23/12/2026', 'Gabinete: a Palavra do pastor fica em destaque no topo e saiu da tela Início. O Master também pode ter agenda pastoral.'],
   ['22/12/2026', 'Início: em Editar, escolha até 7 atalhos e só eles aparecem na grade. O resto fica no Menu; pendências aparecem no Menu e no sino.'],
