@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.G2_GAB) return;
-  var P = window.G2_GAB = { versao: 'GAB-5C' };
+  var P = window.G2_GAB = { versao: 'GAB-5D' };
   console.info('[2Gather] gabinete ' + P.versao);
 
   var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -112,7 +112,7 @@
   function podeAgenda() { return !!(S.acc && S.acc.virada === true && (S.acc.agendar || S.acc.atender)); }
   /* GAB-4: quem tem o Gabinete abre na Visão geral; os demais (Secretaria) continuam só na agenda. Sem a função no banco, só a agenda. */
   function temGeral() { return !!(S.acc && S.acc.virada === true && S.acc.gabinete && !S.pnFalta); }
-  function vista() { return temGeral() && S.vista !== 'agenda' ? 'geral' : 'agenda'; }
+  function vista() { return S.vista === 'calendario' ? 'calendario' : temGeral() && S.vista !== 'agenda' ? 'geral' : 'agenda'; }
 
   /* ───── GAB-3: tocar no aviso abre o dia do item (ou a aba Remarcar) ───── */
   var alvo = null;
@@ -326,11 +326,34 @@
 
   function corpo() {
     if (!P.pode()) return vazio(S.accEm ? 'Sem acesso.' : 'Carregando…');
-    var tabs = temGeral() && podeAgenda() ? '<div class="g-tabs" role="tablist">' + [['geral', 'Visão geral'], ['agenda', 'Agenda']].map(function (x) {
+    var abas = [];
+    if (temGeral()) abas.push(['geral', 'Visão geral']);
+    if (podeAgenda()) abas.push(['agenda', 'Agenda']);
+    if (window.G2_CAL && window.G2_CAL_IGREJA) abas.push(['calendario', 'Calendário']);
+    var tabs = abas.length > 1 ? '<div class="g-tabs" role="tablist">' + abas.map(function (x) {
       return '<button type="button" role="tab" aria-selected="' + (vista() === x[0]) + '" class="g-tab' + (vista() === x[0] ? ' is-active' : '') + '" data-gab="vista|' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' : '';
     if (vista() === 'geral') return tabs + geral();
+    if (vista() === 'calendario') return tabs + calendario();
     if (!podeAgenda()) return vazio('A Visão geral ainda não está disponível.');
     return tabs + corpoAgenda();
+  }
+  /* GAB-5D: calendário único. O atendimento entra sem nome nem assunto e não é exportado; o clique abre a ficha, com as regras de sempre. */
+  function calAtendimentos() {
+    return atends().filter(function (a) { return a.status !== 'cancelled' && a.status !== 'rescheduled'; }).map(function (a) {
+      var ag = agendaPor(a.agendaId);
+      return { id: 'atd-' + a.id, titulo: 'Atendimento', data: a.data, ini: a.inicio, fim: a.fim, camada: 'atend', cor: 'var(--g-coral-deep)', tipo: 'Atendimento',
+        sub: ag && agendas().length > 1 ? ag.pastor : '', feito: a.status === 'completed', semExport: true,
+        attrs: a.pessoaNome ? 'data-gab="ficha|' + esc(a.id) + '"' : 'data-gab="calDia|' + esc(a.agendaId) + '|' + esc(a.data) + '"' };
+    });
+  }
+  function calendario() {
+    var C = window.G2_CAL, I = window.G2_CAL_IGREJA;
+    if (!C || !I) return vazio('O calendário não carregou. Feche e abra o app.');
+    I.preparar();
+    return C.html('gabinete', function () {
+      var r = I.fonte('gabinete'), meus = podeAgenda() ? [{ id: 'atend', nome: 'Atendimentos', cor: 'var(--g-coral-deep)', rotulo: 'vê' }] : [];
+      return { camadas: meus.concat(r.camadas), itens: (podeAgenda() ? calAtendimentos() : []).concat(r.itens) };
+    }, { nomeArquivo: 'gabinete', tituloCamadas: 'Mostrar', onCamada: I.onCamada });
   }
   function corpoAgenda() {
     if (S.erro && !S.d) return cartao('<div class="g-alert g-alert--danger">' + esc(S.erro) + '</div>' + grande('recarregar|', 'Tentar de novo', 'outline'));
@@ -493,7 +516,7 @@
 
   P.html = function () { return '<div id="gab-raiz">' + corpo() + '</div>'; };
   function pintar() { var el = $('gab-raiz'); if (el) el.innerHTML = corpo(); }
-  P.montar = function () { if (vista() === 'geral') carregarPainel(); else carregar(); };
+  P.montar = function () { if (vista() === 'geral') carregarPainel(); else carregar(); };   // no calendário, carregar() traz os atendimentos
 
   /* ───── agendar (e remarcar): pastor › dia › horário › pessoa › confirmar ───── */
   function fluxo() {
@@ -809,6 +832,7 @@
   }
   var A = {
     vista: function (v) { S.vista = v; pintar(); P.montar(); },
+    calDia: function (agId, dia) { S.vista = 'agenda'; S.agenda = agId; S.aba = 'semana'; S.dia = dia; S.ini = semanaDe(dia); pintar(); carregar(); },
     periodo: function (v) { S.periodo = v; pintar(); carregarPainel(true); },
     recarregarPainel: function () { S.pnErro = ''; S.pdEm = 0; carregarPainel(true); pintar(); },
     ir: ir,

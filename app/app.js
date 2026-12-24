@@ -6169,8 +6169,9 @@ function calMinExtra() {
   var de = new Date(), ate = new Date(); de.setDate(de.getDate() - 60); ate.setDate(ate.getDate() + 140);
   v39RpcApp('v39_cal_eventos_ministerios', { p_church_id: CALMIN.igreja, p_de: isoData(de), p_ate: isoData(ate) }).then(function (r) { CALMIN.extra = Array.isArray(r) ? r : []; })
     .catch(function () { CALMIN.extra = []; })   // banco sem CAL_1B: fica como antes
-    .then(function () { CALMIN.carregandoExtra = false; if (window.G2_CAL) G2_CAL.repintar('cultos'); });
+    .then(function () { CALMIN.carregandoExtra = false; calRepintar(); });
 }
+function calRepintar() { if (window.G2_CAL) { G2_CAL.repintar('cultos'); G2_CAL.repintar('gabinete'); } }
 function calMinLista() {
   calMinReset();
   if (CALMIN.lista || CALMIN.carregando || cfg.token !== 'supabase-v39' || !CALMIN.igreja) return;
@@ -6178,14 +6179,14 @@ function calMinLista() {
   // LOG-1D: v39_min_list só existe com p_church_id; sem ele o banco respondia "função não encontrada" e a lista ficava vazia
   v39RpcApp('v39_min_list', { p_church_id: CALMIN.igreja }).then(function (r) { CALMIN.lista = (Array.isArray(r) ? r : []).filter(function (m) { return m.status === 'active'; }); })
     .catch(function () { CALMIN.lista = []; })
-    .then(function () { CALMIN.carregando = false; if (window.G2_CAL) G2_CAL.repintar('cultos'); });
+    .then(function () { CALMIN.carregando = false; calRepintar(); });
 }
 function calMinEventos(id) {
   if (CALMIN.ev[id] || CALMIN.carregandoEv[id]) return;
   CALMIN.carregandoEv[id] = true;
   v39RpcApp('v39_min_events', { p_ministry_id: id, p_de: null, p_ate: null }).then(function (r) { CALMIN.ev[id] = Array.isArray(r) ? r : []; })
     .catch(function () { CALMIN.ev[id] = []; })
-    .then(function () { CALMIN.carregandoEv[id] = false; if (window.G2_CAL) G2_CAL.repintar('cultos'); });
+    .then(function () { CALMIN.carregandoEv[id] = false; calRepintar(); });
 }
 function calHoraLocal(isoTs) { if (!isoTs) return ''; var d = new Date(isoTs); return isNaN(d) ? '' : pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 function calDiaLocal(isoTs) { if (!isoTs) return ''; var d = new Date(isoTs); return isNaN(d) ? '' : isoData(d); }
@@ -6211,19 +6212,21 @@ function calItemMin(m, e, cor) {
     cor: cor, listrado: true, cancelado: e.status === 'cancelled' || e.aprovacao === 'rejected', icone: e.travado ? '🔒' : e.aprovacao === 'pending' ? '⏳' : '', sub: m.nome + (e.local ? ' · ' + e.local : ''),   // CAL-1B: ⏳ aguardando aprovação; recusado riscado
     attrs: 'data-a="calMinEv" data-v="' + esc(m.id + '|' + e.id) + '"' };
 }
-function calCultos() {
-  if (!window.G2_CAL) return '';
+/* GAB-5D: a mesma fonte serve o calendário de Cultos e o do Gabinete (ctx diz de quem são as camadas ligadas) */
+function calPrepararIgreja() {
   calMinLista(); calMinExtra();   // CAL-1B
-  var ab = eventoAbertoAgora(), hj = parseData(hoje());
+  var hj = parseData(hoje());
   var ids = EVS().filter(function (e) { var d = parseData(e.data); return d && Math.abs(d - hj) < 75 * 864e5; }).map(function (e) { return e.id; });
   carregarTravas('evento', ids);   // ícones ✓ / 🔒 (TRAVA-1)
-  return G2_CAL.html('cultos', function () {
+}
+function calFonteIgreja(ctx) {
+    var ab = eventoAbertoAgora();
     var itens = EVS().filter(function (e) { return !!e.data; }).map(function (e) { return calItemCulto(e, ab); });
     var camadas = [{ id: 'igreja', nome: 'Igreja · cultos e eventos', cor: 'var(--g-ink)', grupo: 'Igreja', rotulo: pode('eventos') ? 'edita' : 'vê' }];
     (CALMIN.lista || []).forEach(function (m, i) {
       var cor = CAL_COR_MIN[i % CAL_COR_MIN.length], cam = 'min:' + m.id;
       camadas.push({ id: cam, nome: m.nome, cor: cor, grupo: 'Ministérios', ligada: !!m.meuPapel, rotulo: m.meuPapel === 'admin' || m.meuPapel === 'leader' ? 'líder' : m.meuPapel ? 'equipe' : 'vê' });
-      var st = G2_CAL._ctx.cultos && G2_CAL._ctx.cultos.st, ligada = st && st.vistas[cam] ? !st.ocultos[cam] : !!m.meuPapel;
+      var st = G2_CAL._ctx[ctx] && G2_CAL._ctx[ctx].st, ligada = st && st.vistas[cam] ? !st.ocultos[cam] : !!m.meuPapel;
       if (ligada) calMinEventos(m.id);
       (CALMIN.ev[m.id] || []).forEach(function (e) { itens.push(calItemMin(m, e, cor)); });
     });
@@ -6233,9 +6236,15 @@ function calCultos() {
       pub.forEach(function (e) { var it = calItemMin({ id: e.ministerioId, nome: e.ministerio }, e, 'var(--g-coral)'); it.camada = 'pub'; itens.push(it); });
     }
     return { itens: itens, camadas: camadas };
-  }, {
+}
+function calCamadaIgreja(id, ligada) { if (ligada && id.indexOf('min:') === 0) calMinEventos(id.slice(4)); }
+window.G2_CAL_IGREJA = { preparar: calPrepararIgreja, fonte: calFonteIgreja, onCamada: calCamadaIgreja };
+function calCultos() {
+  if (!window.G2_CAL) return '';
+  calPrepararIgreja();
+  return G2_CAL.html('cultos', function () { return calFonteIgreja('cultos'); }, {
     nomeArquivo: 'cultos-e-eventos', novoAttrs: pode('eventos') ? 'data-a="evNovo"' : '', novoRotulo: 'Novo culto ou evento',
-    onCamada: function (id, ligada) { if (ligada && id.indexOf('min:') === 0) calMinEventos(id.slice(4)); },
+    onCamada: calCamadaIgreja,
     onMover: calMoverEvento,   // CAL-1C
     notaCamadas: 'Ministérios: os que você já vê hoje. Listrado = evento do ministério (edita-se na Agenda do ministério).',
     legenda: '<span>● cadastro de visitantes aberto agora</span><span>⏰ mensagem programada</span><span>✓ encerrado (ajustes em até 24 h)</span><span>🔒 travado (só o pastor reabre)</span><span>listrado = ministério</span><span>suavizado = ação concluída</span>'
