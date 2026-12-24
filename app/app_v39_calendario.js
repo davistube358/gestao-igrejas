@@ -404,7 +404,7 @@
     else if (a === 'vis') { st.vis = v; st.mvis = v; }
     else if (a === 'mesmini') { var r = new Date(st.ref); r.setMonth(r.getMonth() + (+v), 1); st.ref = r; }
     else if (a === 'dia') { st.ref = pd(v); if (st.vis === 'mes' || st.vis === 'agenda') st.vis = 'dia'; }
-    else if (a === 'ics') { var D = dados(c), lst = periodo(c, D.itens).filter(function (e) { return !e.cancelado && !e.cinza; });
+    else if (a === 'ics') { var D = dados(c), lst = periodo(c, D.itens).filter(function (e) { return !e.cancelado && !e.cinza && !e.semExport; });   // semExport: atendimento pastoral não sai do app
       if (!lst.length) return aviso('Nenhum evento visível neste período.');
       C.ics(lst, (c.opts.nomeArquivo || '2gather') + '-' + iso(st.ref).slice(0, 7)); aviso(lst.length + ' evento(s) exportado(s). Abra o arquivo no Google Agenda, Outlook ou iPhone.'); st.mMenu = false; }
     else if (a === 'mexp') st.mExp = !st.mExp;
