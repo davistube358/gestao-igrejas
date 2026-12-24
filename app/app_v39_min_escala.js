@@ -8,7 +8,7 @@
    Sem o SQL aplicado, tudo some em silêncio (as telas antigas seguem iguais). */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-ESC-9';   // MIN-ESC-9: Hoje só no dia do culto. Antes: MIN-ESC-8: meu perfil na escala e paleta de cores na escala. Antes: MIN-ESC-7: rascunho x publicada, função principal da pessoa, "nunca junto com" na escala manual. Antes: MIN-ESC-5: escolher quem faz a função direto da escala. Antes: MIN-ESC-4 · MIN-PADRAO-1: aba Hoje; minhas escalas e resumo agora são os mesmos do Kids
+  var VERSAO = 'MIN-ESC-10';   // MIN-ESC-10 (HOJE-2): Hoje com músicas e tons, função, chegada e recado. Antes: MIN-ESC-9: Hoje só no dia do culto. Antes: MIN-ESC-8: meu perfil na escala e paleta de cores na escala. Antes: MIN-ESC-7: rascunho x publicada, função principal da pessoa, "nunca junto com" na escala manual. Antes: MIN-ESC-5: escolher quem faz a função direto da escala. Antes: MIN-ESC-4 · MIN-PADRAO-1: aba Hoje; minhas escalas e resumo agora são os mesmos do Kids
   var M = window.G2_MIN;
   if (!M || !M._u) return;
   function U() { return M._u; }
@@ -200,26 +200,27 @@
     if (x.whatsappEm) h += '<div class="sb" style="margin-top:4px">WhatsApp enviado em ' + esc(diaHora(x.whatsappEm)) + '</div>';
     return h;
   }
-  /* MIN-TELAS-1: "Minha escala" (voluntário): a próxima dele primeiro; depois quem está servindo (o mesmo "Hoje") */
-  function minha(m, lid, evs) {
-    if (evs && !evs.erro) { var hj = eventosHoje(evs); if (!hj.hoje && hj.atual) return semDia(hj.atual); }   // HOJE-1
-    var tem = window.G2_ESCALA && G2_ESCALA.minhas;
-    var l = tem ? G2_ESCALA.minhas().filter(function (x) { return x.ministerioId === m.id && !x.transferencia; }).sort(function (a, b) { return String(a.inicio).localeCompare(String(b.inicio)); }) : [];
-    var x = l[0], h = '';
-    if (x) h += '<div class="mn-next"><div class="mn-next__eb">Sua próxima escala</div><div class="mn-next__nm">' + esc(diaHora(x.inicio)) + '</div><div class="mn-next__s">' + esc(x.culto || x.evento) + ' · ' + esc(x.funcao) +
-      (x.resposta === 'confirmed' ? ' · confirmado' : x.resposta === 'declined' ? ' · você avisou que não pode' : '') + '</div>' + cores(x.paleta, x.cores) + '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-      (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary" data-e="mConfirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
-      (x.resposta !== 'declined' ? '<button class="g-btn g-btn--secondary" data-e="mNaoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') + '</div></div>';
-    h += '<div class="g-card mn-lista">' + (x && x.podeTrocar ? window.G2_MLIN('equipe', 'Passar para outro', 'Pedir a troca desta escala', 'data-e="mTransferir" data-v="' + esc(x.staffId) + '"') : '') +
-      (m.meuPapel && m.meuPapel !== 'admin' ? window.G2_MLIN('funcoes', 'Meu perfil na escala', 'Instrumentos, funções e restrições', 'data-x="perfil" data-v="' + esc(m.id) + '"') : '') +
-      window.G2_MLIN('indisp', 'Informar dias que não posso', 'Viagem, trabalho, prova…', 'data-m="abaMin" data-v="indisp"') + '</div>';
-    return h + telaHoje(m, lid, evs, !!x);   // um só cartão de destaque; a lista das minhas escalas fica na aba Escala
-  }
+  /* MIN-TELAS-1 + HOJE-2: o voluntário e a liderança veem o mesmo "Hoje"; as listas de escala ficam na aba Escala */
+  function minha(m, lid, evs) { return telaHoje(m, lid, evs); }
   function semDia(prox) {
     return '<div class="g-card"><div class="g-empty"><b>Nenhum culto hoje</b><br>O próximo é ' + esc(prox.nome) + ', ' + esc(diaHora(prox.inicio)) + '.</div></div>' +
       '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button class="g-btn g-btn--secondary" data-m="abaMin" data-v="agenda">Ver a escala</button><button class="g-btn g-btn--outline" data-x="hojeAtualizar">Atualizar</button></div>';
   }
-  function telaHoje(m, lid, evs, semHero) {
+  function kv(rotulo, valor) { return '<div class="mn-kvh"><span class="sb">' + rotulo + '</span><b>' + valor + '</b></div>'; }
+  function musicaHoje(s, i) {
+    var lk = [['cifra', 'Cifra'], ['letra', 'Letra'], ['audio', 'Ouvir'], ['video', 'Vídeo']].filter(function (l) { return /^https?:\/\//i.test(s[l[0]] || ''); }).map(function (l) {
+      return '<a class="g-btn g-btn--outline g-btn--sm" href="' + esc(s[l[0]]) + '" target="_blank" rel="noopener noreferrer">' + l[1] + '</a>'; }).join('');
+    return '<div class="mn-song"><span class="mn-song__n">' + (i + 1) + '</span><div class="info"><div class="nm">' + esc(s.nome) + '</div><div class="sb">' +
+      [s.pessoa ? 'Canta: ' + esc(s.pessoa) : esc(s.artista || ''), s.bpm ? s.bpm + ' BPM' : ''].filter(Boolean).join(' · ') + '</div>' + (lk ? '<div class="mn-song__lk">' + lk + '</div>' : '') + '</div>' +
+      '<span class="mn-song__tom" title="Tom">' + esc(s.tom || '–') + '</span></div>';
+  }
+  function linhaHoje(x, i, lid) {
+    var st = RESP[x.resposta] || RESP.pending;
+    return '<div class="mn-pp">' + avatar(x) + '<div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + window.G2_FUNICO(x.funcao) + esc(x.funcao) + (x.resposta === 'declined' && x.motivoRecusa ? ' · ' + esc(x.motivoRecusa) : '') + '</div>' + selosEsc(x) +
+      (lid && x.whatsapp && !x.rascunho ? '<button class="g-btn g-btn--outline g-btn--sm" style="margin-top:4px" data-x="hojeWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button>' : '') +
+      '</div>' + (x.rascunho ? pill('rascunho', 'var(--g-muted)') : pill(st[0], st[1])) + '</div>';
+  }
+  function telaHoje(m, lid, evs) {
     if (!evs) return '<div class="g-empty">Carregando agenda…</div>';
     if (evs.erro) return '<div class="g-alert g-alert--danger">' + esc(evs.erro) + '</div>';
     var atualizar = '<button class="g-btn g-btn--outline g-btn--sm" data-x="hojeAtualizar">Atualizar</button>';
@@ -230,47 +231,60 @@
     carregarHoje(m, e.id);
     var d = S.hoje[e.id], aberto = !e.travado && e.status !== 'completed';
     var desde = Date.now() - new Date(e.inicio).getTime(), agora = desde >= 0 && desde < 3 * 36e5;
-    var publicados = ((d && d.equipe) || []).filter(function (x) { return !x.rascunho; }), rasc = ((d && d.equipe) || []).length - publicados.length;
-    var cont = publicados.length ? publicados.filter(function (x) { return x.resposta === 'confirmed'; }).length + ' de ' + publicados.length + ' confirmado(s)' : '';
-    if (rasc) cont += (cont ? ' · ' : '') + rasc + ' em rascunho';
+    var equipe = (d && d.equipe) || [], publicados = equipe.filter(function (x) { return !x.rascunho; }), rasc = equipe.length - publicados.length;
+    var ok = publicados.filter(function (x) { return x.resposta === 'confirmed'; }).length, total = publicados.length;
+    var cont = total ? ok + ' de ' + total + ' confirmado(s)' : '';
+    var louvor = !!(window.G2_REP && window.G2_LOUVOR && window.G2_LOUVOR(m));
+    var ex = window.G2_REP && G2_REP.dados ? G2_REP.dados(m, e) : null, info = (ex && ex.info) || {}, local = (ex && ex.local) || null, pontos = (ex && ex.pontos) || [];
+    var onde = pontos.length ? pontos.map(function (p) { return p.nome; }).join(', ') : (local && local.nome) || e.local || '';
     var h = '';
     // mais de um culto no mesmo dia (manhã e noite): só os de hoje
     if (h0.lista.length > 1) h += '<div class="mn-chips">' + h0.lista.map(function (x) {
       return '<button type="button" data-x="hojeVer" data-v="' + esc(x.id) + '" class="' + (x.id === e.id ? 'on' : '') + '">' + esc(diaHora(x.inicio)) + '</button>'; }).join('') + '</div>';
-    var quando = (h0.hoje ? (e.status === 'completed' ? 'Hoje · encerrado' : agora ? 'Acontecendo agora' : 'Hoje') : 'Próximo culto');
-    var total = publicados.length, ok = publicados.filter(function (x) { return x.resposta === 'confirmed'; }).length;
-    if (rasc && !publicados.length) quando += ' · Escala em rascunho';
-    if (semHero) h += '<div class="kd-sec">Quem serve neste culto<small>' + esc(diaHora(e.inicio)) + '</small></div>';
-    else h += '<div class="mn-next"><div class="mn-next__eb">' + quando + '</div>' +
-      '<div class="mn-next__nm">' + esc(e.nome) + '</div><div class="mn-next__s">' + esc(diaHora(e.inicio)) + (cont ? ' · ' + cont : '') + '</div>' +
-      (total ? '<div class="mn-prog" aria-hidden="true"><i style="width:' + Math.round(ok * 100 / total) + '%"></i></div>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-      (lid && aberto ? '<button class="g-btn g-btn--primary" data-x="escalar" data-v="' + esc(e.id) + '">' + (total + rasc ? 'Ajustar a escala' : 'Montar a escala') + '</button>' : '') +
-      '<button class="g-btn g-btn--secondary" data-x="hojeAtualizar">Atualizar</button></div></div>';
-    var ex = !semHero && window.G2_REP && G2_REP.dados ? G2_REP.dados(m, e) : null, pal = ex && ex.info ? cores(ex.info.paleta, ex.info.cores) : '';
-    if (pal) h += '<div class="g-card" style="padding:8px 16px">' + pal + '</div>';
+    h += '<div class="mn-hj"><div class="mn-hj__eb">' + (e.status === 'completed' ? 'Hoje · encerrado' : agora ? 'Acontecendo agora' : 'Hoje') + (rasc && !total ? ' · Escala em rascunho' : '') + '</div><div class="mn-hj__nm">' + esc(e.nome) + '</div><div class="sb">' + esc(diaHora(e.inicio)) + (lid && cont ? ' · ' + cont : '') + '</div></div>';
     if (e.travado) h += '<div class="g-alert g-alert--warning">Evento travado (encerrado há mais de 24h).</div>';
-    if (!d) return h + '<div class="g-empty">Carregando a escala…</div>';
-    if (d.erro) return h + '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div>';
+    var meus = window.G2_ESCALA && G2_ESCALA.minhas ? G2_ESCALA.minhas().filter(function (x) { return x.eventoId === e.id; }) : [];
+    meus.forEach(function (x) {
+      var b = x.transferencia ? '<div class="sb">Troca pedida para ' + esc(x.transferencia.para) + '</div>' :
+        (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary" data-e="mConfirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
+        (x.resposta !== 'declined' ? '<button class="g-btn g-btn--outline" data-e="mNaoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') +
+        (x.podeTrocar ? '<button class="g-btn g-btn--outline" data-e="mTransferir" data-v="' + esc(x.staffId) + '">Passar para outro</button>' : '');
+      h += '<div class="g-card mn-voce"><div class="mn-hj__eb">Você hoje' + (x.resposta === 'confirmed' ? ' · confirmado' : x.resposta === 'declined' ? ' · você avisou que não pode' : '') + '</div><div class="mn-hj__nm">' + window.G2_FUNICO(x.funcao) + esc(x.funcao) + '</div>' +
+        (info.chegada || onde ? '<div class="sb">' + [info.chegada ? esc(info.chegada) : '', esc(onde)].filter(Boolean).join(' · ') + '</div>' : '') + '<div class="mn-voce__bt">' + b + '</div></div>';
+    });
     if (lid && rasc) h += '<div class="g-alert g-alert--warning">Rascunho: só a liderança vê. ' + rasc + (rasc > 1 ? ' pessoas ainda não foram avisadas.' : ' pessoa ainda não foi avisada.') + '</div>' +
       (aberto ? '<button class="g-btn g-btn--primary" style="width:100%" data-x="hojePublicar">Publicar e avisar (' + rasc + ')</button><div class="gap"></div>' : '');
-    if (!semHero) h += '<div class="kd-sec">Servindo neste culto<small>' + d.equipe.length + '</small></div>';
-    h += d.equipe.length ? '<div class="g-card" style="padding:4px 16px">' + d.equipe.map(function (x, i) {
-      var st = RESP[x.resposta] || RESP.pending;
-      return '<div class="mn-pp">' + avatar(x) + '<div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + window.G2_FUNICO(x.funcao) + esc(x.funcao) + (x.resposta === 'declined' && x.motivoRecusa ? ' · ' + esc(x.motivoRecusa) : '') + '</div>' + selosEsc(x) +
-        (lid && x.whatsapp && !x.rascunho ? '<button class="g-btn g-btn--outline g-btn--sm" style="margin-top:4px" data-x="hojeWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button>' : '') +
-        '</div>' + (x.rascunho ? pill('rascunho', 'var(--g-muted)') : pill(st[0], st[1])) + '</div>';
-    }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Ninguém escalado ainda.</div></div>';
-    S.hojeAtual = { ev: e, equipe: d.equipe, mid: m.id };
-    var atalhos = '';
+    if (louvor) {
+      h += '<div class="kd-sec">Músicas, na ordem' + (ex && !ex.erro ? '<small>' + ex.musicas.length + '</small>' : '') + '</div>';
+      h += !ex ? '<div class="g-card"><div class="g-empty">Carregando…</div></div>' : ex.erro ? '<div class="g-alert g-alert--danger">' + esc(ex.erro) + '</div>' :
+        ex.musicas.length ? '<div class="g-card mn-songs">' + ex.musicas.map(musicaHoje).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Nenhuma música escolhida ainda.</div></div>';
+    }
+    var fazer = louvor ? '' : [info.orientacoes, local && local.orientacoes].concat(pontos.map(function (p) { return p.orientacoes; })).filter(Boolean);
+    if (fazer && fazer.length) h += '<div class="g-card"><div class="nm">O que fazer</div>' + fazer.map(function (t) { return '<div class="sb">' + esc(t) + '</div>'; }).join('') + '</div>';
+    var linhas = (!meus.length && info.chegada ? kv('Chegada', esc(info.chegada)) : '') + (onde ? kv('Local', esc(onde)) : '') +
+      (louvor && info.orientacoes ? kv('Recado do líder', esc(info.orientacoes)) : '') + cores(info.paleta, info.cores);
+    if (linhas) h += '<div class="g-card mn-kvs">' + linhas + '</div>';
+    if (!d) return h + '<div class="g-empty">Carregando a escala…</div>';
+    if (d.erro) return h + '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div>';
+    S.hojeAtual = { ev: e, equipe: equipe, mid: m.id };
+    var idx = equipe.map(function (x, i) { return i; });
+    var lista = function (ids) { return '<div class="g-card" style="padding:4px 16px">' + ids.map(function (i) { return linhaHoje(equipe[i], i, lid); }).join('') + '</div>'; };
+    if (lid) {
+      var sem = idx.filter(function (i) { return !equipe[i].rascunho && equipe[i].resposta === 'pending'; });
+      if (sem.length) h += '<div class="kd-sec">Ainda sem resposta<small>' + sem.length + '</small></div>' + lista(sem);
+    }
+    if (!equipe.length) h += '<div class="g-card"><div class="g-empty">Ninguém escalado ainda.</div></div>';
+    else if (!lid && !louvor) h += '<div class="kd-sec">Servindo hoje<small>' + equipe.length + '</small></div>' + lista(idx);
+    else h += '<button type="button" class="g-btn g-btn--outline" style="width:100%;margin-bottom:8px" data-x="hojeEquipe" aria-expanded="' + !!S.hojeEquipe + '">Equipe de hoje · ' + (cont || equipe.length + ' em rascunho') + '</button>' + (S.hojeEquipe ? lista(idx) : '');
     if (lid && aberto && window.G2_EVX) {
       G2_EVX.lembrar(m, e, { escalados: publicados });   // guarda o evento e os pendentes para o botão de lembrar
       var pend = publicados.filter(function (x) { return x.resposta === 'pending'; }).map(function (x) { return x.pessoaId; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length;
-      if (pend) atalhos += window.G2_MLIN('mens', 'Lembrar quem não respondeu', pend + (pend > 1 ? ' pessoas' : ' pessoa'), 'data-evx="lembrar"');
+      if (pend) h += '<div class="g-card mn-lista">' + window.G2_MLIN('mens', 'Lembrar quem não respondeu', pend + (pend > 1 ? ' pessoas' : ' pessoa'), 'data-evx="lembrar"') + '</div>';
     }
-    if (window.G2_REP && window.G2_LOUVOR(m)) { var nm = G2_REP.total(m, e.id); atalhos += window.G2_MLIN('rep', 'Músicas do culto', nm != null ? nm + ' escolhidas' : 'Ver o repertório deste culto', 'data-m="abrirEvM" data-v="' + esc(e.id) + '"'); }
-    if (atalhos) h += '<div class="g-card mn-lista">' + atalhos + '</div>';
-    if (lid && aberto) h += '<div class="gap"></div><button class="g-btn g-btn--outline" style="width:100%;color:var(--g-danger-ink)" data-x="hojeExcluir">Excluir este evento (' + esc(e.nome) + ')</button>';
-    return h;
+    return h + '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      (lid && aberto ? '<button class="g-btn g-btn--primary" data-x="escalar" data-v="' + esc(e.id) + '">' + (equipe.length ? 'Ajustar a escala' : 'Montar a escala') + '</button>' : '') +
+      (lid && louvor ? '<button class="g-btn g-btn--outline" data-m="abrirEvM" data-v="' + esc(e.id) + '">Ordem e tons</button>' : '') +
+      '<button class="g-btn g-btn--outline" data-m="abrirEv" data-v="' + esc(e.id) + '">Abrir o culto</button>' + atualizar + '</div>';
   }
 
   /* MIN-ESC-7: função só entre as cadastradas na pessoa (a principal vem primeiro) e "nunca junto com" */
@@ -480,7 +494,8 @@
     dia: marcarDia,
     diaEq: function (v) { S.sel = S.sel === v ? null : v; U().pintar(); },
     hojeVer: function (v) { S.hojeEv = v; U().pintar(); },
-    hojeAtualizar: function () { var a = U().minAtual(); S.hoje = {}; if (a) window.G2_MIN.abrir(a.id, 'hoje'); if (window.G2_ESCALA) G2_ESCALA.recarregar(); },
+    hojeEquipe: function () { S.hojeEquipe = !S.hojeEquipe; U().pintar(); },
+    hojeAtualizar: function () { var a = U().minAtual(); S.hoje = {}; if (window.G2_REP && S.hojeAtual) G2_REP.esquecer(S.hojeAtual.ev.id); if (a) window.G2_MIN.abrir(a.id, 'hoje'); if (window.G2_ESCALA) G2_ESCALA.recarregar(); },
     hojeWhats: function (v) { var h = S.hojeAtual; if (h && h.equipe[Number(v)]) wa(h.equipe[Number(v)], h.ev); },
     hojeExcluir: function () { var h = S.hojeAtual; if (h) window.G2_MIN.excluirEventoDireto(h.mid, h.ev.id, function () { S.hoje = {}; }); },
     edAdd: function () {
