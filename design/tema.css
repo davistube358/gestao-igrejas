@@ -147,6 +147,11 @@
 .cad-st__m .cad-membro:hover { border-color: var(--g-coral-deep); }
 .cad-membro svg { width: 16px; height: 16px; fill: none; stroke: var(--g-coral-deep); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cad-membro b { color: var(--g-coral-deep); font-size: 15px; line-height: 1; }
+.cad-etapas #main #cad-roteiro .g-alert.cad-passo-falta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.cad-etapas #main #cad-roteiro .cad-passo-falta .g-btn { width: auto; flex: 0 0 auto; }
+.cad-etapas #main #cad-roteiro .g-btn.cad-pisca { animation: cad-pisca .45s ease-in-out 6; }
+@keyframes cad-pisca { 50% { background: var(--g-coral); border-color: var(--g-coral); color: var(--g-ink); transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .cad-etapas #main #cad-roteiro .g-btn.cad-pisca { animation: none; border-color: var(--g-coral-deep); border-width: 2px; } }
 /* números do Instituto em cartões baixos */
 .stats--mini .st { padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; align-content: center; }
 .stats--mini .st small { flex-basis: 100%; font-size: 12.5px; line-height: 16px; margin: 0; }
