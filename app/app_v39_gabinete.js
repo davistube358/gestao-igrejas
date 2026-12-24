@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.G2_GAB) return;
-  var P = window.G2_GAB = { versao: 'GAB-5D' };
+  var P = window.G2_GAB = { versao: 'GAB-6' };
   console.info('[2Gather] gabinete ' + P.versao);
 
   var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -21,6 +21,7 @@
     PERSON_CPF_INVALID: 'CPF inválido.', PERSON_CREATE_CONFLICT: 'Não foi possível concluir o cadastro. Procure a secretaria.', PERSON_INVALID_FIELD: 'Data de nascimento inválida.',
     PERSON_REQUIRED_FIELD: 'Informe o nome completo.', REASON_REQUIRED: 'Informe o motivo do cancelamento (mín. 3 letras).', APPOINTMENT_CLOSED: 'Este atendimento já foi cancelado ou remarcado.',
     APPOINTMENT_NOT_FOUND: 'Atendimento não encontrado.', AGENDA_HOURS_INVALID: 'Confira os horários: início antes do fim.', AGENDA_TITLE_REQUIRED: 'Informe o título da agenda.',
+    GAB_AGENDA_HAS_APPOINTMENTS: 'Há atendimentos pendentes nesta agenda. Cancele ou remarque antes de excluir.', GAB_REASON_REQUIRED: 'Informe o motivo (mín. 3 letras).',
     GAB_AGENDA_DUPLICATE: 'Você já tem uma agenda ativa.', GAB_AGENDA_NOT_FOUND: 'Agenda não encontrada ou inativa.', AVAILABILITY_INVALID: 'Confira o período e o horário (não pode ser no passado).',
     RECORD_TOO_LONG: 'Cada campo aceita até 6000 caracteres.', PHOTO_REPOSITORY_MISSING: 'Repositório de fotos indisponível.', PERMISSION_DENIED: 'Seu perfil não permite esta ação.', ACCESS_DENIED: 'Sem acesso ativo a esta igreja.'
   };
@@ -360,6 +361,7 @@
     if (!S.d) return vazio('Carregando agenda…');
     var h = heroi(), l = agendas(), ag = atual(), atende = !!S.acc.atender, minha = l.filter(function (a) { return a.minha; })[0];
     if (S.erro) h += '<div class="g-alert g-alert--danger" style="margin-bottom:var(--g-s3)">' + esc(S.erro) + '</div>';
+    if ((cfg().usuario || {}).papel === 'master') h += '<div style="margin-bottom:var(--g-s3)">' + btn('agendasIgreja|', 'Agendas da igreja') + '</div>';   // GAB-6: só nomes, para excluir
     if (atende && !minha) h += cartao('<h2 class="g-card__title">Sua agenda pastoral</h2><p class="g-muted">Informe seus horários para que os atendimentos possam ser marcados.</p>' + grande('horarios|', 'Informar meus horários'));
     if (!ag) return h + (atende ? '' : vazio('Nenhum pastor com agenda ainda.'));
     if (l.length > 1) h += '<div class="g-chips" role="tablist" aria-label="Pastor">' + l.map(function (a) {
@@ -369,7 +371,7 @@
     if (l.some(function (a) { return a.ativa && podeMarcar(a); })) h += grande('agendar|', 'Agendar atendimento');
     h += cartao('<div class="g-eyebrow">AGENDA PASTORAL</div><h2 class="g-card__title">' + esc(ag.pastor) + ' ' + (ag.minha ? selo('minha agenda', 'success') : '') + (ag.ativa ? '' : selo('inativa')) + '</h2>' +
       '<p class="g-sm g-muted">' + esc([ag.titulo, ag.local, (ag.duracao || 30) + ' min por atendimento', !ag.minha && ag.proximoLivre ? 'próximo livre: ' + quando(ag.proximoLivre.data, ag.proximoLivre.hora) : ''].filter(Boolean).join(' · ')) + '</p>' +
-      (ag.minha ? linha(btn('horarios|' + ag.id, 'Meus horários') + btn('indisp|' + ag.id, 'Ficar indisponível') + btn('extra|' + ag.id, 'Abrir horário extra')) : (podeMarcar(ag) ? '' : '<p class="g-help">Agenda de outro pastor: somente consulta.</p>')));
+      (ag.minha ? linha(btn('horarios|' + ag.id, 'Meus horários') + btn('indisp|' + ag.id, 'Ficar indisponível') + btn('extra|' + ag.id, 'Abrir horário extra') + btn('excluirAgenda|' + ag.id, 'Excluir agenda', 'danger-text')) : (podeMarcar(ag) ? '' : '<p class="g-help">Agenda de outro pastor: somente consulta.</p>')));
     var remarcar = atends().filter(function (a) { return a.remarcar; }), meus = atends().filter(function (a) { return a.meu && a.pessoaNome && a.status !== 'cancelled' && a.status !== 'rescheduled'; });
     var abas = [['semana', 'Semana']];
     if (remarcar.length) abas.push(['remarcar', 'Remarcar (' + remarcar.length + ')']);
@@ -867,6 +869,24 @@
       var a = atendPor(id); if (!a) return;
       window.gPedirTexto({ texto: 'Cancelar o atendimento ' + a.protocolo + '? O horário volta a ficar livre.\nInforme o motivo (mín. 3 letras):', valor: '',
         erro: function (v) { return v.trim().length < 3 ? 'Informe o motivo do cancelamento (mín. 3 letras).' : ''; } }).then(function (m) { if (m !== null) situacao(a, 'cancelled', m.trim()); });
+    },
+    /* GAB-6: excluir agenda (dono ou Master). O banco só marca como excluída, com motivo; nada é apagado. */
+    excluirAgenda: function (id) {
+      window.gPedirTexto({ texto: 'Excluir esta agenda? Ela e os atendimentos dela deixam de aparecer no Gabinete. O histórico fica guardado.\nInforme o motivo (mín. 3 letras):', valor: '',
+        erro: function (v) { return v.trim().length < 3 ? 'Informe o motivo (mín. 3 letras).' : ''; } }).then(function (m) {
+        if (m === null) return;
+        rpc('v39_gab_agenda_delete', { p_id: id, p_motivo: m.trim() }).then(function () { toast('Agenda excluída ✓'); S.agenda = ''; S.pnEm = 0; fechar(); carregar(true); }).catch(falha);
+      });
+    },
+    agendasIgreja: function () {
+      modal('<h2 class="g-h2">Agendas da igreja</h2><div id="gab-agendas"><p class="g-muted">Carregando…</p></div>' + grande('fechar|', 'Fechar', 'ghost'));
+      comPrazo(rpc('v39_gab_agenda_list')).then(function (l) {
+        var el = $('gab-agendas'); if (!el) return;
+        el.innerHTML = l && l.length ? '<div class="g-list">' + l.map(function (a) {
+          return '<div class="g-list__item"><div class="g-list__body"><div class="g-list__title">' + esc(a.pastor) + '</div><div class="g-list__meta">' + (a.ativa ? 'ativa' : 'inativa') +
+            (a.pendentes ? ' · ' + a.pendentes + ' pendente(s)' : '') + '</div></div>' + btn('excluirAgenda|' + a.id, 'Excluir', 'danger-text') + '</div>'; }).join('') + '</div>'
+          : '<p class="g-muted">Nenhuma agenda.</p>';
+      }).catch(function (e) { var el = $('gab-agendas'); if (el) el.innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(e)) + '</div>'; });
     },
     horarios: formHorarios, copiarSegunda: copiarSegunda, salvarHorarios: function (id, b, c, el) { salvarHorarios(id, el); },
     indisp: function (id) { formExcecao('unavailable', id); }, extra: function (id) { formExcecao('extra', id); },

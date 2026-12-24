@@ -6208,7 +6208,7 @@ function calMinLista() {
 function calMinEventos(id) {
   if (CALMIN.ev[id] || CALMIN.carregandoEv[id]) return;
   CALMIN.carregandoEv[id] = true;
-  v39RpcApp('v39_min_events', { p_ministry_id: id, p_de: null, p_ate: null }).then(function (r) { CALMIN.ev[id] = Array.isArray(r) ? r : []; })
+  v39RpcApp('v39_min_events', { p_church_id: CALMIN.igreja, p_ministry_id: id, p_de: null, p_ate: null }).then(function (r) { CALMIN.ev[id] = Array.isArray(r) ? r : []; })
     .catch(function () { CALMIN.ev[id] = []; })
     .then(function () { CALMIN.carregandoEv[id] = false; calRepintar(); });
 }
@@ -7341,6 +7341,7 @@ function blocoVisaoIgreja(gcs, enxuto) {
   h += '<div class="g-duo">' + '<div>' + graficoGCSemanas(ids, 'Presença nos GCs — ' + P.rot, P) + '</div>' +   // DS-4: lado a lado no computador
     '<div>' + graficoCultos('Presença nos cultos e eventos — ' + P.rot, P) + '</div></div>';
   // GCs: membros e visitantes (só em Relatórios)
+  if (!enxuto) h += '<!--v-gcs-->';   // RELAT-ABAS-1: marcas para Relatórios separar os blocos em abas
   if (!enxuto) h += '<h2 class="g-section-title">GCs — membros e visitantes</h2><div class="g-card" style="padding:8px 10px;overflow-x:auto"><table class="tbl"><tr><th>GC</th>' +
     '<th style="text-align:right">Membros</th><th style="text-align:right">Visitantes</th><th style="text-align:right">Lar de Vida</th></tr>' +
     gcs.map(function (g) {
@@ -7352,6 +7353,7 @@ function blocoVisaoIgreja(gcs, enxuto) {
     }).join('') + '<tr><td><b>Total</b></td><td class="n">' + nosGC.filter(ehMembro).length + '</td><td class="n">' + nosGC.filter(function (p) { return !ehMembro(p); }).length +
     '</td><td class="n">' + nosGC.filter(function (p) { return p.lvStatus === 'acompanhando'; }).length + '</td></tr></table></div>';
   // Lar de Vida (só em Relatórios)
+  if (!enxuto) h += '<!--v-lv-->';
   if (!enxuto) {
   var visitas = 0, visMes = 0, emCasa = 0, ac = 0, enc = 0, fic = 0;
   PES().forEach(function (p) {
@@ -7359,13 +7361,14 @@ function blocoVisaoIgreja(gcs, enxuto) {
     if (p.lvStatus === 'acompanhando') ac++;
     if (p.lvStatus === 'encerrado' && P.noPer(p.lvEncerradoEm)) { enc++; if (p.lvResultado === 'Ficou') fic++; }
   });
-  h += '<h2 class="g-section-title">Lar de Vida</h2><div class="g-card"><div class="mini" style="margin:0 0 10px">' +
+  h += '<h2 class="g-section-title">Lar de Vida — visitas no período</h2><div class="g-card"><div class="mini" style="margin:0 0 10px">' +
     '<div><b>' + visMes + '</b><span>visitas no período</span></div><div><b>' + visitas + '</b><span>visitas (total)</span></div>' +
     '<div><b>' + ac + '</b><span>casas ativas</span></div><div><b>' + (enc ? pct(fic / enc) : '—') + '</b><span>conversão</span></div></div>' +
     barra('Acompanhamentos encerrados no período', enc, Math.max(enc, 1)) + barra('Viraram membros (ficaram)', fic, Math.max(enc, 1), 'var(--verde)') +
     '<div style="font-size:11px;color:var(--g-muted)">Conversão = ficaram ÷ acompanhamentos encerrados no período. Casas ativas = hoje. ' + emCasa + ' visita(s) do período com a pessoa em casa.</div></div>';
   }
   // arrecadação cultos + GCs
+  if (!enxuto) h += '<!--v-arr-->';
   if (pode('relFin')) {
     var meses = mesesDoPeriodo(P, 6), por = meses.map(function (m) {
       var c = 0, g = 0, n = 0, pr = 0, np = 0;
@@ -7391,6 +7394,7 @@ function blocoVisaoIgreja(gcs, enxuto) {
       }).join('') + '</div><div class="leg" style="margin-top:22px"><span><i class="dot" style="background:var(--dourado)"></i>Cultos</span><span><i class="dot" style="background:var(--g-ink)"></i>GCs</span>' +
       (atual.pm ? '<span>Média de presentes nos cultos do período: <b>' + Math.round(atual.pm) + '</b></span>' : '') + '</div></div>';
   }
+  if (!enxuto) h += '<!--v-mapa-->';
   if (!enxuto) h += blocoMapa(ids, 'Distribuição geográfica — pessoas e GCs', { semGC: true, gcs: true, tipos: true });   // MAPA-TIPOS-1
   else if (pode('relFin')) h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="aba" data-v="financeiro">Abrir o consolidado financeiro</button>';
   return h;
@@ -10151,67 +10155,159 @@ function visitantesDoMes() {
   var aa = new Date(ad.getFullYear(), ad.getMonth(), Math.min(h.getDate(), new Date(h.getFullYear(), h.getMonth(), 0).getDate()));
   return window.G2_GAB.visitantes(isoData(de), hoje(), isoData(ad), isoData(aa));
 }
+/* RELAT-ABAS-1: Relatórios em abas. Nenhum número saiu: as duas tabelas de GC viraram um cartão por GC. */
+var relAba = 'resumo', orgSel = '', orgGcAberto = '';
+function orgBola(nome, ids, cls) {
+  var f = ''; (ids || []).forEach(function (id) { if (!f) f = fotoP(id); });
+  return '<span class="org-bola ' + cls + '">' + (f ? '<img src="' + f + '" alt="">' : ini(nome)) + '</span>';
+}
+function orgPessoaDe(uid) { var u = (db.equipe || []).filter(function (x) { return x.id === uid; })[0]; return [uid, u && u.pessoaId]; }
+function orgChaves(st, k) {
+  var rot = { part: 'participantes', gcs: 'GCs', lv: 'Lar de Vida', mem: 'membros', vis: 'visitantes', fila: 'sem GC', casas: 'casas LV' };
+  return '<div class="org-chips">' + k.map(function (c) { return '<span><b>' + (st[c] || 0) + '</b> ' + rot[c] + '</span>'; }).join('') + '</div>';
+}
+function orgPessoa(sel, cls, nome, papelTxt, extra, bola) {
+  return '<button type="button" class="org-no' + (orgSel === sel ? ' org-sel' : '') + (cls === 'org-igreja' || cls === 'org-pastor' ? ' org-grande' : '') + '" data-a="orgSel" data-v="' + esc(sel) + '" aria-pressed="' + (orgSel === sel) + '">' +
+    bola + '<span class="org-papel">' + papelTxt + '</span><span class="org-nome">' + esc(nome) + '</span>' + (extra ? '<span class="org-num">' + extra + '</span>' : '') + '</button>';
+}
+function orgCartaoGC(g) {
+  var st = orgStatsGC(g), ds = discipulosDoGC(g), ab = orgGcAberto === g.id, lider = g.liderNome || 'Líder não definido';
+  return '<div class="org-gc"><button type="button" data-a="orgGc" data-v="' + esc(g.id) + '" aria-expanded="' + ab + '">' +
+    orgBola(lider, g.liderId ? orgPessoaDe(g.liderId) : [], 'org-lider') +
+    '<span class="org-gc-txt"><span class="org-papel">Líder · ' + esc(g.nome) + (g.tipoGC && g.tipoGC !== 'GC' ? ' (' + esc(g.tipoGC) + ')' : '') + '</span><span class="org-nome">' + esc(lider) + '</span>' +
+    '<span class="org-num">' + st.part + ' participante(s) · ' + ds.length + (ds.length === 1 ? ' discípulo' : ' discípulos') + '</span></span></button>' +
+    (ab ? orgChaves(st, ['part', 'mem', 'vis', 'lv']) + '<button type="button" class="g-btn g-btn--outline org-abrir" data-a="abrirGC" data-v="' + esc(g.id) + '">Abrir GC</button>' +
+      (ds.length ? '<div class="org-ds">' + ds.map(function (d) {
+        return '<div class="org-no org-peq">' + orgBola(d.nome, [d.id], 'org-disc') + '<span class="org-nome">' + esc(d.nome) + '</span><span class="org-num">' + lvCasasDe(d.id).length + ' casa(s) LV</span></div>';
+      }).join('') + '</div>' : '<div class="org-num">Nenhum discípulo no cadastro do GC.</div>') : '') + '</div>';
+}
+function orgArvore(gcs) {
+  var decisor = ehDecisor(), grupos = {}, ordem = [];
+  gcs.forEach(function (g) {
+    var k = g.supervisorId || '_sem';
+    if (!grupos[k]) { grupos[k] = { nome: g.supervisorNome || (k === '_sem' ? 'Sem supervisor' : 'Supervisor'), gcs: [] }; ordem.push(k); }
+    grupos[k].gcs.push(g);
+  });
+  ordem.sort(function (a, b) { return a === '_sem' ? 1 : b === '_sem' ? -1 : grupos[a].nome.localeCompare(grupos[b].nome, 'pt-BR'); });
+  if (!ordem.length && !decisor) return '<div class="g-card"><div class="g-empty">Nenhum GC cadastrado.</div></div>';
+  var supSel = orgSel.indexOf('s_') === 0 && grupos[orgSel.slice(2)] ? orgSel.slice(2) : (orgSup && grupos[orgSup] ? orgSup : ordem[0]);
+  orgSup = supSel;
+  if (!orgSel || (orgSel.indexOf('s_') === 0 && !grupos[orgSel.slice(2)]) || (!decisor && orgSel.indexOf('s_') !== 0)) orgSel = decisor ? 'pastor' : 's_' + ordem[0];
+  var topo = '', det = '';
+  if (decisor) {
+    var todas = PES().filter(function (p) { return p.status === 'Ativo' || p.status === 'Em visita'; });
+    var stGC = orgSoma(gcs.map(orgStatsGC));
+    var igreja = { part: todas.length, mem: todas.filter(function (p) { return p.status === 'Ativo'; }).length,
+                   vis: todas.filter(function (p) { return p.status === 'Em visita'; }).length, gcs: gcs.length, lv: stGC.lv,
+                   fila: PES().filter(function (p) { return !p.gcId && p.status !== 'Inativo' && !ehKids(p); }).length };
+    var us = (db.equipe || []).filter(function (u) { return u.papel === 'pastor'; }), pastores = us.map(function (u) { return u.nome; });
+    if (!pastores.length && igr.config && igr.config.pastorPresidente) pastores = [igr.config.pastorPresidente];
+    var pNome = pastores.join(', ') || 'Pastor';
+    topo = orgPessoa('igreja', 'org-igreja', igrNome(), 'Igreja', gcs.length + ' GC(s)',
+        '<span class="org-bola org-igreja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg></span>') +
+      '<div class="org-fio"></div>' +
+      orgPessoa('pastor', 'org-pastor', pNome, 'Pastor', '', orgBola(pastores[0] || 'Pastor', us.length ? [us[0].pessoaId] : [], 'org-pastor')) +
+      (ordem.length ? '<div class="org-fio"></div>' : '');
+    var tit = function (t) { return '<div class="org-tit">' + t + '</div>'; };
+    if (orgSel === 'igreja') det = '<h3>' + esc(igrNome()) + '</h3>' + tit('IGREJA') + orgChaves(igreja, ['part', 'gcs', 'lv', 'mem']);
+    else if (orgSel === 'pastor') det = '<h3>' + esc(pNome) + '</h3>' + tit('IGREJA') + orgChaves(igreja, ['mem', 'vis', 'fila']) + tit('GCs') + orgChaves(stGC, ['gcs', 'part', 'mem', 'lv']) +
+      tit('CONSOLIDADO (IGREJA + GCs)') + orgChaves(igreja, ['part', 'mem', 'gcs', 'lv']);
+  }
+  var cols = ordem.map(function (k) {
+    var gr = grupos[k], st = orgSoma(gr.gcs.map(orgStatsGC)), on = k === supSel;
+    st.fila = PES().filter(function (p) { return !p.gcId && p.status !== 'Inativo' && p.supRespId === k && !ehKids(p); }).length;
+    if (orgSel === 's_' + k) det = '<h3>' + esc(gr.nome) + '</h3><div class="org-tit">SUPERVISOR</div>' + orgChaves(st, ['gcs', 'part', 'mem', 'lv'].concat(st.fila ? ['fila'] : []));
+    return '<div class="org-col' + (on ? ' org-on' : '') + '"><div class="org-galho">' +
+      orgPessoa('s_' + k, 'org-sup', gr.nome, 'Supervisor', gr.gcs.length + ' GC(s)', orgBola(gr.nome, k === '_sem' ? [] : orgPessoaDe(k), k === '_sem' ? 'org-sem' : 'org-sup')) +
+      '</div><div class="org-gcs"><div class="org-papel org-gcs-tit">GCs de ' + esc(gr.nome) + '</div>' +
+      gr.gcs.slice().sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); }).map(orgCartaoGC).join('') + '</div></div>';
+  }).join('');
+  return '<div class="org' + (ordem.length > 3 ? ' org-muitos' : '') + '">' + topo + '<div class="org-cols">' + cols + '</div><div class="org-det" aria-live="polite">' + det + '</div>' +
+    '<div class="org-num org-dica">Toque em uma pessoa para ver os números e em um líder para ver os discípulos.</div></div>';
+}
+var orgSup = '';
+function relCartoesGC(gcs, ms, visaoPastor) {
+  if (!ms.length) return '<h2 class="g-section-title">Cada GC</h2><div class="g-card"><div class="g-empty">Nenhum GC cadastrado.</div></div>';
+  var at = function (p) { return p.status === 'Ativo' || p.status === 'Em visita'; };
+  var cel = function (v, l, cor) { return '<div><b' + (cor ? ' style="color:' + cor + '"' : '') + '>' + v + '</b><span>' + l + '</span></div>'; };
+  var tm = 0, tv = 0, tl = 0;
+  var h = '<h2 class="g-section-title">Cada GC</h2><div class="rel-gcs">' + ms.slice().sort(function (a, b) { return b.m.ativos - a.m.ativos; }).map(function (x) {
+    var ps = PES(x.g.id).filter(at), mem = ps.filter(function (p) { return p.status === 'Ativo'; }).length, lv = ps.filter(function (p) { return p.lvStatus === 'acompanhando'; }).length;
+    tm += mem; tv += ps.length - mem; tl += lv;
+    var atraso = x.m.diasSem === null || x.m.diasSem > 10;
+    return '<button type="button" class="g-card rel-gc" data-a="abrirGC" data-v="' + esc(x.g.id) + '"><span class="rel-gc-nome">' + esc(x.g.nome) + '</span>' +
+      '<span class="rel-gc-sub">' + esc(x.g.liderNome || 'sem líder') + (x.g.tipoGC ? ' · ' + esc(x.g.tipoGC) : '') + '</span>' +
+      '<span class="rel-cels">' + (visaoPastor ? cel(mem, 'membros') + cel(ps.length - mem, 'visitantes') + cel(lv, 'Lar de Vida') : '') +
+      cel(x.m.ativos, 'ativos') + cel(num1(x.m.media), 'média') + cel(x.m.pres === null ? '—' : pct(x.m.pres), 'presença') + '</span>' +
+      '<span class="rel-gc-pe"><span' + (x.m.alertas ? ' class="rel-al"' : '') + '>' + x.m.alertas + ' alerta(s)</span>' +
+      '<span' + (atraso ? ' class="rel-al"' : '') + '>Última chamada: ' + (x.m.ultimo ? br(x.m.ultimo) : '—') + '</span></span></button>';
+  }).join('') + '</div>';
+  if (visaoPastor) h += '<div class="g-card"><b>Total dos GCs</b><span class="rel-cels">' + cel(tm, 'membros') + cel(tv, 'visitantes') + cel(tl, 'Lar de Vida') + '</span></div>';
+  return h + '<div class="rel-nota">Média = presentes nas últimas 4 chamadas · Presença = nas últimas 8 · Última chamada em vermelho = mais de 10 dias sem chamada.</div>';
+}
 function rRelatorios() {
   if (cfg.modo !== 'ger') {   // CULTO-FIN-1: fora do modo gestor, Relatórios mostra só o financeiro dos cultos (Tesouraria e Secretaria)
     if (!podeVerValCulto()) return '<div class="g-card"><div class="g-empty">Sem acesso aos relatórios.</div></div>';
     return '<div class="ini-ola" style="font-size:22px">Relatórios</div><div class="ini-sub">Dízimos, ofertas e outras entradas dos cultos e eventos.</div>' + blocoFinCultos();
   }
   var gcs = GCSativos(), ids = gcs.map(function (g) { return g.id; }), visaoPastor = pode('relFin') || pode('usuarios');
-  var h = '<div class="ini-ola" style="font-size:22px">Relatórios</div><div class="ini-sub">Indicadores da igreja, dos GCs e do Lar de Vida no período escolhido.</div>' + barraPeriodo();
-  h += blocoOrganograma();
-  if (visaoPastor) h += blocoVisaoIgreja(gcs, false);
-  else {
-    var atr = PES().filter(lvAtrasada).length;
-    var vm = visitantesDoMes();   // GAB-4
-    h += '<div class="stats">' + statCard('Membros ativos', PES().filter(function (p) { return p.status === 'Ativo'; }).length) +
-      statCard('Visitantes no mês', vm ? (vm.carregando ? '…' : vm.n) : PES().filter(function (p) { return p.status !== 'Inativo' && p.prim && p.prim.slice(0, 7) === hoje().slice(0, 7) && (p.status === 'Em visita' || p.origem); }).length) +
-      statCard('Pessoas em GCs', PES().filter(function (p) { return p.gcId && ids.indexOf(p.gcId) >= 0 && (p.status === 'Ativo' || p.status === 'Em visita'); }).length, gcs.length + ' GC(s) ativos') +
-      statCard('Lar de Vida', PES().filter(function (p) { return p.lvStatus === 'acompanhando'; }).length, atr ? atr + ' visita(s) atrasada(s)' : 'casas em acompanhamento', atr ? 'dn' : '') + '</div>' +
-      graficoGCSemanas(ids, 'Presença nos GCs — últimas 8 semanas');
-  }
   var ms = gcs.map(function (g) { return { g: g, m: metricas(g.id) }; });
   var tot = { ativos: 0, media: 0, tp: 0, tm: 0, alertas: 0, novos: 0, vcom: 0, vret: 0, vis: 0 };
   ms.forEach(function (x) {
     tot.ativos += x.m.ativos; tot.media += x.m.media; tot.tp += x.m.tp; tot.tm += x.m.tm; tot.alertas += x.m.alertas;
     tot.novos += x.m.novos; tot.vcom += x.m.vcom; tot.vret += x.m.vret; tot.vis += x.m.visitantes;
   });
-  h += '<h2 class="g-section-title">Rede de GCs</h2><div class="kpis">' +
-    kpi(gcs.length, 'GCs ativos', 'dk') + kpi(tot.ativos, 'Pessoas ativas na rede') +
-    kpi(num1(tot.media), 'Presentes por semana (média)') + kpi(tot.tm ? pct(tot.tp / tot.tm) : '—', '% de presença da rede') +
-    kpi(tot.vcom ? pct(tot.vret / tot.vcom) : '—', 'Retorno do visitante') + kpi(tot.novos, 'Novos no mês') +
-    kpi(tot.vis, 'Visitantes ativos') + kpi(tot.alertas, 'Pessoas com 2+ faltas', 'al') + '</div>';
-  h += '<h2 class="g-section-title">Comparativo por GC</h2><div class="g-card" style="padding:8px 10px;overflow-x:auto">';
-  if (!ms.length) h += '<div class="g-empty">Nenhum GC cadastrado.</div>';
-  else {
-    h += '<table class="tbl"><tr><th>GC</th><th style="text-align:right">Ativos</th><th style="text-align:right">Média</th><th style="text-align:right">Pres.</th><th style="text-align:right">Alertas</th><th style="text-align:right">Última</th></tr>';
-    ms.slice().sort(function (a, b) { return b.m.ativos - a.m.ativos; }).forEach(function (x) {
-      var atraso = x.m.diasSem === null || x.m.diasSem > 10;
-      h += '<tr class="cl" data-a="abrirGC" data-v="' + esc(x.g.id) + '"><td><b>' + esc(x.g.nome) + '</b><div style="font-size:10.5px;color:var(--g-muted)">' + esc(x.g.liderNome || 'sem líder') + '</div></td>' +
-        '<td class="n">' + x.m.ativos + '</td><td class="n">' + num1(x.m.media) + '</td><td class="n">' + (x.m.pres === null ? '—' : pct(x.m.pres)) + '</td>' +
-        '<td class="n" style="color:' + (x.m.alertas ? 'var(--vermelho)' : 'var(--g-muted)') + '">' + x.m.alertas + '</td>' +
-        '<td class="n" style="color:' + (atraso ? 'var(--vermelho)' : 'var(--g-muted)') + '">' + (x.m.ultimo ? br(x.m.ultimo) : '—') + '</td></tr>';
-    });
-    h += '</table><div style="font-size:10.5px;color:var(--g-muted);margin-top:8px;line-height:1.5">Média = presentes nas últimas 4 chamadas · Pres. = presença nas últimas 8 · Última em vermelho = mais de 10 dias sem chamada.</div>';
+  var resumo, lvVisitas = '', arrec = '';
+  if (visaoPastor) {
+    var v = blocoVisaoIgreja(gcs, false);
+    var parte = function (de, ate) { var i = v.indexOf(de), j = ate ? v.indexOf(ate) : v.length; return i < 0 || j < 0 ? '' : v.slice(i + de.length, j); };
+    resumo = v.slice(0, v.indexOf('<!--v-gcs-->'));
+    lvVisitas = parte('<!--v-lv-->', '<!--v-arr-->');
+    arrec = parte('<!--v-arr-->', '<!--v-mapa-->');
+  } else {
+    var atr = PES().filter(lvAtrasada).length;
+    var vm = visitantesDoMes();   // GAB-4
+    resumo = '<div class="stats">' + statCard('Membros ativos', PES().filter(function (p) { return p.status === 'Ativo'; }).length) +
+      statCard('Visitantes no mês', vm ? (vm.carregando ? '…' : vm.n) : PES().filter(function (p) { return p.status !== 'Inativo' && p.prim && p.prim.slice(0, 7) === hoje().slice(0, 7) && (p.status === 'Em visita' || p.origem); }).length) +
+      statCard('Pessoas em GCs', PES().filter(function (p) { return p.gcId && ids.indexOf(p.gcId) >= 0 && (p.status === 'Ativo' || p.status === 'Em visita'); }).length, gcs.length + ' GC(s) ativos') +
+      statCard('Lar de Vida', PES().filter(function (p) { return p.lvStatus === 'acompanhando'; }).length, atr ? atr + ' visita(s) atrasada(s)' : 'casas em acompanhamento', atr ? 'dn' : '') + '</div>' +
+      graficoGCSemanas(ids, 'Presença nos GCs — últimas 8 semanas');
   }
-  h += '</div>';
   var semChamada = ms.filter(function (x) { return x.m.diasSem === null || x.m.diasSem > 10; }), semLider = gcs.filter(function (g) { return !g.liderNome; });
   if (semChamada.length || semLider.length) {
-    h += '<h2 class="g-section-title">Pontos de atenção</h2><div class="g-card" style="padding:4px 16px">' +
+    resumo += '<h2 class="g-section-title">Pontos de atenção</h2><div class="g-card" style="padding:4px 16px">' +
       semChamada.map(function (x) { return linhaAtencao('!', 'var(--vermelho)', esc(x.g.nome), 'sem chamada há mais de 10 dias', '', '', 'abrirGC', x.g.id); }).join('') +
       semLider.map(function (g) { return linhaAtencao('!', 'var(--amarelo)', esc(g.nome), 'GC sem líder definido', '', '', 'editarGC', g.id); }).join('') + '</div>';
   }
-  var pes = PES().filter(function (p) { return gcPor(p.gcId) && !gcPor(p.gcId).deleted; }), t = pes.length || 1;
-  h += '<h2 class="g-section-title">Jornada do Membro — rede</h2><div class="g-card">' +
-    ETAPAS.map(function (e) { return barra(e, pes.filter(function (p) { return p.jornada === e; }).length, t); }).join('') + '</div>';
-  h += blocoLVResumo(ids, false);
-  h += '<h2 class="g-section-title">Pessoas por GC</h2><div class="g-card">' + ms.map(function (x) { return barra(esc(x.g.nome), x.m.ativos, tot.ativos || 1); }).join('') + '</div>';
-  var cl = (function () { var m = {}; PES().forEach(function (p) { if (p.canal) m[p.canal] = (m[p.canal] || 0) + 1; }); return Object.keys(m).map(function (k) { return [k, m[k]]; }); })().sort(function (a, b) { return b[1] - a[1]; });
-  var tc = cl.reduce(function (s2, x) { return s2 + x[1]; }, 0) || 1;
-  h += '<h2 class="g-section-title">Como conheceram / receberam o convite</h2><div class="g-card">' + (cl.length ? cl.map(function (x) { return barra(esc(x[0]), x[1], tc); }).join('') : '<div class="g-empty">Sem dados ainda.</div>') + '</div>';
-  if (!visaoPastor) h += blocoMapa(ids, 'Mapa de calor — rede');
-  h += blocoFinCultos();   // CULTO-FIN-1
-  if (podeFin()) h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="aba" data-v="financeiro">Abrir o consolidado financeiro</button>';
-  return h;
+  var abas = [['resumo', 'Resumo'], ['org', 'Organograma'], ['gcs', 'GCs'], ['pessoas', 'Pessoas']];
+  var finCultos = blocoFinCultos(), fin = arrec + finCultos + (podeFin() ? '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="aba" data-v="financeiro">Abrir o consolidado financeiro</button>' : '');   // CULTO-FIN-1
+  if (fin) abas.push(['fin', 'Financeiro']);
+  if (!abas.some(function (a) { return a[0] === relAba; })) relAba = 'resumo';
+  var corpo;
+  if (relAba === 'resumo') corpo = resumo;
+  else if (relAba === 'org') corpo = orgArvore(gcs);
+  else if (relAba === 'gcs') {
+    corpo = '<h2 class="g-section-title">Rede de GCs</h2><div class="kpis">' +
+      kpi(gcs.length, 'GCs ativos', 'dk') + kpi(tot.ativos, 'Pessoas ativas na rede') +
+      kpi(num1(tot.media), 'Presentes por semana (média)') + kpi(tot.tm ? pct(tot.tp / tot.tm) : '—', '% de presença da rede') +
+      kpi(tot.vcom ? pct(tot.vret / tot.vcom) : '—', 'Retorno do visitante') + kpi(tot.novos, 'Novos no mês') +
+      kpi(tot.vis, 'Visitantes ativos') + kpi(tot.alertas, 'Pessoas com 2+ faltas', 'al') + '</div>' +
+      relCartoesGC(gcs, ms, visaoPastor) +
+      '<h2 class="g-section-title">Pessoas por GC</h2><div class="g-card">' + ms.map(function (x) { return barra(esc(x.g.nome), x.m.ativos, tot.ativos || 1); }).join('') + '</div>';
+  } else if (relAba === 'pessoas') {
+    var pes = PES().filter(function (p) { return gcPor(p.gcId) && !gcPor(p.gcId).deleted; }), t = pes.length || 1;
+    var cl = (function () { var m = {}; PES().forEach(function (p) { if (p.canal) m[p.canal] = (m[p.canal] || 0) + 1; }); return Object.keys(m).map(function (k) { return [k, m[k]]; }); })().sort(function (a, b) { return b[1] - a[1]; });
+    var tc = cl.reduce(function (s2, x) { return s2 + x[1]; }, 0) || 1;
+    corpo = '<h2 class="g-section-title">Jornada do Membro — rede</h2><div class="g-card">' +
+      ETAPAS.map(function (e) { return barra(e, pes.filter(function (p) { return p.jornada === e; }).length, t); }).join('') + '</div>' +
+      '<h2 class="g-section-title">Como conheceram / receberam o convite</h2><div class="g-card">' + (cl.length ? cl.map(function (x) { return barra(esc(x[0]), x[1], tc); }).join('') : '<div class="g-empty">Sem dados ainda.</div>') + '</div>' +
+      lvVisitas + blocoLVResumo(ids, false).replace('>Lar de Vida</h2>', '>Lar de Vida — situação hoje</h2>') + '<!--rel-lv-->' +
+      (visaoPastor ? blocoMapa(ids, 'Distribuição geográfica — pessoas e GCs', { semGC: true, gcs: true, tipos: true }) : blocoMapa(ids, 'Mapa de calor — rede'));
+  } else corpo = fin;
+  return '<div class="ini-ola" style="font-size:22px">Relatórios</div><div class="ini-sub">Indicadores da igreja, dos GCs e do Lar de Vida no período escolhido.</div>' +
+    '<div class="rel-abas" role="tablist">' + abas.map(function (a) {
+      return '<button type="button" role="tab" aria-selected="' + (relAba === a[0]) + '" data-a="relAba" data-v="' + a[0] + '">' + a[1] + '</button>';
+    }).join('') + '</div>' + barraPeriodo() + corpo + (relAba === 'pessoas' ? '' : '<!--rel-lv-off-->');
 }
 
 /** Consolidado financeiro: só valores e gráficos (cultos/eventos + GCs). */
@@ -12331,6 +12427,7 @@ var ACOES = {
     },
     lvVincularFila: function (v) { var p = pessoaPor(v); if (p && p.matchId) lvVincular(p.matchId, p.id); }, lvNaoEMesma: lvNaoEMesma, gcAssociar: gcAssociar, gcForcarNovo: function () { fechar(); var pd = gcPendente; gcPendente = null; if (pd) pd.seguir(); },
     gcAbrirExistente: function (v) { gcPendente = null; fechar(); abrirPessoa(v); },
+    relAba: function (v) { relAba = v; render(); }, orgSel: function (v) { orgSel = v; render(); }, orgGc: function (v) { orgGcAberto = orgGcAberto === v ? '' : v; render(); },
     orgTog: function (v) { if (orgAbertos[v]) delete orgAbertos[v]; else orgAbertos[v] = 1; render(); }, lvDevolver: lvDevolver, lvReencaminhar: lvReencaminhar, lvLiberar: lvLiberar, lvRegistrar: lvRegistrar,
     lvSalvarVisita: lvSalvarVisita, lvEncerrar: lvEncerrar, lvConfirmarEncerrar: lvConfirmarEncerrar, lvTrocar: lvTrocar,
     lvConfirmarTroca: lvConfirmarTroca, lvHistorico: lvHistorico, lvAbrirGC: function (v) { navegar(function () { cfg.modo = 'gc'; cfg.gcAtual = v; cfg.aba = 'lar'; }); },
