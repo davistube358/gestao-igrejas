@@ -28,6 +28,9 @@ Projeto: plataforma de gestão para igrejas e GCs (PWA + Supabase/PostgreSQL). D
 - Ao concluir cada tela, entregar o Relatório (seção E do checklist).
 - Exceção justificada (cor gravada pela igreja, impressão, canvas): comentário `ds-exception: <motivo>` na linha.
 
+## Tela inicial (congelada)
+A tela inicial (Início) está aprovada e é a **referência** das demais: padrão, cores, botões e lógica saem dela para as outras telas, nunca o contrário. **Não modifique o Início sem autorização clara do Diogo no chat**, nem por tabela (token, `:root`, `body`, `#main`, `.g-card` ou outro CSS/JS global). Ao pedir a autorização, diga com todas as letras que é a **TELA INICIAL** que vai mudar e o que muda nela. Em toda release visual, compare o Início antes e depois.
+
 ## Regras inegociáveis
 1. **Não regressão.** Não remova nem simplifique campos, ações, filtros, validações, permissões ou relatórios existentes.
 2. **Banco real é a autoridade.** Consulte o banco antes de assumir tabela, coluna ou função. O editor do Supabase corta em 100 linhas: filtre.
