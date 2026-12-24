@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `inicio-orig1` · INICIO-ORIG-1 (tela inicial volta às cores originais; as demais seguem o mesmo padrão).
 - `gabinete7` · GAB-5C (Gabinete: aviso de servidor em português, dias ao agendar, situação em Hoje).
 - `perfil1` · MIN-37 (meu perfil e paleta na escala).
 - `telas4` · TELAS-PADRAO-4 (o cadastro mostra o que falta em cada etapa).
