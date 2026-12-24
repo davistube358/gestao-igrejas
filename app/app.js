@@ -5123,6 +5123,17 @@ function cadVai(v) {   // "Já vai aos cultos da igreja?" Ainda não = só no GC
     b.className = 'g-btn cad-vai' + (on ? '' : ' g-btn--outline'); b.style.background = on ? 'var(--g-success)' : ''; b.style.color = on ? '#fff' : '';
   });
 }
+/* JA-MEMBRO-1: quem já é da igreja não é "visitante do culto". Vai só no GC ou está inativo continua podendo ter a visita registrada.
+   JA_MEMBRO_1 (SQL): a checagem do banco também devolve soGC. Sem o SQL aplicado, fica o botão secundário. */
+function cadJaDaIgreja(x) { return x.tipo === 'Membro' && x.status !== 'Inativo' && !x.soGC; }
+function cadBotoesVisitante(x) {
+  var visita = 'data-a="lvVincular" data-v="' + esc(x.id) + '"', n = (x.visitasIgreja || 0) + 1;
+  if (!cadJaDaIgreja(x)) return (x.soGC ? '<div style="font-size:12px;font-weight:700;margin-top:6px">Vai somente no GC e está começando na igreja.</div>' : '') +
+    '<div class="gap"></div><button type="button" class="g-btn g-btn--primary g-btn--sm" ' + visita + '>É esta pessoa — registrar ' + n + 'ª visita ao culto</button>';
+  return '<div style="font-size:12px;font-weight:700;margin-top:6px">Já é da igreja: não precisa cadastrar como visitante.</div>' +
+    '<div class="gap"></div><button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="lvMesmaPessoa">É esta pessoa — não cadastrar</button>' +
+    (x.soGC === undefined && x.gcId ? '<div class="gap"></div><button type="button" class="g-btn g-btn--outline g-btn--sm" ' + visita + '>Ia só no GC — registrar ' + n + 'ª visita ao culto</button>' : '');
+}
 var cadDupSeq = 0, cadDupT = null;
 function cadDupAgendar(px) { clearTimeout(cadDupT); cadDupT = setTimeout(function () { cadDupChecar(px); }, 650); }
 function cadDupChecar(px) {
@@ -5143,7 +5154,7 @@ function cadDupChecar(px) {
         if (x.gcId === gid) return '<div class="gap"></div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="gcAbrirExistente" data-v="' + esc(x.id) + '">Já está no seu GC — abrir cadastro</button>';
         return '<div class="gap"></div><button type="button" class="g-btn g-btn--' + (x.gcId ? 'outline' : 'primary') + ' g-btn--sm" data-a="gcAssociar" data-v="' + esc(x.id) + '">É esta pessoa — ' + (x.gcId ? 'pedir transferência' : 'associar ao ' + esc(gcNome(gid))) + '</button>';
       }
-      if (lvModoCad === 'visitante') return '<div class="gap"></div><button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="lvVincular" data-v="' + esc(x.id) + '">É esta pessoa — registrar ' + ((x.visitasIgreja || 0) + 1) + 'ª visita ao culto</button>';
+      if (lvModoCad === 'visitante') return cadBotoesVisitante(x);
       return '<div style="font-size:12px;color:var(--g-muted);margin-top:6px">Se for a mesma pessoa, ela já está na base e não precisa de novo cadastro.</div>';
     });
   }).catch(function () { /* sem sinal: o aviso ao salvar continua */ });
@@ -5339,8 +5350,8 @@ if (!pid && !forcar && $('v-nome')) {
       ' com <b>' + esc(campos['v-nome']) + '</b>' + (campos['v-fone'] ? ' (' + esc(campos['v-fone']) + ')' : '') + ':</div>' +
       blocoCorrespondencias(r.itens, function (x) {
         return (x.visitaIgrejaEm ? '<div style="font-size:11.5px;color:var(--pri);margin-top:4px">1ª visita ao culto em ' + br(x.visitaIgrejaEm) + '</div>' : '') +
-          '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--sm" data-a="lvVincular" data-v="' + esc(x.id) + '">É esta pessoa — registrar ' + ((x.visitasIgreja || 0) + 1) + 'ª visita ao culto</button>';
-      }) +      (forte ? '<div class="g-alert g-alert--danger">Há um cadastro igual (mesmo nome e telefone/nascimento). Registre a visita no cadastro existente — não é possível cadastrar de novo.</div>'
+          cadBotoesVisitante(x);
+      }) +      (forte ? '<div class="g-alert g-alert--danger">Há um cadastro igual (mesmo nome e telefone/nascimento). ' + (r.itens.some(function (x) { return x.forte && !cadJaDaIgreja(x); }) ? 'Registre a visita no cadastro existente' : 'Use o cadastro existente') + ' — não é possível cadastrar de novo.</div>'
              : '<button class="g-btn g-btn--outline" data-a="lvForcarNovo">Não é — cadastrar como novo visitante</button><div class="gap"></div>') +
       '<button class="g-btn g-btn--outline" data-a="fechar">Voltar ao formulário</button>');
   }).catch(function () { carregando(false); lvSalvandoAte = 0; lvPendente = campos; lvSalvarForm(null, true); });
@@ -12280,7 +12291,7 @@ var ACOES = {
       cadFamilia = null; cadVinc = null; if ($('modal') && $('modal').classList.contains('on')) fechar(); render(); }, cadLigarFam: function () { cadLigarFamAbrir(); }, cadLigarFamEsc: function (v) { cadLigarFamEscolher(v); }, cadVincSair: function () { cadVinc = null; var b = $('cad-vinc'); if (b) b.remove(); cadRoteiroPintar(); },   // CAD-UNICO-1
      lvForcarNovo: function () { fechar(); lvSalvarForm(null, true); },
     lvMesmaPessoa: function () {   // LV-RASC-1: Membro sem GC já cadastrado — nada é gravado e o próximo cadastro começa vazio
-      var m = lvPendente ? (lvPendente._modo || 'membro') : 'membro'; lvPendente = null; fechar();
+      var m = lvPendente ? (lvPendente._modo || 'membro') : lvModoCad; lvPendente = null; fechar();
       if (cfg.aba === 'lvnovo') { lvRascDescartar = m; render(); }
       toast('Ok — a pessoa já está na base. Nada foi cadastrado.', 3500);
     },
