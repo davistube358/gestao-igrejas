@@ -10006,6 +10006,7 @@ function cadMontarEtapas() {
   }
   cadPasso(cadEtapa);
 }
+var CAD_IC_MEMBRO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20c.8-3.5 3.6-5.5 7-5.5 1.3 0 2.5.3 3.5.8M15 18l2 2 4-4"/></svg>';
 function cadPasso(i) {
   var alvo = $('cad-passos'), s = cadSecoes(), nav = $('cad-nav'); if (!alvo || s.length < 3 || !nav) return;
   cadEtapa = i = Math.max(0, Math.min(2, +i || 0));
@@ -10013,7 +10014,7 @@ function cadPasso(i) {
   alvo.innerHTML = '<ol class="cad-st" role="progressbar" aria-label="Passos do cadastro" aria-valuemin="1" aria-valuemax="3" aria-valuenow="' + (i + 1) + '">' +
     CAD_ETAPAS.map(function (nome, j) { return '<li class="' + (j < i ? 'on' : j === i ? 'on at' : '') + '" data-a="cadPasso" data-v="' + j + '"><b>' + (j + 1) + '</b><span>' + nome + '</span></li>'; }).join('') +
     '</ol><div class="cad-st__m"><span>' + ['Leva cerca de 1 min', 'Faltam cerca de 40 s', 'Faltam cerca de 20 s'][i] + ' · ' + esc(alvo.getAttribute('data-culto')) + '</span>' +
-    (i === 0 ? '<a href="#" data-a="lvModo" data-v="membro">É membro sem GC? →</a>' : '') + '</div>';
+    (i === 0 ? '<a href="#" class="cad-membro" data-a="lvModo" data-v="membro">' + CAD_IC_MEMBRO + '<span>Já é membro sem GC?</span><b aria-hidden="true">›</b></a>' : '') + '</div>';
   var salvar = $('main').querySelector('.g-actions--form'), rot = $('cad-roteiro');
   nav.innerHTML = (i ? '<button type="button" class="g-btn g-btn--outline g-btn--lg" data-a="cadPasso" data-v="' + (i - 1) + '">Voltar</button>' : '') +
     (i < 2 ? '<button type="button" class="g-btn g-btn--primary g-btn--lg" data-a="cadPasso" data-v="' + (i + 1) + '">Continuar</button>' : '');
@@ -10693,7 +10694,7 @@ function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if 
   var visiveis = instD.ags.filter(function (a) { return a.data === hj && a.status !== 'cancelado'; }).length;
   var livresHoje = instD.agendas.reduce(function (s2, a) { return s2 + (a.ativa ? livresDoDia(a, hj).length : 0); }, 0);
   var gr = gruposEsp(instD.agendas), nProf = profissionaisDe(instD.agendas).length;
-  h += '<div class="stats">' + statCard('Atendimentos hoje', visiveis) + statCard('Horários livres hoje', livresHoje) +
+  h += '<div class="stats stats--mini">' + statCard('Atendimentos hoje', visiveis) + statCard('Horários livres hoje', livresHoje) +
     statCard('Especialidades', gr.length, nProf + (nProf === 1 ? ' profissional' : ' profissionais')) + statCard('Agendas ativas', instD.agendas.filter(function (a) { return a.ativa; }).length) + '</div>';
   h += blocoCursosHoje('inst'); // filtro por especialidade
   h += '<div class="sec sec-l"><span>Agendas</span>' + (instD.perm.admin ? '<a data-a="instAgendaForm" data-v="">+ Nova agenda</a>' : '') + '</div>';

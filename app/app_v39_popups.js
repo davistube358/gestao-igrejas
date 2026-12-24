@@ -164,7 +164,13 @@
       document.body.appendChild(b);
       return b;
     }
-    function xDe(ov) { return achar(ov, function (x) { return tem(x, 'data-g2x'); }, 8, 400); }              // X que o próprio módulo desenhou (ex.: Financeiro)
+    // X que o próprio módulo desenhou: marcado com data-g2x (Financeiro) ou um botão "Fechar" só com o ×/ícone (Instituto e outros).
+    // Sem isso o X daqui ficava por cima do X do módulo e o toque não fechava nada.
+    function ehXDoModulo(x) {
+      if (tem(x, 'data-g2x')) return true;
+      return String(x.tagName || '').toUpperCase() === 'BUTTON' && x.getAttribute('aria-label') === 'Fechar' && String(x.textContent || '').trim().length <= 1;
+    }
+    function xDe(ov) { return achar(ov, ehXDoModulo, 8, 400); }
     function meuX(ov) { var b = ov._g2xel; return b && b.isConnected ? b : null; }                             // X criado por este arquivo
     function escolherTopo(lista) {
       var best = null, bz = -1e9;
