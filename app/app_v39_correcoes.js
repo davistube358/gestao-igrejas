@@ -109,8 +109,42 @@
       '<small>' + peq + '</small><div class="big">' + grande + '</div>' + (linha ? '<div class="mt">' + linha + '</div>' : '') + (extra || '') +
       (botao ? '<div class="acts"><button type="button" class="hbtn w" data-a="' + botao[1] + '"' + (botao[2] != null ? ' data-v="' + esc(botao[2]) + '"' : '') + '>' + botao[0] + '</button></div>' : '') + '</div>' };
   }
+  /* PALAVRA-FAIXA-1: a mensagem do pastor passa na faixa; sem mensagem, o versiculo da semana. Tocar abre o texto inteiro. */
+  function slideMensagem() {
+    var P = window.G2_PUBLICO, l = P && P.mensagens ? P.mensagens(atualizarMensagem) : null, w = l && l[0];
+    if (!w) {
+      var v = window.G2_VERSICULO ? window.G2_VERSICULO() : null; if (!v) return null;
+      return slide('mensagem', 'passagem', 'VERSÍCULO DA SEMANA', '<span class="g2c-vers">' + esc(v.texto) + '</span>', esc(v.ref));
+    }
+    var t = String(w.texto || '').replace(/\s+/g, ' ').trim();
+    return slide('mensagem', 'palavra', 'PALAVRA DO PASTOR',
+      (w.imagemPath ? '<img class="g2c-img" data-g2c-img="' + esc(w.imagemPath) + '" alt="" hidden>' : '') + esc(w.titulo),
+      esc(t.length > 140 ? t.slice(0, 140).trim() + '…' : t), '<div class="g2c-dim g2c-ler">' + esc(w.autor || '') + ' · toque para ler</div>');
+  }
+  function fotoMensagem(raiz) {
+    var img = raiz.querySelector('[data-g2c-img]'), P = window.G2_PUBLICO;
+    if (img && P) P.imagem(img.getAttribute('data-g2c-img')).then(function (u) { if (u) { img.src = u; img.hidden = false; } });
+  }
+  function atualizarMensagem() {
+    var el = document.querySelector('.g2c > .hero[data-g2c-id="mensagem"]'), s = el && slideMensagem(); if (!s) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = s.html;
+    var novo = tmp.firstChild; el.innerHTML = novo.innerHTML; el.setAttribute('data-g2c-tema', novo.getAttribute('data-g2c-tema'));
+    fotoMensagem(el);
+  }
+  var toque = null;
+  document.addEventListener('pointerdown', function (ev) { toque = [ev.clientX, ev.clientY]; }, true);
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest && ev.target.closest('.g2c > .hero[data-g2c-id="mensagem"]');
+    if (!el || !window.G2_PUBLICO || !window.G2_PUBLICO.ler) return;
+    if (toque && ev.detail && Math.abs(ev.clientX - toque[0]) + Math.abs(ev.clientY - toque[1]) > 20) return;   // arrastou a faixa
+    window.G2_PUBLICO.ler();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.hero[data-g2c-id="mensagem"]') && window.G2_PUBLICO) { ev.preventDefault(); window.G2_PUBLICO.ler(); }
+  });
   function montarSlides(temAgenda) {
-    var l = [], cu = proximoCulto();
+    var l = [], cu = proximoCulto(), msg = slideMensagem();
+    if (msg) l.push(msg);
     if (cu && (cu.tituloPalavra || cu.tema || cu.pregador)) {
       l.push(slide('palavra', 'palavra', cu.data === hoje() ? 'PALAVRA DE HOJE' : 'PALAVRA DO PRÓXIMO CULTO',
         esc(cu.tituloPalavra || cu.tema || 'Pregação da Palavra'),
@@ -141,7 +175,8 @@
     l.push(slide('passagem', 'passagem', 'PASSAGEM DA SEMANA', esc(ps[0]), esc(ps[1])));
     return l;
   }
-  var CSS = '.g2c{position:relative;display:grid}.g2c>.hero{grid-area:1/1;margin:0!important;transition:opacity .55s ease,visibility .55s;opacity:0;visibility:hidden;position:relative;overflow:hidden}' +
+  var CSS = '.g2c>.hero[data-g2c-id="mensagem"]{cursor:pointer}.g2c-img{float:right;width:84px;height:84px;object-fit:cover;border-radius:var(--g-r-md);margin:0 0 8px 12px}.g2c-img[hidden]{display:none}.g2c-vers{display:block;font-size:17px;line-height:1.45}.g2c-ler{font-size:13px;margin-top:8px}' +
+    '.g2c{position:relative;display:grid}.g2c>.hero{grid-area:1/1;margin:0!important;transition:opacity .55s ease,visibility .55s;opacity:0;visibility:hidden;position:relative;overflow:hidden}' +
     '.g2c>.hero.on{opacity:1;visibility:visible}.g2c .g2c-ic{position:absolute;right:-14px;bottom:-18px;width:130px;height:130px;fill:none;stroke:currentColor;stroke-width:1.2;opacity:.13;pointer-events:none}' +
     '.g2c>.hero.g2c-s,.g2c>.hero.g2c-s *{color:var(--g-on-ink)}.g2c .g2c-dim{opacity:.75;font-weight:500}' +
     '.g2c-lista{list-style:none;margin:8px 0 0;padding:0;font-size:13px;line-height:1.6}.g2c-lista li{display:flex;gap:8px;flex-wrap:wrap}.g2c-lista b{min-width:96px}' +
@@ -204,6 +239,7 @@
     hero.parentNode.insertBefore(w, hero);
     hero.setAttribute('data-g2c-id', 'principal'); w.appendChild(hero);
     extras.forEach(function (s) { w.insertAdjacentHTML('beforeend', s.html); });
+    var sm = w.querySelector('.hero[data-g2c-id="mensagem"]'); if (sm) { sm.setAttribute('tabindex', '0'); fotoMensagem(sm); }
     pintarCores(w);
     var total = extras.length + 1, dots = document.createElement('div'); dots.className = 'g2c-dots';
     for (var i = 0; i < total; i++) { var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Destaque ' + (i + 1) + ' de ' + total); b.setAttribute('data-i', i); dots.appendChild(b); }

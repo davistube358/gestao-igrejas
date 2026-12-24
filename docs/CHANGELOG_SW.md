@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `pres2` · PRES-2 (Pastor comum sem financeiro; reabrir e contas só com Pastor Presidente).
 - `escevento1` · ESC-EVENTO-1 (sugestões no culto, locais por pessoa e excluir escala).
 - `relabas1` · RELAT-ABAS-1 (Relatórios em abas e organograma em árvore).
 - `gabinete9` · GAB-6 (cada pastor vê só a própria agenda; excluir agenda) + CALMIN-1.

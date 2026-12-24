@@ -278,11 +278,6 @@
     var ic = window.G2_NAV && G2_NAV.desenho ? G2_NAV.desenho(icone) : '';
     return '<button type="button" class="g2-lin" ' + attr + '><span class="g2-lin__ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ic + '</svg></span><span class="g2-lin__t">' + titulo + '<small>' + sub + '</small></span><span class="g-btn g-btn--sm g-btn--primary">' + botao + '</span></button>';
   }
-  /* AJUSTES-1: a Palavra do pastor em destaque em Ajustes; no Início não aparece mais (GAB-5A) */
-  function destaque() {
-    if (!ig() || cfg().token !== 'supabase-v39' || !papelTem(/master|pastor/i)) return '';
-    return '<button type="button" class="g2-destaque" data-pub-palavra><span class="g2-destaque__t">Palavra do pastor<small>Escreva ou cole a mensagem e publique</small></span><span class="g-btn g-btn--sm g-btn--secondary">Escrever</span></button>';
-  }
   function htmlIni() {
     if (!ig() || cfg().token !== 'supabase-v39') return '';
     var h = '';
@@ -386,7 +381,7 @@
       b.disabled = true; b.textContent = 'Publicando…';
       var dados = { id: na('pl-id').value, autor: na('pl-autor').value.trim(), titulo: partes.titulo, versiculo: na('pl-vers').value.trim(), texto: partes.texto, video: na('pl-video').value.trim() };
       enviarFoto().then(function (path) { if (path !== null) dados.imagem = path; return rpc('v39_public_word_save', { p_church_id: ig(), p: dados }); })
-        .then(function () { limparFoto(); pl.remove(); toast('Palavra publicada.'); })
+        .then(function () { limparFoto(); pl.remove(); toast('Palavra publicada.'); lidas.em = 0; })
         .catch(function (err) {
           b.disabled = false; b.textContent = 'Publicar';
           var m = String((err && (err.message || err.details)) || err);
@@ -394,7 +389,69 @@
         });
     }
   }
-  window.G2_PUBLICO = { pedidos: pedidos, blocoIni: blocoIni, destaque: destaque, acoesAviso: acoesAviso, palavra: palavra };
+  /* PALAVRA-FAIXA-1: mensagens publicadas, para qualquer pessoa da igreja ler (faixa do Inicio e tela completa). So na memoria. */
+  var lidas = { de: '', em: 0, lendo: false, lista: null }, fotos = {};
+  function mensagens(avisar) {
+    if (!ig() || cfg().token !== 'supabase-v39') return null;
+    var de = ig();
+    if (lidas.de !== de) lidas = { de: de, em: 0, lendo: false, lista: null };
+    if (!lidas.lendo && (!lidas.em || Date.now() - lidas.em > 300000)) {
+      var eu = lidas; eu.lendo = true;
+      rpc('v39_word_list', { p_church_id: de }).then(function (r) { eu.lista = (r && r.palavras) || []; })
+        .catch(function (e) { if (!eu.lista) eu.lista = []; console.info('[2Gather][palavra] indisponivel', (e && e.message) || e); })
+        .then(function () { eu.lendo = false; eu.em = Date.now(); if (eu === lidas && avisar) avisar(); });
+    }
+    return lidas.lista;
+  }
+  function imagem(path) {
+    if (!path) return Promise.resolve('');
+    if (!fotos[path]) fotos[path] = cliente().then(function (c) { return c.storage.from('2gather-media').download(path); })
+      .then(function (r) { if (r.error) throw r.error; return URL.createObjectURL(r.data); })
+      .catch(function () { delete fotos[path]; return ''; });
+    return fotos[path];
+  }
+  var lt = null;
+  function data(x) { return new Date(x).toLocaleDateString('pt-BR'); }
+  function mostrarLeitura(id) {
+    var l = lidas.lista || [], w = l.filter(function (x) { return x.id === id; })[0] || l[0];
+    var v = window.G2_VERSICULO ? window.G2_VERSICULO() : null;
+    var corpo;
+    if (w) {
+      var video = /^https:\/\//i.test(w.video || '') ? '<a class="g-btn g-btn--primary" target="_blank" rel="noopener" href="' + esc(w.video) + '">Assistir</a>' : '';
+      var outras = l.filter(function (x) { return x.id !== w.id; });
+      corpo = (w.imagemPath ? '<img data-pal-img="' + esc(w.imagemPath) + '" alt="Imagem da mensagem" hidden style="width:100%;height:auto;border-radius:var(--g-r-md);margin-bottom:12px">' : '') +
+        (w.versiculo ? '<div class="g-eyebrow">' + esc(w.versiculo) + '</div>' : '') +
+        '<h3 class="g-h2">' + esc(w.titulo) + '</h3><p class="g-sm g-muted">' + esc([w.autor, data(w.publicadoEm)].filter(Boolean).join(' · ')) + '</p>' +
+        '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(w.texto) + '</p>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:var(--g-s2)">' + video + '<button type="button" class="g-btn g-btn--outline" data-ler="enviar" data-id="' + esc(w.id) + '">Compartilhar</button></div>' +
+        (outras.length ? '<h3 class="g-section-title">Anteriores</h3><div class="g-list">' + outras.map(function (x) {
+          return '<button type="button" class="g-list__item" style="width:100%;border:0;text-align:left;font:inherit;cursor:pointer" data-ler="abrir" data-id="' + esc(x.id) + '"><span class="g-list__body"><span class="g-list__title">' + esc(x.titulo) + '</span><span class="g-list__meta">' + data(x.publicadoEm) + '</span></span></button>'; }).join('') + '</div>' : '');
+    } else {
+      corpo = v ? '<div class="g-eyebrow">VERSÍCULO DA SEMANA</div><h3 class="g-h2">' + esc(v.texto) + '</h3><p class="g-muted">' + esc(v.ref) + '</p><p class="g-help">A próxima mensagem do pastor aparece aqui.</p>' : '<p class="g-muted">Nenhuma mensagem publicada.</p>';
+    }
+    if (!lt) { lt = document.createElement('div'); lt.className = 'g-overlay g-overlay--sheet'; lt.style.zIndex = '1240'; lt.addEventListener('click', cliqueLeitura); }
+    lt.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Palavra do pastor"><div class="g-modal__head"><h2 class="g-h2">Palavra do pastor</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-ler="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body">' + corpo + '</div></div>';
+    document.body.appendChild(lt);
+    var m = lt.querySelector('.g-modal'); if (m) m.scrollTop = 0;
+    var img = lt.querySelector('[data-pal-img]');
+    if (img) imagem(img.getAttribute('data-pal-img')).then(function (u) { if (u) { img.src = u; img.hidden = false; } });
+  }
+  function ler(id) {
+    if (lidas.lista && lidas.de === ig()) return mostrarLeitura(id);
+    mensagens(function () { mostrarLeitura(id); });
+  }
+  function cliqueLeitura(e) {
+    var b = e.target.closest('[data-ler]'); if (!b) return;
+    if (b.dataset.ler === 'fechar') lt.remove();
+    else if (b.dataset.ler === 'abrir') mostrarLeitura(b.dataset.id);
+    else {
+      var w = (lidas.lista || []).filter(function (x) { return x.id === b.dataset.id; })[0]; if (!w) return;
+      var t = w.titulo + (w.versiculo ? '\n' + w.versiculo : '') + '\n\n' + w.texto + '\n\n' + w.autor;
+      if (navigator.share) navigator.share({ text: t }).catch(function () {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
+    }
+  }
+
+  window.G2_PUBLICO = { pedidos: pedidos, blocoIni: blocoIni, acoesAviso: acoesAviso, palavra: palavra, mensagens: mensagens, imagem: imagem, ler: ler };
 
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
