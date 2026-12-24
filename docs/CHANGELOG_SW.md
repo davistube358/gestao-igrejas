@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `jamembro1` · JA-MEMBRO-1 (quem já é da igreja não recebe o botão de registrar visita).
 - `inicioa1` · INICIO-A-1 (topo e lateral brancos com divisórias, cartões com borda).
 - `contraste1` · CONTRASTE-1 (contraste maior só no cadastro e na agenda; o Início não muda).
 - `inicio-orig1` · INICIO-ORIG-1 (tela inicial volta às cores originais; as demais seguem o mesmo padrão).
