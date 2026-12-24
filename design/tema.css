@@ -192,3 +192,29 @@
 :root:not([data-theme="dark"]) .g-sidebar__nav button:is(.is-active, .on) { position: relative; }
 :root:not([data-theme="dark"]) .g-sidebar__nav button:is(.is-active, .on)::before { content: ""; position: absolute; left: -2px; top: 9px; bottom: 9px; width: 4px; border-radius: var(--g-r-full); background: var(--g-coral); }
 @media (min-width: 769px) { :root:not([data-theme="dark"]) #main .g-tile__label { font-weight: 700; color: var(--g-ink); } }
+/* CAD-MSG-1: mensagens do cadastro (janela grande com ícone animado) */
+.cad-msg { text-align: center; padding: 4px 2px 2px; }
+.cad-msg p { margin: 4px 0 10px; color: var(--g-muted); font-size: 14px; line-height: 1.45; }
+.cad-msg .g-btn { width: 100%; margin-top: 10px; white-space: normal; }
+.cad-msg__it { display: block; margin-top: 8px; padding: 9px; border-radius: var(--g-r-md); background: var(--g-warning-soft); color: var(--g-ink); font-weight: 800; }
+.cad-av { position: relative; width: 84px; height: 84px; margin: 4px auto 12px; border-radius: var(--g-r-full); }
+.cad-av svg { width: 84px; height: 84px; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.cad-av::after { content: ""; position: absolute; inset: 0; border-radius: var(--g-r-full); border: 4px solid currentColor; opacity: 0; animation: cad-onda 2s ease-out 3; pointer-events: none; }
+.cad-av--ok { background: var(--g-success-soft); color: var(--g-success-ink); animation: cad-pulo .9s ease-out .25s 1; }
+.cad-av--ok path { stroke-dasharray: 80; animation: cad-traco .7s ease-out both; }
+.cad-av--no { background: color-mix(in srgb, var(--g-danger) 14%, var(--g-surface)); color: var(--g-danger); animation: cad-treme .8s .2s 2; }
+.cad-av--at, .cad-av--q { background: var(--g-warning-soft); color: var(--g-warning-ink); animation: cad-balanca 1.4s ease-in-out 3; }
+.cad-av--in { background: var(--g-info-soft); color: var(--g-info); }
+.cad-av--in svg { animation: cad-respira 1.6s ease-in-out 3; }
+@keyframes cad-traco { from { stroke-dashoffset: 80; } to { stroke-dashoffset: 0; } }
+@keyframes cad-pulo { 50% { transform: scale(1.16); } }
+@keyframes cad-onda { 0% { transform: scale(1); opacity: .7; } 70%, 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes cad-treme { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+@keyframes cad-balanca { 15% { transform: rotate(-12deg) scale(1.08); } 30% { transform: rotate(10deg) scale(1.08); } 45% { transform: rotate(-6deg); } 60% { transform: rotate(0); } }
+@keyframes cad-respira { 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .cad-av, .cad-av::after, .cad-av svg, .cad-av path { animation: none !important; } }
+/* "Falta aqui" maior */
+.cad-etapas #main #cad-roteiro .g-alert.cad-passo-falta { padding: 10px 12px; border: 2px solid currentColor; }
+.cad-etapas #main #cad-roteiro .g-alert.cad-passo-falta > b { font-size: 15px; }
+.cad-etapas #main #cad-roteiro .cad-passo-falta .g-btn { min-height: 34px; height: 34px; font-size: 13px; font-weight: 800; }
+#modal-sheet .cad-msg .g-h2, #modal-sheet .cad-av + .g-h2 { padding: 0; text-align: center; }
