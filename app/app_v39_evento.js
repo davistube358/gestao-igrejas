@@ -5,7 +5,7 @@
    v39_min_location_note_set, v39_kids_room_guidance_set e v39_min_locations (MIN_SALAS_1). */
 (function () {
   'use strict';
-  var VERSAO = 'EVT-2';
+  var VERSAO = 'EVT-5';   // EVT-5: cores prontas para tocar
   var S = { m: null, e: null, pend: [], loc: {}, locCarga: {}, aba: 'active', q: '', salvando: false };
   function U() { return (window.G2_MIN && window.G2_MIN._u) || null; }
   function $(id) { return document.getElementById(id); }
@@ -51,13 +51,27 @@
       var info = d.info || {}, cores = (info.cores || []).filter(corOk), pode = d.podeEditar && aberto(S.e);
       if (!pode) return U().modal('<h2 class="g-h2">Paleta de cores</h2>' + (info.paleta ? '<div class="nm">' + esc(info.paleta) + '</div>' : '') + bolinhas(cores) + fechar());
       S.cores = cores.slice();
+      if (S.m.tipo !== 'kids') {   // PALETA-2: cores prontas para tocar (antes o "+ Cor" nascia cinza e era salvo assim)
+        U().modal('<h2 class="g-h2">Paleta de cores</h2><div class="sb">Toque em até 5 cores.</div><div class="evx-grid" id="evx-grid"></div>' +
+          '<label for="evx-outra">Outra cor</label><div class="evx-lado" style="justify-content:flex-start"><input type="color" id="evx-outra" value="#2F6BD8"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-evx="outraCor">Adicionar</button></div>' +   // ds-exception: cor inicial do seletor da igreja
+          '<label>Escolhidas</label><div id="evx-pal-l"></div><label for="evx-pal">Nome (opcional)</label><input id="evx-pal" maxlength="80" placeholder="Ex.: tons terrosos" value="' + esc(info.paleta) + '"><div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarPaleta">Salvar</button>' + fechar());
+        return pintarCores();
+      }
       U().modal('<h2 class="g-h2">Paleta de cores</h2><label>Nome (opcional)</label><input id="evx-pal" maxlength="80" placeholder="Ex.: tons terrosos" value="' + esc(info.paleta) + '"><label>Cores (até 5)</label><div id="evx-pal-l"></div>' +
         '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-evx="maisCor">+ Cor</button><div class="gap"></div><button class="g-btn g-btn--primary" data-evx="salvarPaleta">Salvar</button>' + fechar());
       pintarCores();
     });
   }
+  var PRONTAS = [['Preto', '#111111'], ['Branco', '#FFFFFF'], ['Cinza', '#808080'], ['Marinho', '#1B2A5B'], ['Azul', '#2F6BD8'], ['Roxo', '#6B3FA0'], ['Lilás', '#9B72CF'], ['Vinho', '#8E1F2F'],   // ds-exception: cores de roupa
+    ['Vermelho', '#D33A2C'], ['Laranja', '#F08A2E'], ['Amarelo', '#E8C23A'], ['Verde', '#2E7D4F'], ['Oliva', '#5C6B3A'], ['Marrom', '#8C5A3C'], ['Bege', '#C9A27E'], ['Rosa', '#E88FB0']];   // ds-exception: cores de roupa
+  function posCor(c) { return S.cores.map(function (x) { return x.toUpperCase(); }).indexOf(String(c).toUpperCase()); }
+  function porCor(c) { if (posCor(c) >= 0) return; if (S.cores.length >= 5) return U().toast('São até 5 cores.', true); S.cores.push(c); }
+  function corTocar(c) { lerCores(); var i = posCor(c); if (i >= 0) S.cores.splice(i, 1); else porCor(c); pintarCores(); }
+  function outraCor() { lerCores(); porCor($('evx-outra').value); pintarCores(); }
   function pintarCores() {
     var box = $('evx-pal-l'); if (!box) return;
+    var g = $('evx-grid');
+    if (g) g.innerHTML = PRONTAS.map(function (p) { var on = posCor(p[1]) >= 0; return '<button type="button" class="evx-sw' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-evx="corTocar" data-v="' + p[1] + '"><i style="background:' + p[1] + '"></i>' + p[0] + '</button>'; }).join('');
     box.innerHTML = S.cores.map(function (c, i) { return '<div class="evx-reg evx-lado"><input type="color" class="evx-cor" data-i="' + i + '" value="' + c + '" aria-label="Cor ' + (i + 1) + '"><button type="button" class="evx-link" data-evx="tirarCor" data-v="' + i + '">Tirar</button></div>'; }).join('');
   }
   function lerCores() { Array.prototype.forEach.call(document.querySelectorAll('.evx-cor'), function (el) { S.cores[Number(el.getAttribute('data-i'))] = el.value; }); }
@@ -307,7 +321,7 @@
   }
 
   var ACOES = {
-    paleta: function () { S.depois = null; paleta(); }, maisCor: maisCor, tirarCor: tirarCor, salvarPaleta: salvarPaleta, lembrarTodos: lembrarTodos, novoLocal: novoLocal, ponto: marcarPonto, verPonto: verPonto, salvarPonto: salvarPonto, situacaoPonto: situacaoPonto,
+    paleta: function () { S.depois = null; paleta(); }, maisCor: maisCor, corTocar: corTocar, outraCor: outraCor, tirarCor: tirarCor, salvarPaleta: salvarPaleta, lembrarTodos: lembrarTodos, novoLocal: novoLocal, ponto: marcarPonto, verPonto: verPonto, salvarPonto: salvarPonto, situacaoPonto: situacaoPonto,
     historico: historico, comentarios: comentarios, comentar: comentar, apagar: apagar, lembrar: lembrar,
     editarSalas: editarSalas, salvarSalas: salvarSalas, editarLocal: editarLocal, salvarLocal: salvarLocal,
     abaLoc: function (v) { S.aba = v; U().pintar(); }, verLocal: verLocal, salvarNota: salvarNota,
@@ -331,6 +345,7 @@
       '.evx-item:first-child{border-top:0}.evx-item[hidden]{display:none}.evx-item .info{flex:1;min-width:0}.evx-item .info span,.evx-item .info b{display:block}.evx-ic{width:44px;height:44px;flex:none;border-radius:12px;background:var(--g-cloud);display:flex;align-items:center;justify-content:center}' +
       '.evx-reg{padding:10px 0;border-top:1px solid var(--g-line);font:14px var(--g-font-ui)}.evx-lado{display:flex;justify-content:space-between;align-items:center;gap:12px}' +
       '.evx-link{background:none;border:0;padding:6px 0;font:12px var(--g-font-ui);color:var(--g-muted);text-decoration:underline;cursor:pointer}' +
+      '.evx-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.evx-sw{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:0;font:600 12px var(--g-font-ui);color:var(--g-ink);cursor:pointer}.evx-sw i{display:block;width:48px;height:48px;border-radius:var(--g-r-full);border:1px solid var(--g-muted)}.evx-sw.on i{outline:3px solid var(--g-coral);outline-offset:2px}' +
       '.evx-cores{display:inline-flex;gap:4px;vertical-align:middle}.evx-cores i{width:18px;height:18px;border-radius:var(--g-r-full);border:1px solid var(--g-line)}.evx-cor{width:64px;height:44px;border:0;background:none}.evx-ori{background:var(--g-cloud);border-radius:14px;padding:10px 12px;margin-top:8px}.evx-ori b,.evx-ori span{display:block}.evx-busca{width:100%;min-height:44px;margin-bottom:8px;padding:8px 14px;border:1px solid var(--g-line);border-radius:14px;background:var(--g-surface);color:var(--g-ink);font:14px var(--g-font-ui)}';
     document.head.appendChild(st);
   }

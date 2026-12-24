@@ -17,7 +17,7 @@
    O WhatsApp continua pelo wa.me do líder (na sala do culto, módulo Kids); depois vira mensagem automática pela API. */
 (function () {
   'use strict';
-  var VERSAO = 'ESCALA-12';   // ESCALA-12 (GAB-3): aviso gab_* abre o item no Gabinete. Antes: ESCALA-10 (MIN-PADRAO-1): escalas e trocas de todos os ministérios no Início, nos Avisos e no ministério.   // ESCALA-9 (AVISOS-LIMPAR-1): botão Limpar lidas nos Avisos. Antes: ESCALA-8 (MIN-ESC-1): aviso min_* abre o ministério. Antes: ESCALA-7
+  var VERSAO = 'ESCALA-14';   // ESCALA-14: blocoMin só com os pedidos de troca. Antes: ESCALA-12 (GAB-3): aviso gab_* abre o item no Gabinete. Antes: ESCALA-10 (MIN-PADRAO-1): escalas e trocas de todos os ministérios no Início, nos Avisos e no ministério.   // ESCALA-9 (AVISOS-LIMPAR-1): botão Limpar lidas nos Avisos. Antes: ESCALA-8 (MIN-ESC-1): aviso min_* abre o ministério. Antes: ESCALA-7
   if (window.G2_ESCALA) return;
   console.info('[2Gather] escala ' + VERSAO);
 
@@ -197,13 +197,13 @@
       '<div class="sb" style="margin-top:6px">Depois de confirmar, a escala fica no sino (Avisos), com lembretes 24 h, 12 h e 2 h antes.</div></div>';
   }
   /* bloco dentro da tela do ministério (abas Hoje e Escala) */
-  function blocoMin(minId, semId) {
+  function blocoMin(minId, semId, soPedidos) {
     var rm = E.min; if (!rm) { if (!E.carregando && Date.now() - E.em > 15000) carregar().then(repintarMin); return ''; }
-    var es = escalasMin().filter(function (x) { return x.ministerioId === minId && x.staffId !== semId; });   // MIN-TELAS-1: a do destaque não repete
+    var es = soPedidos ? [] : escalasMin().filter(function (x) { return x.ministerioId === minId && x.staffId !== semId; });   // MIN-TELAS-1: a do destaque não repete
     var f = function (t) { return t.ministerioId === minId; };
     var pm = marcaMin((rm.paraMim || []).filter(f)), au = marcaMin((rm.autorizar || []).filter(f));
     if (!es.length && !pm.length && !au.length) return '';
-    return '<div class="nm" style="margin:6px 2px">Minhas escalas neste ministério</div><div class="g-card" style="padding:2px 14px;margin-bottom:12px">' + pedidos(au, pm, es) + '</div>';
+    return '<div class="nm" style="margin:6px 2px">' + (soPedidos ? 'Pedidos de troca' : 'Minhas escalas neste ministério') + '</div><div class="g-card" style="padding:2px 14px;margin-bottom:12px">' + pedidos(au, pm, es) + '</div>';
   }
   function repintarMin() { if (window.G2_MIN && G2_MIN.mudouEscala) G2_MIN.mudouEscala(); }
   function pedidos(au, pm, es) {

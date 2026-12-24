@@ -44,7 +44,7 @@
    Diagnóstico no Console: G2_MIN.versao, G2_MIN._s */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-33';   // MIN-33: escala do líder por função, com troca direta na linha. Antes: MIN-32   // EVT-1: Detalhes, Salas e Local completos; cadastro de locais do ministério. Antes: MIN-31   // ESCALA-GERAL-1: cartão da escala (horário, sua função, três contadores) e Panorama por pessoa. Antes: MIN-30   // MUS-EV-1: abas Músicas e Roteiro. Antes: MIN-29   // ESCALA-EV-1: confirmar presença no evento e escala por Membros/Funções. Antes: MIN-28   // MIN-TELAS-1: linha abre a pessoa (tela única), busca e filtros; voluntário vê "Minha escala". Antes: MIN-27   // MIN-PADRAO-1: abas Hoje, Equipe, Escala e Mais e a escala completa do Kids em todos os ministérios.   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
+  var VERSAO = 'MIN-38';   // MIN-38: aba Escala em resumo (ESCALA-RESUMO-1). Antes: MIN-33: escala do líder por função, com troca direta na linha. Antes: MIN-32   // EVT-1: Detalhes, Salas e Local completos; cadastro de locais do ministério. Antes: MIN-31   // ESCALA-GERAL-1: cartão da escala (horário, sua função, três contadores) e Panorama por pessoa. Antes: MIN-30   // MUS-EV-1: abas Músicas e Roteiro. Antes: MIN-29   // ESCALA-EV-1: confirmar presença no evento e escala por Membros/Funções. Antes: MIN-28   // MIN-TELAS-1: linha abre a pessoa (tela única), busca e filtros; voluntário vê "Minha escala". Antes: MIN-27   // MIN-PADRAO-1: abas Hoje, Equipe, Escala e Mais e a escala completa do Kids em todos os ministérios.   // KIDS-24: no Kids, a aba "Mais" substitui o menu ⋯. Antes: MIN-25 //   // KIDS-20: no Kids, abas Hoje/Crianças/Escala e menu ⋯   // MIN-24: botão Excluir evento (cancela com motivo). Antes: MIN-23 //   // MIN-23 (MIN-APP-2): desktop igual ao mockup (abas sublinhadas, pílulas compactas, Evento em coral, sem Ativo repetido). Antes: MIN-22 (MIN-APP-1).
   var VERSAO_ANT3 = 'MIN-21';   // MIN-21 (MIN_ESC_1): aba Indisponibilidade (calendário) e escala por evento em todos os ministérios (app_v39_min_escala.js). Antes: MIN-20
   var VERSAO_ANT1 = 'MIN-20';   // MIN-20 (CULTO-FIN-1): botão Abrir em Cultos também para quem só vê ou lança os valores do culto. Antes: MIN-19   // MIN-19 (CAL-1C): arrastar evento próprio do ministério no calendário (salva pelo v39_min_event_save, como o Editar). Antes: MIN-18   // MIN-18 (CAL-1B): Local do cadastro de Locais, Quem vê e aprovação no evento do ministério. Antes: MIN-17   // MIN-17 (CAL-1A): Agenda do ministério em calendário (Lista | Calendário)
   var VERSAO_ANT0 = 'MIN-16';   // MIN-16 (PERFIS_FIM_C): botão Perfis da Equipe só para quem ainda tem perfil no ministério
@@ -316,6 +316,11 @@
     '.mn-mc__sb{color:var(--g-muted);font-size:13px;margin-top:2px}.mn-mc__tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}' +
     '.mn-dayh{display:flex;align-items:baseline;gap:10px;margin:18px 0 8px}.mn-dayh__d{font:800 30px/1 var(--g-font-display);color:var(--g-ink);min-width:38px}' +
     '.mn-dayh__w{font:600 15px var(--g-font-ui);color:var(--g-ink)}.mn-dayh__r{font-size:13px;color:var(--g-muted)}.mn-dayh__ln{flex:1;border-top:1px solid var(--g-line);align-self:center}' +
+    '@media(max-width:1100px){.mn-hub.mn-hub--res .mn-hub__side{display:none}}' +
+    '.mn-res__topo{display:flex;justify-content:flex-end;gap:8px;margin:0 0 10px}.mn-res__ib{width:44px;height:44px;border-radius:var(--g-r-md);border:1px solid var(--g-line);background:var(--g-surface);color:var(--g-ink);display:grid;place-items:center;cursor:pointer}.mn-res__ib.on{background:var(--g-ink);color:var(--g-on-ink)}' +
+    '.mn-res__l{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;min-height:32px}.mn-res__f{display:flex;align-items:center;gap:6px;font:600 14px var(--g-font-ui);color:var(--g-ink)}.mn-res__av{display:flex;align-items:center;padding-left:6px}.mn-res__mais{margin-left:4px;font:800 12px var(--g-font-ui);color:var(--g-muted)}' +
+    '.mn-res__ft{display:flex;gap:16px;align-items:center;margin-top:10px}.mn-res__n{display:inline-flex;gap:4px;align-items:center;font:700 13px var(--g-font-ui);color:var(--g-muted)}.mn-res__cores{display:inline-flex;gap:3px}.mn-res__cores i{width:16px;height:16px;border-radius:var(--g-r-full);border:1px solid var(--g-muted)}' +
+    '.mn-res__av2,.mn-res__bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}' +
     '.mn-ev__h{font:800 14px/20px var(--g-font-display);color:var(--g-muted)}.mn-pan{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}' +
     '.mn-pan__c{background:var(--g-surface);color:var(--g-ink);border:2px solid var(--g-line);border-radius:var(--g-r-full);padding:2px 10px;min-height:32px;font:600 12px var(--g-font-ui);cursor:pointer}' +
     '.g-card.mn-ev{border-radius:var(--g-r-lg);padding:14px 16px;margin:0 0 10px}.mn-ev__nm{font:800 18px/24px var(--g-font-display);color:var(--g-ink)}' +
@@ -434,7 +439,7 @@
     var temHoje = geral && m.status === 'active' && !!(window.G2_MINESC && G2_MINESC.ativo());
     var kids = m.tipo === 'kids' && m.status === 'active' && !!(window.G2_KIDS && window.G2_KIDS.telaSala);   // KIDS-20
     var abas = kids ? [['sala', 'Hoje'], ['criancas', 'Crianças'], ['agenda', 'Escala'], ['mais', 'Mais']]
-      : (temHoje ? [['hoje', lid ? 'Hoje' : 'Minha escala']] : []).concat([['equipe', 'Equipe'], ['agenda', geral ? 'Escala' : 'Agenda'], ['mais', 'Mais']]);
+      : (temHoje ? [['hoje', 'Hoje']] : []).concat([['equipe', 'Equipe'], ['agenda', geral ? 'Escala' : 'Agenda'], ['mais', 'Mais']]);
     var extras = extrasMin(m, lid, kids).filter(function (a) { return !abas.some(function (b) { return b[0] === a[0]; }); });
     var validas = abas.concat(extras).map(function (a) { return a[0]; });
     if (validas.indexOf(S.aba) < 0) S.aba = kids ? 'sala' : temHoje ? 'hoje' : 'agenda';
@@ -443,7 +448,7 @@
       return '<button data-m="abaMin" data-v="' + a[0] + '" class="' + (S.aba === a[0] || (sub && a[0] === 'mais') ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>';
     if (sub) h += '<div class="mn-volta"><button class="g-btn g-btn--outline g-btn--sm" data-m="abaMin" data-v="mais">‹ Mais</button><b>' + sub[1] + '</b></div>';
     if (S.aba === 'hoje') { carregarResumo(m); h += (!lid && G2_MINESC.minha ? G2_MINESC.minha : G2_MINESC.hoje)(m, lid, S.eventos[m.id]); }
-    else if (S.aba === 'agenda') h += '<div class="mn-hub"><div class="mn-hub__side">' + hubLado(m) + '</div><div class="mn-hub__main">' + telaAgenda(m, lid) + '</div></div>';
+    else if (S.aba === 'agenda') h += '<div class="mn-hub' + (m.tipo === 'kids' ? '' : ' mn-hub--res') + '"><div class="mn-hub__side">' + hubLado(m) + '</div><div class="mn-hub__main">' + telaAgenda(m, lid) + '</div></div>';
     else if (S.aba === 'criancas') h += window.G2_KIDS.tela(m);
     else if (S.aba === 'sala') h += window.G2_KIDS.telaSala(m);
     else if (S.aba === 'mais') h += telaMais(m, lid);
@@ -457,7 +462,7 @@
     return h;
   }
   /* ───────── MIN-8: Agenda em cards (data, evento, escala) ───────── */
-  var AG = { resumo: {}, carregando: {}, fotos: {}, pedidas: {}, aba: 'prox', modo: 'lista' };   // MIN-17: modo lista | cal
+  var AG = { quem: 'minhas', resumo: {}, extras: {}, carregando: {}, fotos: {}, pedidas: {}, aba: 'prox', modo: 'lista' };   // MIN-17: modo lista | cal
   var MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   var SEMANA = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
   var COR_RESP = { confirmed: 'var(--g-success)', pending: 'var(--g-warning-ink)', declined: 'var(--g-danger)' };
@@ -544,9 +549,66 @@
         (acao === 'ajustarEv' ? (e.cultoId ? 'Ajustar' : 'Editar') + (m.tipo === 'kids' ? ' · salas e escala' : ' · escala') : 'Salas e escala') + ' ›</span></div>' : '') +
       '</div>';
   }
+  /* ESCALA-RESUMO-1: na aba Escala (menos Kids) o cartão traz só o resumo do culto */
+  function carregarExtras(m) {
+    if (AG.extras[m.id] !== undefined) return;
+    AG.extras[m.id] = {};
+    rpc('v39_min_schedule_extras', { p_ministry_id: m.id }).then(function (l) {
+      var mp = {}; (Array.isArray(l) ? l : []).forEach(function (x) { mp[x.eventoId] = x; }); AG.extras[m.id] = mp; pintar();
+    }).catch(function () {});   // sem a função no banco, o cartão sai sem músicas, comentários e cores
+  }
+  var IR = {
+    gente: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 15c2.2.6 3.5 2.3 3.5 5"/></svg>',
+    nota: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>',
+    balao: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    mais: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
+  };
+  function cardResumo(m, lid, e) {
+    var mp = AG.resumo[m.id], x = mp && mp[e.id], es = (x && x.escalados) || [], ex = (AG.extras[m.id] || {})[e.id];
+    var meus = window.G2_ESCALA && G2_ESCALA.minhas ? G2_ESCALA.minhas().filter(function (q) { return q.eventoId === e.id; }) : [];
+    var fun = es.filter(function (p) { return p.eu; }).map(function (p) { return p.funcao; }).filter(function (f, i, a) { return f && a.indexOf(f) === i; });
+    if (!fun.length) fun = meus.map(function (q) { return q.funcao; });
+    var ico = function (i, n, t) { return '<span class="mn-res__n" title="' + t + '">' + i + n + '</span>'; };
+    var avisos = (e.status === 'cancelled' || e.status === 'completed' ? pill((ST_EV[e.status] || [e.status])[0], (ST_EV[e.status] || [])[1] || 'var(--g-muted)') : '') +
+      (x && x.rascunhos ? '<span class="g-badge g-badge--warning">' + x.rascunhos + ' em rascunho</span>' : '') +
+      (x && x.semResposta24h ? '<span class="g-badge g-badge--danger">sem resposta</span>' : '') +
+      (lid && x && x.recusados ? '<span class="g-badge g-badge--danger">' + x.recusados + ' não pode(m)</span>' : '') +
+      (x && x.trocas ? '<span class="g-badge g-badge--lavender">' + x.trocas + ' troca(s)</span>' : '') + (window.G2_LOC ? G2_LOC.seloAprovacao(e) : '');
+    var cores = ex ? (ex.cores || []).filter(function (c) { return /^#[0-9A-Fa-f]{6}$/.test(c); }) : [];
+    var h = '<div class="g-card mn-ev mn-res"' + (e.status === 'cancelled' ? ' style="opacity:.6"' : '') + '><div data-m="abrirEv" data-v="' + esc(e.id) + '" style="cursor:pointer">' +
+      '<div class="mn-ev__h">' + esc(horaBr(e.inicio)) + (e.travado ? ' · travado' : '') + '</div><div class="mn-ev__nm">' + esc(e.nome) + '</div>' +
+      '<div class="mn-res__l"><span class="' + (fun.length ? 'mn-res__f' : 'sb') + '">' + (fun.length ? fun.map(function (f) { return (window.G2_FUNICO ? G2_FUNICO(f) : '') + esc(f); }).join(', ') : es.length ? 'Você não está nesta escala' : mp === undefined ? 'Carregando escala…' : 'Equipe ainda não escalada') + '</span>' +
+      '<span class="mn-res__av">' + es.slice(0, 6).map(avatar).join('') + (es.length > 6 ? '<span class="mn-res__mais">+' + (es.length - 6) + '</span>' : '') + '</span></div>' +
+      '<div class="mn-res__ft">' + ico(IR.gente, es.length, 'Pessoas escaladas') + (ex && ehLouvor(m) ? ico(IR.nota, ex.musicas, 'Músicas') : '') + (ex ? ico(IR.balao, ex.comentarios, 'Comentários') : '') +
+      (cores.length ? '<span class="mn-res__cores" title="' + esc('Cores da roupa' + (ex.paleta ? ': ' + ex.paleta : '')) + '">' + cores.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span>' : '') + '</div>' +   // ds-exception: cor gravada pela igreja
+      (avisos ? '<div class="mn-res__av2">' + avisos + '</div>' : '') + '</div>';
+    meus.forEach(function (q) {
+      if (e.status === 'cancelled' || e.status === 'completed') return;
+      var b = q.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary g-btn--sm" data-e="mConfirmar" data-v="' + esc(q.staffId) + '">Confirmo</button>' +
+        (q.resposta !== 'declined' ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="mNaoPosso" data-v="' + esc(q.staffId) + '">Não posso</button>' : '') : '';
+      h += '<div class="mn-res__bt">' + (q.transferencia ? '<span class="sb">Troca pedida para ' + esc(q.transferencia.para) + '</span>' : b || '<span class="g-badge g-badge--success">confirmado</span>') + '</div>';
+    });
+    return h + '</div>';
+  }
+  function topoResumo(m, lid) {
+    var itens = (window.G2_ESCAUTO ? G2_ESCAUTO.botao(m, lid) : '') + (window.G2_BLOQ && m.status === 'active' ? G2_BLOQ.botaoDe({ min: m.id }) : '') +
+      (lid && m.status === 'active' ? '<button class="g-btn g-btn--outline" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>' : '');
+    var h = '<div class="mn-res__topo">' + (window.G2_CAL ? '<button type="button" class="mn-res__ib' + (AG.modo === 'cal' ? ' on' : '') + '" data-m="agModo" data-v="' + (AG.modo === 'cal' ? 'lista' : 'cal') + '" aria-label="' + (AG.modo === 'cal' ? 'Ver em lista' : 'Ver em calendário') + '" aria-pressed="' + (AG.modo === 'cal') + '">' + IR.cal + '</button>' : '') +
+      (itens ? '<button type="button" class="mn-res__ib' + (AG.mais ? ' on' : '') + '" data-m="agMais" aria-label="Adicionar" aria-expanded="' + !!AG.mais + '">' + IR.mais + '</button>' : '') + '</div>';
+    if (itens && AG.mais) h += '<div class="g-card">' + itens + (m.acompanhaCultos ? '<div class="sb">Cada culto da igreja gera automaticamente um evento deste ministério.</div>' : '') + '</div>';
+    return h;
+  }
   function telaAgenda(m, lid) {
-    var ev = S.eventos[m.id], h = '';
-    if (m.tipo !== 'kids' && window.G2_ESCALA && G2_ESCALA.blocoMin) h += G2_ESCALA.blocoMin(m.id);   // minhas escalas e trocas neste ministério
+    var ev = S.eventos[m.id], h = '', kids = m.tipo === 'kids';
+    if (!kids) {
+      if (window.G2_ESCALA && G2_ESCALA.blocoMin) h += G2_ESCALA.blocoMin(m.id, null, true);   // pedidos de troca
+      h += topoResumo(m, lid);
+      if (!ev) return h + '<div class="g-empty">Carregando agenda…</div>';
+      if (ev.erro) return h + '<div class="g-alert g-alert--danger">' + esc(ev.erro) + '</div>';
+      carregarResumo(m); carregarExtras(m);
+      if (AG.modo === 'cal' && window.G2_CAL) return h + calMinisterio(m, lid, ev);
+    } else {
     if (window.G2_ESCAUTO) h += G2_ESCAUTO.botao(m, lid);   // ESC-AUTO-1
     if (window.G2_BLOQ && m.status === 'active') h += G2_BLOQ.botaoDe({ min: m.id });   // BLOQUEIO-2
     if (lid && m.status === 'active') h += '<button class="g-btn g-btn--outline" data-m="novoEv">+ Evento do ministério</button><div class="gap"></div>';
@@ -556,20 +618,35 @@
     if (window.G2_CAL) h += '<div class="mn-seg mn-seg--sm"><button data-m="agModo" data-v="lista" class="' + (AG.modo !== 'cal' ? 'on' : '') + '">Lista</button>' +
       '<button data-m="agModo" data-v="cal" class="' + (AG.modo === 'cal' ? 'on' : '') + '">Calendário</button></div>';   // MIN-17
     if (AG.modo === 'cal' && window.G2_CAL) return h + calMinisterio(m, lid, ev);
+    }
     var hj = dia(new Date().toISOString());
     var prox = ev.filter(function (e) { return dia(e.inicio) >= hj; }), pass = ev.filter(function (e) { return dia(e.inicio) < hj; }).reverse();
-    if (m.acompanhaCultos) h += '<div class="ini-sub" style="margin:0 0 8px">Cada culto da igreja gera automaticamente um evento deste ministério (mesma data e horário).</div>';
+    if (kids && m.acompanhaCultos) h += '<div class="ini-sub" style="margin:0 0 8px">Cada culto da igreja gera automaticamente um evento deste ministério (mesma data e horário).</div>';
     h += '<div class="mn-seg mn-seg--sm"><button data-m="agAba" data-v="prox" class="' + (AG.aba !== 'ant' && AG.aba !== 'pan' ? 'on' : '') + '">Próximas (' + prox.length + ')</button>' +
       '<button data-m="agAba" data-v="ant" class="' + (AG.aba === 'ant' ? 'on' : '') + '">Anteriores (' + pass.length + ')</button>' +
       '<button data-m="agAba" data-v="pan" class="' + (AG.aba === 'pan' ? 'on' : '') + '">Panorama</button></div>';
     if (AG.aba === 'pan') return h + panorama(m, lid, prox);
     var arr = AG.aba === 'ant' ? pass : prox;
-    if (!arr.length) return h + '<div class="g-card"><div class="g-empty">Nenhum evento.</div></div>';
+    if (!kids) {   // ESCALA-RESUMO-1: começa nas escalas em que a pessoa está; "Todas" mostra as demais
+      var mp = AG.resumo[m.id], meus = {};
+      if (window.G2_ESCALA && G2_ESCALA.minhas) G2_ESCALA.minhas().forEach(function (q) { meus[q.eventoId] = 1; });
+      var minhas = arr.filter(function (e) { return meus[e.id] || (mp && mp[e.id] && mp[e.id].euEscalado); });
+      h += '<div class="mn-chips">' + [['minhas', 'Minhas (' + minhas.length + ')'], ['todas', 'Todas (' + arr.length + ')']].map(function (q) {
+        return '<button type="button" data-m="agQuem" data-v="' + q[0] + '" class="' + (AG.quem === q[0] ? 'on' : '') + '" aria-pressed="' + (AG.quem === q[0]) + '">' + q[1] + '</button>'; }).join('') + '</div>';
+      if (AG.quem !== 'todas') {
+        if (mp === undefined) return h + '<div class="g-empty">Carregando escala…</div>';
+        arr = minhas;
+        if (!arr.length) h += '<div class="g-card"><div class="g-empty">Você não está em nenhuma escala aqui. <button type="button" class="g-btn g-btn--outline g-btn--sm" data-m="agQuem" data-v="todas">Ver todas</button></div></div>';
+      }
+    }
+    if (!arr.length && (kids || AG.quem === 'todas')) return h + '<div class="g-card"><div class="g-empty">Nenhum evento.</div></div>';
     arr.forEach(function (e) {
       var d = new Date(e.inicio);
       h += '<div class="mn-dayh"><span class="mn-dayh__d">' + d.getDate() + '</span><span class="mn-dayh__w">' + SEMANA[d.getDay()] + '</span>' +
-        '<span class="mn-dayh__r">' + MESES[d.getMonth()].toLowerCase() + ' · ' + esc(relativo(e.inicio)) + '</span><span class="mn-dayh__ln"></span></div>' + cardEvento(m, lid, e);
+        '<span class="mn-dayh__r">' + MESES[d.getMonth()].toLowerCase() + ' · ' + esc(relativo(e.inicio)) + '</span><span class="mn-dayh__ln"></span></div>' + (kids ? cardEvento(m, lid, e) : cardResumo(m, lid, e));
     });
+    if (!kids && m.meuPapel && m.meuPapel !== 'admin' && window.G2_MLIN) h += '<div class="g-card mn-lista">' + window.G2_MLIN('indisp', 'Informar dias que não posso', 'Viagem, trabalho, prova…', 'data-m="abaMin" data-v="indisp"') +
+      (window.G2_MINESC && G2_MINESC.ativo() ? window.G2_MLIN('funcoes', 'Meu perfil na escala', 'Instrumentos, funções e restrições', 'data-x="perfil" data-v="' + esc(m.id) + '"') : '') + '</div>';
     return h;
   }
   /* ESCALA-GERAL-1: quem está em quê nos próximos eventos */
@@ -846,7 +923,7 @@
     return l.map(function (x) {
       var tr = x.transferencia, ok = x.resposta === 'confirmed';
       return '<div class="g-card mn-pres"><div class="nm">' + (ok ? 'Presença confirmada' : x.resposta === 'declined' ? 'Você avisou que não pode' : 'Você está na escala') + '</div><div class="sb">' + esc(x.funcao) +
-        (tr ? ' · troca pedida para ' + esc(tr.para) : '') + '</div>' + (tr ? '' : '<div class="mn-2">' +
+        (tr ? ' · troca pedida para ' + esc(tr.para) : '') + '</div>' + (tr ? '<button class="g-btn g-btn--outline g-btn--sm" data-e="mCancelarTroca" data-v="' + esc(tr.id) + '">Cancelar pedido de troca</button>' : '<div class="mn-2">' +
           (ok ? '' : '<button class="g-btn g-btn--primary" data-e="mConfirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>') +
           (x.resposta === 'declined' ? '' : '<button class="g-btn g-btn--outline" data-e="mNaoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>') +
           (x.podeTrocar ? '<button class="g-btn g-btn--outline" data-e="mTransferir" data-v="' + esc(x.staffId) + '">Passar para outro</button>' : '') + '</div>') + '</div>';
@@ -1304,7 +1381,9 @@
     voltarLista: function () { if (window.g2Sub && g2Sub.voltar('min')) return; S.pessoa = null; S.atual = null; S.evDet = null; pintar(); window.scrollTo(0, 0); carregarLista(true); },
     abrirEvM: function (v) { ACOES.abrirEv(v); S.evTab = 'm'; pintar(); },
     abaMin: function (v) { S.aba = v; S.evDet = null; S.pessoa = null; pintar(); },
-    abrirEv: function (v) { S.evDet = v; S.evTab = 'd'; if (window.g2Sub) g2Sub.abrir('ev', function () { if (!S.evDet) return false; S.evDet = null; pintar(); }); pintar(); window.scrollTo(0, 0); },   // MIN-APP-1
+    agQuem: function (v) { AG.quem = v; pintar(); },
+    agMais: function () { AG.mais = !AG.mais; pintar(); },
+    abrirEv: function (v) { delete AG.extras[S.atual]; S.evDet = v; S.evTab = 'd'; if (window.g2Sub) g2Sub.abrir('ev', function () { if (!S.evDet) return false; S.evDet = null; pintar(); }); pintar(); window.scrollTo(0, 0); },   // MIN-APP-1
     fecharEv: function () { if (window.g2Sub && g2Sub.voltar('ev')) return; S.evDet = null; pintar(); },
     abaEv: function (v) { S.evTab = v; pintar(); },
     verEscala: function (v) { S.evVer = v; pintar(); },
