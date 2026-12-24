@@ -290,7 +290,7 @@
     var s = document.createElement('style'); s.id = 'g2i-css';
     s.textContent = [
       '#g2i-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}',
-      '#g2i-bar button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:var(--g-border);border-radius:var(--g-r-pill);background:var(--g-surface);color:var(--g-ink);font:600 14px/20px var(--g-font-ui);cursor:pointer}',
+      '#g2i-bar button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:var(--g-border);border-radius:var(--g-r-full);background:var(--g-surface);color:var(--g-ink);font:600 14px/20px var(--g-font-ui);cursor:pointer}',
       '#g2i-bar button.pri{background:var(--g-ink);border-color:var(--g-ink);color:var(--g-on-ink)}#g2i-bar button b{background:var(--g-danger);color:var(--g-on-ink);border-radius:99px;padding:1px 7px;font-size:11px}',
       '#g2i-bar button:focus-visible,#g2i-mod button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}',
       '#g2i-mod{position:fixed;inset:0;background:var(--g-scrim);z-index:9996;display:flex;align-items:flex-end;justify-content:center}',

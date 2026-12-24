@@ -4933,7 +4933,7 @@ function cadDestinoGC() {
 function cadFaixa(tipo, rotulo, titulo, texto, ids) {
   var c = { gc: ['--g-success-soft', '--g-success-ink', '--g-success'], culto: ['--g-coral-soft', '--g-coral-deep', '--g-coral'], membro: ['--g-info-soft', '--g-info', '--g-info'] }[tipo];
   ids = ids || {};
-  return '<div class="cad-faixa" style="background:var(' + c[0] + ');color:var(' + c[1] + ');border-left:5px solid var(' + c[2] + ');border-radius:12px;padding:12px 14px;margin:4px 0 10px">' +
+  return '<div class="cad-faixa" style="background:var(' + c[0] + ');color:var(' + c[1] + ');border-radius:12px;padding:12px 14px;margin:4px 0 10px">' +
     '<div style="font-size:11.5px;font-weight:800;letter-spacing:.05em">' + esc(rotulo) + '</div>' +
     '<h2 class="g-h2" style="margin:2px 0 4px;color:inherit"' + (ids.titulo ? ' id="' + ids.titulo + '"' : '') + '>' + esc(titulo) + '</h2>' +
     '<div style="font-size:13px;line-height:1.45">' + texto + '</div></div>';
@@ -9959,7 +9959,7 @@ function inicioVoluntario(naTelaCadastro) {
   var ev = eventoAbertoAgora(), st = situacaoCadastro(), hj = hoje(), h = '';
   var meusHoje = PES().filter(function (p) { return meuCadastro(p) && (p.prim === hj || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.d === hj; }))); });
   var doCulto = ev ? PES().filter(function (p) { return p.eventoId === ev.id || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.ev === ev.id; })); }) : meusHoje;
-  h += '<div class="ini-ola">' + esc(saudacao()) + '</div>';
+  if (!naTelaCadastro) h += '<div class="ini-ola">' + esc(saudacao()) + '</div>';
   h += '<div class="ini-sub">' + dataLonga() + ' · ' + (ev ? esc(ev.titulo) + ' · ' + (ev.inicio ? 'hoje ' + esc(ev.inicio) + ' · ' : '') + textoJanela(ev) : st.s === 'aberto' ? 'Cadastro aberto' : 'Nenhum culto com cadastro aberto agora') + '</div>';
   if (st.s === 'aberto' || cadastroForaDaJanela()) {
     h += '<div class="big-cta" data-a="lvIrForm"><div class="bi"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div>' +
@@ -10136,13 +10136,23 @@ function tempoRel(iso) {
   var d = Math.round(h / 24); return d === 1 ? 'ontem' : d + ' dias';
 }
 function diasRestam(iso) { return Math.max(0, 15 - Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)); }
+/* TELAS-PADRAO-1: ícones de linha no lugar de emoji */
+var IC_MURAL = {
+  recado: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  oracao: '<path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 15 6 6"/><path d="M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z"/>',
+  curti: '<path d="M7 10v12"/><path d="M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9Z"/>',
+  amei: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>'
+};
+function icoMural(k, cheio) {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;flex:0 0 auto;vertical-align:-3px;fill:' + (cheio ? 'currentColor' : 'none') + ';stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round">' + IC_MURAL[k] + '</svg>';
+}
 function blocoMural() {
   var l = (db.mural || []).filter(function (m) { return muralFiltro === 'todos' || m.tipo === muralFiltro; });
   var nO = (db.mural || []).filter(function (m) { return m.tipo === 'oracao'; }).length, nR = (db.mural || []).length - nO;
   var h = '<div class="sec sec-l"><span>Mural da igreja</span><span style="font-size:11.5px;color:var(--tx3);font-weight:600">apaga em 15 dias</span></div>' +
     '<div class="g-card mural-novo"><div class="chips" style="margin:0 0 8px">' +
-      '<button data-a="muralTipo" data-v="recado" class="' + (muralTipo === 'recado' ? 'on' : '') + '">💬 Recado</button>' +
-      '<button data-a="muralTipo" data-v="oracao" class="' + (muralTipo === 'oracao' ? 'on' : '') + '">🙏 Pedido de oração</button></div>' +
+      '<button data-a="muralTipo" data-v="recado" class="' + (muralTipo === 'recado' ? 'on' : '') + '">' + icoMural('recado') + ' Recado</button>' +
+      '<button data-a="muralTipo" data-v="oracao" class="' + (muralTipo === 'oracao' ? 'on' : '') + '">' + icoMural('oracao') + ' Pedido de oração</button></div>' +
     '<textarea id="mural-txt" aria-label="Mensagem do mural" rows="3" maxlength="600" placeholder="' + (muralTipo === 'oracao' ? 'Compartilhe seu motivo de oração…' : 'Escreva um recado para a igreja…') + '"></textarea>' +
     '<button class="g-btn g-btn--primary" data-a="muralPostar" style="margin-top:8px">Publicar</button>' +
     '<div style="font-size:11px;color:var(--tx3);margin-top:6px;line-height:1.4">Todos os usuários veem o mural. Só você, o pastor ou o master podem apagar sua mensagem.</div></div>';
@@ -10151,10 +10161,10 @@ function blocoMural() {
   h += l.length ? l.map(function (m) {
     var or = m.tipo === 'oracao';
     return '<div class="g-card mural-it' + (or ? ' or' : '') + '"><div class="mh"><div class="av" style="' + corAvatar(m.autorNome) + '">' + ini(m.autorNome) + '</div>' +
-      '<div class="info"><div class="nm">' + esc(m.autorNome) + (m.meu ? ' <span class="apel">(você)</span>' : '') + '</div><div class="sb">' + (or ? '🙏 pedido de oração' : '💬 recado') + ' · ' + tempoRel(m.criadoEm) + '</div></div>' +
+      '<div class="info"><div class="nm">' + esc(m.autorNome) + (m.meu ? ' <span class="apel">(você)</span>' : '') + '</div><div class="sb">' + (or ? icoMural('oracao') + ' pedido de oração' : icoMural('recado') + ' recado') + ' · ' + tempoRel(m.criadoEm) + '</div></div>' +
       (m.podeApagar ? '<button class="mx" data-a="muralApagar" data-v="' + esc(m.id) + '" title="Apagar">×</button>' : '') + '</div>' +
       '<div class="mt-txt">' + esc(m.texto) + '</div>' +
-      '<div class="mf"><div class="mreac">' + (or ? '<button class="orar' + (m.oreiEu ? ' on' : '') + '" data-a="muralOrar" data-v="' + esc(m.id) + '">🙏 ' + (m.oreiEu ? 'Orei' : 'Vou orar') + (m.oracoes ? ' · ' + m.oracoes : '') + '</button>' : '') +
+      '<div class="mf"><div class="mreac">' + (or ? '<button class="orar' + (m.oreiEu ? ' on' : '') + '" data-a="muralOrar" data-v="' + esc(m.id) + '">' + icoMural('oracao') + ' ' + (m.oreiEu ? 'Orei' : 'Vou orar') + (m.oracoes ? ' · ' + m.oracoes : '') + '</button>' : '') +
       muralBotoesReacao(m) + '</div>' +
       '<span class="ate">some em ' + diasRestam(m.criadoEm) + ' dia(s)</span></div></div>';
   }).join('') : '<div class="g-card"><div class="g-empty">Nenhuma mensagem ' + (muralFiltro === 'oracao' ? 'de oração ' : '') + 'no mural.</div></div>';
@@ -10169,7 +10179,7 @@ function muralBotoesReacao(m) {
     return '<button class="reac reac-' + r + (on ? ' on' : '') + '" data-a="muralReagir" data-v="' + r + '|' + esc(m.id) + '" aria-pressed="' + on + '" aria-label="' + txt + (n ? ' (' + n + ')' : '') + '">' +
       '<span class="ri" aria-hidden="true">' + ico + '</span>' + (n ? '<span class="rn">' + n + '</span>' : '') + '</button>';
   };
-  return b('curti', '👍', 'Curti', +m.curtidas || 0) + b('amei', m.minhaReacao === 'amei' ? '❤️' : '🤍', 'Amei', +m.amei || 0);
+  return b('curti', icoMural('curti'), 'Curti', +m.curtidas || 0) + b('amei', icoMural('amei', m.minhaReacao === 'amei'), 'Amei', +m.amei || 0);
 }
 function muralReagir(v) {
   var i = String(v || '').indexOf('|'), r = String(v).slice(0, i), id = String(v).slice(i + 1);
@@ -10642,12 +10652,12 @@ function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if 
       '<div style="font-size:11.5px;color:var(--tx3);margin:-4px 4px 6px;line-height:1.45">Cada profissional tem a <b>própria agenda</b> e é o único a ver os nomes dos pacientes. Várias especialidades? Cadastre quantos profissionais precisar — o agendamento já pergunta primeiro a especialidade.</div>';
   }
   // atalhos
-  h += '<h2 class="g-section-title">Mais do Instituto</h2><div class="mods g-mods-auto">' +
-    (instMostraNovoAtendido() ? '<button class="mod" data-a="instNovoAtendido"><span class="mi" style="background:var(--g-surface)!important;color:var(--g-danger)"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="mn">Novo atendido</span></button>' : '') +
-    (instD.perm && instD.perm.admin && cfg.token === 'supabase-v39' ? '<button class="mod" data-a="instIdentForm"><span class="mi" style="background:var(--g-surface)!important;color:var(--pri)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h10M7 16h6"/></svg></span><span class="mn">Dados do Instituto</span></button>' : '') +
-    (temEstMercado() ? '<button class="mod" data-a="aba" data-v="instmercado"><span class="mi" style="background:var(--g-surface)!important;color:var(--g-warning-ink)"><svg viewBox="0 0 24 24"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg></span><span class="mn">Mercado</span></button>' : '') +
-    (temEstFarmacia() ? '<button class="mod" data-a="aba" data-v="instfarmacia"><span class="mi" style="background:var(--g-surface)!important;color:var(--g-success-ink)"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3M12 12v6M9 15h6"/></svg></span><span class="mn">Farmácia</span></button>' : '') +
-    (temInstCursos() ? '<button class="mod" data-a="aba" data-v="instcursos"><span class="mi" style="background:var(--g-surface)!important;color:var(--pri)"><svg viewBox="0 0 24 24">' + IC_CURSO + '</svg></span><span class="mn">Cursos</span></button>' : '') + '</div>';
+  h += '<h2 class="g-section-title">Mais do Instituto</h2><div class="g-tiles g-tiles--auto">' +
+    (instMostraNovoAtendido() ? '<button type="button" class="g-tile" data-area="igreja" data-a="instNovoAtendido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span class="g-tile__label">Novo atendido</span></button>' : '') +
+    (instD.perm && instD.perm.admin && cfg.token === 'supabase-v39' ? '<button type="button" class="g-tile" data-area="igreja" data-a="instIdentForm"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h10M7 16h6"/></svg><span class="g-tile__label">Dados do Instituto</span></button>' : '') +
+    (temEstMercado() ? '<button type="button" class="g-tile" data-area="igreja" data-a="aba" data-v="instmercado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg><span class="g-tile__label">Mercado</span></button>' : '') +
+    (temEstFarmacia() ? '<button type="button" class="g-tile" data-area="igreja" data-a="aba" data-v="instfarmacia"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3M12 12v6M9 15h6"/></svg><span class="g-tile__label">Farmácia</span></button>' : '') +
+    (temInstCursos() ? '<button type="button" class="g-tile" data-area="igreja" data-a="aba" data-v="instcursos"><svg viewBox="0 0 24 24" aria-hidden="true">' + IC_CURSO + '</svg><span class="g-tile__label">Cursos</span></button>' : '') + '</div>';
   h += '<div class="g-card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:var(--g-warning-soft)"><b>Privacidade:</b> o <b>nome</b> do paciente aparece para o profissional responsável pela agenda e para a <b>secretaria</b>. O <b>motivo</b> do atendimento, a ficha e o prontuário são só do profissional. ' +
     'Voluntários, pastor e master veem apenas “horário ocupado” e o protocolo. O <b>prontuário</b> (consultas, anamnese, receitas) é compartilhado só entre os profissionais de saúde que atendem o paciente; cada anotação pode ser marcada como <b>reservada</b>.</div>';
   return h;
