@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.G2_GAB) return;
-  var P = window.G2_GAB = { versao: 'GAB-3' };
+  var P = window.G2_GAB = { versao: 'GAB-4' };
   console.info('[2Gather] gabinete ' + P.versao);
 
   var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -25,7 +25,9 @@
     RECORD_TOO_LONG: 'Cada campo aceita até 6000 caracteres.', PHOTO_REPOSITORY_MISSING: 'Repositório de fotos indisponível.', PERMISSION_DENIED: 'Seu perfil não permite esta ação.', ACCESS_DENIED: 'Sem acesso ativo a esta igreja.'
   };
 
-  function novo(chave) { return { chave: chave, acc: null, accEm: 0, accLendo: false, d: null, em: 0, lendo: false, erro: '', de: '', ate: '', agenda: '', ini: '', dia: '', aba: 'semana', fotos: {}, fl: null, pr: null }; }
+  function novo(chave) { return { chave: chave, acc: null, accEm: 0, accLendo: false, d: null, em: 0, lendo: false, erro: '', de: '', ate: '', agenda: '', ini: '', dia: '', aba: 'semana', fotos: {}, fl: null, pr: null,
+    vista: '', periodo: 'mes', pn: null, pnEm: 0, pnLendo: false, pnErro: '', pnFalta: false, pd: null, pdEm: 0, pdLendo: false, pdErro: '' }; }
+  var VIS = {};   // GAB-4: visitantes de Relatórios, por período
   var S = novo('');
 
   function G() { return window.__gc || null; }
@@ -96,12 +98,16 @@
   }
   P.virou = function () { var a = acesso(); return !!(a && a.virada === true); };
   P.limpar = function () {   // saída da conta ou sessão expirada (a página não recarrega): nada da agenda fica na memória nem na tela
-    S = novo(''); clearTimeout(buscaT);
+    S = novo(''); VIS = {}; clearTimeout(buscaT);
     var sh = $('modal-sheet');
     if (sh && sh.querySelector && sh.querySelector('[data-gab],[id^="gab-"]')) { if ($('modal').classList.contains('on')) fechar(); sh.innerHTML = ''; }
     Array.prototype.forEach.call(document.querySelectorAll('iframe[data-gab-print]'), function (f) { if (f.parentNode) f.parentNode.removeChild(f); });
   };
-  P.pode = function () { var a = acesso(); return !!(a && a.virada === true && (a.agendar || a.atender)); };
+  P.pode = function () { var a = acesso(); return !!(a && a.virada === true && (a.agendar || a.atender || a.gabinete)); };
+  function podeAgenda() { return !!(S.acc && S.acc.virada === true && (S.acc.agendar || S.acc.atender)); }
+  /* GAB-4: quem tem o Gabinete abre na Visão geral; os demais (Secretaria) continuam só na agenda. Sem a função no banco, só a agenda. */
+  function temGeral() { return !!(S.acc && S.acc.virada === true && S.acc.gabinete && !S.pnFalta); }
+  function vista() { return temGeral() && S.vista !== 'agenda' ? 'geral' : 'agenda'; }
 
   /* ───── GAB-3: tocar no aviso abre o dia do item (ou a aba Remarcar) ───── */
   var alvo = null;
@@ -112,7 +118,8 @@
       return;
     }
     var x = alvo; alvo = null;
-    if (!P.pode()) { if (x.senao) x.senao(); return; }
+    if (!P.pode() || !podeAgenda()) { if (x.senao) x.senao(); return; }
+    S.vista = 'agenda';
     var dia = /^\d{4}-\d{2}-\d{2}$/.test(x.data || '') ? x.data : hoje();
     if (x.agendaId) S.agenda = x.agendaId;
     S.aba = x.aba === 'remarcar' ? 'remarcar' : 'semana'; S.dia = dia; S.ini = semanaDe(dia);
@@ -120,6 +127,9 @@
     var g = G(); if (g && g.irAba) g.irAba('gabinete');
     carregar(true).then(pintar);
   }
+  /* GAB-4: atalhos da agenda pastoral abrem a aba Agenda, não a Visão geral */
+  P.abrirAgenda = function () { S.vista = 'agenda'; setTimeout(function () { if ($('gab-raiz')) { pintar(); P.montar(); } }, 0); };
+  document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-gab-agenda]')) P.abrirAgenda(); }, true);
   P.abrirAviso = function (n, senao) {
     var m = (n && n.meta) || {};
     alvo = { agendaId: m.agendaId, data: String(m.data || '').slice(0, 10), aba: m.aba, senao: senao, em: Date.now() };
@@ -128,7 +138,7 @@
 
   /* ───── dados ───── */
   function carregar(forcar) {
-    if (!P.pode()) return Promise.resolve();
+    if (!P.pode() || !podeAgenda()) return Promise.resolve();
     if (S.lendo) { if (forcar) S.pendente = true; return S.prom; }   // gravou durante uma leitura: lê de novo quando ela terminar
     if (!forcar && S.em && Date.now() - S.em < 45000) return Promise.resolve();
     var eu = S; S.lendo = true;
@@ -311,6 +321,13 @@
 
   function corpo() {
     if (!P.pode()) return vazio(S.accEm ? 'Sem acesso.' : 'Carregando…');
+    var tabs = temGeral() && podeAgenda() ? '<div class="g-tabs" role="tablist">' + [['geral', 'Visão geral'], ['agenda', 'Agenda']].map(function (x) {
+      return '<button type="button" role="tab" aria-selected="' + (vista() === x[0]) + '" class="g-tab' + (vista() === x[0] ? ' is-active' : '') + '" data-gab="vista|' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' : '';
+    if (vista() === 'geral') return tabs + geral();
+    if (!podeAgenda()) return vazio('A Visão geral ainda não está disponível.');
+    return tabs + corpoAgenda();
+  }
+  function corpoAgenda() {
     if (S.erro && !S.d) return cartao('<div class="g-alert g-alert--danger">' + esc(S.erro) + '</div>' + grande('recarregar|', 'Tentar de novo', 'outline'));
     if (!S.d) return vazio('Carregando agenda…');
     var h = heroi(), l = agendas(), ag = atual(), atende = !!S.acc.atender, minha = l.filter(function (a) { return a.minha; })[0];
@@ -340,9 +357,135 @@
     }
     return h + semana(ag);
   }
+  /* ───── GAB-4: Visão geral (só agregados; o banco só manda o que cada um pode ver) ───── */
+  var PEND = { eventos: ['evento aguardando aprovação', 'eventos aguardando aprovação'], cadastros: ['cadastro para aprovar', 'cadastros para aprovar'],
+    pedidos: ['pedido novo da página pública', 'pedidos novos da página pública'], fila: ['visitante na fila do pastor', 'visitantes na fila do pastor'],
+    devolutivas: ['devolutiva do planejamento para avaliar', 'devolutivas do planejamento para avaliar'], despesas: ['despesa para aprovar', 'despesas para aprovar'],
+    lv: ['casa do Lar de Vida com visita atrasada', 'casas do Lar de Vida com visita atrasada'], atendimentos: ['atendimento a confirmar ou remarcar', 'atendimentos a confirmar ou remarcar'] };
+  function carregarPainel(forcar) {
+    if (!temGeral()) return;
+    var eu = S;
+    if (!S.pnLendo && (forcar || !S.pnEm || Date.now() - S.pnEm > 60000)) {
+      var periodo = S.periodo; S.pnLendo = true;
+      rpc('v39_gab_panel', { p_periodo: periodo }).then(function (d) { if (eu !== S) return; S.pn = d || {}; S.pnErro = ''; })
+        .catch(function (e) { if (eu !== S) return; if (faltaRpc(e)) S.pnFalta = true; else S.pnErro = msg(e); })
+        .then(function () {
+          if (eu !== S) return;
+          S.pnLendo = false; S.pnEm = Date.now();
+          if (periodo !== S.periodo) return carregarPainel(true);
+          pintar(); if (S.pnFalta) carregar();
+        });
+    }
+    if (!S.pdLendo && (!S.pdEm || Date.now() - S.pdEm > 60000)) {
+      S.pdLendo = true;
+      rpc('v39_gab_pending').then(function (d) { if (eu !== S) return; S.pd = d || {}; S.pdErro = ''; })
+        .catch(function (e) { if (eu !== S) return; S.pdErro = faltaRpc(e) ? 'Não foi possível conferir as pendências.' : msg(e); })
+        .then(function () { if (eu !== S) return; S.pdLendo = false; S.pdEm = Date.now(); pintar(); });
+    }
+  }
+  function num(v) { return Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
+  function dinheiro(v) { return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  function vale(v) { return v !== null && v !== undefined; }
+  function compara(a, b) {
+    if (!vale(a) || !vale(b) || !Number(b)) return '<span class="g-sm g-muted">sem base de comparação</span>';
+    var d = Math.round((a - b) / Math.abs(b) * 100);
+    return '<span class="g-kpi__delta' + (d < 0 ? ' is-down' : '') + '">' + (d > 0 ? '+' : '') + d + '% sobre o período anterior</span>';
+  }
+  function indicador(titulo, c, fmt, rotulo, extras, como, ir, irTxt) {
+    var tem = c && vale(c.valor);
+    return '<div class="g-card g-kpi"><div class="g-eyebrow">' + titulo + '</div><div class="g-kpi__value">' + (tem ? fmt(c.valor) : 'Sem dados') + '</div>' +
+      '<div class="g-kpi__label">' + rotulo + '</div>' + (tem ? '<div>' + compara(c.valor, c.anterior) + '</div>' : '') +
+      (tem ? extras.filter(Boolean).map(function (x) { return '<div class="g-sm">' + x + '</div>'; }).join('') : '') +
+      '<details class="g-sm g-muted"><summary>Como é calculado</summary>' + como + '</details>' + (ir ? linha(btn('ir|' + ir, irTxt)) : '') + '</div>';
+  }
+  function item(acao, titulo, meta, fim) {
+    return '<button type="button" class="g-list__item" data-gab="' + acao + '"><div class="g-list__body"><div class="g-list__title">' + titulo + '</div>' +
+      (meta ? '<div class="g-list__meta">' + meta + '</div>' : '') + '</div>' + (fim || '') + '</button>';
+  }
+  function geral() {
+    var d = S.pn;
+    if (!d) return S.pnErro ? cartao('<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' + grande('recarregarPainel|', 'Tentar de novo', 'outline')) : vazio('Carregando…');
+    var h = S.pnErro ? '<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' : '';
+
+    var ag = d.agenda || [];
+    h += '<h2 class="g-section-title">Hoje</h2>' + (ag.length ? '<div class="g-list">' + ag.map(function (x) {
+      var hora = x.hora ? esc(x.hora) + (x.fim ? '–' + esc(x.fim) : '') : 'dia todo';
+      var acao = x.tipo === 'atendimento' ? 'verDia|' + x.agendaId : x.tipo === 'planejamento' ? 'ir|planejamento' : 'ir|cultos';
+      return item(acao, esc(x.titulo), hora + ' · ' + esc(x.sub));
+    }).join('') + '</div>' : vazio('Nada marcado para hoje.'));
+
+    var pend = (S.pd && S.pd.itens) || [], falhas = (S.pd && S.pd.falhas) || [];
+    h += '<h2 class="g-section-title">Precisa de você</h2>' + (S.pdErro ? '<div class="g-alert g-alert--danger">' + esc(S.pdErro) + '</div>' : !S.pd ? vazio('Conferindo pendências…') :
+      (falhas.length ? '<div class="g-alert g-alert--warning">Não foi possível conferir: ' + esc(falhas.map(function (k) { return (PEND[k] || [k, k])[1]; }).join(', ')) + '.</div>' : '') +
+      (pend.length ? '<div class="g-list">' + pend.map(function (x) {
+        var t = PEND[x.k] || [x.k, x.k];
+        return item('pend|' + x.k, esc(x.n === 1 ? t[0] : t[1]), '', '<span class="g-count">' + esc(x.n) + '</span>');
+      }).join('') + '</div>' : falhas.length ? '' : vazio('Nenhuma pendência agora.')));
+
+    var c = d.cards || {}, nomes = { mes: 'Mês', tri: 'Trimestre', ano: 'Ano' };
+    h += '<h2 class="g-section-title">Indicadores</h2><div class="g-chips" role="tablist" aria-label="Período">' + ['mes', 'tri', 'ano'].map(function (k) {
+      return '<button type="button" role="tab" aria-selected="' + (S.periodo === k) + '" class="g-chip' + (S.periodo === k ? ' is-active' : '') + '" data-gab="periodo|' + k + '">' + nomes[k] + '</button>'; }).join('') + '</div>';
+    var datas = br(d.de) + ' a ' + br(d.ate) + ', comparado com ' + br(d.antDe) + ' a ' + br(d.antAte) + ' (os mesmos dias do período anterior).';
+    h += '<p class="g-help">' + (d.periodo !== S.periodo ? 'Atualizando…' : datas) + '</p><div class="g-cards">';
+    var x = c.pessoas;
+    if (x) h += indicador('Pessoas', x, num, 'membros ativos', [vale(x.liquido) ? 'Crescimento líquido no período: ' + num(x.liquido) : '', vale(x.semGc) ? num(x.semGc) + ' sem GC' : ''],
+      'Membros ativos na data final, igual ao Planejamento. Crescimento líquido = entradas menos saídas no período. Sem GC: pessoas da igreja sem vínculo ativo em GC.', 'relatorios', 'Ver relatórios');
+    x = c.gcs;
+    if (x) h += indicador('GCs', x, num, 'pessoas em GCs', [num(x.ativos || 0) + ' GC(s) ativo(s)', vale(x.presencas) ? num(x.presencas) + ' presenças no período' : 'Sem chamada no período',
+      x.semChamada ? num(x.semChamada) + ' GC(s) sem chamada há mais de 10 dias' : ''],
+      'Vínculos ativos na data final (líderes e participantes), igual ao Planejamento. Sem chamada: mais de 10 dias desde o último encontro com presença, sem contar recesso.', 'gcs', 'Ver GCs');
+    x = c.visitantes;
+    if (x) h += indicador('Visitantes', x, num, 'presentes como visitante', [num(x.novos || 0) + ' novos · ' + num(x.voltaram || 0) + ' voltaram', x.fila ? num(x.fila) + ' na fila do pastor, sem GC' : ''],
+      'Pessoas marcadas presentes como visitante em culto ou evento da igreja (mesma regra do Planejamento e de Relatórios). Quem estreou e voltou no período conta uma vez no total e aparece em “novos” e em “voltaram”.', 'cultos', 'Ver cultos');
+    x = c.cultos;
+    if (x) h += indicador('Cultos', x, num, 'presentes em média', [num(x.quantos || 0) + ' culto(s) com presença lançada', x.ultimo ? 'Último: ' + esc(x.ultimo.nome) + ' (' + br(x.ultimo.data) + '): ' + num(x.ultimo.presentes) : ''],
+      'Média de presentes nos cultos e eventos da igreja com presença lançada. Eventos de ministério ficam de fora; por isso pode diferir da meta de presença do Planejamento.', 'cultos', 'Ver cultos');
+    x = c.financeiro;
+    if (x) h += indicador('Financeiro', x, dinheiro, 'resultado do período', [vale(x.entradas) ? 'Receitas ' + dinheiro(x.entradas) + ' · despesas ' + dinheiro(x.saidas) : '',
+      vale(x.saldo) ? 'Saldo em contas: ' + dinheiro(x.saldo) : '', vale(x.vencidas) ? (x.vencidas ? num(x.vencidas) + ' conta(s) vencida(s): ' + dinheiro(x.vencidasValor) : 'Nenhuma conta vencida') : ''],
+      'Só a entidade Igreja. Receitas menos despesas dos lançamentos efetivados, como no Relatório financeiro; transferências não entram. O painel do Financeiro pode mostrar outro número porque segue o caixa.', 'financeiro', 'Ver Financeiro');
+    h += '</div>';
+
+    var pl = d.planejamento;
+    if (pl) {
+      var corpoPl = pl.erro ? '<p class="g-muted">Resumo indisponível agora.</p>' : !pl.plano ? '<p class="g-muted">Sem plano publicado.</p>' :
+        '<h2 class="g-card__title">' + esc(pl.plano.titulo) + (pl.plano.situacao === 'draft' ? ' ' + selo('rascunho', 'warning') : '') + '</h2>' +
+        '<p class="g-sm g-muted">' + (pl.ciclo ? esc(pl.ciclo.titulo) + ' · ' + br(pl.ciclo.inicio) + ' a ' + br(pl.ciclo.fim) : 'Sem ciclo em andamento') + '</p>' +
+        '<p>' + (pl.metas ? num(pl.emRisco) + ' de ' + num(pl.metas) + ' meta(s) em risco · ' : 'Sem metas · ') + num(pl.atrasadas) + ' ação(ões) atrasada(s)</p>' +
+        ((pl.risco || []).length ? '<ul class="g-sm">' + pl.risco.map(function (m) { return '<li>' + esc(m.nome) + ': ' + num(m.atingimento) + '%</li>'; }).join('') + '</ul>' : '');
+      h += cartao('<div class="g-eyebrow">Planejamento</div>' + corpoPl + linha(btn('ir|planejamento', 'Abrir planejamento')));
+    }
+
+    var mp = d.mensagem;
+    if (mp) {
+      var u = mp.ultima;
+      h += cartao('<div class="g-eyebrow">Mensagem do pastor</div>' + (u ? '<h2 class="g-card__title">' + esc(u.titulo) + '</h2><p class="g-sm g-muted">' + esc([u.autor, br(u.publicadoEm)].filter(Boolean).join(' · ')) + '</p>' +
+        '<p>' + esc(u.trecho) + (u.mais ? '…' : '') + '</p>' : '<p class="g-muted">Nenhuma mensagem publicada.</p>') +
+        (mp.paginaAtiva ? '' : '<div class="g-alert g-alert--warning">A página pública está desligada: a mensagem não aparece para quem está fora do app.</div>') +
+        (mp.podeEscrever && window.G2_PUBLICO ? linha(btn('escrever|', 'Escrever')) : ''));
+    }
+    return h;
+  }
+  var DEST = { cadastros: 'usuarios', fila: 'lv', devolutivas: 'planejamento', despesas: 'financeiro', lv: 'lv', eventos: 'cultos' };
+  function ir(aba) { var g = G(); if (g && g.irAba) g.irAba(aba); }
+
+  /* Relatórios usa a mesma regra de visitantes do Gabinete. null = sem a função ou sem permissão: fica a conta antiga. */
+  P.visitantes = function (de, ate, antDe, antAte) {
+    if (!igrejaId()) return null;
+    var k = [igrejaId(), (cfg().usuario || {}).id, de, ate, antDe, antAte].join('|'), c = VIS[k] || (VIS[k] = {});
+    if (!c.lendo && (!c.em || Date.now() - c.em > 120000)) {
+      c.lendo = true;
+      rpc('v39_rel_visitantes', { p_de: de, p_ate: ate, p_ant_de: antDe, p_ant_ate: antAte })
+        .then(function (r) { c.v = { n: Number(r.n), ant: Number(r.ant) }; })
+        .catch(function (e) { c.v = null; console.info('[2Gather][gabinete] visitantes indisponível', (e && e.message) || e); })
+        .then(function () { c.lendo = false; c.em = Date.now(); var g = G(); if (g && g.render && cfg().aba === 'relatorios') g.render(); });
+    }
+    return c.v === undefined ? { carregando: true } : c.v;
+  };
+
   P.html = function () { return '<div id="gab-raiz">' + corpo() + '</div>'; };
   function pintar() { var el = $('gab-raiz'); if (el) el.innerHTML = corpo(); }
-  P.montar = function () { carregar(); };
+  P.montar = function () { if (vista() === 'geral') carregarPainel(); else carregar(); };
 
   /* ───── agendar (e remarcar): pastor › dia › horário › pessoa › confirmar ───── */
   function fluxo() {
@@ -645,6 +788,18 @@
     pintar();
   }
   var A = {
+    vista: function (v) { S.vista = v; pintar(); P.montar(); },
+    periodo: function (v) { S.periodo = v; pintar(); carregarPainel(true); },
+    recarregarPainel: function () { S.pnErro = ''; S.pdEm = 0; carregarPainel(true); pintar(); },
+    ir: ir,
+    verDia: function (agId) { S.vista = 'agenda'; S.agenda = agId; S.aba = 'semana'; S.dia = hoje(); S.ini = semanaDe(S.dia); pintar(); carregar(true); },
+    pend: function (k) {
+      if (k === 'pedidos' && window.G2_PUBLICO) return window.G2_PUBLICO.pedidos();
+      if (k === 'eventos' && window.G2_LOC && window.G2_LOC.aprovacoes) { S.pdEm = 0; return window.G2_LOC.aprovacoes(); }
+      if (k === 'atendimentos') { S.vista = 'agenda'; pintar(); return carregar(true); }
+      S.pdEm = 0; ir(DEST[k]);
+    },
+    escrever: function () { S.pnEm = 0; window.G2_PUBLICO.palavra(); },
     recarregar: function () { carregar(true); }, fechar: function () { S.fl = null; S.pr = null; S.exc = null; fechar(); },
     pastor: function (id) { S.agenda = id; S.aba = 'semana'; pintar(); }, aba: function (v) { S.aba = v; pintar(); },
     semana: irSemana, dia: function (d) { S.dia = d; pintar(); },

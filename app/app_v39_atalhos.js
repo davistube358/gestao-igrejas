@@ -34,7 +34,7 @@
     var por = {};
     opcoes().forEach(function (o) { por[o.id] = o; });
     /* GAB-2: quem só tinha a agenda pastoral guardou o atalho "instituto"; sem o Instituto, ele leva ao Gabinete */
-    return (meus || []).map(function (id) { return por[id] || (id === 'instituto' && meus.indexOf('gabinete') < 0 ? por.gabinete : null); }).filter(Boolean).slice(0, MAX);
+    return (meus || []).map(function (id) { return por[id] || (id === 'instituto' && meus.indexOf('gabinete') < 0 && por.gabinete ? { id: 'gabinete', nome: por.gabinete.nome, svg: por.gabinete.svg, at: 'data-a="modulo" data-v="gabinete" data-gab-agenda', agenda: true } : null); }).filter(Boolean).slice(0, MAX);
   }
   /** Grade do Inicio: so os escolhidos (pendencias aparecem no Menu e no sino). Sem escolha, null: a grade fica completa. */
   function lista(mods) {
@@ -44,7 +44,7 @@
     if (!esc0.length) return null;
     var mod = {};
     mods.forEach(function (m) { mod[m.id] = m; });
-    return esc0.map(function (o) { return mod[o.id] || { id: o.id, nome: o.id === 'config' ? 'Config.' : o.nome, svg: o.svg, at: o.at }; });
+    return esc0.map(function (o) { return (!o.agenda && mod[o.id]) || { id: o.id, nome: o.id === 'config' ? 'Config.' : o.nome, svg: o.svg, at: o.at }; });
   }
   function cabecalho() {
     if (!conta()) return '';
