@@ -181,3 +181,14 @@
   .cad-etapas #main .g-actions--form .g-btn { flex: 1; height: 44px; min-height: 44px; margin: 0; }
   .cad-etapas #main .g-actions--form .cad-voltar { flex: 0 0 34%; order: -1; }
 }
+
+/* INICIO-A-1: proposta A aprovada pelo Diogo em 24/12/2026 (tela inicial é a referência; as demais seguem). Só tema claro. */
+:root:not([data-theme="dark"]) { --g-line: color-mix(in srgb, var(--g-ink) 15%, var(--g-surface)); --g-muted: color-mix(in srgb, var(--g-ink) 72%, var(--g-surface)); }
+:root:not([data-theme="dark"]) body, :root:not([data-theme="dark"]) .g-main { background: color-mix(in srgb, var(--g-ink) 5%, var(--g-surface)); }
+:root:not([data-theme="dark"]) .g-app .g-sidebar { background: var(--g-surface); border-right: 1px solid var(--g-line); box-shadow: var(--g-shadow); }
+:root:not([data-theme="dark"]) .g-app .g-topbar { background: var(--g-surface); border-bottom: 1px solid var(--g-line); box-shadow: var(--g-shadow); }
+:root:not([data-theme="dark"]) .g-topbar #g2-topbusca { background: color-mix(in srgb, var(--g-ink) 5%, var(--g-surface)); border-color: var(--g-line); }
+:root:not([data-theme="dark"]) #main :is(.g-tile, .g-card, .g2-lin, [class*="fila"] > *) { border: 1px solid var(--g-line); }
+:root:not([data-theme="dark"]) .g-sidebar__nav button:is(.is-active, .on) { position: relative; }
+:root:not([data-theme="dark"]) .g-sidebar__nav button:is(.is-active, .on)::before { content: ""; position: absolute; left: -2px; top: 9px; bottom: 9px; width: 4px; border-radius: var(--g-r-full); background: var(--g-coral); }
+@media (min-width: 769px) { :root:not([data-theme="dark"]) #main .g-tile__label { font-weight: 700; color: var(--g-ink); } }
