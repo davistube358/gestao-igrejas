@@ -12735,7 +12735,7 @@ function rCursos() {
   cursoAberto = '';
   var gere = pode(inst ? 'institutoCursos' : 'cursos'), hj = hoje(), h = '';
   var hojeL = aulasHojeMinhas(mod);
-  if (hojeL.length) h += '<div class="g-card" style="border-left:5px solid var(--dourado)"><h3>Chamadas de hoje</h3>' + hojeL.map(function (a) {
+  if (hojeL.length) h += '<div class="g-card" style="border:2px solid var(--g-coral);margin-bottom:var(--g-s4)"><h3>Chamadas de hoje</h3>' + hojeL.map(function (a) {
     var r = reuniaoPor(a.reuniaoId), n = Object.keys(a.presencas || {}).length;
     return '<div class="row cl" data-a="rnChamada" data-v="' + esc(a.id) + '"><div class="info"><div class="nm">' + esc(r.titulo) + (a.inicio ? ' · ' + esc(a.inicio) : '') + '</div>' +
       '<div class="sb">' + esc(r.local || '') + ' · ' + (r.participantes || []).length + ' participante(s)</div></div>' +
@@ -12746,9 +12746,11 @@ function rCursos() {
     var ult = aulasDe(r.id).slice(-1)[0], fim = ult ? ult.data : r.data;
     return filtroCurso === 'ativos' ? fim >= hj : fim < hj;
   }).sort(function (a, b) { var pa = proximaAula(a.id), pb = proximaAula(b.id); return String(pa ? pa.data : a.data).localeCompare(String(pb ? pb.data : b.data)); });
-  h += '<div class="tabs">' + [['ativos', 'Em andamento'], ['encerrados', 'Encerrados']].map(function (x) {
-    return '<button data-a="filtroCurso" data-v="' + x[0] + '" class="' + (filtroCurso === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  h += '<div class="g-tabs g-tabs--page" role="tablist">' + [['ativos', 'Em andamento'], ['encerrados', 'Encerrados']].map(function (x) {
+    var on = filtroCurso === x[0];
+    return '<button type="button" role="tab" aria-selected="' + on + '" data-a="filtroCurso" data-v="' + x[0] + '" class="g-tab' + (on ? ' is-active on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
   if (!l.length) return h + '<div class="g-card"><div class="g-empty">' + (filtroCurso === 'ativos' ? (gere ? 'Nenhum ' + (inst ? 'curso' : 'treinamento ou reunião') + ' em andamento.' : 'Você não é responsável por nenhuma chamada em andamento.') : 'Nenhum encerrado.') + '</div></div>';
+  h += '<div class="g-cards">';   // TREIN-TELA-1: cartões lado a lado no computador
   l.forEach(function (r) {
     var as = aulasDe(r.id), feitas = as.filter(function (a) { return Object.keys(a.presencas || {}).length; }), prox = proximaAula(r.id);
     var tp = 0, tm = 0; feitas.forEach(function (a) { for (var k in a.presencas) { tm++; if (a.presencas[k] === 'P') tp++; } });
@@ -12762,7 +12764,7 @@ function rCursos() {
       '<div class="mini"><div><b>' + (r.participantes || []).length + '</b><span>participantes</span></div><div><b>' + feitas.length + '/' + as.length + '</b><span>chamadas</span></div>' +
       '<div><b>' + (tm ? pct(tp / tm) : '—') + '</b><span>presença</span></div><div><b style="color:' + (pend ? 'var(--vermelho)' : '') + '">' + (gere ? pend : '—') + '</b><span>convites a enviar</span></div></div></div>';
   });
-  return h;
+  return h + '</div>';
 }
 /* ── participantes dos cursos do Instituto: busca na base única (membros e comunidade) ── */
 var partInstCtx = null;
