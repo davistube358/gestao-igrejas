@@ -218,3 +218,80 @@
 .cad-etapas #main #cad-roteiro .g-alert.cad-passo-falta > b { font-size: 15px; }
 .cad-etapas #main #cad-roteiro .cad-passo-falta .g-btn { min-height: 34px; height: 34px; font-size: 13px; font-weight: 800; }
 #modal-sheet .cad-msg .g-h2, #modal-sheet .cad-av + .g-h2 { padding: 0; text-align: center; }
+
+/* RELAT-ABAS-1: abas de Relatórios, cartão por GC e organograma */
+.rel-abas { display: flex; justify-content: space-between; gap: 0; background: var(--g-surface); border: var(--g-border); border-radius: 999px; padding: 4px; margin: 0 0 var(--g-s4); overflow-x: auto; }
+.rel-abas button { flex: 1 0 auto; border: 0; background: none; cursor: pointer; border-radius: 999px; padding: 0 6px; min-height: 40px; font: 700 12px var(--g-font-ui); color: var(--g-muted); }
+.rel-abas button[aria-selected="true"] { background: var(--g-ink); color: var(--g-surface); }
+.rel-gcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 var(--g-s4); }
+button.rel-gc { display: flex; flex-direction: column; width: 100%; text-align: left; cursor: pointer; font: inherit; color: var(--g-ink); }
+.rel-gc-nome { font-weight: 700; font-size: 16px; }
+.rel-gc-sub, .rel-nota { font-size: 12.5px; color: var(--g-muted); }
+.rel-nota { margin: 8px 4px; line-height: 1.5; }
+.rel-cels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+.rel-cels b { display: block; font: 800 20px/26px var(--g-font-display); }
+.rel-cels span { font-size: 12px; color: var(--g-muted); }
+.rel-gc-pe { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: var(--g-border); font-size: 13px; color: var(--g-muted); }
+.rel-al { color: var(--g-danger-ink); }
+.org { position: relative; margin-top: var(--g-s4); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.org button { font: inherit; color: var(--g-ink); cursor: pointer; }
+.org-no { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 140px; min-width: 0; background: none; border: 0; padding: 4px; }
+.org-bola { flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; font: 800 17px var(--g-font-display); border: 3px solid var(--g-surface); }
+.org-bola img { width: 100%; height: 100%; object-fit: cover; }
+.org-bola svg { width: 30px; height: 30px; }
+.org-grande .org-bola { width: 76px; height: 76px; font-size: 22px; }
+.org-peq .org-bola, .org-lider { width: 44px; height: 44px; font-size: 14px; }
+.org-sel > .org-bola { outline: 3px solid var(--g-ink); outline-offset: 2px; }
+.org-igreja.org-bola { background: var(--g-coral); color: var(--g-on-coral); }
+.org-pastor.org-bola { background: var(--g-ink); color: var(--g-surface); }
+.org-sup.org-bola { background: var(--g-lavender); color: var(--g-on-coral); }
+.org-lider.org-bola { background: var(--g-coral-soft); color: var(--g-coral-deep); }
+.org-disc.org-bola { background: var(--g-lavender-soft); color: var(--g-ink); }
+.org-sem.org-bola { background: var(--g-danger-soft); color: var(--g-danger-ink); }
+.org-nome { font-weight: 700; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.org-papel { font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--g-muted); }
+.org-num { font-size: 12px; color: var(--g-muted); }
+.org-fio { height: 20px; border-left: 2px dashed var(--g-line-strong); margin: 2px 0; }
+.org-cols { display: flex; flex-wrap: wrap; justify-content: center; width: 100%; }
+.org-col { display: contents; }
+.org-galho { order: 1; width: 33.33%; position: relative; display: flex; justify-content: center; padding-top: 14px; border-top: 0; }
+.org-galho::before { content: ""; position: absolute; top: 0; left: 0; right: 0; border-top: 2px dashed var(--g-line-strong); }
+.org-galho::after { content: ""; position: absolute; top: 0; left: 50%; height: 14px; border-left: 2px dashed var(--g-line-strong); }
+.org-col:first-child .org-galho::before { left: 50%; }
+.org-col:last-child .org-galho::before { right: 50%; }
+.org-col:only-child .org-galho::before { display: none; }
+.org-gcs { order: 3; width: 100%; display: none; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; }
+.org-on .org-gcs { display: flex; }
+.org-det { width: 100%; }
+.org-muitos .org-galho::before { display: none; }
+.org-det { background: var(--g-surface); border: var(--g-border); border-radius: var(--g-r-lg); box-shadow: var(--g-shadow); padding: 14px 16px; text-align: left; margin-top: 14px; }
+.org-det:empty { display: none; }
+.org-det h3 { margin: 0; font: 800 16px var(--g-font-display); color: var(--g-ink); }
+.org-tit { margin: 12px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .5px; color: var(--g-muted); }
+.org-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.org-chips span { background: var(--g-cloud); border-radius: var(--g-r-sm, 8px); padding: 5px 9px; font-size: 13px; color: var(--g-muted); }
+.org-chips b { color: var(--g-ink); }
+.org-gc { width: 100%; max-width: 320px; background: var(--g-surface); border: var(--g-border); border-radius: var(--g-r-lg); box-shadow: var(--g-shadow); padding: 10px 12px; }
+.org-gc > button:first-child { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 0; }
+.org-gc-txt { display: flex; flex-direction: column; min-width: 0; }
+.org-abrir { margin-top: 10px; }
+.org-ds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 2px dashed var(--g-line-strong); justify-items: center; }
+.org-dica { margin-top: 14px; }
+/* no celular os GCs do supervisor escolhido vêm depois do quadro de números */
+.org-cols { order: 0; }
+@media (max-width: 999px) {
+  .org-cols { display: contents; }
+  .org { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .org > .org-no { flex: 0 0 100%; max-width: 100%; }
+  .org > .org-fio { flex: 0 0 2px; margin: 2px 49.5%; }
+  .org-det { order: 2; flex: 0 0 100%; }
+  .org-dica { order: 4; flex: 0 0 100%; }
+}
+@media (min-width: 1000px) {
+  .org-cols { align-items: flex-start; }
+  .org-col { display: flex; flex-direction: column; align-items: center; width: 250px; }
+  .org-galho { width: 100%; }
+  .org-gcs { display: flex; padding: 0 8px; }
+  .org-gcs-tit { display: none; }
+  .org-det { position: absolute; top: 0; right: 0; width: 260px; margin: 0; }
+}

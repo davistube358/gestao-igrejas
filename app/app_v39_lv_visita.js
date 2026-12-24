@@ -621,7 +621,9 @@
   var rLVGerNovo = function () { return blocoDecisao('') + orig.rLVGer() + blocoRel(ultimos30(), hoje(), 'Lar de Vida · painel dos últimos 30 dias', '', true); };
   var rRelatoriosNovo = function () {
     var h = orig.rRelatorios(), P = periodoBI();
-    return h + blocoRel(P.de, P.ate > hoje() ? hoje() : P.ate, 'Lar de Vida · conferência das visitas', '');
+      if (h.indexOf('<!--rel-lv-off-->') >= 0) return h;   // RELAT-ABAS-1: a conferência fica na aba Pessoas
+    var b = blocoRel(P.de, P.ate > hoje() ? hoje() : P.ate, 'Lar de Vida · conferência das visitas', '');
+      return h.indexOf('<!--rel-lv-->') >= 0 ? h.replace('<!--rel-lv-->', function () { return b; }) : h + b;
   };
 
   ACOES.lvRegistrar = lvRegistrar;
