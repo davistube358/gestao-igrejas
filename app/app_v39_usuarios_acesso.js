@@ -88,7 +88,7 @@
   // USUARIOS-43 (PERFIS_SEG_1): nível Pastor e os acessos sensíveis só o Master dá ou tira; a tela não oferece o que o banco recusa.
   var SENSIVEIS = ['treasury', 'health_professional', 'secretary', 'atend_manager'];
   function soMaster(code) { return !ehMaster() && SENSIVEIS.indexOf(code) >= 0; }
-  var VERSAO = 'USUARIOS-47';   // USUARIOS-47 (FUNCOES-ABA-1: regras novas na aba Funções). Antes: USUARIOS-46 (SENHA-BANCO-1: desbloquear conta). Antes: USUARIOS-44 (MODULOS-CLARO-1): aba Funções e textos claros. Antes: USUARIOS-43 (PERFIS_SEG_1). Antes: USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-48';   // USUARIOS-48 (CAT-FUNC-1: aba Funções lê o cadastro do banco; acesso financeiro do Pastor na ficha). Antes:   // USUARIOS-47 (FUNCOES-ABA-1: regras novas na aba Funções). Antes: USUARIOS-46 (SENHA-BANCO-1: desbloquear conta). Antes: USUARIOS-44 (MODULOS-CLARO-1): aba Funções e textos claros. Antes: USUARIOS-43 (PERFIS_SEG_1). Antes: USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -721,12 +721,14 @@
   }
   function abrirUsuario(x) {
     var id = uId(x), sp = uSusp(x), susp = sp.algum, perfilAtual = uPerfil(x);
+    if (!CAT) catCarregar();   // USUARIOS-48: marca "ainda sem efeito" nas funções da ficha
     var opts = perfis.filter(function (p) { return ehMaster() || p.code !== 'pastor' || perfilAtual === 'pastor'; }).sort(ordemPerfil)
       .map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === perfilAtual ? ' selected' : '') + '>' + esc(nomePerfil(p)) + '</option>'; }).join('');
     if (perfilAtual === 'master') opts = '<option value="master" selected>Master</option>' + opts;
     var o = janela('<h2 class="g-h2" style="margin:0 0 4px">' + esc(uNome(x)) + '</h2><div class="g-sm g-muted" style="margin-bottom:16px">@' + esc(x.username || '') + (x.email ? ' · ' + esc(x.email) : '') + '</div>' +
       '<label id="g2u-rot" for="g2u-perfil">Jornada (perfil principal)</label><div style="display:flex;gap:8px"><select id="g2u-perfil" style="flex:1">' + opts + '</select><button class="g-btn g-btn--primary g-btn--sm" id="g2u-salvarp">Salvar</button></div>' +
       '<div id="g2u-fun"></div>' +
+      '<div id="g2u-pres"></div>' +   // USUARIOS-48 (CAT-FUNC-1): acesso financeiro e exclusões do Pastor (só Master)
       '<div id="g2u-exc"></div>' +   // LV-EXCECAO-1: funções de exceção (só Master)   // USUARIOS-7 (JORNADA_1): funções e ministérios somados à jornada
       '<div style="font-weight:700;margin:16px 0 4px">Módulos da pessoa</div><div style="font-size:12px;color:var(--g-muted);margin-bottom:6px">Toque no módulo para ver as funções. "Padrão" segue o nível e os perfis; "Liberado" ou "Bloqueado" valem só para esta pessoa.</div>' +
       '<div id="g2u-mods"><div class="g-empty">Carregando...</div></div>' +
@@ -741,11 +743,30 @@
       (ehMaster() ? '<div class="gap"></div><button class="g-btn g-btn--danger" id="g2u-excluir" style="width:100%">Excluir usuário</button>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--outline" id="g2u-voltar" style="width:100%">Voltar</button>');
     o.querySelector('#g2u-voltar').addEventListener('click', abrirUsuarios);
+    function carregarPres() {
+      var area = o.querySelector('#g2u-pres'); if (!area || !ehMaster()) return;
+      rpc('v39_pastor_marca_get', { p_church_id: igrejaId(), p_user_account_id: id }).then(function (r) {
+        if (!r || !r.ehPastor) { area.innerHTML = ''; return; }
+        var tem = !!r.marcado;
+        area.innerHTML = '<div style="font-weight:700;margin:16px 0 4px">Acesso financeiro e exclusões</div>' +
+          '<div style="font-size:12px;color:var(--g-muted);margin-bottom:8px;line-height:1.45">Financeiro, dízimos e ofertas, reabrir registro encerrado, assinatura do 2Gather e excluir agenda do Gabinete. ' +
+          (tem ? 'Esta pessoa tem este acesso.' : 'Esta pessoa não tem este acesso.') + '</div>' +
+          '<button type="button" class="g-btn ' + (tem ? 'g-btn--danger' : 'g-btn--outline') + '" id="g2u-presb" style="width:100%">' + (tem ? 'Tirar este acesso' : 'Dar este acesso') + '</button>';
+        area.querySelector('#g2u-presb').addEventListener('click', function () {
+          gPedirTexto({ texto: tem ? 'Motivo para tirar o acesso financeiro e exclusões:' : 'Motivo para dar o acesso financeiro e exclusões:', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) return; m = m.trim();
+            rpc('v39_pastor_marca_set', { p_church_id: igrejaId(), p_user_account_id: id, p_ligar: !tem, p_reason: m })
+              .then(function () { toast((tem ? 'Acesso retirado' : 'Acesso dado') + ' ✓. Vale no próximo acesso da pessoa.', 5000); carregarPres(); carregarMods(); })
+              .catch(function (e) { toast(traduz(e), 5000); });
+          });
+        });
+      }, function () { area.innerHTML = ''; });   // banco sem a função
+    }
+    carregarPres();
     o.querySelector('#g2u-salvarp').addEventListener('click', function () {
       var novo = o.querySelector('#g2u-perfil').value; if (novo === perfilAtual) return toast('O perfil já é este.');
       gPedirTexto({ texto: 'Motivo da troca de perfil:', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) return; m = m.trim();   // PROMPT-1
         rpc('change_user_profile', { p_user_account_id: id, p_church_id: igrejaId(), p_profile_code: novo, p_reason: m })
-          .then(function () { toast('Perfil alterado para ' + nomeCodigo(novo) + ' ✓. Vale no próximo acesso da pessoa.', 5000); x.profile_code = novo; perfilAtual = novo; carregarMods(); carregarFun(); })
+          .then(function () { toast('Perfil alterado para ' + nomeCodigo(novo) + ' ✓. Vale no próximo acesso da pessoa.', 5000); x.profile_code = novo; perfilAtual = novo; carregarMods(); carregarFun(); carregarPres(); })
           .catch(function (e) { toast(traduz(e), 5000); });
       });
     });
@@ -1156,7 +1177,7 @@
           var obs = p.code === 'gcs.assignments.manage' ? 'Segue "Editar o encontro".' : p.critica ? 'Não se libera por aqui.' : '';
           return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--g-line);font-weight:500;cursor:' + (trava ? 'default' : 'pointer') + '">' +
             '<input type="checkbox" data-gcd="' + esc(p.code) + '"' + (p[papel] ? ' checked' : '') + (trava ? ' disabled' : '') + ' style="width:auto;margin-top:3px">' +
-            '<span style="flex:1;font-size:13.5px">' + esc(p.nome) + (p.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink);font-weight:700">· ajustado nesta igreja</span>' : '') +
+            '<span style="flex:1;font-size:13.5px">' + esc(p.nome) + mnSemEf(p.code) + (p.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink);font-weight:700">· ajustado nesta igreja</span>' : '') +
             '<br><span style="font-size:12px;color:var(--g-muted)">' + esc(p.descricao || '') + (obs ? ' ' + obs : '') + '</span></span></label>';
         }).join('') +
         '<div style="font-size:11.5px;color:var(--g-muted);margin-top:6px;line-height:1.5">Master pode tudo em todos os GCs. Pastor também, menos excluir o GC.</div></details>';
@@ -1202,7 +1223,7 @@
             var pode = atual === 'liberar' ? !(semGC && p.code !== 'gcs.view') : atual === 'bloquear' ? false : padraoPode;
             return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--g-line)">' +
               '<span style="width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:' + (pode ? 'var(--g-success)' : 'var(--g-line-strong)') + '"></span>' +
-              '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(p.nome) + '<div style="font-size:11.5px;color:var(--g-muted)">' + esc(p.descricao || '') + '</div>' +
+              '<div style="flex:1;min-width:0;font-size:13.5px">' + esc(p.nome) + mnSemEf(p.code) + '<div style="font-size:11.5px;color:var(--g-muted)">' + esc(p.descricao || '') + '</div>' +
               '<div style="font-size:11.5px;color:' + (pode ? 'var(--g-success)' : 'var(--g-muted)') + '">' + (pode ? 'pode' : 'não pode') + (atual === 'padrao' ? (z.ps.gcPeloNivel === false && !padraoPode && p.padrao ? ' · o nível Voluntário não tem o GC' : ' · padrão do GC') : ' · só para esta pessoa') + '</div></div>' +
               '<select data-gcu="' + esc(z.g.id) + '|' + esc(p.code) + '" data-atual="' + atual + '" style="width:auto;max-width:150px;margin:0">' +
               Object.keys(OP_GC).map(function (k) { return '<option value="' + k + '"' + (k === atual ? ' selected' : '') + '>' + OP_GC[k] + (k === 'padrao' ? ' (' + (padraoPode ? 'pode' : 'não pode') + ')' : '') + '</option>'; }).join('') +
@@ -1742,17 +1763,34 @@
       ['Salvar as Configurações da igreja', 'Só o Master. O Pastor vê, sem alterar.', ['master']],
       ['Privacidade (LGPD) e auditoria', 'Só o Master.', ['master']]]]
   ];
+  /* USUARIOS-48 (CAT-FUNC-1): o cadastro de funções vem do banco (v39_function_catalog_get). Sem ele, vale a lista CATALOGO acima.
+     semEfeito: funções que o Master liga e que ainda não mudam nada no app (conferidas em 24/12/2026). */
+  var CAT = null;
+  function catCarregar() {
+    return rpc('v39_function_catalog_get', { p_church_id: igrejaId() }).then(function (r) { CAT = r && Array.isArray(r.itens) && r.itens.length ? r : null; }, function () { CAT = null; });
+  }
+  function catGrupos() {
+    if (!CAT) return CATALOGO.map(function (g) { return [g[0], g[1].map(function (f) { return [f[0], f[1], f[2], '', null]; })]; });
+    var g = [], por = {};
+    CAT.itens.forEach(function (i) { if (!por[i.area]) { por[i.area] = [i.area, []]; g.push(por[i.area]); } por[i.area][1].push([i.titulo, i.detalhe, i.como || [], i.onde || '', i.alvo]); });
+    return g;
+  }
+  function mnSemEf(code) {
+    return CAT && (CAT.semEfeito || []).indexOf(code) >= 0 ? ' <span style="font-size:11px;color:var(--g-muted)">· ainda sem efeito</span>' : '';
+  }
   function mnSemAcento(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function mnListaFuncoes() {
     return '<div style="font-size:12.5px;color:var(--g-muted);line-height:1.45;margin-bottom:8px">Funções que não se ligam por nível nas outras abas: como cada uma é liberada hoje.</div>' +
       '<input class="g-input" type="search" data-mn-busca="1" placeholder="Buscar função ou perfil" aria-label="Buscar função ou perfil" style="width:100%;margin:0 0 10px">' +
-      CATALOGO.map(function (g) {
+      catGrupos().map(function (g) {
         return '<div data-mn-grupo="1"><div style="font-size:12px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px">' + esc(g[0]) + '</div>' +
           g[1].map(function (f) {
-            var nomes = f[2].map(function (k) { return SELOS[k][0]; });
-            return '<div class="g-card" data-mn-item="' + esc(mnSemAcento([g[0], f[0], f[1], nomes.join(' ')].join(' '))) + '" style="margin-bottom:8px;padding:10px 14px">' +
+            var selos = f[2].filter(function (k) { return SELOS[k]; }), nomes = selos.map(function (k) { return SELOS[k][0]; });
+            return '<div class="g-card" data-mn-item="' + esc(mnSemAcento([g[0], f[0], f[1], f[3], nomes.join(' ')].join(' '))) + '" style="margin-bottom:8px;padding:10px 14px">' +
               '<b style="font-size:14px">' + esc(f[0]) + '</b><div style="font-size:12.5px;color:var(--g-muted);line-height:1.45;margin:2px 0 6px">' + esc(f[1]) + '</div>' +
-              f[2].map(function (k) { return '<span class="g-badge g-badge--' + SELOS[k][1] + '" style="margin-right:6px">' + esc(SELOS[k][0]) + '</span>'; }).join('') + '</div>';
+              selos.map(function (k) { return '<span class="g-badge g-badge--' + SELOS[k][1] + '" style="margin-right:6px">' + esc(SELOS[k][0]) + '</span>'; }).join('') +
+              (f[3] ? '<div style="font-size:12px;margin-top:6px"><b>Onde liberar:</b> ' + esc(f[3]) + '</div>' : '') +
+              (f[4] === 'usuarios' ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-mn-usu="1" style="margin-top:6px">Abrir usuários ›</button>' : '') + '</div>';
           }).join('') + '</div>';
       }).join('') +
       '<div class="g-empty" data-mn-nada="1" style="display:none">Nenhuma função encontrada.</div>' +
@@ -1771,7 +1809,7 @@
     var nada = o.querySelector('[data-mn-nada]'); if (nada) nada.style.display = achou ? 'none' : '';
   }
   var MN_NIVEL_TXT = { volunteer_level: 'Primeiro nível. Vê o que é da igreja toda e da equipe em que serve.', disciple: 'Participa de um GC.',
-    leader: 'Lidera um GC.', supervisor: 'Supervisiona os GCs de um setor.', pastor: 'Tem todos os módulos.' };
+    leader: 'Lidera um GC.', supervisor: 'Supervisiona os GCs de um setor.', pastor: 'Tem todos os módulos. O financeiro depende do acesso financeiro e exclusões, dado pelo Master na ficha da pessoa.' };
   function mnChip(txt, on, attrs, trava) {
     return '<button type="button" ' + (attrs || '') + ' style="border:1.5px solid ' + (on ? MN_COR.on : MN_COR.borda) + ';border-radius:999px;padding:6px 12px;margin:3px 4px 3px 0;font-size:13px;font-weight:600;cursor:' + (trava ? 'default' : 'pointer') + ';' +
       'background:' + (on ? MN_COR.on : MN_COR.off) + ';color:' + (on ? MN_COR.onTxt : MN_COR.offTxt) + (trava ? ';opacity:.75' : '') + '">' + (on ? '✓ ' : '') + esc(txt) + (trava ? ' 🔒' : '') + '</button>';
@@ -1796,7 +1834,7 @@
   function mnCarregar(o) {
     return Promise.all([rpc('v39_access_modules_get', { p_church_id: igrejaId() }), rpc('v39_gc_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; }),
                         rpc('v39_min_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; }),   // USUARIOS-21
-                        rpc('v39_level_functions_get', { p_church_id: igrejaId() }).catch(function () { return null; })])   // USUARIOS-22 (ACESSO_MOD_2)
+                        rpc('v39_level_functions_get', { p_church_id: igrejaId() }).catch(function () { return null; }), catCarregar()])   // USUARIOS-22 (ACESSO_MOD_2)
       .then(function (x) { MN.dados = x[0] || {}; MN.gc = x[1] ? lista(x[1]).sort(ordemGC) : null; MN.min = x[2] && x[2].funcoes ? x[2] : null;
         MN.fn = x[3] && Array.isArray(x[3].funcoes) ? x[3] : null; mnDesenhar(o); })
       .catch(function (e) {
@@ -1877,7 +1915,7 @@
       MN.gc.map(function (p) {
         var trava = !podeAlt || p.critica || p.code === 'gcs.assignments.manage';
         return '<div style="display:grid;grid-template-columns:1fr 76px 76px;align-items:center;padding:7px 0;border-top:1px solid var(--g-line)">' +
-          '<span style="font-size:13px;line-height:1.3">' + esc(p.nome) + (p.critica ? ' <span style="font-size:11px;color:var(--g-muted)">🔒 só master</span>' : '') +
+          '<span style="font-size:13px;line-height:1.3">' + esc(p.nome) + mnSemEf(p.code) + (p.critica ? ' <span style="font-size:11px;color:var(--g-muted)">🔒 só master</span>' : '') +
             (p.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink)">· ajustado</span>' : '') + '</span>' +
           col.map(function (c) {
             var on = !!p[c[0]];
@@ -1963,7 +2001,7 @@
           fs.map(function (f) {
             var tv = !alt || f.critica;
             return '<div style="display:flex;align-items:center;gap:8px;padding:5px 0 5px 4px">' +
-              '<div style="flex:1;min-width:0;font-size:12.5px;line-height:1.3">' + esc(FN_NOME[f.code] || f.nome || f.code) +
+              '<div style="flex:1;min-width:0;font-size:12.5px;line-height:1.3">' + esc(FN_NOME[f.code] || f.nome || f.code) + mnSemEf(f.code) +
                 (/high|alta|sens|crit/i.test(f.sensibilidade || '') ? ' <span style="font-size:11px;color:var(--g-danger);font-weight:700">· sensível</span>' : '') +
                 (f.critica ? ' <span style="font-size:11px;color:var(--g-muted)">🔒 só o Pastor</span>' : '') +
                 (f.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink)">· ajustado (padrão: ' + (f.padrao ? 'liberada' : 'não') + ')</span>' : '') + '</div>' +
@@ -1980,7 +2018,7 @@
       fs.map(function (f) {
         var trava = !alt || f.critica || !m.pronto, nv = f.niveis || {};
         return '<div style="padding:8px 0;border-top:1px solid var(--g-line)">' +
-          '<div style="font-size:13px;font-weight:600;line-height:1.3">' + esc(FN_NOME[f.code] || f.nome || f.code) +
+          '<div style="font-size:13px;font-weight:600;line-height:1.3">' + esc(FN_NOME[f.code] || f.nome || f.code) + mnSemEf(f.code) +
             (f.critica ? ' <span style="font-size:11px;color:var(--g-muted)">🔒 só o Pastor</span>' : '') + (f.ajustado ? ' <span style="font-size:11px;color:var(--g-warning-ink)">· ajustado</span>' : '') + '</div>' +
           (FN_OBS[f.code] ? '<div style="font-size:11px;color:var(--g-muted)">' + esc(FN_OBS[f.code]) + '</div>' : '') +
           '<div>' + niv.map(function (n) {
