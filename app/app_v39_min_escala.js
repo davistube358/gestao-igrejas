@@ -187,7 +187,11 @@
   function carregarHoje(m, evId) {
     if (S.off || S.hoje[evId] !== undefined) return;
     S.hoje[evId] = null;
-    rpc('v39_min_event_staff', { p_ministry_id: m.id, p_event_id: evId }).then(function (r) { S.hoje[evId] = { equipe: (r && r.equipe) || [] }; })
+    Promise.all([rpc('v39_min_event_staff', { p_ministry_id: m.id, p_event_id: evId }), lerLocais(m.id, evId)]).then(function (rs) {
+        var eq = (rs[0] && rs[0].equipe) || [], l = rs[1], nome = {};
+        if (l) { l.locais.forEach(function (x) { nome[x.id] = x; }); eq.forEach(function (x) { x.posto = nome[l.de[x.pessoaId]] || null; }); }
+        S.hoje[evId] = { equipe: eq };
+      })
       .catch(function (e) { S.hoje[evId] = { erro: msg(e) }; }).then(function () { U().pintar(); });
   }
   function avatar(x) {
@@ -216,7 +220,7 @@
   }
   function linhaHoje(x, i, lid) {
     var st = RESP[x.resposta] || RESP.pending;
-    return '<div class="mn-pp">' + avatar(x) + '<div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + window.G2_FUNICO(x.funcao) + esc(x.funcao) + (x.resposta === 'declined' && x.motivoRecusa ? ' · ' + esc(x.motivoRecusa) : '') + '</div>' + selosEsc(x) +
+    return '<div class="mn-pp">' + avatar(x) + '<div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + window.G2_FUNICO(x.funcao) + esc(x.funcao) + (x.posto ? ' · ' + esc(x.posto.nome) : '') + (x.resposta === 'declined' && x.motivoRecusa ? ' · ' + esc(x.motivoRecusa) : '') + '</div>' + selosEsc(x) +
       (lid && x.whatsapp && !x.rascunho ? '<button class="g-btn g-btn--outline g-btn--sm" style="margin-top:4px" data-x="hojeWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button>' : '') +
       '</div>' + (x.rascunho ? pill('rascunho', 'var(--g-muted)') : pill(st[0], st[1])) + '</div>';
   }
@@ -249,7 +253,9 @@
         (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary" data-e="mConfirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
         (x.resposta !== 'declined' ? '<button class="g-btn g-btn--outline" data-e="mNaoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') +
         (x.podeTrocar ? '<button class="g-btn g-btn--outline" data-e="mTransferir" data-v="' + esc(x.staffId) + '">Passar para outro</button>' : '');
+      var meu = equipe.filter(function (q) { return q.staffId === x.staffId; })[0], posto = meu && meu.posto;
       h += '<div class="g-card mn-voce"><div class="mn-hj__eb">Você hoje' + (x.resposta === 'confirmed' ? ' · confirmado' : x.resposta === 'declined' ? ' · você avisou que não pode' : '') + '</div><div class="mn-hj__nm">' + window.G2_FUNICO(x.funcao) + esc(x.funcao) + '</div>' +
+        (posto ? '<div class="nm">Seu local: ' + esc(posto.nome) + '</div>' + (posto.orientacoes ? '<div class="sb">' + esc(posto.orientacoes) + '</div>' : '') : '') +
         (info.chegada || onde ? '<div class="sb">' + [info.chegada ? esc(info.chegada) : '', esc(onde)].filter(Boolean).join(' · ') + '</div>' : '') + '<div class="mn-voce__bt">' + b + '</div></div>';
     });
     if (lid && rasc) h += '<div class="g-alert g-alert--warning">Rascunho: só a liderança vê. ' + rasc + (rasc > 1 ? ' pessoas ainda não foram avisadas.' : ' pessoa ainda não foi avisada.') + '</div>' +
@@ -360,7 +366,7 @@
     if (e.status === 'cancelled' || e.status === 'completed') return '';
     S.ed = { ev: e, mid: m.id, equipe: null, sujo: false };
     setTimeout(function () { carregarEd(); }, 30);
-    return '<div id="mx-ed" style="margin-top:14px"><div class="sb">Carregando escala…</div></div>';
+    return (window.G2_ESCAUTO && G2_ESCAUTO.noEvento ? '<div style="margin-top:14px">' + G2_ESCAUTO.noEvento(m, e) + '</div>' : '') + '<div id="mx-ed"><div class="sb">Carregando escala…</div></div>';
   }
   function carregarEd() {
     var ed = S.ed; if (!ed) return;
@@ -370,7 +376,45 @@
       ed.equipe = ((r[0] && r[0].equipe) || []).map(deServidor);
       ed.equipe.forEach(function (x) { if (comPrincipal(ed.mid, x)) ed.sujo = true; });
       S.team[ed.mid] = r[1] || []; pintarEd();
+      return lerLocais(ed.mid, ed.ev.id).then(function (l) {
+        if (!l || S.ed !== ed) return;
+        ed.locais = l.locais; ed.hist = l.historico; ed.pontos = l.pontos;
+        ed.equipe.forEach(function (x) { x.localId = l.de[x.pessoaId] || ''; }); pintarEd();
+      });
     }).catch(function (e) { var el = $('mx-ed'); if (el) el.innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(e)) + '</div>'; });
+  }
+  /* LOCAL-ESCALA-1: local de cada pessoa (ministérios que não são louvor nem Kids). Sem a RPC no banco, a parte some. */
+  function ehLouvorM() { var m = U().minAtual(); return !!(m && window.G2_LOUVOR && window.G2_LOUVOR(m)); }
+  function lerLocais(mid, eid) {
+    if (ehLouvorM()) return Promise.resolve(null);
+    return rpc('v39_min_event_spots', { p_ministry_id: mid, p_event_id: eid }).then(function (r) {
+      var de = {}; ((r && r.equipe) || []).forEach(function (x) { de[x.pessoaId] = x.localId; });
+      var ev = (U().eventos(mid) || []).filter(function (x) { return x.id === eid; })[0], m = U().minAtual();
+      var ex = window.G2_REP && G2_REP.dados && ev ? G2_REP.dados(m, ev) : null;
+      return { locais: (r && r.locais) || [], historico: (r && r.historico) || [], de: de, pontos: ((ex && ex.pontos) || []).map(function (p) { return p.id; }) };
+    }).catch(function () { return null; });
+  }
+  /* preenche quem está sem local (ou redistribui todos): primeiro o local mais vazio, depois onde a pessoa serviu menos e há mais tempo */
+  function sugerirLocais() {
+    var ed = S.ed; if (!ed || !ed.equipe) return;
+    if (!ed.locais) return toast('Carregando os locais, tente de novo.', true);
+    if (!ed.locais.length) return toast('Cadastre os locais na aba Locais deste ministério.', true);
+    if (!ed.equipe.length) return toast('Escale as pessoas antes de sugerir os locais.', true);
+    var doEvento = ed.locais.filter(function (l) { return (ed.pontos || []).indexOf(l.id) >= 0; }), base = doEvento.length ? doEvento : ed.locais;
+    var faltam = ed.equipe.filter(function (x) { return !x.localId; });
+    if (!faltam.length) { faltam = ed.equipe.slice(); faltam.forEach(function (x) { x.localId = ''; }); }
+    var carga = {}; ed.equipe.forEach(function (x) { if (x.localId) carga[x.localId] = (carga[x.localId] || 0) + 1; });
+    var h = {}; (ed.hist || []).forEach(function (r) { h[r.pessoaId + '|' + r.localId] = r; });
+    faltam.forEach(function (x) {
+      var melhor = base.slice().sort(function (a, b) {
+        var ha = h[x.pessoaId + '|' + a.id] || {}, hb = h[x.pessoaId + '|' + b.id] || {};
+        var ca = a.pessoas || 1, cb = b.pessoas || 1, na = carga[a.id] || 0, nb = carga[b.id] || 0;   // primeiro os locais que ainda faltam gente
+        return (na >= ca) - (nb >= cb) || na / ca - nb / cb || (ha.vezes || 0) - (hb.vezes || 0) || String(ha.ultima || '').localeCompare(String(hb.ultima || ''));
+      })[0];
+      x.localId = melhor.id; carga[melhor.id] = (carga[melhor.id] || 0) + 1;
+    });
+    ed.sujo = true; pintarEd(); toast('Locais sugeridos. Ajuste se quiser e salve.');
+    var el = $('mx-ed'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   function indisponivel(ed, pessoaId) {
     var k = diaDe(ed.ev.inicio); return (S.team[ed.mid] || []).filter(function (x) { return x.pessoaId === pessoaId && x.dia === k; })[0] || null;
@@ -394,10 +438,18 @@
       return '<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + avatar(x) + '<b>' + esc(x.nome) + '</b>' + (x.rascunho ? pill('rascunho', 'var(--g-muted)') : x.staffId ? pill(st[0], st[1]) : pill('novo', 'var(--pri)')) + '</div>' +
         '<div style="display:flex;gap:6px;margin-top:6px;align-items:center">' + window.G2_FUNICO(x.funcao, true) + '<select data-x-fun="' + i + '" style="flex:1" aria-label="Função de ' + esc(x.nome) + '">' + opcoesFun(ed.mid, funs, x) + '</select>' +
         '<button class="g-btn g-btn--outline g-btn--sm" style="color:var(--g-danger)" data-x="edTirar" data-v="' + i + '">Tirar</button></div>' +
+        ((ed.locais || []).length ? '<select data-x-loc="' + i + '" style="width:100%;margin-top:6px" aria-label="Local de ' + esc(x.nome) + '"><option value="">Local: não definido</option>' + ed.locais.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === x.localId ? ' selected' : '') + '>Local: ' + esc(l.nome) + '</option>'; }).join('') + '</select>' : '') +
         (ind ? '<div class="sb" style="color:var(--g-danger);margin-top:4px">Atenção: marcou que não pode neste dia' + (ind.motivo ? ': ' + esc(ind.motivo) : '') + '</div>' : '') +
         (x.resposta === 'declined' && x.motivo ? '<div class="sb">Motivo: ' + esc(x.motivo) + '</div>' : '') +
         (x.staffId && !x.rascunho && x.whatsapp ? '<div style="margin-top:4px"><button class="g-btn g-btn--outline g-btn--sm" data-x="edWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button></div>' : '') + selosEsc(x) + '</div>';
     }).join('') + '</div>' : '<div class="g-card" style="margin:0 0 8px"><div class="g-empty">Ninguém escalado ainda.</div></div>';
+    if ((ed.locais || []).length) {
+      var doEv = ed.locais.filter(function (l) { return (ed.pontos || []).indexOf(l.id) >= 0; });
+      h += '<div class="g-card" style="padding:10px 12px;margin:0 0 8px"><div class="nm">Pessoas por local</div>' + (doEv.length ? doEv : ed.locais).map(function (l) {
+        var n = ed.equipe.filter(function (x) { return x.localId === l.id; }).length, c = l.pessoas || 1;
+        return '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:4px"><span class="sb">' + esc(l.nome) + '</span><span class="sb"' + (n < c ? ' style="color:var(--g-warning-ink)"' : '') + '>' + n + ' de ' + c + '</span></div>';
+      }).join('') + '</div>';
+    }
     h += livres.length ? '<div style="display:flex;gap:6px;align-items:center"><select id="mx-add" style="flex:1"><option value="">+ Escolher pessoa da equipe…</option>' +
       livres.map(function (p) { var ind = indisponivel(ed, p.pessoaId); var nj = ed.equipe.filter(function (x) { return nuncaJunto(x.pessoaId, p.pessoaId); })[0]; return '<option value="' + esc(p.pessoaId) + '"' + (nj ? ' disabled' : '') + '>' + esc(p.nome) + (nj ? ' (nunca junto com ' + esc(nj.nome) + ')' : ind ? ' (indisponível neste dia)' : '') + '</option>'; }).join('') + '</select>' +
       '<button class="g-btn g-btn--outline g-btn--sm" data-x="edAdd">Adicionar</button></div>' : '<div class="sb">Todos da equipe com acesso ao app já estão na escala (quem não tem acesso ao app não pode ser escalado).</div>';
@@ -420,7 +472,11 @@
     var ruins = pares(ed.equipe); if (ruins.length) return toast('Não podem servir juntos: ' + ruins.join('; ') + '.', true);
     var publicar = modo !== 'rascunho'; S.gravandoEd = true;
     rpc('v39_min_event_staff_set', { p: { ministerioId: ed.mid, eventoId: ed.ev.id, publicar: publicar, equipe: paraGravar(ed.equipe) } }).then(function (r) {
-      ed.equipe = (r.equipe || []).map(deServidor);
+      var locs = ed.equipe.map(function (x) { return { pessoaId: x.pessoaId, localId: x.localId || null }; });
+      var novaEq = (r.equipe || []).map(deServidor);
+      novaEq.forEach(function (x) { var o = locs.filter(function (l) { return l.pessoaId === x.pessoaId; })[0]; x.localId = (o && o.localId) || ''; });
+      ed.equipe = novaEq;
+      if (ed.locais) rpc('v39_min_event_spots_set', { p: { ministerioId: ed.mid, eventoId: ed.ev.id, locais: locs } }).then(function () { S.hoje = {}; U().pintar(); }).catch(function (e) { toast('Escala salva, mas os locais não: ' + msg(e), true); });
       var ind = (r.indisponiveis || []).length;
       ed.sujo = false; S.hoje = {}; toast((publicar ? 'Escala salva. A equipe foi avisada.' : 'Rascunho salvo. Ninguém foi avisado.') + (ind ? ' Atenção: ' + ind + ' pessoa(s) marcaram que não podem neste dia.' : ''), !!ind);
       pintarEd(); window.G2_MIN.mudouEscala();
@@ -518,12 +574,14 @@
   });
   document.addEventListener('change', function (ev) {
     var t = ev.target; 
+    var j = t && t.getAttribute && t.getAttribute('data-x-loc');
+    if (j != null && S.ed && S.ed.equipe) { var y = S.ed.equipe[Number(j)]; if (y) { y.localId = t.value; S.ed.sujo = true; pintarEd(); } return; }
     var i = t && t.getAttribute && t.getAttribute('data-x-fun'); if (i == null || !S.ed || !S.ed.equipe) return;
     var x = S.ed.equipe[Number(i)]; if (!x) return;
     x.funcaoId = t.value; x.funcao = t.value ? t.options[t.selectedIndex].textContent : 'Voluntário'; S.ed.sujo = true; pintarEd();
   });
 
-  window.G2_MINESC = { versao: VERSAO, abrirEscala: abrirEscala, trocarFuncao: trocarFuncao, ativo: function () { return !S.off; }, tela: telaIndisp, hoje: telaHoje, minha: minha, diasDe: diasDe, blocoEvento: blocoEvento, limparHoje: function () { S.hoje = {}; },
+  window.G2_MINESC = { versao: VERSAO, sugerirLocais: sugerirLocais, abrirEscala: abrirEscala, trocarFuncao: trocarFuncao, ativo: function () { return !S.off; }, tela: telaIndisp, hoje: telaHoje, minha: minha, diasDe: diasDe, blocoEvento: blocoEvento, limparHoje: function () { S.hoje = {}; },
     limpar: function () { S.un = {}; S.team = {}; S.pedindoTeam = false; S.hoje = {}; S.hojeEv = null; S.hojeAtual = null; S.ed = null; } };
   console.info('[2Gather] ministérios ' + VERSAO);
 })();

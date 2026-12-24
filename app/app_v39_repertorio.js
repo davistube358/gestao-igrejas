@@ -516,6 +516,6 @@
     document.head.appendChild(st);
   }
 
-  window.G2_REP = { versao: VERSAO, dados: dadosEv, guardar: function (eid, r) { S.ev[eid] = r || { musicas: [] }; }, esquecer: function (eid) { delete S.ev[eid]; }, tela: tela, evento: abaEvento, roteiro: roteiro, total: total, limpar: function () { S.rep = {}; S.ev = {}; S.sugs = {}; } };
+  window.G2_REP = { versao: VERSAO, gerarPara: function (m, e) { dadosEv(m, e); gerar(); }, dados: dadosEv, guardar: function (eid, r) { S.ev[eid] = r || { musicas: [] }; }, esquecer: function (eid) { delete S.ev[eid]; }, tela: tela, evento: abaEvento, roteiro: roteiro, total: total, limpar: function () { S.rep = {}; S.ev = {}; S.sugs = {}; } };
   try { console.info('[2Gather] repertório ' + VERSAO); } catch (e) { /* sem console */ }
 })();

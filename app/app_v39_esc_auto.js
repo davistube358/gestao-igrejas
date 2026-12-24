@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   if (window.G2_ESCAUTO) return;
-  var X = window.G2_ESCAUTO = { versao: 'ESC-AUTO-1' };
+  var X = window.G2_ESCAUTO = { versao: 'ESC-AUTO-3' };
   console.info('[2Gather] escala automatica ' + X.versao);
   function U() { return window.G2_MIN && G2_MIN._u; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -24,6 +24,29 @@
   X.botao = function (m, lid) {
     return lid && m.status === 'active' ? '<button class="g-btn g-btn--primary g-btn--lg" data-ea="abrir" data-v="' + esc(m.id) + '" style="width:100%">Gerar escala automática</button><div class="gap"></div>' : '';
   };
+  /* ESC-EVENTO-1: no culto já criado (inclusive os que vêm da agenda da igreja) o líder gera sugestões só para ele ou exclui a escala */
+  X.noEvento = function (m, e) {
+    if (!m || !e || !e.id || e.travado || e.status === 'completed' || e.status === 'cancelled') return '';
+    EV = e;
+    var louvor = !!(window.G2_REP && window.G2_LOUVOR && window.G2_LOUVOR(m));
+    return '<div style="display:flex;flex-direction:column;gap:8px;margin:0 0 10px"><button type="button" class="g-btn g-btn--primary" data-ea="evento">Gerar sugestões automaticamente</button>' +
+      (louvor ? '<button type="button" class="g-btn g-btn--outline" data-ea="musicas">Sugerir músicas</button>' : '') +
+      (!louvor && m.tipo !== 'kids' ? '<button type="button" class="g-btn g-btn--outline" data-ea="locais">Sugerir locais</button>' : '') +
+      '<button type="button" class="g-btn g-btn--outline" data-ea="excluir" style="color:var(--g-danger-ink)">Excluir escala</button></div>';
+  };
+  var EV = null;
+  function doEvento() {
+    var m = U().minAtual(); if (!m || !EV) return;
+    abrir(m.id, EV);
+  }
+  function musicas() { var m = U().minAtual(); if (m && EV && window.G2_REP && G2_REP.gerarPara) G2_REP.gerarPara(m, EV); }
+  function excluir() {
+    var m = U().minAtual(), e = EV; if (!m || !e) return;
+    if (!window.confirm('Excluir a escala deste culto? Ela é apagada de vez, em rascunho ou publicada, e não dá para recuperar. Quem já tinha sido avisado recebe um aviso. O culto continua na agenda.')) return;
+    var feito = function () { U().fecharModal(); U().toast('Escala excluída.'); G2_MIN.recarregar(); };
+    var p = U().rpc('v39_min_event_schedule_delete', { p: { ministerioId: m.id, eventoId: e.id } });
+    p.then(feito).catch(erro);
+  }
   X.botaoRestricoes = function (m, p) {
     return p && m.status === 'active' ? '<div class="gap"></div><button class="g-btn g-btn--outline" data-ea="regra" data-v="' + esc(p.pessoaId) + '">Restrições para escala</button>' : '';
   };
@@ -51,9 +74,9 @@
     t = t.filter(Boolean).join(' · ');
     return t ? '<div class="sb">' + esc(t) + '</div>' : '';
   };
-  function abrir(minId) {
+  function abrir(minId, evento) {
     var m = U().minAtual(); if (!m || m.id !== minId) return;
-    S.min = minId; S.kids = m.tipo === 'kids'; S.prop = null;
+    S.min = minId; S.kids = m.tipo === 'kids'; S.prop = null; S.ev = evento && evento.id ? evento : null;
     U().modal('<h2 class="g-h2">Gerar escala</h2><div class="sb">Carregando…</div>');
     U().rpc('v39_min_sched_config', { p_ministry_id: minId }).then(function (c) { S.cfg = c; pintarPergunta(); }).catch(function (e) { U().fecharModal(); erro(e); });
   }
@@ -64,9 +87,8 @@
     var c = S.cfg, linhas = '';
     if (S.kids) linhas = (c.salas || []).map(function (s) { return contador('salas', s.id, 'professores', s.professores, s.nome, 'professores por culto') + contador('salas', s.id, 'auxiliares', s.auxiliares, s.nome, 'auxiliares por culto'); }).join('');
     else linhas = (c.funcoes || []).filter(function (f) { return !f.lideranca; }).map(function (f) { return contador('funcoes', f.id, 'porEvento', f.porEvento, f.nome, 'pessoas por evento'); }).join('');
-    U().modal('<h2 class="g-h2">Gerar escala</h2><label for="ea-qtd">Para quantos cultos?</label><select id="ea-qtd">' +
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<option value="' + n + '"' + ((S.qtd || 4) === n ? ' selected' : '') + '>' + (n === 1 ? 'Só o próximo culto' : 'Os próximos ' + n + ' cultos') + '</option>'; }).join('') + '</select>' +
-      '<label>Quantos são precisos?</label>' + (linhas || '<div class="g-alert g-alert--warning">' + (S.kids ? 'Cadastre as salas do Kids antes.' : 'Cadastre as funções do ministério antes.') + '</div>') +
+    U().modal('<h2 class="g-h2">Gerar escala</h2>' + (S.ev ? '<div class="sb">Só para ' + esc(S.ev.nome) + ' · ' + esc(quando(S.ev.inicio)) + '. Quem já está na escala continua.</div>' : '<label for="ea-qtd">Para quantos cultos?</label><select id="ea-qtd">' +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<option value="' + n + '"' + ((S.qtd || 4) === n ? ' selected' : '') + '>' + (n === 1 ? 'Só o próximo culto' : 'Os próximos ' + n + ' cultos') + '</option>'; }).join('') + '</select>') + '<label>Quantos são precisos?</label>' + (linhas || '<div class="g-alert g-alert--warning">' + (S.kids ? 'Cadastre as salas do Kids antes.' : 'Cadastre as funções do ministério antes.') + '</div>') +
       '<div class="sb" style="margin-top:10px">Considera funções de cada pessoa, dias indisponíveis, restrições e quem serviu menos no ano. Ninguém é avisado antes de você publicar.</div>' +
       '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--lg" data-ea="gerar">Gerar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
@@ -79,9 +101,9 @@
     if (bt) bt.disabled = true;
     var p = { ministerioId: S.min }; p[S.kids ? 'salas' : 'funcoes'] = S.cfg[S.kids ? 'salas' : 'funcoes'];
     S.qtd = Number(($('ea-qtd') || {}).value) || S.qtd || 4;
-    var de = new Date(), ate = new Date(Date.now() + 100 * 864e5);
-    U().rpc('v39_min_sched_need_save', { p: p }).then(function () { C = {}; return U().rpc('v39_min_sched_generate', { p_ministry_id: S.min, p_de: iso(de), p_ate: iso(ate), p_limite: S.qtd }); })
-      .then(function (r) { S.prop = r; pintarRascunho(); }).catch(function (e) { if (bt) bt.disabled = false; erro(e); });
+    var de = S.ev ? new Date(S.ev.inicio) : new Date(), ate = S.ev ? new Date(S.ev.inicio) : new Date(Date.now() + 100 * 864e5);
+    U().rpc('v39_min_sched_need_save', { p: p }).then(function () { C = {}; var a = { p_ministry_id: S.min, p_de: iso(de), p_ate: iso(ate) }; if (!S.ev) a.p_limite = S.qtd; return U().rpc('v39_min_sched_generate', a); })
+      .then(function (r) { if (S.ev && r) r.eventos = (r.eventos || []).filter(function (x) { return x.eventoId === S.ev.id; }); S.prop = r; pintarRascunho(); }).catch(function (e) { if (bt) bt.disabled = false; erro(e); });
   }
   function quando(i) { var d = new Date(i); return d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' · ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
   function papel(v) { return (v.sala ? v.sala + ' · ' : '') + v.papel; }
@@ -98,6 +120,7 @@
     U().modal('<h2 class="g-h2">Rascunho</h2>' + (evs.length ? '' : '<div class="g-alert g-alert--warning">Não há eventos deste ministério no período. Crie em Escala, "+ Evento do ministério".</div>') +
       (vazias ? '<div class="g-alert g-alert--warning">' + vazias + ' vaga(s) sem ninguém disponível.</div>' : '') + (novas ? '<div class="sb">Ninguém foi avisado ainda. Ao publicar, cada pessoa recebe o pedido de confirmação.</div>' : '') + corpo +
       '<div class="gap"></div>' + (novas ? '<button class="g-btn g-btn--primary g-btn--lg" data-ea="publicar">Publicar e avisar (' + novas + ')</button><div class="gap"></div>' : '') +
+      (novas && S.ev && !S.kids ? '<button class="g-btn g-btn--outline" data-ea="rascunho">Salvar rascunho (sem avisar)</button><div class="gap"></div>' : '') +
       (evs.length ? '<button class="g-btn g-btn--outline" data-ea="ano">Participação no ano</button><div class="gap"></div>' : '') + '<button class="g-btn g-btn--outline" data-a="fechar">' + (novas ? 'Descartar rascunho' : 'Fechar') + '</button>');
   }
   function podeFuncao(p, v) { return S.kids ? !!p[v.papel] : (p.funcoes || []).indexOf(v.funcaoId) >= 0; }
@@ -129,7 +152,7 @@
     }).join('') + '<div class="gap"></div><button class="g-btn g-btn--outline" data-ea="voltar">Voltar ao rascunho</button>');
   }
   /* publica pelas mesmas RPCs da escala manual (permissão, aviso e auditoria continuam no banco) */
-  function publicar(bt) {
+  function publicar(bt, rascunho) {
     if (S.publicando) return; S.publicando = true; if (bt) { bt.disabled = true; bt.textContent = 'Publicando…'; }
     var chamadas = [];
     (S.prop.eventos || []).forEach(function (e) {
@@ -142,12 +165,12 @@
         });
       } else {
         var eq = (e.fixos || []).concat(novas).map(function (x) { return { pessoaId: x.pessoaId, funcaoId: x.funcaoId || null, funcao: x.funcaoId ? null : x.papel }; });
-        chamadas.push(['v39_min_event_staff_set', { p: { ministerioId: S.min, eventoId: e.eventoId, equipe: eq } }]);
+        chamadas.push(['v39_min_event_staff_set', { p: { ministerioId: S.min, eventoId: e.eventoId, equipe: eq, publicar: !rascunho } }]);
       }
     });
     var feitas = 0;
     chamadas.reduce(function (pr, c) { return pr.then(function () { return U().rpc(c[0], c[1]).then(function () { feitas++; }); }); }, Promise.resolve())
-      .then(function () { S.publicando = false; U().fecharModal(); U().toast('Escala publicada. A equipe foi avisada para confirmar.'); G2_MIN.recarregar(); })
+      .then(function () { S.publicando = false; U().fecharModal(); U().toast(rascunho ? 'Rascunho salvo. Ninguém foi avisado.' : 'Escala publicada. A equipe foi avisada para confirmar.'); G2_MIN.recarregar(); })
       .catch(function (e) { S.publicando = false; erro(e); U().toast('Publicado em parte (' + feitas + ' de ' + chamadas.length + '). Gere de novo para completar.', true); U().fecharModal(); G2_MIN.recarregar(); });
   }
 
@@ -196,8 +219,9 @@
   }
 
   var ACOES = {
-    abrir: abrir, menos: function (v, t) { mudarQtd(t, -1); }, mais: function (v, t) { mudarQtd(t, 1); },
-    gerar: function (v, t) { gerar(t); }, trocar: trocar, escolher: escolher, voltar: pintarRascunho, ano: participacao, publicar: function (v, t) { publicar(t); },
+    abrir: function (v) { abrir(v); }, menos: function (v, t) { mudarQtd(t, -1); }, mais: function (v, t) { mudarQtd(t, 1); },
+    gerar: function (v, t) { gerar(t); }, trocar: trocar, escolher: escolher, voltar: pintarRascunho, ano: participacao, publicar: function (v, t) { publicar(t); }, rascunho: function (v, t) { publicar(t, true); },
+    evento: doEvento, musicas: musicas, locais: function () { if (window.G2_MINESC) G2_MINESC.sugerirLocais(); }, excluir: excluir,
     regra: regra, chip: function (v, t) { chip(t); }, salvarRegra: function (v, t) { salvarRegra(t); },
     max: function (v) { var r = S.regra; guardarTexto(); if (r.semLimite) { if (+v > 0) { r.semLimite = false; r.maxMes = 1; } } else if (r.maxMes + (+v) < 0) r.semLimite = true; else r.maxMes = Math.min(31, r.maxMes + (+v)); pintarRegra(); }
   };
