@@ -124,6 +124,15 @@
 }
 @media (prefers-reduced-motion: reduce) { #main .g-btn.g-aovivo { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--g-success-ink) 35%, transparent); } }
 
+/* CONTRASTE-1: contraste maior SÓ no cadastro de visitante e na agenda (classe posta pelo render). A tela inicial não muda. */
+:root:not([data-theme="dark"]) body.g-contraste { --g-canvas: color-mix(in srgb, var(--g-ink) 8%, var(--g-surface)); --g-cloud: color-mix(in srgb, var(--g-ink) 7%, var(--g-surface)); --g-line: color-mix(in srgb, var(--g-ink) 22%, var(--g-surface)); --g-line-strong: color-mix(in srgb, var(--g-ink) 46%, var(--g-surface)); --g-muted: color-mix(in srgb, var(--g-ink) 82%, var(--g-surface)); background: var(--g-canvas); }
+:root:not([data-theme="dark"]) body.g-contraste .g-main { background: var(--g-canvas); }
+:root:not([data-theme="dark"]) body.g-contraste #main .g-card { border: 1px solid var(--g-line); }
+:root:not([data-theme="dark"]) body.g-contraste #main :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { border: 1.5px solid var(--g-line-strong); background-color: var(--g-surface); }
+:root:not([data-theme="dark"]) body.g-contraste #main :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--g-ink) 62%, var(--g-surface)); opacity: 1; }
+:root:not([data-theme="dark"]) body.g-contraste #main label { color: var(--g-ink); font-weight: 700; }
+:root:not([data-theme="dark"]) body.g-contraste #main .g-btn--outline { border: 1.5px solid var(--g-line-strong); color: var(--g-ink); }
+
 /* TELAS-PADRAO-2: passos do cadastro de visitante */
 .cad-st { display: flex; list-style: none; margin: 0; padding: 0; }
 .cad-st li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 500 10.5px var(--g-font-ui); color: var(--g-muted); cursor: pointer; }

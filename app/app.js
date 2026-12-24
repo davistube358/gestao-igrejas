@@ -1817,6 +1817,7 @@ function render() {
   if (cfg.modo === 'gc' && !g) {
     $('main').innerHTML = '<div class="g-empty">' + (db.gcs.length ? 'Você ainda não está vinculado a um GC. Fale com a liderança.' : 'Carregando dados do GC...') + '</div>';
   } else $('main').innerHTML = f ? f() : '';
+  document.body.classList.toggle('g-contraste', cfg.aba === 'lvnovo' || cfg.aba === 'cultos');   // CONTRASTE-1: só cadastro e agenda; o Início não muda
   if (cfg.aba === 'lvnovo') lvRestaurarRascunho(); else cadEtapa = 0;
   cadMontarEtapas();   // LV-RASC-1: o redesenho não apaga o que foi digitado
   if (cfg.aba === 'usuarios') carregarUsuarios();
