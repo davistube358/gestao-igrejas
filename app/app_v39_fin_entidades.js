@@ -61,8 +61,8 @@
   function T() { return (window.G2_FIN && window.G2_FIN._t) || null; }
   function podeEditar() {
     var t = T(), ctx = t && t.S && t.S.ctx; if (!ctx) return false;
-    var p = (cfg().usuario || {}).papel;
-    return !!ctx.master || p === 'pastor' || (ctx.perms || []).indexOf('financial.accounts.manage') >= 0;
+    var presidente = !!((cfg().usuario || {}).menuBanco || {}).presidente;   // PRES-2
+    return !!ctx.master || presidente || (ctx.perms || []).indexOf('financial.accounts.manage') >= 0;
   }
 
   var D = { lista: null, em: 0, carregando: false, erro: '' };
