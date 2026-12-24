@@ -2994,8 +2994,10 @@ function gravarPessoaGC(o, ant) {
   if (!ant && ctxPessoa.eventoGC) { var evGr = evtPor(ctxPessoa.eventoGC); if (evGr) { evGr.presencas = evGr.presencas || {}; evGr.presencas[o.id] = 'P'; evtVisInfo(evGr, o.id, o.nome); }   // GC-EVT-1: mostra já na lista do evento (o banco grava ao sincronizar)
     toast(nomeChamado(o) + ' cadastrado(a) no GC e registrado(a) no evento ✓' + (o.lvStatus === 'pendente' ? ' — o líder libera o Lar de Vida' : ''), 4500); }
   if (!ant && ctxPessoa.addChamada) { incluirNaChamada(o.id, true); toast(nomeChamado(o) + ' cadastrado(a) e marcado(a) presente na chamada ✓' + (o.lvStatus === 'pendente' ? ' — o líder libera o Lar de Vida' : ''), 4500); }
+  var simples = !ant && !ctxPessoa.eventoGC && !ctxPessoa.addChamada;   // chamada e evento já avisam acima
   ctxPessoa = {};
   salvarDB(); fechar(); render(); sincAuto();
+  if (simples) cadAviso('ok', nomeChamado(o) + ' está cadastrado(a)!', o.gcId ? 'Cadastro salvo no ' + gcNome(o.gcId) + '.' : 'Cadastro salvo.', { botoes: [['Concluir', 'cadAvisoOk', '']].concat(o.gcId ? [['Cadastrar outra pessoa', 'cadAvisoGC', o.gcId]] : []) });
   if (ant && ant.gcId !== o.gcId) toast(pri(o.nome) + ' transferido(a) para ' + gcNome(o.gcId));
 }
 function excluirPessoa() {
@@ -4365,9 +4367,10 @@ if (p.lvStatus === 'encerrado') return ' <span class="g-badge g-badge--neutral">
 return '';
 }
 function camposIgrejaVisita(px, p, dis) {
-var fi = p ? (p.frequentaIgreja || 'Não') : 'Não', av = p ? (p.aceitaVisita || 'Não') : 'Não';
+var semResp = px === 'v' && !p;   // cadastro novo: a pergunta da visita vem sem resposta marcada (decisão do Diogo, 24/12/2026), para ser feita
+var fi = p ? (p.frequentaIgreja || 'Não') : 'Não', av = p ? (p.aceitaVisita || 'Não') : (semResp ? '' : 'Não');
 return '<div class="g2"><div><label>Frequenta alguma igreja?</label><select id="' + px + '-freqig"' + dis + '>' + opts([['Não', 'Não'], ['Sim', 'Sim']], fi) + '</select></div>' +
-  '<div><label>Aceita visita em casa?</label><select id="' + px + '-aceita"' + dis + '>' + opts([['Não', 'Não'], ['Sim', 'Sim']], av) + '</select></div></div>' +
+  '<div><label>Aceita visita em casa?</label><select id="' + px + '-aceita"' + (semResp ? ' data-resp="1"' : '') + dis + '>' + opts((semResp ? [['', '—']] : []).concat([['Não', 'Não'], ['Sim', 'Sim']]), av) + '</select></div></div>' +
   '<div id="' + px + '-igrejawrap" class="' + (fi === 'Sim' ? '' : 'hide') + '"><label>Qual igreja?</label><input id="' + px + '-igreja" value="' + esc(p ? p.igrejaQual : '') + '"' + dis + '></div>' +
   '<div class="g-hint">Quem aceita visita entra no Lar de Vida: um discípulo do GC visita a casa por ' + LV_SEMANAS + ' semanas. Quem não aceita fica registrado como visitante, sem GC.</div>';
 }
@@ -5007,6 +5010,7 @@ function cadFaltas(px) {
   var it = [[px + '-nome', 'Nome', !!val('nome')]];
   if (px === 'v') { it.push([px + '-sexo', 'Sexo', !!val('sexo')]); it.push([$('v-bairrosel') && !$('v-bairrosel').classList.contains('hide') && !val('bairro') ? 'v-bairrosel' : 'v-bairro', 'Bairro', !!val('bairro')]); }
   if ($(px + '-parent')) it.push([px + '-parent', 'Parentesco', !!val('parent')]);   // CAD-ROTEIRO-2
+  if ($(px + '-aceita') && $(px + '-aceita').getAttribute('data-resp')) it.push([px + '-aceita', 'Aceita visita?', !!val('aceita')]);
   if (val('aceita') === 'Sim' && $(px + '-endereco')) { it.push([px + '-endereco', 'Rua (para a visita)', !!val('endereco')]); it.push([px + '-numero', 'Número da casa', !!val('numero')]); }
   if ($(px + '-consent')) it.push([px + '-consent', 'Autorização (LGPD)', !!val('consent')]);
   var rw = $(px + '-respwrap'); if (rw && !rw.classList.contains('hide')) it.push([px + '-resp', 'Responsável (menor)', !!val('resp')]);
@@ -5183,7 +5187,7 @@ function cadFamiliaJanela() {
   var f = cadFamilia; if (!f || f.modo !== lvModoCad || cfg.aba !== 'lvnovo') return false;
   var ult = f.ultimo || f.nome;
   abrirModal('<div style="text-align:center;padding:6px 4px 2px">' +
-    '<div aria-hidden="true" style="width:64px;height:64px;border-radius:50%;margin:0 auto 10px;background:var(--g-success-soft);color:var(--g-success-ink);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800">✓</div>' +
+    cadIcone('ok') +
     '<h2 class="g-h2" style="margin:0 0 4px">' + esc(ult) + ' está cadastrado(a)!</h2>' +
     '<div style="font-size:13.5px;color:var(--g-muted);line-height:1.45">' + (f.ultimoTexto || 'Obrigado! O cadastro já está guardado.') + '</div></div>' +
     '<div style="margin:16px 0 4px;padding:16px;border-radius:var(--g-r-lg);background:var(--g-info-soft);border:2px solid var(--g-info);text-align:center">' +
@@ -5301,25 +5305,42 @@ abrirModal('<h2 class="g-h2">' + (p ? 'Editar visitante' : 'Visitante da igreja'
 }
 var lvPendente = null;
 var lvSalvandoAte = 0, lvUltimoNovo = null;   // VISITA-SEMVISITA-1: toque duplo no Salvar gravou a mesma pessoa duas vezes (13/12/2026)
+/* CAD-MSG-1 (24/12/2026, mockup aprovado): as mensagens do cadastro em janela grande com ícone animado
+   (ok = deu certo, no = bloqueado, at = falta corrigir, in = informação, q = conferir). Só no cadastro; o resto do app segue com o aviso curto. */
+var CAD_ICONES = { ok: '<path d="M22 44l14 14 27-30"/>', no: '<path d="M28 28l28 28"/><path d="M56 28L28 56"/>', at: '<path d="M42 22v26"/><path d="M42 61v1"/>', 'in': '<path d="M42 38v24"/><path d="M42 23v1"/>', q: '<path d="M31 32c1-7 6-11 12-11s11 4 11 11c0 9-12 9-12 18"/><path d="M42 62v1"/>' };
+function cadIcone(t) { return '<div class="cad-av cad-av--' + t + '" aria-hidden="true"><svg viewBox="0 0 84 84">' + CAD_ICONES[t] + '</svg></div>'; }
+/* titulo e texto entram como texto; o.html é o miolo já montado; o.botoes = [[rótulo, ação, valor]] (sem botões = "Entendi") */
+function cadAviso(t, titulo, texto, o) {
+  o = o || {};
+  var botoes = o.botoes || [['Entendi', 'cadAvisoOk', '']];
+  var h = '<div class="cad-msg" role="alert">' + cadIcone(t) + '<h2 class="g-h2">' + esc(titulo) + '</h2><p>' + esc(texto) + '</p>' + (o.html || '') +
+    botoes.map(function (b, i) { return '<button type="button" class="g-btn g-btn--' + (i ? 'outline' : 'primary') + ' g-btn--lg" data-a="' + b[1] + '" data-v="' + esc(b[2] || '') + '">' + esc(b[0]) + '</button>'; }).join('') + '</div>';
+  setTimeout(function () { abrirModal(h); }, 200);   // depois de fechar a janela anterior (histórico do navegador)
+}
+/* validação ao salvar: na edição (formulário dentro da janela) fica o aviso curto, para não apagar o que foi digitado */
+function cadErro(campo, texto, t, titulo) {
+  if ($('modal').classList.contains('on') && $('modal').querySelector('#v-nome')) { if (campo) cadIr(campo); return toast(texto, 4500); }
+  cadAviso(t || 'at', titulo || 'Falta uma informação', texto, campo ? { botoes: [[t === 'no' ? 'Rever a autorização' : 'Ir para o campo', 'cadAvisoIr', campo]] } : null);
+}
 function lvSalvarForm(pid, forcar) {
 var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
 if (!pid && !forcar && $('v-nome')) {
   if (lvSalvandoAte > Date.now()) return;   // VISITA-SEMVISITA-1: o 2º toque enquanto o 1º ainda consulta a base é ignorado
-  if (lvModoCad === 'visitante' && !cadastroForaDaJanela() && !eventoAbertoAgora()) { render(); return toast(msgBloqueioCadastro(), 6000); }
-  if (!v('v-nome')) return toast('Informe o nome.');
+  if (lvModoCad === 'visitante' && !cadastroForaDaJanela() && !eventoAbertoAgora()) { render(); return cadAviso('no', 'Cadastro fechado', msgBloqueioCadastro()); }
+  if (!v('v-nome')) return cadErro('v-nome', 'Informe o nome.');
   /* VISITA-SEMVISITA-1: no familiar o nome já vem com o sobrenome; salvar só com ele gravou "Sobrenome" como pessoa (13/12/2026) */
   if (cadVinc && cadVinc.sobrenome && v('v-nome').toLowerCase() === String(cadVinc.sobrenome).trim().toLowerCase()) {
-    cadIr('v-nome'); var nE = $('v-nome'); if (nE) { try { nE.setSelectionRange(0, 0); } catch (eS) { /* segue */ } }
-    return toast('Digite o primeiro nome do familiar antes de ' + cadVinc.sobrenome + '.', 4500);
+    var nE = $('v-nome'); if (nE) { try { nE.setSelectionRange(0, 0); } catch (eS) { /* segue */ } }
+    return cadErro('v-nome', 'Digite o primeiro nome do familiar antes de ' + cadVinc.sobrenome + '.');
   }
-  if (!v('v-sexo')) return toast('Informe o sexo — ele define o GC indicado (homens ou mulheres).');
-  if (!v('v-bairro')) return toast('Informe o bairro — ele define o GC mais próximo.');
-  if (v('v-aceita') === 'Sim' && (!v('v-endereco') || !v('v-numero'))) { cadIr(v('v-endereco') ? 'v-numero' : 'v-endereco'); return toast('Aceitou a visita: informe a rua e o número da casa (sem número? escreva S/N).', 4500); }   // CAD-ROTEIRO-2
-  if ($('v-parent') && !v('v-parent')) { cadIr('v-parent'); return toast('Toque no parentesco — ou em "Não é da família".', 4500); }
-  var errV = validarConsent('v', true); if (errV) return toast(errV, 4500);
+  if (!v('v-sexo')) return cadErro('v-sexo', 'Informe o sexo — ele define o GC indicado (homens ou mulheres).');
+  if (!v('v-bairro')) return cadErro('v-bairro', 'Informe o bairro — ele define o GC mais próximo.');
+  if ($('v-aceita') && $('v-aceita').getAttribute('data-resp') && !v('v-aceita')) return cadErro('v-aceita', 'Pergunte se a pessoa aceita uma visita em casa e marque Sim ou Não.');
+  if (v('v-aceita') === 'Sim' && (!v('v-endereco') || !v('v-numero'))) return cadErro(v('v-endereco') ? 'v-numero' : 'v-endereco', 'Aceitou a visita: informe a rua e o número da casa (sem número? escreva S/N).');   // CAD-ROTEIRO-2
+  if ($('v-parent') && !v('v-parent')) return cadErro('v-parent', 'Toque no parentesco — ou em "Não é da família".');
+  var errV = validarConsent('v', true); if (errV) return v('v-consent') === 'Não' ? cadErro('v-consent', errV, 'no', 'Não dá para cadastrar') : cadErro(v('v-consent') === 'Sim' ? 'v-resp' : 'v-consent', errV);
   if (lvModoCad === 'membro' && v('v-gcinfsim') === 'sim' && !v('v-gcinf')) {   // CAD-UNICO-2
-    var bx = $('v-gcinfbox'); if (bx) bx.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    return toast('Escolha o GC em que a pessoa já participa — ou toque em "Não, ainda não".', 4500);
+    return cadErro('v-gcinfbox', 'Escolha o GC em que a pessoa já participa — ou toque em "Não, ainda não".');
   }
   var campos = {};
   ['v-nome', 'v-apelido', 'v-fone', 'v-nasc', 'v-cep', 'v-bairro', 'v-cidade', 'v-freqig', 'v-igreja', 'v-aceita', 'v-canal', 'v-canaloutro', 'v-conv', 'v-obs',
@@ -5333,7 +5354,7 @@ if (!pid && !forcar && $('v-nome')) {
     if (!r.itens || !r.itens.length) { lvPendente = campos; lvSalvarForm(null, true); return; }
     lvPendente = campos;
     if (campos._modo === 'membro') {
-      abrirModal('<h2 class="g-h2">Esta pessoa já está cadastrada?</h2><div style="font-size:13px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">Encontramos cadastro parecido com <b>' + esc(campos['v-nome']) + '</b>:</div>' +
+      abrirModal(cadIcone('q') + '<h2 class="g-h2" style="text-align:center">Esta pessoa já está cadastrada?</h2><div style="font-size:13px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">Encontramos cadastro parecido com <b>' + esc(campos['v-nome']) + '</b>:</div>' +
         r.itens.map(function (x) {
           return '<div class="g-card" style="box-shadow:none;border:1.5px solid var(--g-line)"><div class="nm" style="font-weight:800">' + esc(x.nome) + '</div>' +
             '<div class="sb" style="font-size:12px;color:var(--g-muted);margin-top:3px">' + esc(x.gc) + (x.lider ? ' · líder ' + esc(x.lider) : '') + ' · ' + esc(x.tipo) + ' · ' + esc(x.status) +
@@ -5345,7 +5366,7 @@ if (!pid && !forcar && $('v-nome')) {
       return;
     }
     var forte = r.itens.some(function (x) { return x.forte; });
-    abrirModal('<h2 class="g-h2">Esta pessoa já está cadastrada?</h2>' +
+    abrirModal(cadIcone('q') + '<h2 class="g-h2" style="text-align:center">Esta pessoa já está cadastrada?</h2>' +
       '<div style="font-size:13px;color:var(--g-muted);line-height:1.5;margin:4px 0 10px">Encontramos ' + (r.itens.length > 1 ? 'cadastros parecidos' : 'um cadastro parecido') +
       ' com <b>' + esc(campos['v-nome']) + '</b>' + (campos['v-fone'] ? ' (' + esc(campos['v-fone']) + ')' : '') + ':</div>' +
       blocoCorrespondencias(r.itens, function (x) {
@@ -5364,7 +5385,7 @@ if (!v('v-bairro')) return toast('Informe o bairro — ele define o GC mais pró
 var modo = forcar && lvPendente ? (lvPendente._modo || 'visitante') : (pid ? 'visitante' : lvModoCad);
 var ant = pid ? pessoaPor(pid) : null, o = {};
 if (ant && travaLgpd(ant)) { lvPendente = null; return toast(msgTravaLgpd(travaLgpd(ant)), 5500); }   // QA63R-04
-if (!ant && lvUltimoNovo && lvUltimoNovo.n === v('v-nome').toLowerCase() && Date.now() - lvUltimoNovo.t < 15000) { lvPendente = null; return toast('Este cadastro acabou de ser salvo.', 3500); }   // VISITA-SEMVISITA-1
+if (!ant && lvUltimoNovo && lvUltimoNovo.n === v('v-nome').toLowerCase() && Date.now() - lvUltimoNovo.t < 15000) { lvPendente = null; return cadAviso('in', 'Já está salvo', 'Este cadastro acabou de ser salvo. Não precisa salvar de novo.'); }   // VISITA-SEMVISITA-1
 if (ant) for (var k in ant) o[k] = ant[k];
 else if (modo === 'membro') {
   // ENCAMINHA-GC-1 (decisão do Diogo, 30/11): sem escolha de GC no cadastro; o sistema sugere o GC e o supervisor libera
@@ -5382,11 +5403,12 @@ o.aceitaVisita = v('v-aceita'); o.canal = v('v-canal'); o.canalOutro = o.canal =
 if (pid && $('v-consent')) { var errE = validarConsent('v', false); if (errE) return toast(errE, 4500); }
 aplicarConsent(o, v('v-consent'), v('v-resp'));
 o.sexo = v('v-sexo'); o.endereco = v('v-endereco'); o.numero = v('v-numero'); o.complemento = v('v-complemento');
-var baseFam = !ant && cadVinc && v('v-parent') ? cadVinc : null;   // CAD-ROTEIRO-2: o vínculo é gravado no banco depois que os dois cadastros sobem
-if (baseFam) o._vinculo = { com: baseFam.id, parentesco: v('v-parent'), comSexo: baseFam.sexo || '', comNasc: baseFam.nasc || '' };
+var parFam = v('v-parent');   // lido aqui: depois de 'lvPendente = null' o v() não tem de onde ler e o salvar do familiar quebrava em silêncio
+var baseFam = !ant && cadVinc && parFam ? cadVinc : null;   // CAD-ROTEIRO-2: o vínculo é gravado no banco depois que os dois cadastros sobem
+if (baseFam) o._vinculo = { com: baseFam.id, parentesco: parFam, comSexo: baseFam.sexo || '', comNasc: baseFam.nasc || '' };
 if (!ant) {
   var evA = eventoAbertoAgora();
-  if (modo === 'visitante' && !cadastroForaDaJanela() && !evA) { lvPendente = null; render(); return toast(msgBloqueioCadastro(), 6000); }
+  if (modo === 'visitante' && !cadastroForaDaJanela() && !evA) { lvPendente = null; render(); return cadAviso('no', 'Cadastro fechado', msgBloqueioCadastro()); }
   if (evA) { o.eventoId = evA.id; if (modo === 'visitante') o.prim = evA.data; }
   o.cadastradoEm = agora();   // CAD-VIS-1: hora em que foi feito no aparelho; o banco aceita o envio sem sinal até 72 h depois se ela cair na janela do culto
 }
@@ -5402,7 +5424,7 @@ if (!ant && cfg.aba === 'lvnovo') {   // CAD-UNICO-1: "Veio com alguém?" — of
   var baseNova = { modo: modo, id: o.id, nome: nomeChamado(o), nomeCompleto: o.nome, sexo: o.sexo, nasc: o.nasc, sobrenome: pn.length > 1 ? pn[pn.length - 1] : '', fone: o.fone, cep: o.cep, endereco: o.endereco,
     numero: o.numero, complemento: o.complemento, bairro: o.bairro, cidade: o.cidade };
   cadRecentesGuardar(baseNova);
-  cadFamilia = baseFam ? Object.assign({}, baseFam, { mais: true, membros: (baseFam.membros || []).concat([{ nome: nomeChamado(o), par: v('v-parent') }]) }) : baseNova;   // CAD-FAMILIA-1
+  cadFamilia = baseFam ? Object.assign({}, baseFam, { mais: true, membros: (baseFam.membros || []).concat([{ nome: nomeChamado(o), par: parFam }]) }) : baseNova;   // CAD-FAMILIA-1
 }
 if (!ant) cadVinc = null;
 if ($('v-nome') && !ant && cfg.aba === 'lvnovo') ['v-nome', 'v-apelido', 'v-fone', 'v-nasc', 'v-cep', 'v-endereco', 'v-numero', 'v-complemento', 'v-bairro', 'v-obs', 'v-conv', 'v-gcinfsim', 'v-gcinf', 'v-parent'].forEach(function (k) { if ($(k)) $(k).value = ''; });
@@ -5417,15 +5439,16 @@ var proxTxt = modo === 'membro' && o.gcInformado ? 'O líder do ' + gcNome(o.gcI
   : 'Agora o supervisor indica um GC perto de casa. Que bom ter ' + nomeChamado(o) + ' com a gente!';
 if (o._vinculo) proxTxt += ' Ficou ligado(a) à família de ' + baseFam.nome + '.';
 var avisoSalvo = '✓ Pronto! ' + nomeChamado(o) + ' está cadastrado(a). ' + proxTxt;   // CAD-FAMILIA-1: a janela já confirma o cadastro; o aviso só aparece se ela não abrir
-if (!ant && cadFamilia) { cadFamilia.ultimo = nomeChamado(o); cadFamilia.ultimoTexto = esc(proxTxt); setTimeout(function () { if (!cadFamiliaJanela()) toast(avisoSalvo, 5000); }, 250); }
-else toast(ant ? 'Cadastro atualizado ✓' : avisoSalvo, 5000);
+if (!ant && cadFamilia) { cadFamilia.ultimo = nomeChamado(o); cadFamilia.ultimoTexto = esc(proxTxt); setTimeout(function () { if (!cadFamiliaJanela()) cadAviso('ok', nomeChamado(o) + ' está cadastrado(a)!', proxTxt); }, 250); }
+else if (ant) toast('Cadastro atualizado ✓', 5000);
+else cadAviso('ok', nomeChamado(o) + ' está cadastrado(a)!', proxTxt);
 }
 /* VISITA-IGREJA-1: "É esta pessoa — registrar Nª visita ao culto" grava no banco (app.v39_registrar_visita_igreja: presença de visitante
    no culto liberado, mesma trava de horário do cadastro novo; avisa o líder do GC). Antes a ação 'visitaIgreja' não existia na v39
    ("Acao v39 nao mapeada"). Cadastro duplicado ainda não enviado sai só do aparelho; já gravado no banco não é apagado. */
 function lvVincular(mid, descartarId) {
   var ev = eventoAbertoAgora();
-  if (!ev && !cadastroForaDaJanela()) { toast(msgBloqueioCadastro(), 5000); return; }
+  if (!ev && !cadastroForaDaJanela()) { cadAviso('no', 'Cadastro fechado', msgBloqueioCadastro()); return; }
   carregando(true, 'Registrando...');
   var doForm = !descartarId && lvPendente ? (lvPendente._modo || 'visitante') : '';   // LV-RASC-1: veio do formulário de cadastro
   chamar('visitaIgreja', { pessoaId: mid, data: hoje(), eventoId: ev ? ev.id : '', descartarId: descartarId || '' }).then(function (r) {
@@ -5436,9 +5459,10 @@ function lvVincular(mid, descartarId) {
     if (p && r.visitasIgreja != null) { p.visitasIgreja = +r.visitasIgreja || 0; p.visitaIgrejaEm = r.visitaIgrejaEm || ''; p.visitasIgrejaDatas = r.visitasIgrejaDatas || []; }
     if (p && r.soGC) p.soGC = false;   // GC-VIS-1: veio ao culto, deixa de ser "só no GC" (o banco já mudou)
     salvarDB(); render(); sincronizar(false);
-    toast(r.jaHoje ? 'A visita deste culto já estava registrada.' : (r.soGC ? '1ª visita à igreja de quem ia só no ' + r.gc + ' ✓' : r.visitas + 'ª visita ao culto registrada ✓') +
-      (+r.avisados > 0 ? ' — o líder do ' + r.gc + ' foi avisado' : r.gc ? ' (' + r.gc + ')' : ''), 5000);
-  }).catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
+    var txtV = (r.jaHoje ? 'A visita deste culto já estava registrada.' : (r.soGC ? '1ª visita à igreja de quem ia só no ' + r.gc + ' ✓' : r.visitas + 'ª visita ao culto registrada ✓') +
+      (+r.avisados > 0 ? ' — o líder do ' + r.gc + ' foi avisado' : r.gc ? ' (' + r.gc + ')' : ''));
+    if (cfg.aba === 'lvnovo') cadAviso(r.jaHoje ? 'in' : 'ok', r.jaHoje ? 'Visita já registrada' : 'Visita registrada!', txtV); else toast(txtV, 5000);
+  }).catch(function (e) { if (cfg.aba === 'lvnovo') { fechar(); cadAviso('no', 'Não foi registrado', e.message); } else toast(e.message, 4500); }).then(function () { carregando(false); });
 }
 function lvNaoEMesma(pid) {
   var p = pessoaPor(pid); if (!p) return;
@@ -12296,13 +12320,14 @@ var ACOES = {
     lerAlerta: lerAlerta, lvVincular: function (v) { lvVincular(v, ''); }, cadContato: function (v) { cadContato(v); }, cadFamiliar: cadFamiliar, cadVai: function (v) { cadVai(v); },
     cadNovoGC: function () { var gq = cadGCDoCadastro(); if (gq) abrirPessoa(null, { tipo: 'Membro', gcId: gq.id }); },   // CAD-UNICO-3: fora da chamada, só quem já participa   // CAD-UNICO-1 v2
     ruaSugEsc: function (v) { ruaSugEscolher(v); },
-    cadIrIgreja: function () { lvIgrejaManual = true; lvModoManual = false; render(); }, cadIrGC: function () { lvIgrejaManual = false; lvModoManual = false; render(); }, cadFamiliaNao: function () { var fT = cadFamilia; if (fT && fT.mais && (fT.membros || []).length) toast('Família de ' + fT.nome + ': ' + fT.membros.map(function (m) { return m.nome + (m.par ? ' (' + m.par + ')' : ''); }).join(', ') + '. O vínculo aparece na ficha de cada um, em Família (vínculos), depois de sincronizar.', 7000);   // CAD-FAMILIA-1
+    cadIrIgreja: function () { lvIgrejaManual = true; lvModoManual = false; render(); }, cadIrGC: function () { lvIgrejaManual = false; lvModoManual = false; render(); }, cadAvisoOk: function () { fechar(); }, cadAvisoIr: function (v) { fechar(); cadIr(v); }, cadAvisoGC: function (v) { fechar(); setTimeout(function () { abrirPessoa(null, { tipo: 'Membro', gcId: v }); }, 250); }, cadFamiliaNao: function () { var fT = cadFamilia; if (fT && fT.mais && (fT.membros || []).length) cadAviso('ok', 'Família cadastrada!', 'O vínculo aparece na ficha de cada um, em Família (vínculos), depois de sincronizar.', { botoes: [['Concluir', 'cadAvisoOk', '']],
+      html: [{ nome: fT.nome }].concat(fT.membros).map(function (mb) { return '<span class="cad-msg__it">' + esc(mb.nome) + (mb.par ? ' (' + esc(mb.par) + ')' : '') + '</span>'; }).join('') });   // CAD-FAMILIA-1
       cadFamilia = null; cadVinc = null; if ($('modal') && $('modal').classList.contains('on')) fechar(); render(); }, cadLigarFam: function () { cadLigarFamAbrir(); }, cadLigarFamEsc: function (v) { cadLigarFamEscolher(v); }, cadVincSair: function () { cadVinc = null; var b = $('cad-vinc'); if (b) b.remove(); cadRoteiroPintar(); },   // CAD-UNICO-1
      lvForcarNovo: function () { fechar(); lvSalvarForm(null, true); },
     lvMesmaPessoa: function () {   // LV-RASC-1: Membro sem GC já cadastrado — nada é gravado e o próximo cadastro começa vazio
       var m = lvPendente ? (lvPendente._modo || 'membro') : lvModoCad; lvPendente = null; fechar();
       if (cfg.aba === 'lvnovo') { lvRascDescartar = m; render(); }
-      toast('Ok — a pessoa já está na base. Nada foi cadastrado.', 3500);
+      cadAviso('in', 'Nada foi cadastrado', 'A pessoa já está na base.');
     },
     lvVincularFila: function (v) { var p = pessoaPor(v); if (p && p.matchId) lvVincular(p.matchId, p.id); }, lvNaoEMesma: lvNaoEMesma, gcAssociar: gcAssociar, gcForcarNovo: function () { fechar(); var pd = gcPendente; gcPendente = null; if (pd) pd.seguir(); },
     gcAbrirExistente: function (v) { gcPendente = null; fechar(); abrirPessoa(v); },
