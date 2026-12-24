@@ -948,7 +948,7 @@
     return c.l;
   }
   function areaDoCalendario(ctx) {
-    if (ctx === 'cultos') return { ok: true, area: null };
+    if (ctx === 'cultos' || ctx === 'gabinete') return { ok: true, area: null };
     if (ctx.indexOf('min-') === 0) return { ok: uuid(ctx.slice(4)), area: { tipo: 'ministry', id: ctx.slice(4) } };
     if (ctx === 'gcag') { var g = window.__gcLV && window.__gcLV.gcA && window.__gcLV.gcA(); return { ok: !!(g && uuid(g.id)), area: g ? { tipo: 'gc', id: g.id } : null }; }
     return { ok: false };
