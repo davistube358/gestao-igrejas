@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `telas1` · TELAS-PADRAO-1 (Mural sem emoji, quadros do Instituto, cadastro de visitante).
 - `gabinete4` · GAB-4 (Gabinete: Visão geral; visitantes de Relatórios pela mesma regra do Planejamento).
 - `deleg2` · DELEG-2 (lista de liberações sem "GC GC").
 - `mockup1` · EVT-2 (escala por função, versão da música, paleta, gerador, salas por culto, lembrete, locais).
