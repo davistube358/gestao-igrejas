@@ -803,7 +803,7 @@
   }
   function formPapel() {
     var p = membroDe(S.pessoa); if (!p) return;
-    modal('<h2 class="g-h2">Papel de ' + esc(p.nome) + '</h2><select id="mn-tipo">' + opcoesTipo(p.tipo) + '</select>' +
+    modal('<h2 class="g-h2">Papel de ' + esc(p.nome) + '</h2><select id="mn-tipo">' + opcoesTipo(p.tipo) + '</select>' + '<div class="sb mm-coord"' + (p.tipo === 'coordinator' ? '' : ' hidden') + '>O coordenador tem as mesmas funções do líder neste ministério.</div>' +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="salvarPapel">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function formPausar() {
@@ -1075,6 +1075,11 @@
       return '<label style="font-weight:500"><input type="checkbox" class="mm-fun" value="' + esc(x.id) + '"' + (marcadas.indexOf(x.id) >= 0 ? ' checked' : '') + ' style="width:auto;margin-right:6px">' + esc(x.nome) + '</label>';
     }).join('');
   }
+  // DELEG-3: aviso ao escolher Coordenador
+  document.addEventListener('change', function (ev) {
+    var s = ev.target; if (!s || (s.id !== 'mn-tipo' && s.id !== 'mm-tipo')) return;
+    var d = s.parentNode && s.parentNode.querySelector('.mm-coord'); if (d) d.hidden = s.value !== 'coordinator';
+  });
   function opcoesTipo(atual) {
     var ts = ehAdmin() ? ['volunteer', 'coordinator', 'support', 'other', 'assistant', 'leader'] : ['volunteer', 'coordinator', 'support', 'other'];
     return ts.map(function (t) { return '<option value="' + t + '"' + (t === atual ? ' selected' : '') + '>' + TIPO[t] + '</option>'; }).join('');
@@ -1101,6 +1106,7 @@
         '<div class="ini-sub" style="margin:2px 0 6px">Não achou? A pessoa precisa estar cadastrada na igreja (Cadastro de pessoas). Só quem tem acesso ao app pode ser escalado.</div>' :
         '<input type="hidden" id="mm-pessoa" value="' + esc(p.pessoaId) + '">') +
       '<label>Tipo</label><select id="mm-tipo">' + opcoesTipo(p ? p.tipo : 'volunteer') + '</select>' +
+      '<div class="sb mm-coord"' + ((p && p.tipo) === 'coordinator' ? '' : ' hidden') + '>O coordenador tem as mesmas funções do líder neste ministério.</div>' +
       campoPerfilEq(m, p) +   // MIN-12
       '<label>Funções na escala</label>' + checksFuncoes(m, marc) +
       (novo ? '' : '<label>Situação</label><select id="mm-status"><option value="active"' + (p.status === 'active' ? ' selected' : '') + '>Ativo</option><option value="paused"' + (p.status === 'paused' ? ' selected' : '') + '>Pausado</option><option value="ended">Encerrar participação</option></select>' +
