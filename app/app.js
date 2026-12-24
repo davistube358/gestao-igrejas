@@ -7232,7 +7232,9 @@ function blocoVisaoIgreja(gcs, enxuto) {
     ENCV().forEach(function (e) { if (ids.indexOf(e.gcId) >= 0 && f(e.data)) t += valor(e.dizimo) + valor(e.oferta); });
     return t;
   };
-  var vMes = visIgreja(P.noPer), vAnt = visIgreja(P.noAnt);
+  // GAB-4: mesma regra do Planejamento e do Gabinete (banco); sem a função ou sem permissão, fica a conta antiga
+  var vr = window.G2_GAB && window.G2_GAB.visitantes ? window.G2_GAB.visitantes(P.de, P.ate, P.antDe, P.antAte) : null;
+  var vMes = vr ? (vr.carregando ? '…' : vr.n) : visIgreja(P.noPer), vAnt = vr ? (vr.carregando ? 0 : vr.ant) : visIgreja(P.noAnt);
   var verFin = pode('relFin'), eMes = verFin ? entradas(P.noPer) : 0, eAnt = verFin ? entradas(P.noAnt) : 0;
   var novosMem = PES().filter(function (p) { return p.status === 'Ativo' && P.noPer(p.prim); }).length;
   var comp = function (a, b, din) {
@@ -7249,7 +7251,8 @@ function blocoVisaoIgreja(gcs, enxuto) {
     '<details style="font-size:11.5px;color:var(--g-muted);line-height:1.55;margin:6px 4px 0"><summary style="cursor:pointer;font-weight:700;color:var(--g-muted)">ⓘ Como é calculado</summary><div style="margin-top:6px">' +
     '• <b>Período:</b> os números com período usam o filtro do topo; a comparação é com o período anterior de mesma duração.<br>' +
     '• <b>Membros ativos e Pessoas em GCs:</b> retrato de hoje (não mudam com o período).<br>' +
-    '• <b>Visitantes da igreja:</b> origem “visita igreja” com 1ª participação no período. Visitantes de GC não entram.<br>' +
+    (vr ? '• <b>Visitantes da igreja:</b> pessoas presentes como visitante em culto ou evento da igreja no período (estreia e volta, cada pessoa uma vez), a mesma regra do Planejamento e do Gabinete. Visitantes de GC não entram.<br>'
+        : '• <b>Visitantes da igreja:</b> origem “visita igreja” com 1ª participação no período. Visitantes de GC não entram.<br>') +
     '• <b>Total de entradas:</b> dízimos, ofertas e outras entradas dos cultos/eventos + valores lançados nos encontros dos GCs, no período.' +
     (semGC.length ? '<br>• Há <b>' + semGC.length + '</b> pessoa(s) ativa(s) ainda sem GC.' : '') + '</div></details>';
   // presença separada: GCs e cultos/eventos
@@ -9986,6 +9989,13 @@ function podeFin() { return pode('relFin') || pode('financeiro'); }
 function blocoFinCultos() {
   return podeVerValCulto() ? '<h2 class="g-section-title">Financeiro dos cultos e eventos</h2>' + rRelFin() : '';
 }
+/* GAB-4: visitantes do mês até hoje, contra os mesmos dias do mês anterior (null = conta antiga) */
+function visitantesDoMes() {
+  if (!(window.G2_GAB && window.G2_GAB.visitantes)) return null;
+  var h = parseData(hoje()), de = new Date(h.getFullYear(), h.getMonth(), 1), ad = new Date(h.getFullYear(), h.getMonth() - 1, 1);
+  var aa = new Date(ad.getFullYear(), ad.getMonth(), Math.min(h.getDate(), new Date(h.getFullYear(), h.getMonth(), 0).getDate()));
+  return window.G2_GAB.visitantes(isoData(de), hoje(), isoData(ad), isoData(aa));
+}
 function rRelatorios() {
   if (cfg.modo !== 'ger') {   // CULTO-FIN-1: fora do modo gestor, Relatórios mostra só o financeiro dos cultos (Tesouraria e Secretaria)
     if (!podeVerValCulto()) return '<div class="g-card"><div class="g-empty">Sem acesso aos relatórios.</div></div>';
@@ -9997,8 +10007,9 @@ function rRelatorios() {
   if (visaoPastor) h += blocoVisaoIgreja(gcs, false);
   else {
     var atr = PES().filter(lvAtrasada).length;
+    var vm = visitantesDoMes();   // GAB-4
     h += '<div class="stats">' + statCard('Membros ativos', PES().filter(function (p) { return p.status === 'Ativo'; }).length) +
-      statCard('Visitantes no mês', PES().filter(function (p) { return p.status !== 'Inativo' && p.prim && p.prim.slice(0, 7) === hoje().slice(0, 7) && (p.status === 'Em visita' || p.origem); }).length) +
+      statCard('Visitantes no mês', vm ? (vm.carregando ? '…' : vm.n) : PES().filter(function (p) { return p.status !== 'Inativo' && p.prim && p.prim.slice(0, 7) === hoje().slice(0, 7) && (p.status === 'Em visita' || p.origem); }).length) +
       statCard('Pessoas em GCs', PES().filter(function (p) { return p.gcId && ids.indexOf(p.gcId) >= 0 && (p.status === 'Ativo' || p.status === 'Em visita'); }).length, gcs.length + ' GC(s) ativos') +
       statCard('Lar de Vida', PES().filter(function (p) { return p.lvStatus === 'acompanhando'; }).length, atr ? atr + ' visita(s) atrasada(s)' : 'casas em acompanhamento', atr ? 'dn' : '') + '</div>' +
       graficoGCSemanas(ids, 'Presença nos GCs — últimas 8 semanas');
@@ -10574,7 +10585,7 @@ function profissionaisDe(lista) {
 var ESPECIALIDADES_SUG = ['Clínica geral', 'Pediatria', 'Ginecologia', 'Cardiologia', 'Psicologia', 'Odontologia', 'Nutrição', 'Fisioterapia', 'Enfermagem', 'Oftalmologia', 'Dermatologia', 'Ortopedia', 'Fonoaudiologia', 'Serviço social'];
 
 /* ═════ página inicial do Instituto ═════ */
-function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if (!tb0 && gabVirou() && G2_GAB.pode()) { cfg.aba = 'gabinete'; salvarCfg(); setTimeout(render, 0); return ''; }   // GAB-2: atalho antigo leva ao Gabinete
+function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if (!tb0 && gabVirou() && G2_GAB.pode()) { G2_GAB.abrirAgenda(); cfg.aba = 'gabinete'; salvarCfg(); setTimeout(render, 0); return ''; }   // GAB-2: atalho antigo leva ao Gabinete
     if (tb0 && tb0[0] !== 'instituto') { cfg.aba = tb0[0]; salvarCfg(); setTimeout(render, 0); return ''; } }
   if (!temInst()) return '<div class="g-empty">Sem acesso.</div>';
   carregarInst();
@@ -10664,7 +10675,7 @@ function rInstAgenda() {
   carregarInst();
   var ag = agendaPor(instSel.agenda);
   if (!instD.t) return '<div class="g-card"><div class="g-empty">Carregando…</div></div>';
-  if (!ag) return '<div class="g-card"><div class="g-empty">Agenda não encontrada.</div>' + (gabVirou() && G2_GAB.pode() ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="gabinete">Agenda pastoral: abrir o Gabinete</button>' : '') + '</div>';
+  if (!ag) return '<div class="g-card"><div class="g-empty">Agenda não encontrada.</div>' + (gabVirou() && G2_GAB.pode() ? '<button class="g-btn g-btn--outline" data-a="aba" data-v="gabinete" data-gab-agenda>Agenda pastoral: abrir o Gabinete</button>' : '') + '</div>';
   // INST-9: semana de domingo a sábado, com navegação (antes: 21 dias a partir de hoje numa faixa com rolagem escondida)
   if (!instSel.ini) instSel.ini = inicioSemana(instSel.data || hoje());
   var dias = diasDesde(instSel.ini, 7), hjA = hoje();
