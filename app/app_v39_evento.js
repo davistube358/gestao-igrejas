@@ -66,7 +66,7 @@
   function salvarPaleta() {
     lerCores();
     gravar('v39_min_event_info_set', { ministerioId: S.m.id, eventoId: S.e.id, paleta: $('evx-pal').value.trim(), cores: S.cores }, 'Paleta salva.',
-      function () { U().fecharModal(); G2_REP.esquecer(S.e.id); U().pintar(); });
+      function () { var depois = S.depois; S.depois = null; U().fecharModal(); G2_REP.esquecer(S.e.id); U().pintar(); if (depois) depois(); });
   }
 
   /* lê de novo antes de abrir: outra pessoa pode ter escrito */
@@ -307,7 +307,7 @@
   }
 
   var ACOES = {
-    paleta: paleta, maisCor: maisCor, tirarCor: tirarCor, salvarPaleta: salvarPaleta, lembrarTodos: lembrarTodos, novoLocal: novoLocal, ponto: marcarPonto, verPonto: verPonto, salvarPonto: salvarPonto, situacaoPonto: situacaoPonto,
+    paleta: function () { S.depois = null; paleta(); }, maisCor: maisCor, tirarCor: tirarCor, salvarPaleta: salvarPaleta, lembrarTodos: lembrarTodos, novoLocal: novoLocal, ponto: marcarPonto, verPonto: verPonto, salvarPonto: salvarPonto, situacaoPonto: situacaoPonto,
     historico: historico, comentarios: comentarios, comentar: comentar, apagar: apagar, lembrar: lembrar,
     editarSalas: editarSalas, salvarSalas: salvarSalas, editarLocal: editarLocal, salvarLocal: salvarLocal,
     abaLoc: function (v) { S.aba = v; U().pintar(); }, verLocal: verLocal, salvarNota: salvarNota,
@@ -335,6 +335,6 @@
     document.head.appendChild(st);
   }
 
-  window.G2_EVX = { versao: VERSAO, detalhes: detalhes, lembrar: botaoLembrar, salas: salas, local: local, locais: locais, limpar: function () { S.loc = {}; } };
+  window.G2_EVX = { paletaDe: function (m, e, depois) { guardar(m, e); S.depois = depois; paleta(); }, versao: VERSAO, detalhes: detalhes, lembrar: botaoLembrar, salas: salas, local: local, locais: locais, limpar: function () { S.loc = {}; } };
   try { console.info('[2Gather] evento ' + VERSAO); } catch (e) { /* sem console */ }
 })();
