@@ -115,3 +115,55 @@
 .cad-diga { background: var(--g-cloud) !important; border-radius: var(--g-r-md) !important; }
 .cad-diga b { font-weight: 500; }
 .cad-bt .g-btn { min-width: 0; padding-inline: 6px; font-size: 14px; line-height: 18px; white-space: normal; height: auto; min-height: 44px; }
+
+/* TELAS-PADRAO-2: cadastro de visitantes aberto agora (cor própria e piscando) */
+#main .g-btn.g-aovivo, #main .g-btn.g-aovivo:hover { background: var(--g-success-ink); border-color: transparent; color: var(--g-surface); animation: g-aovivo 1.1s ease-in-out infinite; }
+@keyframes g-aovivo {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--g-success-ink) 70%, transparent); filter: brightness(1); }
+  50% { box-shadow: 0 0 0 9px transparent; filter: brightness(1.45); }
+}
+@media (prefers-reduced-motion: reduce) { #main .g-btn.g-aovivo { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--g-success-ink) 35%, transparent); } }
+
+/* TELAS-PADRAO-2: contraste maior em todas as telas (tema claro; o escuro fica como está) */
+:root:not([data-theme="dark"]) { --g-canvas: color-mix(in srgb, var(--g-ink) 8%, var(--g-surface)); --g-cloud: color-mix(in srgb, var(--g-ink) 7%, var(--g-surface)); --g-line: color-mix(in srgb, var(--g-ink) 22%, var(--g-surface)); --g-line-strong: color-mix(in srgb, var(--g-ink) 46%, var(--g-surface)); --g-muted: color-mix(in srgb, var(--g-ink) 82%, var(--g-surface)); }
+:root:not([data-theme="dark"]) body, :root:not([data-theme="dark"]) .g-main { background: var(--g-canvas); }
+:root:not([data-theme="dark"]) #main .g-card { border: 1px solid var(--g-line); }
+:root:not([data-theme="dark"]) #main :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { border: 1.5px solid var(--g-line-strong); background-color: var(--g-surface); }
+:root:not([data-theme="dark"]) #main :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--g-ink) 62%, var(--g-surface)); opacity: 1; }
+:root:not([data-theme="dark"]) #main label { color: var(--g-ink); font-weight: 700; }
+:root:not([data-theme="dark"]) #main .g-btn--outline { border: 1.5px solid var(--g-line-strong); color: var(--g-ink); }
+
+/* TELAS-PADRAO-2: passos do cadastro de visitante */
+.cad-st { display: flex; list-style: none; margin: 0; padding: 0; }
+.cad-st li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 500 10.5px var(--g-font-ui); color: var(--g-muted); cursor: pointer; }
+.cad-st li + li::before { content: ""; position: absolute; top: 10px; right: calc(50% + 17px); left: calc(-50% + 17px); height: 1.5px; background: var(--g-line); }
+.cad-st li.on + li.on::before { background: var(--g-ink); }
+.cad-st b { width: 22px; height: 22px; border-radius: var(--g-r-full); display: grid; place-items: center; border: 1.5px solid var(--g-line-strong); font: 700 11px var(--g-font-display); }
+.cad-st li.on b { background: var(--g-ink); border-color: var(--g-ink); color: var(--g-on-ink); }
+.cad-st li.at { color: var(--g-ink); font-weight: 700; }
+.cad-st__m { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 6px; font: 500 11px var(--g-font-ui); color: var(--g-muted); }
+.cad-st__m a { color: var(--g-coral-deep); font-weight: 700; white-space: nowrap; }
+#cad-nav { display: flex; gap: 8px; margin: 8px 0; }
+#cad-nav .g-btn { flex: 1; }
+.cad-etapas #main .g-step__t { display: none; }
+@media (max-width: 768px) {
+  .cad-etapas #g2-dock, .cad-etapas .g-page-head { display: none !important; }   /* o "Início" do topo continua para sair */
+  .cad-etapas #main { padding-top: 8px; padding-bottom: 8px; }
+  .cad-etapas #main .g-steps { gap: 0; margin: 0; }
+  .cad-etapas #main .g-step { padding: 10px 12px; margin: 0; }
+  .cad-etapas #main .cad-diga { font-size: 11.5px; line-height: 1.35; padding: 5px 8px; margin: 0 0 4px; }
+  .cad-etapas #main .g-hint { font-size: 10.5px; line-height: 1.3; margin: 3px 0 0; }
+  .cad-etapas #main label { font-size: 12.5px; line-height: 1.25; margin: 6px 0 2px; }
+  .cad-etapas #main .g-step :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select) { height: 40px; min-height: 40px; margin: 0; }
+  .cad-etapas #main .g2 { gap: 8px; margin: 0; }
+  .cad-etapas #main .g-eyebrow { margin: 8px 0 0; }
+  .cad-etapas { padding-bottom: 0; }
+  .cad-etapas .g-content, .cad-etapas .g-main, .cad-etapas #main { padding-bottom: 8px; margin-bottom: 0; }
+  .cad-etapas #main #cad-roteiro { margin: 6px 0; font-size: 11.5px; }
+  .cad-etapas #main #cad-roteiro .g-alert { padding: 6px 8px; }
+  .cad-etapas #main #cad-roteiro .g-alert > div { margin-top: 3px; font-size: 11.5px; }
+  .cad-etapas #main #cad-roteiro .g-btn { min-height: 26px; height: 26px; padding: 0 10px; font-size: 11.5px; }
+  .cad-etapas #main .g-actions--form { display: flex; flex-direction: row; gap: 8px; margin: 6px 0 0; position: static; padding: 0; }
+  .cad-etapas #main .g-actions--form .g-btn { flex: 1; height: 44px; min-height: 44px; margin: 0; }
+  .cad-etapas #main .g-actions--form .cad-voltar { flex: 0 0 34%; order: -1; }
+}

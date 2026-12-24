@@ -117,14 +117,25 @@
   /* aviso antes de salvar: { sel, data, ini, fim, evento, culto, texto } (ids dos campos; evento/culto = ids no banco) */
   L.vigiar = function (c) { S.chk = c || null; setTimeout(checar, 0); };
   function val(id) { var el = id && $(id); return el ? String(el.value || '').trim() : ''; }
+  /* LOC-2: com local do cadastro escolhido, a descrição só repetiria o nome: fica escondida (e segue sendo gravada). Texto diferente continua à vista. */
+  function descricao(c) {
+    var tx = c.texto && $(c.texto), s = $(c.sel); if (!tx || !s) return;
+    var v = s.value, n = uuid(v) ? (L.nome(v) || s.getAttribute('data-loc-nome') || '') : '';
+    var repete = !!n && (!tx.value.trim() || tx.value.trim() === n), r = tx.previousElementSibling;
+    if (repete && !tx.value.trim()) tx.value = n;
+    tx.hidden = repete; tx.style.display = repete ? 'none' : '';
+    if (r && r.tagName === 'LABEL') r.style.display = repete ? 'none' : '';
+  }
   function checar() {
     var c = S.chk; if (!c) return;
     var info = $(c.sel + '-info'); if (!info) { S.chk = null; return; }
+    descricao(c);
     var loc = val(c.sel), dt = c.dataFixa || val(c.data);
     if (!loc || !dt || !uuid(loc)) { info.innerHTML = ''; return; }
     var dtFim = c.dataFim ? val(c.dataFim) : '';   // AGENDA-PERIODO-1: período de vários dias, a conferência do dia não serve; o banco confere o período todo ao salvar
     if (dtFim && dtFim > dt) { ++S.chkSeq; info.innerHTML = '<span class="g-muted">Evento de vários dias: o local é conferido para o período todo ao salvar.</span>'; return; }
     var ini = c.iniFixo != null ? c.iniFixo : val(c.ini), fim = c.fimFixo != null ? c.fimFixo : val(c.fim), seq = ++S.chkSeq;
+    if (ini && fim && fim < ini) fim = '';   // termina depois da meia-noite: confere até o fim do dia
     info.innerHTML = '<span class="g-muted">Conferindo o local…</span>';
     rpc('v39_local_livre', { p_local_id: loc, p_data: dt, p_ini: ini || null, p_fim: fim || null, p_evento_id: uuid(c.evento) ? c.evento : null, p_culto_id: uuid(c.culto) ? c.culto : null })
       .then(function (r) {

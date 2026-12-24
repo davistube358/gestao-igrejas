@@ -332,7 +332,7 @@
     if (!S.d) return vazio('Carregando agenda…');
     var h = heroi(), l = agendas(), ag = atual(), atende = !!S.acc.atender, minha = l.filter(function (a) { return a.minha; })[0];
     if (S.erro) h += '<div class="g-alert g-alert--danger" style="margin-bottom:var(--g-s3)">' + esc(S.erro) + '</div>';
-    if (atende && !minha) h += cartao('<h2 class="g-card__title">Sua agenda pastoral</h2><p class="g-muted">Informe seus horários para que os atendimentos possam ser marcados.</p><p class="g-help">Só quem tem o nível Pastor tem agenda pastoral própria.</p>' + grande('horarios|', 'Informar meus horários'));
+    if (atende && !minha) h += cartao('<h2 class="g-card__title">Sua agenda pastoral</h2><p class="g-muted">Informe seus horários para que os atendimentos possam ser marcados.</p>' + grande('horarios|', 'Informar meus horários'));
     if (!ag) return h + (atende ? '' : vazio('Nenhum pastor com agenda ainda.'));
     if (l.length > 1) h += '<div class="g-chips" role="tablist" aria-label="Pastor">' + l.map(function (a) {
       return '<button type="button" role="tab" aria-selected="' + (a.id === ag.id) + '" class="g-chip' + (a.id === ag.id ? ' is-active' : '') + '" data-gab="pastor|' + a.id + '">' + esc(a.pastor) + '</button>'; }).join('') + '</div>' +
@@ -402,10 +402,20 @@
     return '<button type="button" class="g-list__item" data-gab="' + acao + '"><div class="g-list__body"><div class="g-list__title">' + titulo + '</div>' +
       (meta ? '<div class="g-list__meta">' + meta + '</div>' : '') + '</div>' + (fim || '') + '</button>';
   }
+  /* GAB-5A: a Palavra do pastor saiu do Início e fica em destaque no topo do Gabinete */
+  function palavra(mp) {
+    if (!mp) return '';
+    var u = mp.ultima, pode = mp.podeEscrever && window.G2_PUBLICO;
+    var meta = u ? [u.autor, br(u.publicadoEm)].filter(Boolean).join(' · ') : '';
+    var h = '<div class="g2-destaque g2-palavra"><div class="g2-destaque__t"><div class="g-eyebrow">PALAVRA DO PASTOR</div><h2 class="g-h2">' + (u ? esc(u.titulo) : 'Nenhuma mensagem publicada') + '</h2>' +
+      (u ? '<small>' + esc(meta) + '</small><p>' + esc(u.trecho) + (u.mais ? '…' : '') + '</p>' : '<small>Escreva ou cole a mensagem e publique</small>') +
+      (pode ? btn('escrever|', 'Escrever', 'secondary') : '') + '</div></div>';
+    return h + (mp.paginaAtiva ? '' : '<div class="g-alert g-alert--warning">A página pública está desligada: a mensagem não aparece para quem está fora do app.</div>');
+  }
   function geral() {
     var d = S.pn;
     if (!d) return S.pnErro ? cartao('<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' + grande('recarregarPainel|', 'Tentar de novo', 'outline')) : vazio('Carregando…');
-    var h = S.pnErro ? '<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' : '';
+    var h = (S.pnErro ? '<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' : '') + palavra(d.mensagem);
 
     var ag = d.agenda || [];
     h += '<h2 class="g-section-title">Hoje</h2>' + (ag.length ? '<div class="g-list">' + ag.map(function (x) {
@@ -456,14 +466,6 @@
       h += cartao('<div class="g-eyebrow">Planejamento</div>' + corpoPl + linha(btn('ir|planejamento', 'Abrir planejamento')));
     }
 
-    var mp = d.mensagem;
-    if (mp) {
-      var u = mp.ultima;
-      h += cartao('<div class="g-eyebrow">Mensagem do pastor</div>' + (u ? '<h2 class="g-card__title">' + esc(u.titulo) + '</h2><p class="g-sm g-muted">' + esc([u.autor, br(u.publicadoEm)].filter(Boolean).join(' · ')) + '</p>' +
-        '<p>' + esc(u.trecho) + (u.mais ? '…' : '') + '</p>' : '<p class="g-muted">Nenhuma mensagem publicada.</p>') +
-        (mp.paginaAtiva ? '' : '<div class="g-alert g-alert--warning">A página pública está desligada: a mensagem não aparece para quem está fora do app.</div>') +
-        (mp.podeEscrever && window.G2_PUBLICO ? linha(btn('escrever|', 'Escrever')) : ''));
-    }
     return h;
   }
   var DEST = { cadastros: 'usuarios', fila: 'lv', devolutivas: 'planejamento', despesas: 'financeiro', lv: 'lv', eventos: 'cultos' };

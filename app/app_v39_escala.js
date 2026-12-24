@@ -265,10 +265,13 @@
     rpc('v39_min_members', { p_ministry_id: x.ministerioId, p_incluir_encerrados: false }).then(function (l) {
       var eu = (cfg().usuario || {}).pessoaId;
       l = (Array.isArray(l) ? l : []).filter(function (p) { return p.status === 'active' && p.temLogin && p.pessoaId !== eu; });
+      var porFuncao = !!(x.min && x.funcao && x.funcao !== 'Voluntário');   // TROCA-FUN-1: só quem tem a mesma função cadastrada pode receber
+      if (porFuncao) l = l.filter(function (p) { return (p.funcoes || []).some(function (f) { return f.nome === x.funcao; }); });
       modal('<h2 class="g-h2">Passar a escala</h2><div class="sb">' + rot(x) + '</div>' +
         '<div class="sb" style="margin-top:6px">Quem receber precisa aceitar e depois o líder autoriza. Até lá, a escala continua com você.</div>' +
         '<label>Para quem *</label><select id="g2e-para"><option value="">Escolha…</option>' + l.map(function (p) { return '<option value="' + esc(p.pessoaId) + '">' + esc(p.nome) + '</option>'; }).join('') + '</select>' +
-        (l.length ? '' : '<div class="g-alert g-alert--danger">Ninguém da equipe com acesso ao app para receber.</div>') +
+        (porFuncao && l.length ? '<div class="sb">Só aparece quem tem a função ' + esc(x.funcao) + '.</div>' : '') +
+        (l.length ? '' : '<div class="g-alert g-alert--danger">Ninguém da equipe com acesso ao app' + (porFuncao ? ' e com a função ' + esc(x.funcao) : '') + ' para receber.</div>') +
         '<label>Motivo (opcional)</label><textarea id="g2e-motivo" rows="2" maxlength="500"></textarea>' +
         '<div class="gap"></div><button class="g-btn g-btn--primary" data-e="' + (x.min ? 'mEnviarTroca' : 'enviarTroca') + '" data-v="' + esc(staffId) + '">Pedir a troca</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Voltar</button>');
     }).catch(falhou);

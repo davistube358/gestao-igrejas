@@ -50,7 +50,7 @@
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
   }
   var MSG = {
-    KIDS_PHONE_REQUIRED: 'Informe o WhatsApp do responsável.', KIDS_PHONE_INVALID: 'WhatsApp inválido: use DDD + número.',
+    MIN_NEVER_TOGETHER: 'Há duas pessoas marcadas como "nunca junto com" neste culto. Troque uma delas.', MIN_TRANSFER_NO_FUNCTION: 'Essa pessoa não tem a sua função cadastrada. Escolha alguém com a mesma função.', KIDS_PHONE_REQUIRED: 'Informe o WhatsApp do responsável.', KIDS_PHONE_INVALID: 'WhatsApp inválido: use DDD + número.',
     KIDS_BIRTH_REQUIRED: 'Informe a data de nascimento.', KIDS_BIRTH_INVALID: 'A data de nascimento está no futuro.',
     KIDS_AGE_OVER: 'A criança já passou da idade do Kids.', KIDS_AGE_UNDER: 'A criança ainda não completou a idade de saída do Kids.',
     KIDS_PERSON_DUPLICATE: 'Já existe alguém com este nome na igreja. Atualize o aplicativo e busque a pessoa antes de cadastrar.',
