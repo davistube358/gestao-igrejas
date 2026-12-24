@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.G2_GAB) return;
-  var P = window.G2_GAB = { versao: 'GAB-5B' };
+  var P = window.G2_GAB = { versao: 'GAB-5C' };
   console.info('[2Gather] gabinete ' + P.versao);
 
   var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -53,10 +53,14 @@
   function msg(e) {
     var t = String((e && (e.message || '')) + ' ' + ((e && e.details) || '')), k;
     for (k in ERROS) if (new RegExp('\\b' + k + '\\b').test(t)) return ERROS[k];
+    /* GAB-5C: banco fora do ar por instantes ou sem sinal: aviso em português */
+    if (/PGRST00[0-3]|Could not query the database|Failed to fetch|NetworkError|Load failed|SEM_RESPOSTA/i.test(t + ' ' + ((e && e.code) || ''))) return 'O servidor não respondeu. Tente de novo em instantes.';
     var d = e && e.details; if (d) { try { var j = JSON.parse(d); if (j && j.message) return j.message; } catch (x) { /* texto puro */ } }
     return (e && e.message) || 'Não foi possível concluir.';
   }
   function falha(e) { toast(msg(e), true); }
+  /* GAB-5C: leitura que não volta vira erro com "Tentar de novo" (não usar em gravação) */
+  function comPrazo(pr) { return Promise.race([pr, new Promise(function (ok, nao) { setTimeout(function () { nao(new Error('SEM_RESPOSTA')); }, 20000); })]); }
 
   /* ───── datas ───── */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -67,6 +71,7 @@
   function br(s) { var p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
   function mn(h) { var m = String(h || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
   function hm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   function hoje() { return (S.d && S.d.hoje) || (S.acc && S.acc.hoje) || iso(new Date()); }
   function agoraMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
   function passou(dia, min) { return dia < hoje() || (dia === hoje() && min <= agoraMin()); }
@@ -367,7 +372,7 @@
     var eu = S;
     if (!S.pnLendo && (forcar || !S.pnEm || Date.now() - S.pnEm > 60000)) {
       var periodo = S.periodo; S.pnLendo = true;
-      rpc('v39_gab_panel', { p_periodo: periodo }).then(function (d) { if (eu !== S) return; S.pn = d || {}; S.pnErro = ''; })
+      rpc('v39_gab_panel', { p_periodo: periodo }).then(function (d) { if (eu !== S) return; S.pn = d || {}; S.pnErro = ''; if ((S.pn.agenda || []).some(function (x) { return x.tipo === 'atendimento'; })) carregar(); })
         .catch(function (e) { if (eu !== S) return; if (faltaRpc(e)) S.pnFalta = true; else S.pnErro = msg(e); })
         .then(function () {
           if (eu !== S) return;
@@ -429,7 +434,8 @@
     h += '<h2 class="g-section-title">Hoje</h2>' + (ag.length ? '<div class="g-list">' + ag.map(function (x) {
       var hora = x.hora ? esc(x.hora) + (x.fim ? '–' + esc(x.fim) : '') : 'dia todo';
       var acao = x.tipo === 'atendimento' ? 'verDia|' + x.agendaId : x.tipo === 'planejamento' ? 'ir|planejamento' : 'ir|cultos';
-      return item(acao, esc(x.titulo), hora + ' · ' + esc(x.sub));
+      var at = x.tipo === 'atendimento' && atendPor(x.id);   // GAB-5C: situação vem da agenda já carregada
+      return item(acao, esc(x.titulo), hora + ' · ' + esc(x.sub), at ? pill(at.status) : '');
     }).join('') + '</div>' : '<p class="g-muted">Nada marcado para hoje.</p>');
 
     var c = d.cards || {}, nomes = { mes: 'Mês', tri: 'Trimestre', ano: 'Ano' };
@@ -510,7 +516,7 @@
     } else if (!f.data) {
       var ds = [], i; for (i = 0; i < 90 && ds.length < 28; i++) { var d = soma(hoje(), i); if (livres(ag, d).length) ds.push(d); }
       h += ds.length ? '<p>Qual dia?</p><div class="dstrip" style="flex-wrap:wrap">' + ds.map(function (x) {
-        return '<button type="button" class="dch' + ferCls(x) + '" title="' + esc(ferDica(x)) + '" data-gab="flDia|' + x + '"><small>' + DIAS[pd(x).getDay()].slice(0, 3) + '</small><b>' + pad(pd(x).getDate()) + '</b><i>' + br(x).slice(3, 5) + ' · ' + livres(ag, x).length + '</i></button>'; }).join('') + '</div>'
+        return '<button type="button" class="dch' + ferCls(x) + '" title="' + esc(ferDica(x)) + '" data-gab="flDia|' + x + '"><small>' + DIAS[pd(x).getDay()].slice(0, 3) + '</small><b>' + pad(pd(x).getDate()) + '</b><small>' + MESES[pd(x).getMonth()] + '</small><i>' + livres(ag, x).length + (livres(ag, x).length === 1 ? ' livre' : ' livres') + '</i></button>'; }).join('') + '</div>'
         : '<div class="g-alert g-alert--warning">' + (temHorarios(ag) ? 'Sem horários livres nos próximos 90 dias.' : 'O pastor ainda não informou os horários.') + '</div>';
     } else if (!f.hora) {
       var lv = livres(ag, f.data);
@@ -732,7 +738,7 @@
       (a.assunto ? '<p><b>Assunto informado no agendamento:</b><br>' + esc(a.assunto) + '</p>' : '') +
       '<div id="gab-pr"><div class="g-empty">Abrindo as anotações…</div></div>');
     carregarFicha(a.id);
-    rpc('v39_gab_note_list', { p_person_id: a.pessoaId }).then(function (r) {
+    comPrazo(rpc('v39_gab_note_list', { p_person_id: a.pessoaId })).then(function (r) {
       if (S.pr !== pr || !$('gab-pr')) return;
       var itens = (r && r.itens) || [];
       pr.atual = itens.filter(function (e) { return e.atendimentoId === a.id; })[0] || {};
@@ -746,7 +752,7 @@
         (pend && a.data <= hoje() ? grande('faltou|' + a.id, 'Registrar falta', 'danger-text') : '') + grande('imprimir|atual', 'Imprimir / PDF do atendimento', 'outline')) +
         '<h3 class="g-section-title">Histórico · ' + pr.itens.length + '</h3>' + (pr.itens.length ? grande('imprimir|tudo', 'Imprimir / salvar PDF de todo o histórico', 'outline') + pr.itens.map(cartaoNota).join('') : '<div class="g-empty">Nenhuma anotação anterior.</div>') +
         grande('fechar|', 'Fechar', 'ghost');
-    }).catch(function (e) { if (S.pr === pr && $('gab-pr')) $('gab-pr').innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(e)) + '</div>' + grande('fechar|', 'Fechar', 'ghost'); });
+    }).catch(function (e) { if (S.pr === pr && $('gab-pr')) $('gab-pr').innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(e)) + '</div>' + grande('atender|' + a.id, 'Tentar de novo', 'outline') + grande('fechar|', 'Fechar', 'ghost'); });
   }
   function lerNota() {
     var p = {};
