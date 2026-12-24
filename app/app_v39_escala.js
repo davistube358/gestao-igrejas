@@ -228,7 +228,7 @@
   function blocoEscala(x) {
       var st = RESP[x.resposta] || RESP.pending, tr = x.transferencia, h = '';
       h += '<div style="padding:8px 0;border-top:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(x.min ? x.ministerio : x.sala) + '</b>' +
-        '<span class="sb">(' + esc(x.funcao) + ')</span>' + pill(st[0], st[1]) + '</div><div class="sb">' + esc(x.culto || x.evento) + ' · ' + esc(diaHora(x.inicio)) + (x.min && x.local ? ' · ' + esc(x.local) : '') + '</div>' +
+        '<span class="sb">(' + esc(x.funcao) + ')</span>' + pill(st[0], st[1]) + '</div><div class="sb">' + esc(x.culto || x.evento) + ' · ' + esc(diaHora(x.inicio)) + (x.min && x.local ? ' · ' + esc(x.local) : '') + '</div>' + (x.min && window.G2_CORES ? G2_CORES(x.paleta, x.cores) : '') +
         (x.resposta === 'declined' && x.motivoRecusa ? '<div class="sb">Seu motivo: ' + esc(x.motivoRecusa) + '</div>' : '');
       if (tr) {
         h += '<div class="sb" style="margin-top:4px">Troca pedida para <b>' + esc(tr.para) + '</b> · ' + (tr.status === 'pending_leader' ? 'aceita, aguardando o líder' : 'aguardando a resposta') +

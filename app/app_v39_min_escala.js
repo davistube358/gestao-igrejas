@@ -8,7 +8,7 @@
    Sem o SQL aplicado, tudo some em silêncio (as telas antigas seguem iguais). */
 (function () {
   'use strict';
-  var VERSAO = 'MIN-ESC-7';   // MIN-ESC-7: rascunho x publicada, função principal da pessoa, "nunca junto com" na escala manual. Antes: MIN-ESC-5: escolher quem faz a função direto da escala. Antes: MIN-ESC-4 · MIN-PADRAO-1: aba Hoje; minhas escalas e resumo agora são os mesmos do Kids
+  var VERSAO = 'MIN-ESC-8';   // MIN-ESC-8: meu perfil na escala e paleta de cores na escala. Antes: MIN-ESC-7: rascunho x publicada, função principal da pessoa, "nunca junto com" na escala manual. Antes: MIN-ESC-5: escolher quem faz a função direto da escala. Antes: MIN-ESC-4 · MIN-PADRAO-1: aba Hoje; minhas escalas e resumo agora são os mesmos do Kids
   var M = window.G2_MIN;
   if (!M || !M._u) return;
   function U() { return M._u; }
@@ -19,7 +19,7 @@
   var MSG = {
     MIN_NOT_MEMBER: 'Só quem está na equipe do ministério marca indisponibilidade.', MIN_UNAVAIL_DATE_INVALID: 'Dia inválido: use de hoje até 400 dias.',
     MIN_STAFF_NOT_MEMBER: 'A pessoa precisa estar na equipe ativa do ministério.', MIN_STAFF_NO_LOGIN: 'Só quem tem acesso ao app pode ser escalado.',
-    MIN_STAFF_DUPLICATE: 'Pessoa repetida na escala.', MIN_NEVER_TOGETHER: 'Há duas pessoas marcadas como "nunca junto com" nesta escala. Tire uma delas.', MIN_FUNCTION_NOT_OF_PERSON: 'Essa função não está cadastrada para a pessoa. Marque na tela dela, em Equipe.', MIN_FUNCTION_INVALID: 'Função inválida ou inativa.', MIN_EVENT_CLOSED: 'Evento encerrado ou cancelado.',
+    MIN_STAFF_DUPLICATE: 'Pessoa repetida na escala.', MIN_FUNCTION_LOCKED: 'Essa função é definida pelo líder.', MIN_RULE_CONFLICT: 'A mesma pessoa não pode estar em "junto com" e "nunca junto com".', MIN_NEVER_TOGETHER: 'Há duas pessoas marcadas como "nunca junto com" nesta escala. Tire uma delas.', MIN_FUNCTION_NOT_OF_PERSON: 'Essa função não está cadastrada para a pessoa. Marque na tela dela, em Equipe.', MIN_FUNCTION_INVALID: 'Função inválida ou inativa.', MIN_EVENT_CLOSED: 'Evento encerrado ou cancelado.',
     MIN_USE_KIDS_ROOMS: 'No Kids a escala é montada pelas salas.', MIN_STAFF_NOT_FOUND: 'Escala não encontrada.', REASON_REQUIRED: 'Informe o motivo.',
     PERMISSION_DENIED: 'Sem permissão neste ministério.', MIN_INACTIVE: 'Este ministério não está ativo.'
   };
@@ -206,10 +206,11 @@
     var l = tem ? G2_ESCALA.minhas().filter(function (x) { return x.ministerioId === m.id && !x.transferencia; }).sort(function (a, b) { return String(a.inicio).localeCompare(String(b.inicio)); }) : [];
     var x = l[0], h = '';
     if (x) h += '<div class="mn-next"><div class="mn-next__eb">Sua próxima escala</div><div class="mn-next__nm">' + esc(diaHora(x.inicio)) + '</div><div class="mn-next__s">' + esc(x.culto || x.evento) + ' · ' + esc(x.funcao) +
-      (x.resposta === 'confirmed' ? ' · confirmado' : x.resposta === 'declined' ? ' · você avisou que não pode' : '') + '</div><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      (x.resposta === 'confirmed' ? ' · confirmado' : x.resposta === 'declined' ? ' · você avisou que não pode' : '') + '</div>' + cores(x.paleta, x.cores) + '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
       (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary" data-e="mConfirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
       (x.resposta !== 'declined' ? '<button class="g-btn g-btn--secondary" data-e="mNaoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') + '</div></div>';
     h += '<div class="g-card mn-lista">' + (x && x.podeTrocar ? window.G2_MLIN('equipe', 'Passar para outro', 'Pedir a troca desta escala', 'data-e="mTransferir" data-v="' + esc(x.staffId) + '"') : '') +
+      (m.meuPapel && m.meuPapel !== 'admin' ? window.G2_MLIN('funcoes', 'Meu perfil na escala', 'Instrumentos, funções e restrições', 'data-x="perfil" data-v="' + esc(m.id) + '"') : '') +
       window.G2_MLIN('indisp', 'Informar dias que não posso', 'Viagem, trabalho, prova…', 'data-m="abaMin" data-v="indisp"') + '</div>';
     var resto = window.G2_ESCALA && G2_ESCALA.blocoMin ? G2_ESCALA.blocoMin(m.id, x && x.staffId) : '';
     return h + resto + telaHoje(m, lid, evs, true, !!x);   // um só cartão de destaque
@@ -241,6 +242,8 @@
       (total ? '<div class="mn-prog" aria-hidden="true"><i style="width:' + Math.round(ok * 100 / total) + '%"></i></div>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
       (lid && aberto ? '<button class="g-btn g-btn--primary" data-x="escalar" data-v="' + esc(e.id) + '">' + (total + rasc ? 'Ajustar a escala' : 'Montar a escala') + '</button>' : '') +
       '<button class="g-btn g-btn--secondary" data-x="hojeAtualizar">Atualizar</button></div></div>';
+    var ex = !semHero && window.G2_REP && G2_REP.dados ? G2_REP.dados(m, e) : null, pal = ex && ex.info ? cores(ex.info.paleta, ex.info.cores) : '';
+    if (pal) h += '<div class="g-card" style="padding:8px 16px">' + pal + '</div>';
     if (e.travado) h += '<div class="g-alert g-alert--warning">Evento travado (encerrado há mais de 24h).</div>';
     if (!d) return h + '<div class="g-empty">Carregando a escala…</div>' + minhasH;
     if (d.erro) return h + '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div>' + minhasH;
@@ -282,6 +285,55 @@
     U().modal('<h2 class="g-h2">Escala</h2><div class="ini-sub">' + esc(e.nome) + ' · ' + esc(diaHora(e.inicio)) + '</div>' + blocoEvento(e) + '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
 
+  /* MIN-ESC-8: paleta do culto (cores escolhidas pela igreja: vêm do banco, não do tema) */
+  function cores(nome, lista) {
+    var l = (lista || []).filter(function (c) { return /^#[0-9A-Fa-f]{6}$/.test(c); });
+    if (!nome && !l.length) return '';
+    return '<div class="sb mn-cores" style="margin-top:4px">Cores da roupa' + (nome ? ': ' + esc(nome) : '') + ' ' + l.map(function (c) {
+      return '<i title="' + c + '" style="display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid var(--g-line);margin-left:4px;vertical-align:-3px;background:' + c + '"></i>'; }).join('') + '</div>';   // ds-exception: cor gravada pela igreja
+  }
+  window.G2_CORES = cores;
+
+  /* MIN-ESC-8: o próprio voluntário vê e altera o que é dele (funções e restrições) */
+  var DIAS_S = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], PERIODOS = [['manha', 'Manhã'], ['tarde', 'Tarde'], ['noite', 'Noite']];
+  function chip(g, v, on, rotulo, travado) { return '<button type="button" data-x="pfChip" data-g="' + g + '" data-v="' + esc(v) + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + !!on + '"' + (travado ? ' disabled style="opacity:.45" title="Definida pelo líder"' : '') + '>' + rotulo + '</button>'; }
+  function abrirPerfil(mid) {
+    var m = U().minAtual(); if (!m || m.id !== mid) return;
+    U().modal('<h2 class="g-h2">Meu perfil na escala</h2><div class="sb">Carregando…</div>');
+    rpc('v39_min_my_profile', { p_ministry_id: mid }).then(function (r) {
+      var g = r.regra || {}, fs = r.funcoes || [], travadas = fs.some(function (f) { return f.travada; }), minhas = fs.filter(function (f) { return f.minha; });
+      var dias = g.dias || [0, 1, 2, 3, 4, 5, 6], per = g.periodos || ['manha', 'tarde', 'noite'], nunca = g.nuncaCom || [], seg = g.semanasSeguidas !== false, cols = r.colegas || [];
+      S.perf = { mid: mid };
+      U().modal('<h2 class="g-h2">Meu perfil na escala</h2><div class="sb">' + esc(m.nome) + ' · o líder vê o que você marcar.</div>' +
+        '<label>Meus instrumentos e funções</label>' + (fs.length ? '<div class="mn-chips">' + fs.map(function (f) { return chip('fun', f.id, f.minha, window.G2_FUNICO(f.nome) + esc(f.nome), f.travada); }).join('') + '</div>' +
+          (travadas ? '<div class="sb">As funções apagadas são definidas pelo líder.</div>' : '') : '<div class="sb">O ministério ainda não tem funções cadastradas.</div>') +
+        (fs.length ? '<label for="pf-princ">Função principal</label><select id="pf-princ"><option value="">A primeira marcada</option>' + fs.map(function (f) { return '<option value="' + esc(f.id) + '"' + (r.principalId === f.id ? ' selected' : '') + '>' + esc(f.nome) + (f.minha ? '' : ' (marque acima)') + '</option>'; }).join('') + '</select>' : '') +
+        '<label for="pf-max">No máximo por mês</label><select id="pf-max"><option value="">Sem limite</option>' + [0, 1, 2, 3, 4, 5, 6, 8, 10].concat(g.maxMes > 10 || g.maxMes === 7 || g.maxMes === 9 ? [g.maxMes] : []).map(function (n) { return '<option value="' + n + '"' + (g.maxMes === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>' +
+        '<label>Dias que posso</label><div class="mn-chips">' + DIAS_S.map(function (d, i) { return chip('dia', i, dias.indexOf(i) >= 0, d); }).join('') + '</div>' +
+        '<label>Horários que posso</label><div class="mn-chips">' + PERIODOS.map(function (p) { return chip('per', p[0], per.indexOf(p[0]) >= 0, p[1]); }).join('') + '</div>' +
+        '<label>Semanas seguidas</label><div class="mn-chips">' + chip('seg', 'sim', seg, 'Posso') + chip('seg', 'nao', !seg, 'Não posso') + '</div>' +
+        (cols.length ? '<label>Nunca junto com</label><div class="mn-chips">' + cols.map(function (c) { return chip('nunca', c.id, nunca.indexOf(c.id) >= 0, esc(c.nome)); }).join('') + '</div>' +
+          '<label for="pf-com">De preferência junto com</label><select id="pf-com"><option value="">Ninguém</option>' + cols.map(function (c) { return '<option value="' + esc(c.id) + '"' + (g.preferirCom === c.id ? ' selected' : '') + '>' + esc(c.nome) + '</option>'; }).join('') + '</select>' : '') +
+        '<div class="gap"></div><button class="g-btn g-btn--primary" style="width:100%" data-x="pfSalvar">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+    }).catch(function (e) { U().fecharModal(); toast(msg(e), true); });
+  }
+  function pfChip(v, t) {
+    if (t.getAttribute('data-g') === 'seg') t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
+    var on = t.getAttribute('data-g') === 'seg' || !t.classList.contains('on');
+    t.classList.toggle('on', on); t.setAttribute('aria-pressed', String(on));
+  }
+  function marcados(g) { return Array.prototype.map.call(document.querySelectorAll('#modal [data-x="pfChip"][data-g="' + g + '"].on'), function (b) { return b.getAttribute('data-v'); }); }
+  function pfSalvar() {
+    if (!S.perf || S.gravandoPerf) return;
+    var dias = marcados('dia').map(Number), per = marcados('per'), max = $('pf-max') ? $('pf-max').value : '';
+    if (!dias.length || !per.length) return toast('Deixe pelo menos um dia e um horário.', true);
+    var p = { ministerioId: S.perf.mid, funcoes: marcados('fun'), principalId: ($('pf-princ') || {}).value || null, maxMes: max === '' ? null : Number(max), dias: dias.length === 7 ? null : dias,
+      periodos: per.length === 3 ? null : per, semanasSeguidas: marcados('seg')[0] !== 'nao', nuncaCom: marcados('nunca'), preferirCom: ($('pf-com') || {}).value || null };
+    S.gravandoPerf = true;
+    rpc('v39_min_my_profile_save', { p: p }).then(function () { U().fecharModal(); toast('Perfil salvo.'); S.hoje = {}; window.G2_MIN.recarregar(); })
+      .catch(function (e) { toast(msg(e), true); }).then(function () { S.gravandoPerf = false; });
+  }
+
   /* ───────── escala dentro do Editar/Ajustar evento (líder) ───────── */
   function blocoEvento(e) {
     var m = U().minAtual();
@@ -295,7 +347,9 @@
   }
   function carregarEd() {
     var ed = S.ed; if (!ed) return;
-    Promise.all([rpc('v39_min_event_staff', { p_ministry_id: ed.mid, p_event_id: ed.ev.id }), rpc('v39_min_unavail_team', { p_ministry_id: ed.mid }), carregarRegras(ed.mid)]).then(function (r) {
+    Promise.all([rpc('v39_min_event_staff', { p_ministry_id: ed.mid, p_event_id: ed.ev.id }), rpc('v39_min_unavail_team', { p_ministry_id: ed.mid }), carregarRegras(ed.mid),
+      rpc('v39_min_event_extra', { p_ministry_id: ed.mid, p_event_id: ed.ev.id }).catch(function () { return null; })]).then(function (r) {
+      ed.info = (r[3] && r[3].info) || {};
       ed.equipe = ((r[0] && r[0].equipe) || []).map(deServidor);
       ed.equipe.forEach(function (x) { if (comPrincipal(ed.mid, x)) ed.sujo = true; });
       S.team[ed.mid] = r[1] || []; pintarEd();
@@ -333,6 +387,8 @@
     var novos = ed.equipe.filter(function (x) { return !x.staffId || x.rascunho; }).length, ruins = pares(ed.equipe);
     if (ed.equipe.some(function (x) { return x.rascunho; })) h = '<div class="g-alert g-alert--warning">Escala em rascunho: só a liderança vê. Ninguém marcado como rascunho foi avisado.</div>' + h;
     if (ruins.length) h += '<div class="g-alert g-alert--danger">Não podem servir juntos: ' + esc(ruins.join('; ')) + '. Tire um deles para salvar.</div>';
+    h += '<div class="gap"></div><div class="nm">Paleta de cores</div>' + (cores(ed.info && ed.info.paleta, ed.info && ed.info.cores) || '<div class="sb">Nenhuma cor definida.</div>') +
+      (window.G2_EVX ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" style="margin-top:6px" data-x="edPaleta">' + (ed.info && (ed.info.paleta || (ed.info.cores || []).length) ? 'Mudar as cores' : 'Definir as cores') + '</button>' : '');
     // um botão só, que acompanha o tipo escolhido: rascunho salva sem avisar; publicar avisa
     var pub = ed.tipo === 'publicar';
     h += '<div class="gap"></div>' + (novos
@@ -398,6 +454,12 @@
 
   /* ───────── cliques (data-x) ───────── */
   var ACOES = {
+    perfil: abrirPerfil, pfChip: pfChip, pfSalvar: pfSalvar,
+    edPaleta: function () {
+      var ed = S.ed, m = U().minAtual(); if (!ed || !m || !window.G2_EVX) return;
+      if (ed.sujo) return toast('Salve a escala antes de mudar as cores.', true);
+      G2_EVX.paletaDe(m, ed.ev, function () { abrirEscala(ed.ev.id); });
+    },
     trocarFun: trocarFuncao, trocaPor: trocaPor, escalar: abrirEscala,
     hojePublicar: function () {
       var h = S.hojeAtual; if (!h || S.gravandoEd) return;

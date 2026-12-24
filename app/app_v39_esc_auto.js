@@ -10,7 +10,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(id) { return document.getElementById(id); }
   function erro(e) { var t = String((e && e.message) || e); U().toast(/v39_min_sched|PGRST202|schema cache/.test(t) ? 'A escala automática ainda não foi ativada no banco.' : (U().traduz ? U().traduz(e) : t), true); }
-  var S = { min: null, kids: false, cfg: null, prop: null, meses: 1, troca: null, regra: null, publicando: false };
+  var S = { min: null, kids: false, cfg: null, prop: null, qtd: 4, troca: null, regra: null, publicando: false };
   var DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], PER = [['manha', 'Manhã'], ['tarde', 'Tarde'], ['noite', 'Noite']];
 
   (function () {
@@ -64,8 +64,8 @@
     var c = S.cfg, linhas = '';
     if (S.kids) linhas = (c.salas || []).map(function (s) { return contador('salas', s.id, 'professores', s.professores, s.nome, 'professores por culto') + contador('salas', s.id, 'auxiliares', s.auxiliares, s.nome, 'auxiliares por culto'); }).join('');
     else linhas = (c.funcoes || []).filter(function (f) { return !f.lideranca; }).map(function (f) { return contador('funcoes', f.id, 'porEvento', f.porEvento, f.nome, 'pessoas por evento'); }).join('');
-    U().modal('<h2 class="g-h2">Gerar escala</h2><label>Para quando?</label><div class="ea-chips">' +
-      [[1, 'Próximos 30 dias'], [2, 'Próximos 60 dias'], [3, 'Próximos 90 dias']].map(function (o) { return '<button class="ea-chip' + (S.meses === o[0] ? ' on' : '') + '" data-ea="meses" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+    U().modal('<h2 class="g-h2">Gerar escala</h2><label for="ea-qtd">Para quantos cultos?</label><select id="ea-qtd">' +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<option value="' + n + '"' + ((S.qtd || 4) === n ? ' selected' : '') + '>' + (n === 1 ? 'Só o próximo culto' : 'Os próximos ' + n + ' cultos') + '</option>'; }).join('') + '</select>' +
       '<label>Quantos são precisos?</label>' + (linhas || '<div class="g-alert g-alert--warning">' + (S.kids ? 'Cadastre as salas do Kids antes.' : 'Cadastre as funções do ministério antes.') + '</div>') +
       '<div class="sb" style="margin-top:10px">Considera funções de cada pessoa, dias indisponíveis, restrições e quem serviu menos no ano. Ninguém é avisado antes de você publicar.</div>' +
       '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--lg" data-ea="gerar">Gerar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
@@ -78,8 +78,9 @@
   function gerar(bt) {
     if (bt) bt.disabled = true;
     var p = { ministerioId: S.min }; p[S.kids ? 'salas' : 'funcoes'] = S.cfg[S.kids ? 'salas' : 'funcoes'];
-    var de = new Date(), ate = new Date(Date.now() + S.meses * 30 * 864e5);
-    U().rpc('v39_min_sched_need_save', { p: p }).then(function () { C = {}; return U().rpc('v39_min_sched_generate', { p_ministry_id: S.min, p_de: iso(de), p_ate: iso(ate) }); })
+    S.qtd = Number(($('ea-qtd') || {}).value) || S.qtd || 4;
+    var de = new Date(), ate = new Date(Date.now() + 100 * 864e5);
+    U().rpc('v39_min_sched_need_save', { p: p }).then(function () { C = {}; return U().rpc('v39_min_sched_generate', { p_ministry_id: S.min, p_de: iso(de), p_ate: iso(ate), p_limite: S.qtd }); })
       .then(function (r) { S.prop = r; pintarRascunho(); }).catch(function (e) { if (bt) bt.disabled = false; erro(e); });
   }
   function quando(i) { var d = new Date(i); return d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' · ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
@@ -195,7 +196,7 @@
   }
 
   var ACOES = {
-    abrir: abrir, meses: function (v) { S.meses = +v; pintarPergunta(); }, menos: function (v, t) { mudarQtd(t, -1); }, mais: function (v, t) { mudarQtd(t, 1); },
+    abrir: abrir, menos: function (v, t) { mudarQtd(t, -1); }, mais: function (v, t) { mudarQtd(t, 1); },
     gerar: function (v, t) { gerar(t); }, trocar: trocar, escolher: escolher, voltar: pintarRascunho, ano: participacao, publicar: function (v, t) { publicar(t); },
     regra: regra, chip: function (v, t) { chip(t); }, salvarRegra: function (v, t) { salvarRegra(t); },
     max: function (v) { var r = S.regra; guardarTexto(); if (r.semLimite) { if (+v > 0) { r.semLimite = false; r.maxMes = 1; } } else if (r.maxMes + (+v) < 0) r.semLimite = true; else r.maxMes = Math.min(31, r.maxMes + (+v)); pintarRegra(); }

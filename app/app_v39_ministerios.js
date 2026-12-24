@@ -413,6 +413,7 @@
           (edita ? cardMais('editarMin', m.id, 'Editar ministério', 'Nome, líder, auxiliar, idade e imagens') : '') + '</div>'
         : '<div class="g-card mn-lista">' + extrasMin(m, lid, kids).filter(function (a) { return a[0] !== 'equipe'; }).map(function (a) { return linhaIcone(a[0], a[1], DESC_MAIS[a[0]] || '', 'data-m="abaMin" data-v="' + esc(a[0]) + '"'); }).join('') +
           (edita ? linhaIcone('editar', 'Editar ministério', 'Nome, líder, auxiliar e imagens', 'data-m="editarMin" data-v="' + esc(m.id) + '"') : '') + '</div>') +
+      (m.meuPapel && m.meuPapel !== 'admin' && window.G2_MINESC ? '<div class="g-card mn-lista">' + linhaIcone('funcoes', 'Meu perfil na escala', 'Instrumentos, funções e restrições', 'data-x="perfil" data-v="' + esc(m.id) + '"') + '</div>' : '') +
       (window.G2_KIDS && G2_KIDS.menuItens ? G2_KIDS.menuItens(m) : '');
   }
   function telaMinisterio(m) {
