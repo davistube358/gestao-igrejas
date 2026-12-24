@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.G2_GAB) return;
-  var P = window.G2_GAB = { versao: 'GAB-6' };
+  var P = window.G2_GAB = { versao: 'GAB-7' };
   console.info('[2Gather] gabinete ' + P.versao);
 
   var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -21,7 +21,7 @@
     PERSON_CPF_INVALID: 'CPF inválido.', PERSON_CREATE_CONFLICT: 'Não foi possível concluir o cadastro. Procure a secretaria.', PERSON_INVALID_FIELD: 'Data de nascimento inválida.',
     PERSON_REQUIRED_FIELD: 'Informe o nome completo.', REASON_REQUIRED: 'Informe o motivo do cancelamento (mín. 3 letras).', APPOINTMENT_CLOSED: 'Este atendimento já foi cancelado ou remarcado.',
     APPOINTMENT_NOT_FOUND: 'Atendimento não encontrado.', AGENDA_HOURS_INVALID: 'Confira os horários: início antes do fim.', AGENDA_TITLE_REQUIRED: 'Informe o título da agenda.',
-    GAB_AGENDA_HAS_APPOINTMENTS: 'Há atendimentos pendentes nesta agenda. Cancele ou remarque antes de excluir.', GAB_REASON_REQUIRED: 'Informe o motivo (mín. 3 letras).',
+    GAB_AGENDA_HAS_APPOINTMENTS: 'Há atendimentos pendentes nesta agenda. Cancele ou remarque antes de excluir.', GAB_EXCLUSION_PENDING: 'A exclusão desta agenda já foi pedida.', GAB_REASON_REQUIRED: 'Informe o motivo (mín. 3 letras).',
     GAB_AGENDA_DUPLICATE: 'Você já tem uma agenda ativa.', GAB_AGENDA_NOT_FOUND: 'Agenda não encontrada ou inativa.', AVAILABILITY_INVALID: 'Confira o período e o horário (não pode ser no passado).',
     RECORD_TOO_LONG: 'Cada campo aceita até 6000 caracteres.', PHOTO_REPOSITORY_MISSING: 'Repositório de fotos indisponível.', PERMISSION_DENIED: 'Seu perfil não permite esta ação.', ACCESS_DENIED: 'Sem acesso ativo a esta igreja.'
   };
@@ -86,8 +86,8 @@
     var id = igrejaId(); if (!id) return null;
     var chave = id + '|' + ((cfg().usuario || {}).id || '');
     if (S.chave !== chave) S = novo(chave);
-    /* antes da virada, confere de novo a cada 5 minutos (e 1 minuto depois de uma falha) */
-    var velho = !S.accLendo && (!S.accEm || (!(S.acc && S.acc.virada) && Date.now() - S.accEm > (S.erroAcc ? 60000 : 300000)));
+    /* confere de novo a cada 5 minutos (1 minuto depois de uma falha): virada ou nível novo valem sem reabrir o app */
+    var velho = !S.accLendo && (!S.accEm || Date.now() - S.accEm > (S.erroAcc ? 60000 : 300000));
     if (velho) {
       var eu = S; S.accLendo = true;
       rpc('v39_gab_access').then(function (a) {
@@ -128,6 +128,7 @@
     S.vista = 'agenda';
     var dia = /^\d{4}-\d{2}-\d{2}$/.test(x.data || '') ? x.data : hoje();
     if (x.agendaId) S.agenda = x.agendaId;
+    if (x.aba === 'reagendar') { S.aba = 'semana'; var gr = G(); if (gr && gr.irAba) gr.irAba('gabinete'); carregar(true).then(carregarReag).then(function () { pintar(); if (reagLista().length) telaReagendar(); }); return; }
     S.aba = x.aba === 'remarcar' ? 'remarcar' : 'semana'; S.dia = dia; S.ini = semanaDe(dia);
     if (dia < (S.de || soma(hoje(), -365)) || dia > (S.ate || soma(hoje(), 365))) { S.de = soma(dia, -365); S.ate = soma(dia, 365); }
     var g = G(); if (g && g.irAba) g.irAba('gabinete');
@@ -156,10 +157,37 @@
         S.lendo = false;
         if (S.pendente) { S.pendente = false; return carregar(true); }
         S.em = Date.now(); pintar();
+        carregarReag();
       });
     return S.prom;
   }
   function agendas() { return (S.d && S.d.agendas) || []; }
+  /* GAB-7: pedidos de exclusão e pessoas a reagendar (Secretaria e Master) */
+  function cuidaExclusao() { return !!(S.acc && S.acc.cuidar); }
+  function carregarReag() {
+    if (!cuidaExclusao()) return Promise.resolve();
+    var eu = S;
+    return rpc('v39_gab_reagendar_list').then(function (r) { if (eu !== S) return; S.rg = r || {}; pintar(); })
+      .catch(function (e) { console.info('[2Gather][gabinete] reagendar indisponível', (e && e.message) || e); });
+  }
+  function reagLista() { return (S.rg && S.rg.reagendar) || []; }
+  function reagAvisos() {
+    var h = ((S.rg && S.rg.solicitacoes) || []).map(function (x) {
+      return cartao('<div class="g-eyebrow">Confirmar exclusão de agenda</div><h2 class="g-card__title">' + esc(x.pastor) + '</h2><p class="g-sm g-muted">Motivo: ' + esc(x.motivo) +
+        (x.pendentes ? ' · ' + x.pendentes + ' atendimento(s) a reagendar' : ' · nenhum atendimento pendente') + '</p>' +
+        linha(btn('excSim|' + x.id, 'Confirmar exclusão', 'danger-text') + btn('excNao|' + x.id, 'Recusar')));
+    }).join('');
+    if (reagLista().length) h += grande('reagendarLista|', 'Reagendar atendimentos (' + reagLista().length + ')', 'outline');
+    return h ? '<div style="margin-bottom:var(--g-s3)">' + h + '</div>' : '';
+  }
+  function telaReagendar() {
+    var l = reagLista();
+    modal('<h2 class="g-h2">Reagendar atendimentos</h2>' + (l.length ? '<p class="g-sm g-muted">Fale com cada pessoa. Ao marcar um novo horário, o nome sai da lista.</p><div class="g-list">' + l.map(function (a) {
+      return '<div class="g-list__item" style="flex-wrap:wrap"><div class="g-list__body"><div class="g-list__title">' + esc(a.pessoaNome || 'Pessoa sem cadastro') + '</div><div class="g-list__meta">era ' + br(a.data) + ' às ' + esc(a.inicio) + ' · ' + esc(a.pastor) + '</div></div>' +
+        linha((a.fone ? btn('reagZap|' + a.id, 'WhatsApp') : '') + (a.pessoaId && a.pessoaNome ? btn('reagMarcar|' + a.id, 'Remarcar') : '') + btn('reagFeito|' + a.id, 'Resolvido', 'ghost')) + '</div>';
+    }).join('') + '</div>' : '<p class="g-muted">Ninguém para reagendar.</p>') + grande('fechar|', 'Fechar', 'ghost'));
+  }
+  function reagPor(id) { return reagLista().filter(function (a) { return a.id === id; })[0] || null; }
   function atends() { return (S.d && S.d.atendimentos) || []; }
   function excecoes() { return (S.d && S.d.excecoes) || []; }
   function agendaPor(id) { return agendas().filter(function (a) { return a.id === id; })[0] || null; }
@@ -361,7 +389,8 @@
     if (!S.d) return vazio('Carregando agenda…');
     var h = heroi(), l = agendas(), ag = atual(), atende = !!S.acc.atender, minha = l.filter(function (a) { return a.minha; })[0];
     if (S.erro) h += '<div class="g-alert g-alert--danger" style="margin-bottom:var(--g-s3)">' + esc(S.erro) + '</div>';
-    if ((cfg().usuario || {}).papel === 'master') h += '<div style="margin-bottom:var(--g-s3)">' + btn('agendasIgreja|', 'Agendas da igreja') + '</div>';   // GAB-6: só nomes, para excluir
+    h += reagAvisos();
+    if (S.acc.excluir) h += '<div style="margin-bottom:var(--g-s3)">' + btn('agendasIgreja|', 'Agendas da igreja') + '</div>';   // GAB-6/7: Pastor Presidente e Master; só nomes, para excluir
     if (atende && !minha) h += cartao('<h2 class="g-card__title">Sua agenda pastoral</h2><p class="g-muted">Informe seus horários para que os atendimentos possam ser marcados.</p>' + grande('horarios|', 'Informar meus horários'));
     if (!ag) return h + (atende ? '' : vazio('Nenhum pastor com agenda ainda.'));
     if (l.length > 1) h += '<div class="g-chips" role="tablist" aria-label="Pastor">' + l.map(function (a) {
@@ -371,7 +400,7 @@
     if (l.some(function (a) { return a.ativa && podeMarcar(a); })) h += grande('agendar|', 'Agendar atendimento');
     h += cartao('<div class="g-eyebrow">AGENDA PASTORAL</div><h2 class="g-card__title">' + esc(ag.pastor) + ' ' + (ag.minha ? selo('minha agenda', 'success') : '') + (ag.ativa ? '' : selo('inativa')) + '</h2>' +
       '<p class="g-sm g-muted">' + esc([ag.titulo, ag.local, (ag.duracao || 30) + ' min por atendimento', !ag.minha && ag.proximoLivre ? 'próximo livre: ' + quando(ag.proximoLivre.data, ag.proximoLivre.hora) : ''].filter(Boolean).join(' · ')) + '</p>' +
-      (ag.minha ? linha(btn('horarios|' + ag.id, 'Meus horários') + btn('indisp|' + ag.id, 'Ficar indisponível') + btn('extra|' + ag.id, 'Abrir horário extra') + btn('excluirAgenda|' + ag.id, 'Excluir agenda', 'danger-text')) : (podeMarcar(ag) ? '' : '<p class="g-help">Agenda de outro pastor: somente consulta.</p>')));
+      (ag.minha && ag.exclusaoPedida ? '<div class="g-alert g-alert--warning">Exclusão pedida: aguardando a Secretaria confirmar. A agenda não aceita novas marcações.</div>' : ag.minha ? linha(btn('horarios|' + ag.id, 'Meus horários') + btn('indisp|' + ag.id, 'Ficar indisponível') + btn('extra|' + ag.id, 'Abrir horário extra') + (S.acc.excluir ? btn('excluirAgenda|' + ag.id, 'Excluir agenda', 'danger-text') : '')) : (podeMarcar(ag) ? '' : '<p class="g-help">Agenda de outro pastor: somente consulta.</p>')));
     var remarcar = atends().filter(function (a) { return a.remarcar; }), meus = atends().filter(function (a) { return a.meu && a.pessoaNome && a.status !== 'cancelled' && a.status !== 'rescheduled'; });
     var abas = [['semana', 'Semana']];
     if (remarcar.length) abas.push(['remarcar', 'Remarcar (' + remarcar.length + ')']);
@@ -397,6 +426,7 @@
     var eu = S;
     if (!S.pnLendo && (forcar || !S.pnEm || Date.now() - S.pnEm > 60000)) {
       var periodo = S.periodo; S.pnLendo = true;
+      carregarReag();
       rpc('v39_gab_panel', { p_periodo: periodo }).then(function (d) { if (eu !== S) return; S.pn = d || {}; S.pnErro = ''; if ((S.pn.agenda || []).some(function (x) { return x.tipo === 'atendimento'; })) carregar(); })
         .catch(function (e) { if (eu !== S) return; if (faltaRpc(e)) S.pnFalta = true; else S.pnErro = msg(e); })
         .then(function () {
@@ -445,7 +475,7 @@
   function geral() {
     var d = S.pn;
     if (!d) return S.pnErro ? cartao('<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' + grande('recarregarPainel|', 'Tentar de novo', 'outline')) : vazio('Carregando…');
-    var h = (S.pnErro ? '<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' : '') + palavra(d.mensagem);
+    var h = (S.pnErro ? '<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' : '') + palavra(d.mensagem) + reagAvisos();
 
     var pend = (S.pd && S.pd.itens) || [], falhas = (S.pd && S.pd.falhas) || [];
     h += '<h2 class="g-section-title">Precisa de você</h2>' + (S.pdErro ? '<div class="g-alert g-alert--danger">' + esc(S.pdErro) + '</div>' : !S.pd ? vazio('Conferindo pendências…') :
@@ -870,12 +900,12 @@
       window.gPedirTexto({ texto: 'Cancelar o atendimento ' + a.protocolo + '? O horário volta a ficar livre.\nInforme o motivo (mín. 3 letras):', valor: '',
         erro: function (v) { return v.trim().length < 3 ? 'Informe o motivo do cancelamento (mín. 3 letras).' : ''; } }).then(function (m) { if (m !== null) situacao(a, 'cancelled', m.trim()); });
     },
-    /* GAB-6: excluir agenda (dono ou Master). O banco só marca como excluída, com motivo; nada é apagado. */
+    /* GAB-6/7: excluir agenda (Pastor Presidente ou Master; o banco confere). Só marca, com motivo; nada é apagado. */
     excluirAgenda: function (id) {
-      window.gPedirTexto({ texto: 'Excluir esta agenda? Ela e os atendimentos dela deixam de aparecer no Gabinete. O histórico fica guardado.\nInforme o motivo (mín. 3 letras):', valor: '',
+      window.gPedirTexto({ texto: 'Pedir a exclusão desta agenda? Ela para de aceitar marcações e a Secretaria confirma. Os atendimentos pendentes serão cancelados para reagendar; o histórico fica guardado.\nInforme o motivo (mín. 3 letras):', valor: '',
         erro: function (v) { return v.trim().length < 3 ? 'Informe o motivo (mín. 3 letras).' : ''; } }).then(function (m) {
         if (m === null) return;
-        rpc('v39_gab_agenda_delete', { p_id: id, p_motivo: m.trim() }).then(function () { toast('Agenda excluída ✓'); S.agenda = ''; S.pnEm = 0; fechar(); carregar(true); }).catch(falha);
+        rpc('v39_gab_agenda_delete', { p_id: id, p_motivo: m.trim() }).then(function () { toast('Pedido enviado à Secretaria ✓'); S.pnEm = 0; fechar(); carregar(true).then(carregarReag); P.montar(); }).catch(falha);
       });
     },
     agendasIgreja: function () {
@@ -884,9 +914,31 @@
         var el = $('gab-agendas'); if (!el) return;
         el.innerHTML = l && l.length ? '<div class="g-list">' + l.map(function (a) {
           return '<div class="g-list__item"><div class="g-list__body"><div class="g-list__title">' + esc(a.pastor) + '</div><div class="g-list__meta">' + (a.ativa ? 'ativa' : 'inativa') +
-            (a.pendentes ? ' · ' + a.pendentes + ' pendente(s)' : '') + '</div></div>' + btn('excluirAgenda|' + a.id, 'Excluir', 'danger-text') + '</div>'; }).join('') + '</div>'
+            (a.pendentes ? ' · ' + a.pendentes + ' pendente(s)' : '') + '</div></div>' + (a.pedida ? selo('aguardando confirmação', 'warning') : btn('excluirAgenda|' + a.id, 'Excluir', 'danger-text')) + '</div>'; }).join('') + '</div>'
           : '<p class="g-muted">Nenhuma agenda.</p>';
       }).catch(function (e) { var el = $('gab-agendas'); if (el) el.innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(e)) + '</div>'; });
+    },
+    excSim: function (id, b, c, el) {
+      if (!window.confirm('Confirmar a exclusão? Os atendimentos pendentes serão cancelados e entram na lista para reagendar.')) return;
+      ocupar(el, rpc('v39_gab_agenda_confirm', { p_id: id, p_confirmar: true }).then(function (r) {
+        toast('Agenda excluída ✓'); S.agenda = ''; S.pnEm = 0;
+        return carregar(true).then(carregarReag).then(function () { if (r && r.reagendar) telaReagendar(); });
+      }));
+    },
+    excNao: function (id, b, c, el) {
+      if (!window.confirm('Recusar o pedido? A agenda continua ativa.')) return;
+      ocupar(el, rpc('v39_gab_agenda_confirm', { p_id: id, p_confirmar: false }).then(function () { toast('Pedido recusado ✓'); return carregar(true); }));
+    },
+    reagendarLista: telaReagendar,
+    reagZap: function (id) {
+      var a = reagPor(id); if (!a) return;
+      var n = String(a.fone).replace(/\D/g, ''); if (n.length <= 11) n = '55' + n;
+      window.open('https://wa.me/' + n + '?text=' + encodeURIComponent('Olá, ' + String(a.pessoaNome).split(' ')[0] + '! O atendimento de ' + br(a.data) + ' às ' + a.inicio + ' precisa ser reagendado. Qual o melhor dia para você?'), '_blank');
+    },
+    reagMarcar: function (id) { var a = reagPor(id); if (!a) return; S.fl = { agenda: '', data: '', hora: '', q: '', res: null, pessoa: { id: a.pessoaId, nome: a.pessoaNome, codigo: a.pessoaCodigo }, assunto: '', fim: null }; fluxo(); },
+    reagFeito: function (id, b, c, el) {
+      if (!window.confirm('Tirar da lista? Use quando a pessoa já foi atendida por outro caminho ou não quer remarcar.')) return;
+      ocupar(el, rpc('v39_gab_reagendar_feito', { p_appointment_id: id }).then(function () { return carregarReag().then(telaReagendar); }));
     },
     horarios: formHorarios, copiarSegunda: copiarSegunda, salvarHorarios: function (id, b, c, el) { salvarHorarios(id, el); },
     indisp: function (id) { formExcecao('unavailable', id); }, extra: function (id) { formExcecao('extra', id); },
