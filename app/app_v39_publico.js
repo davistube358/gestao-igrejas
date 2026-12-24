@@ -278,7 +278,7 @@
     var ic = window.G2_NAV && G2_NAV.desenho ? G2_NAV.desenho(icone) : '';
     return '<button type="button" class="g2-lin" ' + attr + '><span class="g2-lin__ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ic + '</svg></span><span class="g2-lin__t">' + titulo + '<small>' + sub + '</small></span><span class="g-btn g-btn--sm g-btn--primary">' + botao + '</span></button>';
   }
-  /* AJUSTES-1: a Palavra do pastor em destaque no Início e em Ajustes */
+  /* AJUSTES-1: a Palavra do pastor em destaque em Ajustes; no Início não aparece mais (GAB-5A) */
   function destaque() {
     if (!ig() || cfg().token !== 'supabase-v39' || !papelTem(/master|pastor/i)) return '';
     return '<button type="button" class="g2-destaque" data-pub-palavra><span class="g2-destaque__t">Palavra do pastor<small>Escreva ou cole a mensagem e publique</small></span><span class="g-btn g-btn--sm g-btn--secondary">Escrever</span></button>';
@@ -287,7 +287,7 @@
     if (!ig() || cfg().token !== 'supabase-v39') return '';
     var h = '';
     if (ini.n && ini.de === ig()) h += linha('data-pub-abrir', 'pessoas', ini.n === 1 ? '1 cadastro para aprovar' : ini.n + ' cadastros para aprovar', 'quem pediu para ser membro', 'Ver');
-    return destaque() + (h ? '<div class="g-card g2-lista">' + h + '</div>' : '');
+    return h ? '<div class="g-card g2-lista">' + h + '</div>' : '';   // GAB-5A: a Palavra saiu do Início (está no Gabinete)
   }
   function pintarIni() { todosIni().forEach(function (x) { x.innerHTML = htmlIni(); }); }
   function todosIni() { return [].slice.call(document.querySelectorAll('[data-pub-ini]')); }
