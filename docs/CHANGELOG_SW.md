@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `perfil1` · MIN-37 (meu perfil e paleta na escala).
 - `telas4` · TELAS-PADRAO-4 (o cadastro mostra o que falta em cada etapa).
 - `gabinete6` · GAB-5B (telas do Gabinete: ordem, pendências, cores, celular, horários).
 - `telas3` · TELAS-PADRAO-3 (X das janelas do Instituto fecha; link do membro sem GC; números do Instituto menores).
