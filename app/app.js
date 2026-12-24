@@ -2629,6 +2629,7 @@ function blocoConta() {
         : lin('pessoas', 'Usuários e acessos', db.pendentes ? db.pendentes + ' aguardando' : '', 'aba', 'usuarios')) : '',
       v39 && u.papel === 'master' ? lin('pessoas', 'Minhas funções na igreja', 'Só para o Master', 'minhasFuncoes') : ''
     ]) + paHtml +
+    (v39 ? '<div id="g2-deleg-min"></div>' : '') +   // DELEG-3: equipes de ministério que a pessoa lidera
     grupo('Este aparelho', [
       !pwaInstalado() ? lin('mais', 'Instalar o app', 'Na tela inicial deste aparelho', 'pwaInstalar') : '',
       lin('cadastros', 'Política de privacidade', '', 'verPolitica')
@@ -2639,6 +2640,7 @@ function blocoConta() {
 /* SOBRE-1: Configurações › Sobre. Sincronização (saiu do cabeçalho), versão do app e dos módulos, últimas atualizações.
    A lista de novidades é atualizada a cada versão publicada (texto para o usuário, sem código). */
 var NOVIDADES = [
+  ['24/12/2026', 'Delegação: líder e auxiliar de ministério podem liberar funções para voluntários da própria equipe, quando o Master ligar.'],
   ['23/12/2026', 'Gabinete: a Palavra do pastor fica em destaque no topo e saiu da tela Início. O Master também pode ter agenda pastoral.'],
   ['22/12/2026', 'Início: em Editar, escolha até 7 atalhos e só eles aparecem na grade. O resto fica no Menu; pendências aparecem no Menu e no sino.'],
   ['22/12/2026', 'Configurações: novo visual por assunto, com busca. Meus atalhos: cada pessoa escolhe os seus. Palavra do pastor em destaque no Início.'],
