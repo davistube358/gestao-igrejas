@@ -6051,6 +6051,7 @@ function cartaoCadastroCulto(ab) {   // AGENDA-HERO-1: só o layout (data, infor
     : '<button type="button" class="g-btn g-btn--outline g-btn--lg g-hero-culto__btn" data-a="lvModo" data-v="visitante">' + (cadastroForaDaJanela() ? '+ Cadastrar visitante' : 'Cadastro fechado agora') + '</button>';
   return '<div class="g-card g-hero-culto' + (ab ? ' is-aberto' : '') + '">' +
     '<div class="g-hero-culto__topo">' + dia + '<div class="g-hero-culto__info"><div class="g-eyebrow">' + olho + '</div>' + texto + '</div>' + botao + '</div>' +
+    numerosCulto(ab) +
     '<div class="g-hero-culto__links">' + meus + (ab ? '' : membro) + '</div></div>';
 }
 /* GC-CULTOS-1: no Início do GC, durante o culto, o aviso que leva direto ao cadastro (o mesmo aviso que a tela Cultos tinha) */
@@ -6065,7 +6066,9 @@ function rCultos() {   // DS-1 Etapa 1: markup .g-* (mesmas regras, ações e pe
   if (cfg.cultosCartao && pode('visitantes') && !pode('eventos')) return h + '<button type="button" class="g-btn g-btn--ghost" data-a="nav" data-v="cultos">Ver agenda completa</button>';
   var btLoc = (window.G2_LOC ? G2_LOC.botaoCultos() : '') + (window.G2_BLOQ ? ' ' + G2_BLOQ.botao() : '');   // CAL-1B: Locais (quem cadastra locais)
   if (pode('eventos')) {
-    h += '<div class="g-toolbar"><button type="button" class="g-btn g-btn--primary" data-a="evNovo">+ Novo culto ou evento</button>';
+    /* CULTOS-TELA-1: no celular, na aba Calendário, o + flutuante faz o mesmo; nas outras abas o botão continua */
+    var noCal = window.G2_CAL && filtroCulto !== 'prox' && filtroCulto !== 'real';
+    h += '<div class="g-toolbar"><button type="button" class="g-btn g-btn--primary' + (noCal ? ' cultos-novo-cal' : '') + '" data-a="evNovo">+ Novo culto ou evento</button>';
     if (((igr.config || {}).cultos || []).length) h += '<button type="button" class="g-btn g-btn--outline" data-a="evSemana">Criar os cultos fixos dos próximos 7 dias</button>';
     h += btLoc + '</div>';
   } else if (btLoc) h += '<div class="g-toolbar">' + btLoc + '</div>';
@@ -10055,11 +10058,20 @@ function contadoresCulto(doCulto, ev) {
     kpi(doCulto.filter(function (p) { return +p.visitasIgreja >= 2; }).length, 'voltaram') + '</div>';
 }
 /* TELAS-PADRAO-2: números e "cadastrados hoje" ficam na tela Cultos, para o cadastro caber no celular */
+/* CULTOS-TELA-1: na tela Cultos os três números ficam dentro do cartão do culto (mesma conta de antes) */
+function numerosCulto(ev) {
+  var hj = hoje();
+  var doCulto = PES().filter(ev ? function (p) { return p.eventoId === ev.id || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.ev === ev.id; })); }
+    : function (p) { return meuCadastro(p) && (p.prim === hj || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.d === hj; }))); });
+  var n = function (v, rot) { return '<span><b>' + v + '</b> ' + rot + '</span>'; };
+  return '<div class="g-hero-culto__num">' + n(doCulto.length, 'visitantes ' + (ev ? 'neste culto' : 'hoje')) +
+    n(doCulto.filter(function (p) { return p.aceitaVisita === 'Sim'; }).length, 'aceitam visita') +
+    n(doCulto.filter(function (p) { return +p.visitasIgreja >= 2; }).length, 'voltaram') + '</div>';
+}
 function resumoCadastrosCulto(ev) {
   var hj = hoje();
   var meusHoje = PES().filter(function (p) { return meuCadastro(p) && (p.prim === hj || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.d === hj; }))); });
-  var doCulto = ev ? PES().filter(function (p) { return p.eventoId === ev.id || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.ev === ev.id; })); }) : meusHoje;
-  var h = contadoresCulto(doCulto, ev);
+  var h = '';
   if (meusHoje.length) {
     h += '<div class="sec sec-l"><span>Cadastrados hoje</span><a data-a="nav" data-v="lvmeus">Ver todos</a></div><div class="g-card" style="padding:4px 16px">' +
       meusHoje.slice(0, 6).map(function (p) {

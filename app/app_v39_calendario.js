@@ -18,8 +18,8 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
 (function () {
   'use strict';
-  var VERSAO = 'CAL-CLIQUE-1';   // CAL-1I (FERIADOS-1): feriados marcados com o nome em todas as visões. Antes: CAL-1H · CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
-  var VERSAO_ANT = 'CAL-1F';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
+  var VERSAO = 'CAL-TELA-1';   // CAL-TELA-1: contraste dos ícones do topo (celular), dias fora do mês e número de hoje. Antes: CAL-CLIQUE-1 · CAL-1I (FERIADOS-1): feriados marcados com o nome em todas as visões. Antes: CAL-1H · CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
+  var VERSAO_ANT = 'CAL-CLIQUE-1';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
   if (window.G2_CAL) return;
   var C = window.G2_CAL = { versao: VERSAO };
   console.info('[2Gather] calendario ' + VERSAO);
@@ -637,7 +637,7 @@
       '.gcal-mini{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px}',
       '.gcal-mini .h{color:var(--g-muted);font-weight:600;padding:2px 0}',
       '.gcal-mini .d{border:0;background:none;border-radius:8px;padding:5px 0;cursor:pointer;color:var(--g-ink);position:relative;font:inherit}',
-      '.gcal-mini .d:hover{background:var(--g-hover,var(--g-cloud))}.gcal-mini .d.fora{color:var(--g-placeholder,var(--g-muted));opacity:.6}',
+      '.gcal-mini .d:hover{background:var(--g-hover,var(--g-cloud))}.gcal-mini .d.fora{color:var(--g-muted)}',
       '.gcal-mini .d.hoje{color:var(--pri);font-weight:800}.gcal-mini .d.sel{background:var(--g-ink);color:var(--g-on-ink,#fff)}',
       '.gcal-mini .d.tem:after{content:"";position:absolute;left:50%;bottom:1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--pri)}',
       '.gcal-sub{font-size:11px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.3px;margin:8px 0 2px}',
@@ -676,7 +676,7 @@
       '.gcal-mes .cel{min-height:104px;border-right:1px solid var(--g-line);border-bottom:1px solid var(--g-line);padding:4px;min-width:0}',
       '.gcal-mes .cel:nth-child(7n+7){border-right:0}.gcal-mes .cel.fora{background:var(--g-canvas,var(--g-cloud))}.gcal-mes .cel.fora .n{opacity:.5}',
       '.gcal-mes .n{border:0;background:none;font:600 12px var(--g-font-ui,inherit);width:24px;height:24px;border-radius:50%;cursor:pointer;color:var(--g-ink)}',
-      '.gcal-mes .cel.hoje .n{background:var(--pri);color:var(--g-on-coral,#fff)}',
+      '.gcal-mes .cel.hoje .n{background:var(--g-ink);color:var(--g-surface)}',
       '.gcal-mes .mais{border:0;background:none;font-size:11.5px;color:var(--g-muted);font-weight:700;cursor:pointer;padding:2px 4px}',
       '.gcal-ag .g{font-size:12px;font-weight:700;color:var(--g-muted);padding:12px 14px 4px;text-transform:uppercase;letter-spacing:.3px}',
       '.gcal-ag .it{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;border-bottom:1px solid var(--g-line)}.gcal-ag .it:hover{background:var(--g-hover,var(--g-cloud))}',
@@ -712,7 +712,7 @@
       '.gcal-mtop .mtit{border:0;background:none;color:inherit;font:800 28px var(--g-font-display,inherit);letter-spacing:-.5px;padding:0;cursor:pointer}',
       '.gcal-mtop .mtit small{font-size:14px;font-weight:600;opacity:.7;margin-left:6px}',
       '.gcal-mtop .mhoje{border:1px solid rgba(255,255,255,.35);background:none;color:inherit;border-radius:99px;padding:6px 12px;font:600 13px var(--g-font-ui,inherit);cursor:pointer}',
-      '.gcal-mtop .pill{display:flex;background:rgba(255,255,255,.12);border-radius:99px;padding:3px}',
+      '.gcal-mtop .pill{color:inherit;display:flex;background:rgba(255,255,255,.12);border-radius:99px;padding:3px}',
       '.gcal-mtop .pill button{border:0;background:none;color:inherit;width:40px;height:36px;border-radius:99px;display:grid;place-items:center;cursor:pointer}.gcal-mtop .pill button.on{background:rgba(255,255,255,.22)}',
       '.gcal-mtop .mmenu{position:absolute;right:12px;top:58px;z-index:20;background:var(--g-surface);color:var(--g-ink);border-radius:16px;box-shadow:var(--g-shadow-lg);padding:6px;min-width:230px;max-height:70vh;overflow:auto}',
       '.gcal-mtop .mmenu>button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:10px 12px;border-radius:10px;font:500 15px var(--g-font-ui,inherit);cursor:pointer;color:var(--g-ink);text-align:left}',
