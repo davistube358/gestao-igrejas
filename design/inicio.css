@@ -28,10 +28,23 @@
 .g2-destaque small { display: block; font: 400 13px var(--g-font-ui); }
 .g2-destaque .g-btn { pointer-events: none; }
 /* GAB-5A: Palavra do pastor no topo do Gabinete (cartão com botão próprio) */
-.g2-palavra { cursor: default; margin: 0 0 var(--g-s3); }
+.g2-palavra { cursor: default; margin: var(--g-s4) 0 var(--g-s3); }
+.g2-palavra.is-vazia { padding: 12px 16px; }
 .g2-palavra p { margin: 8px 0 0; font: 400 15px var(--g-font-ui); }
 .g2-palavra h2 { margin: 4px 0; }
 .g2-palavra .g-btn { pointer-events: auto; margin-top: 12px; }
+.g2-palavra.is-vazia .g-btn { margin-top: 0; }
+/* GAB-5B: alta e queda com cores diferentes; indicadores em 2 colunas no celular */
+.gab-kpis .g-kpi__delta.is-up { color: var(--g-success-ink); }
+.gab-kpis .g-kpi__delta.is-flat { color: var(--g-muted); }
+[data-theme="dark"] .gab-kpis .g-kpi__delta.is-up { color: var(--g-success); }
+@media (max-width: 500px) {
+  .g-cards.gab-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--g-s3); }
+  .gab-kpis > .g-card { padding: 14px; min-width: 0; overflow-wrap: anywhere; }
+  .gab-kpis > .g-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .gab-kpis .g-btn { padding-inline: 10px; }
+  .gab-kpis .gab-suf { display: none; }
+}
 .g2-meus__cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .g2-meus__op { display: flex; gap: 10px; padding: 8px 0; }
 .g2-lin[hidden], .cf-grupo[hidden], .cf-indice[hidden], .cf-topo[hidden], #cf-salvar[hidden], .pub-aba[hidden], .pub-salvar[hidden] { display: none; }

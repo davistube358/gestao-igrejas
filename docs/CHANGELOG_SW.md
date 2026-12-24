@@ -5,6 +5,10 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `telas3` · TELAS-PADRAO-3 (janelas do Instituto, membro sem GC, números menores).
+- `funcoes1` · FUNCOES-ABA-1 (aba Funções com as regras das entregas novas).
+- `popup5` · POPUP-5 (botões do rodapé voltam a responder em janela que rola).
+- `telas2` · TELAS-PADRAO-2 (Instituto só com quadros; botão Cadastro piscando; cadastro em passos; contraste).
 - `gabinete5` · GAB-5A (Palavra do pastor em destaque no Gabinete; agenda pastoral para o Master).
 - `minhoje1` · MIN-34 (Equipe só com nome e função; Hoje com o culto do dia).
 - `telas1` · TELAS-PADRAO-1 (Mural sem emoji, quadros do Instituto, cadastro de visitante).

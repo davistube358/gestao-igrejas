@@ -1,4 +1,6 @@
-/* 2Gather v39 · Pop-ups seguros · POPUP-4
+/* 2Gather v39 · Pop-ups seguros · POPUP-5
+   POPUP-5 (correção): em janela que rola (ex.: Editar dados do GC), um quadro interno mais alto que a janela era tomado como a caixa do pop-up e os botões do rodapé
+     (Salvar, Cancelar, Excluir) eram ignorados como "clique no fundo". Um elemento de dentro não substitui mais a caixa que o contém.
    POPUP-4 (correção): a tela de CARREGAMENTO (#carregando: a roda girando durante o login, a saída e os salvamentos) ainda recebia o botão X, porque o POPUP-3
      só reconhecia nomes em inglês (loading, login...) e fundo quase opaco; o #carregando tem nome em português e fundo translúcido (70%). Agora são ignoradas:
      (1) nomes em português (carregando, carregamento, aguarde, saindo, entrando, sair...); (2) QUALQUER tela cheia que só tenha roda girando/texto, sem botões,
@@ -21,7 +23,7 @@
 (function () {
   'use strict';
   if (window.G2_POPUPS) return;
-  var P = window.G2_POPUPS = { versao: 'POPUP-4', ativo: true };
+  var P = window.G2_POPUPS = { versao: 'POPUP-5', ativo: true };
   console.info('[2Gather] pop-ups ' + P.versao);
   var ATIVOS = [], TOPO = null, rodando = false, agendado = false, ocupado = false, ultimo = 0;
   var EVS = ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend'];
@@ -125,7 +127,7 @@
       if (!visivel(c)) return false;
       var r = c.getBoundingClientRect(), a = r.width * r.height;
       if (a <= 0 || a >= areaOv * 0.999) return false;
-      if (alfa(estilo(c)) >= 0.95 && a > area) { area = a; melhor = c; }
+      if (alfa(estilo(c)) >= 0.95 && a > area && !contem(melhor, c)) { area = a; melhor = c; }
       if (contem(ov, c) && c.parentNode === ov && a > areaMaior) { areaMaior = a; maior = c; }
       return false;
     }, 3, 80);
@@ -164,7 +166,13 @@
       document.body.appendChild(b);
       return b;
     }
-    function xDe(ov) { return achar(ov, function (x) { return tem(x, 'data-g2x'); }, 8, 400); }              // X que o próprio módulo desenhou (ex.: Financeiro)
+    // X que o próprio módulo desenhou: marcado com data-g2x (Financeiro) ou um botão "Fechar" só com o ×/ícone (Instituto e outros).
+    // Sem isso o X daqui ficava por cima do X do módulo e o toque não fechava nada.
+    function ehXDoModulo(x) {
+      if (tem(x, 'data-g2x')) return true;
+      return String(x.tagName || '').toUpperCase() === 'BUTTON' && x.getAttribute('aria-label') === 'Fechar' && String(x.textContent || '').trim().length <= 1;
+    }
+    function xDe(ov) { return achar(ov, ehXDoModulo, 8, 400); }
     function meuX(ov) { var b = ov._g2xel; return b && b.isConnected ? b : null; }                             // X criado por este arquivo
     function escolherTopo(lista) {
       var best = null, bz = -1e9;
