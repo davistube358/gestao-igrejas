@@ -88,7 +88,7 @@
   // USUARIOS-43 (PERFIS_SEG_1): nível Pastor e os acessos sensíveis só o Master dá ou tira; a tela não oferece o que o banco recusa.
   var SENSIVEIS = ['treasury', 'health_professional', 'secretary', 'atend_manager'];
   function soMaster(code) { return !ehMaster() && SENSIVEIS.indexOf(code) >= 0; }
-  var VERSAO = 'USUARIOS-46';   // USUARIOS-46 (SENHA-BANCO-1: desbloquear conta). Antes: USUARIOS-44 (MODULOS-CLARO-1): aba Funções e textos claros. Antes: USUARIOS-43 (PERFIS_SEG_1). Antes: USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-47';   // USUARIOS-47 (FUNCOES-ABA-1: regras novas na aba Funções). Antes: USUARIOS-46 (SENHA-BANCO-1: desbloquear conta). Antes: USUARIOS-44 (MODULOS-CLARO-1): aba Funções e textos claros. Antes: USUARIOS-43 (PERFIS_SEG_1). Antes: USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -1722,9 +1722,19 @@
       ['Fila de encaminhamento de visitantes', 'Supervisor do setor, Pastor e Master.', ['vinculo', 'nivel']],
       ['Vaquinha: abrir, registrar pagamento, estornar e pedir verba', 'Líder ou auxiliar do ministério e quem gerencia Ministérios.', ['vinculo']],
       ['Bloquear a agenda', 'Líder de GC ou de ministério bloqueia a própria. Cultos e a igreja toda: quem cria cultos.', ['vinculo', 'nivel']]]],
+    ['Ministérios: músicas e escala', [
+      ['Ver o repertório e sugerir músicas', 'Quem é da equipe do ministério e quem gerencia Ministérios.', ['vinculo']],
+      ['Cadastrar músicas, avaliar sugestões e orientar o culto', 'Líder ou auxiliar do ministério e quem gerencia Ministérios.', ['vinculo']]]],
+    ['Gabinete, planejamento e Instituto', [
+      ['Mudar a própria agenda pastoral', 'Só o dono da agenda. Quem recebe “atender” se escolhe na aba Módulos; quem atende vê a agenda dos outros sem alterar.', ['vinculo']],
+      ['Registrar o atendimento como realizado ou falta', 'Só o pastor dono da agenda. Quem marca pode agendar e confirmar.', ['vinculo']],
+      ['Ler e imprimir as anotações do atendimento', 'Só quem atendeu.', ['vinculo']],
+      ['Planejamento: compromissos e ações do GC', 'O líder cria compromissos só nas suas áreas. Ações e reuniões do GC: a liderança do GC.', ['vinculo']],
+      ['Prontuário e nomes de pacientes do Instituto', 'Só o Profissional de saúde. O Master não vê.', ['adicional']]]],
     ['Estoque e usuários', [
       ['Aprovar contagem de inventário', 'Tesouraria, Pastor e Master.', ['adicional', 'nivel']],
       ['Convidar pessoa para o app', 'Quem pode aprovar cadastros.', ['nivel']],
+      ['Desbloquear conta travada por senha errada', 'Só o Master.', ['master']],
       ['Dar o nível Pastor', 'Só o Master.', ['master']],
       ['Dar Tesouraria, Secretaria, Profissional de saúde ou Gestor do Atendimento', 'Só o Master.', ['master']]]],
     ['Administração', [
