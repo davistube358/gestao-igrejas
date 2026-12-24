@@ -1788,7 +1788,7 @@ function render() {
   var g = cfg.modo === 'gc' ? gcPor(cfg.gcAtual) : null;
   pintarHImg(g ? iconeGC(g.id) : LOGO);
   var TIT = { instituto: 'Instituto', instcursos: 'Cursos do Instituto', instmercado: 'Mercado solidário', instfarmacia: 'Farmácia solidária', instpac: 'Pacientes e prontuários', instagenda: 'Agenda', lv: 'Lar de Vida', lvnovo: 'Cadastro', lvcasas: 'Lar de Vida', novo: 'Novo GC', relatorios: 'Relatórios', financeiro: 'Financeiro', ministerios: 'Ministérios', planejamento: 'Planejamento Estratégico', gabinete: 'Gabinete', atendimento: 'Mensagens', mensagens: 'Mensagens', usuarios: 'Usuários e acessos', avisos: 'Avisos', gcs: 'GCs', gcind: 'Indicadores do GC', conta: 'Configurações', mais: 'Configurações' };
-  $('h-tit').textContent = TIT[cfg.aba] ? TIT[cfg.aba] : cfg.modo === 'lv' ? igrNome() : cfg.aba === 'config' ? 'Configurações' : cfg.aba === 'cultos' ? 'Cultos e eventos' : cfg.aba === 'membros' ? 'Cadastro de pessoas' : cfg.aba === 'cursos' ? 'Treinamentos/Reuniões' : cfg.modo === 'ger' ? igrNome() : (g ? g.nome : 'Meu GC');
+  $('h-tit').textContent = TIT[cfg.aba] ? TIT[cfg.aba] : cfg.modo === 'lv' && cfg.aba !== 'cultos' ? igrNome() : cfg.aba === 'config' ? 'Configurações' : cfg.aba === 'cultos' ? 'Cultos e eventos' : cfg.aba === 'membros' ? 'Cadastro de pessoas' : cfg.aba === 'cursos' ? 'Treinamentos/Reuniões' : cfg.modo === 'ger' ? igrNome() : (g ? g.nome : 'Meu GC');
   $('h-papel').textContent = PAPEL_NOME[papel()] || '';
   var raizes = abasAtuais().map(function (a) { return a.id; }), naRaiz = raizes.indexOf(cfg.aba) >= 0 && !cursoAberto;
   $('b-voltar').classList.toggle('hide', naRaiz && !navStack.length && !(cfg.modo === 'gc' && ehGestor() && cfg.aba === 'painel'));
@@ -1817,7 +1817,8 @@ function render() {
   if (cfg.modo === 'gc' && !g) {
     $('main').innerHTML = '<div class="g-empty">' + (db.gcs.length ? 'Você ainda não está vinculado a um GC. Fale com a liderança.' : 'Carregando dados do GC...') + '</div>';
   } else $('main').innerHTML = f ? f() : '';
-  if (cfg.aba === 'lvnovo') lvRestaurarRascunho();   // LV-RASC-1: o redesenho não apaga o que foi digitado
+  if (cfg.aba === 'lvnovo') lvRestaurarRascunho(); else cadEtapa = 0;
+  cadMontarEtapas();   // LV-RASC-1: o redesenho não apaga o que foi digitado
   if (cfg.aba === 'usuarios') carregarUsuarios();
   if (cfg.aba === 'ministerios' && window.G2_MIN) setTimeout(function () { G2_MIN.montar(); }, 0);   // MIN-1
   if (cfg.aba === 'planejamento' && window.G2_PLAN) setTimeout(function () { G2_PLAN.montar(); }, 0);   // PLAN-1
@@ -1985,6 +1986,7 @@ function abrirModulo(id) {
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-a="fechar">Entendi</button>');
   }
 
+  if (id === 'cultos') { cfg.cultosCartao = true; if (cfg.aba === 'cultos') { salvarCfg(); render(); return; } }
   irAba(id);
 }
 
@@ -5020,6 +5022,7 @@ function cadRoteiroPintar() {
 }
 function cadIr(id) {
   var el = $(id); if (!el) return;
+  cadSecoes().forEach(function (s, j) { if (s.contains(el)) cadPasso(j); });
   var alvo = el.classList.contains('hide') ? ($(id + '-bt') || el.parentNode) : el;
   var mais = alvo.closest && alvo.closest('details'); if (mais && !mais.open) mais.open = true;
   alvo.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -5344,7 +5347,7 @@ if (modo !== 'membro') lvAjustarPendencia(o);
 db.pessoas = db.pessoas.filter(function (x) { return x.id !== o.id; }).concat([o]);
 lvPendente = null;
 if (!ant) lvUltimoNovo = { n: String(o.nome || '').trim().toLowerCase(), t: Date.now() };   // VISITA-SEMVISITA-1
-if (!ant && cfg.aba === 'lvnovo') lvRascDescartar = modo;   // LV-RASC-1: salvo, o próximo cadastro começa vazio
+if (!ant && cfg.aba === 'lvnovo') { lvRascDescartar = modo; cadEtapa = 0; }   // LV-RASC-1: salvo, o próximo cadastro começa vazio
 if (!ant && cfg.aba === 'lvnovo') {   // CAD-UNICO-1: "Veio com alguém?" — oferece cadastrar a família com o mesmo telefone e endereço
   var pn = String(o.nome || '').trim().split(/\s+/);
   var baseNova = { modo: modo, id: o.id, nome: nomeChamado(o), nomeCompleto: o.nome, sexo: o.sexo, nasc: o.nasc, sobrenome: pn.length > 1 ? pn[pn.length - 1] : '', fone: o.fone, cep: o.cep, endereco: o.endereco,
@@ -5452,8 +5455,7 @@ if (gcCad) {
 var st = situacaoCadastro(), cultoDisp = st.s === 'aberto' || cadastroForaDaJanela();
 var digitando = lvFormNaTela() && (lvFormNaTela().value.trim() || ($('v-fone') && $('v-fone').value.trim()));   // não troca o caminho com o formulário preenchido
 if (!lvModoManual && !digitando) lvModoCad = cultoDisp ? 'visitante' : 'membro';
-var topo = lvModoCad === 'visitante' && pode('visitantes') ? inicioVoluntario(true) : '';
-var h = topo + (gcCad ? '<div style="margin:0 0 8px"><a href="#" data-a="cadIrGC">← Voltar para o cadastro no ' + esc(gcCad.nome) + '</a></div>'
+var h = (gcCad ? '<div style="margin:0 0 8px"><a href="#" data-a="cadIrGC">← Voltar para o cadastro no ' + esc(gcCad.nome) + '</a></div>'
     : gcMeu ? '<div class="g-alert g-alert--info" style="margin:0 0 10px">Aqui é o cadastro da <b>igreja</b>. Visitante do encontro do ' + esc(gcMeu.nome) + ' entra pela <b>chamada do encontro</b>; quem já participa do GC, pelo <b>+</b> em Pessoas do GC.</div>' : '') +
   '<div id="lv-tabs"></div>' + cadFamiliaBloco();
 var linkTroca = function (v, t) { return '<div style="margin:-2px 0 12px"><a href="#" data-a="lvModo" data-v="' + v + '" style="font-weight:700">' + t + '</a></div>'; };
@@ -5476,9 +5478,7 @@ if (!cultoDisp) {
     }).join('') : '') + '</div>' + linkTroca('membro', 'É da igreja e está sem GC? Cadastrar membro sem GC →');
 }
 var ev = st.ev;
-return h + cadFaixa('culto', 'VISITANTE DO CULTO', ev ? ev.titulo : 'Visitante da igreja', 'Vai para o supervisor direcionar a um GC perto de casa. Quem aceitar visita entra no Lar de Vida.') +
-  linkTroca('membro', 'Não é visitante? É da igreja e está sem GC →') +
-  (ev ? cabecalhoEvento(ev) : '<div class="g-alert g-alert--warning">Nenhum culto liberado agora — o cadastro ficará sem culto de referência.</div>') +
+return h + '<div id="cad-passos" data-culto="' + esc(ev ? ev.titulo + ' · ' + textoJanela(ev) : 'sem culto de referência') + '"></div>' +
   lvForm(null) +
   cadRoteiro('v') + '<div class="g-actions g-actions--form">' + cadBtnSalvar('culto', 'lvSalvarNovo', 'Salvar visitante') + '</div>';
 }
@@ -5974,7 +5974,7 @@ function cartaoCadastroCulto(ab) {   // AGENDA-HERO-1: só o layout (data, infor
   var texto = ab ? '<h3 class="g-h3">' + esc(ab.titulo) + '</h3><div class="g-sm g-muted">' + quando + ' · ' + textoJanela(ab) + '</div>'
     : ev ? '<h3 class="g-h3">' + esc(ev.titulo) + '</h3><div class="g-sm g-muted">' + quando + (j ? ' · cadastro abre ' + hhmm(j.de) : '') + '</div>'
       : '<div class="g-sm g-muted">Nenhum culto com cadastro liberado pela liderança.</div>';
-  var botao = ab ? '<button type="button" class="g-btn g-btn--primary g-btn--lg g-hero-culto__btn" data-a="aba" data-v="lvnovo">+ Cadastrar visitante</button>'
+  var botao = ab ? '<button type="button" class="g-btn g-btn--lg g-aovivo g-hero-culto__btn" data-a="aba" data-v="lvnovo">+ Cadastrar visitante</button>'
     : '<button type="button" class="g-btn g-btn--outline g-btn--lg g-hero-culto__btn" data-a="lvModo" data-v="visitante">' + (cadastroForaDaJanela() ? '+ Cadastrar visitante' : 'Cadastro fechado agora') + '</button>';
   return '<div class="g-card g-hero-culto' + (ab ? ' is-aberto' : '') + '">' +
     '<div class="g-hero-culto__topo">' + dia + '<div class="g-hero-culto__info"><div class="g-eyebrow">' + olho + '</div>' + texto + '</div>' + botao + '</div>' +
@@ -5982,14 +5982,14 @@ function cartaoCadastroCulto(ab) {   // AGENDA-HERO-1: só o layout (data, infor
 }
 /* GC-CULTOS-1: no Início do GC, durante o culto, o aviso que leva direto ao cadastro (o mesmo aviso que a tela Cultos tinha) */
 function avisoCultoGC() {
-  var ab = cultosNoGC() ? eventoAbertoAgora() : null; if (!ab) return '';
-  return '<div class="g-alert g-alert--success" role="button" tabindex="0" data-a="aba" data-v="lvnovo" style="cursor:pointer">' +
-    '<b>Culto aberto: ' + esc(ab.titulo) + '</b> · ' + textoJanela(ab) + '. Toque para cadastrar visitante do culto.</div>';
+  return cultosNoGC() ? botaoCadastroAoVivo() : '';
 }
 function rCultos() {   // DS-1 Etapa 1: markup .g-* (mesmas regras, ações e permissões)
   var evs = EVS(), h = '', ab = eventoAbertoAgora();
-  if (pode('visitantes')) h += cartaoCadastroCulto(ab);   // GC-CULTOS-1: antes só o aviso verde no horário; agora o cartão do culto com o botão, aberto ou fechado
+  if (pode('visitantes')) h += cartaoCadastroCulto(ab) + resumoCadastrosCulto(ab);   // GC-CULTOS-1: antes só o aviso verde no horário; agora o cartão do culto com o botão, aberto ou fechado
   if (window.G2_LOC) h += G2_LOC.bannerAprovacoes();   // CAL-1B: fila de aprovação (só para quem aprova, pelo banco)
+  /* TELAS-PADRAO-2: quem cadastra visitante e não cria evento, ao abrir o quadro Cultos, vê só o cartão do culto; a agenda segue na barra e no botão abaixo */
+  if (cfg.cultosCartao && pode('visitantes') && !pode('eventos')) return h + '<button type="button" class="g-btn g-btn--ghost" data-a="nav" data-v="cultos">Ver agenda completa</button>';
   var btLoc = (window.G2_LOC ? G2_LOC.botaoCultos() : '') + (window.G2_BLOQ ? ' ' + G2_BLOQ.botao() : '');   // CAL-1B: Locais (quem cadastra locais)
   if (pode('eventos')) {
     h += '<div class="g-toolbar"><button type="button" class="g-btn g-btn--primary" data-a="evNovo">+ Novo culto ou evento</button>';
@@ -9695,8 +9695,21 @@ function dataLonga(iso) {
   var d = parseData(iso || hoje());
   return DIAS[d.getDay()] + ', ' + d.getDate() + ' de ' + ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][d.getMonth()];
 }
+/* TELAS-PADRAO-2: botão "Cadastro" piscando, só dentro do horário liberado pela liderança */
+function botaoCadastroAoVivo() {
+  var ab = pode('visitantes') ? eventoAbertoAgora() : null; if (!ab) return '';
+  return '<button type="button" class="g-btn g-btn--lg g-aovivo" data-a="aba" data-v="lvnovo" style="width:100%;height:auto;min-height:60px;flex-direction:column;gap:0;margin:0 0 14px">' +
+    '<span style="font-size:19px;font-weight:800">+ Cadastro</span><span style="font-size:12.5px;font-weight:600">' + esc(ab.titulo) + ' · ' + textoJanela(ab) + '</span></button>';
+}
+var cadastroAbertoId = '';
+setInterval(function () {   // o horário abre ou fecha com a tela parada: redesenha o Início e os Cultos
+  if (!cfg.token) return;
+  var ab = eventoAbertoAgora(), id = ab ? ab.id : ''; if (id === cadastroAbertoId) return;
+  cadastroAbertoId = id;
+  if (['bi', 'inicio', 'painel', 'cultos'].indexOf(cfg.aba) >= 0 && !$('modal').classList.contains('on')) render();
+}, 30000);
 function topoInicio(sub) {
-  return '<div class="ini-ola">' + esc(saudacao()) + '</div><div class="ini-sub">' + sub + '</div>';
+  return '<div class="ini-ola">' + esc(saudacao()) + '</div><div class="ini-sub">' + sub + '</div>' + (cfg.modo === 'gc' ? '' : botaoCadastroAoVivo());
 }
 /** Cartão escuro em destaque: o que importa agora. botoes = [[texto, acao, valor, claro?]] */
 function heroCard(peq, grande, linha, botoes, foto) {
@@ -9955,13 +9968,71 @@ function contadoresCulto(doCulto, ev) {
     kpi(doCulto.filter(function (p) { return p.aceitaVisita === 'Sim'; }).length, 'aceitam visita') +
     kpi(doCulto.filter(function (p) { return +p.visitasIgreja >= 2; }).length, 'voltaram') + '</div>';
 }
+/* TELAS-PADRAO-2: números e "cadastrados hoje" ficam na tela Cultos, para o cadastro caber no celular */
+function resumoCadastrosCulto(ev) {
+  var hj = hoje();
+  var meusHoje = PES().filter(function (p) { return meuCadastro(p) && (p.prim === hj || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.d === hj; }))); });
+  var doCulto = ev ? PES().filter(function (p) { return p.eventoId === ev.id || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.ev === ev.id; })); }) : meusHoje;
+  var h = contadoresCulto(doCulto, ev);
+  if (meusHoje.length) {
+    h += '<div class="sec sec-l"><span>Cadastrados hoje</span><a data-a="nav" data-v="lvmeus">Ver todos</a></div><div class="g-card" style="padding:4px 16px">' +
+      meusHoje.slice(0, 6).map(function (p) {
+        var vol = +p.visitasIgreja >= 2;
+        return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div><div class="sb">' +
+          esc(separarBairroCidade(p.bairro, p.cidade).bairro || '—') + (p.aceitaVisita === 'Sim' ? ' · aceita visita' : '') + '</div></div>' +
+          '<span class="pill ' + (vol ? 'p-dour' : 'p-verde') + '">' + (vol ? p.visitasIgreja + 'ª visita' : 'novo') + '</span></div>';
+      }).join('') + '</div>';
+  }
+  return '<div style="margin:0 0 12px">' + h + '</div>';
+}
+
+/* TELAS-PADRAO-2: cadastro de visitante em 3 passos. Só esconde e mostra: todos os campos continuam no formulário,
+   com os mesmos ids, então salvar, rascunho e conferências seguem iguais. */
+var cadEtapa = 0;
+var CAD_ETAPAS = ['Quem é', 'Onde mora', 'Igreja'];
+function cadSecoes() { var m = $('main'), g = m && m.querySelector('.g-steps'); return g ? g.querySelectorAll(':scope > section') : []; }
+function cadMontarEtapas() {
+  var alvo = $('cad-passos'), s = cadSecoes(), ativo = !!alvo && s.length >= 2 && !!$('v-freqig');
+  document.body.classList.toggle('cad-etapas', ativo);
+  if (!ativo) return;
+  if (s.length === 2) {
+    var t = document.createElement('section'); t.className = 'g-card g-step';
+    t.innerHTML = '<h3 class="g-h3 g-step__t"><span class="g-step__n">3</span>Igreja e autorização</h3>';
+    var n = $('v-freqig').closest('.g2');
+    while (n) { var p = n.nextElementSibling; t.appendChild(n); n = p; }
+    s[0].parentNode.appendChild(t);
+    var nav = document.createElement('div'); nav.id = 'cad-nav'; s[0].parentNode.parentNode.insertBefore(nav, s[0].parentNode.nextSibling);
+  }
+  cadPasso(cadEtapa);
+}
+function cadPasso(i) {
+  var alvo = $('cad-passos'), s = cadSecoes(), nav = $('cad-nav'); if (!alvo || s.length < 3 || !nav) return;
+  cadEtapa = i = Math.max(0, Math.min(2, +i || 0));
+  [0, 1, 2].forEach(function (j) { s[j].classList.toggle('hide', j !== i); });
+  alvo.innerHTML = '<ol class="cad-st" role="progressbar" aria-label="Passos do cadastro" aria-valuemin="1" aria-valuemax="3" aria-valuenow="' + (i + 1) + '">' +
+    CAD_ETAPAS.map(function (nome, j) { return '<li class="' + (j < i ? 'on' : j === i ? 'on at' : '') + '" data-a="cadPasso" data-v="' + j + '"><b>' + (j + 1) + '</b><span>' + nome + '</span></li>'; }).join('') +
+    '</ol><div class="cad-st__m"><span>' + ['Leva cerca de 1 min', 'Faltam cerca de 40 s', 'Faltam cerca de 20 s'][i] + ' · ' + esc(alvo.getAttribute('data-culto')) + '</span>' +
+    (i === 0 ? '<a href="#" data-a="lvModo" data-v="membro">É membro sem GC? →</a>' : '') + '</div>';
+  var salvar = $('main').querySelector('.g-actions--form'), rot = $('cad-roteiro');
+  nav.innerHTML = (i ? '<button type="button" class="g-btn g-btn--outline g-btn--lg" data-a="cadPasso" data-v="' + (i - 1) + '">Voltar</button>' : '') +
+    (i < 2 ? '<button type="button" class="g-btn g-btn--primary g-btn--lg" data-a="cadPasso" data-v="' + (i + 1) + '">Continuar</button>' : '');
+  if (salvar) {
+    salvar.classList.toggle('hide', i !== 2);
+    var antes = salvar.querySelector('.cad-voltar'); if (antes) antes.remove();
+    if (i === 2 && nav.firstElementChild) { nav.firstElementChild.classList.add('cad-voltar'); salvar.insertBefore(nav.firstElementChild, salvar.firstChild); }   // Voltar ao lado de Salvar
+  }
+  nav.classList.toggle('hide', i === 2);
+  if (rot) rot.classList.toggle('hide', i !== 2);
+}
+
 function inicioVoluntario(naTelaCadastro) {
   var ev = eventoAbertoAgora(), st = situacaoCadastro(), hj = hoje(), h = '';
   var meusHoje = PES().filter(function (p) { return meuCadastro(p) && (p.prim === hj || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.d === hj; }))); });
   var doCulto = ev ? PES().filter(function (p) { return p.eventoId === ev.id || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.ev === ev.id; })); }) : meusHoje;
   if (!naTelaCadastro) h += '<div class="ini-ola">' + esc(saudacao()) + '</div>';
   h += '<div class="ini-sub">' + dataLonga() + ' · ' + (ev ? esc(ev.titulo) + ' · ' + (ev.inicio ? 'hoje ' + esc(ev.inicio) + ' · ' : '') + textoJanela(ev) : st.s === 'aberto' ? 'Cadastro aberto' : 'Nenhum culto com cadastro aberto agora') + '</div>';
-  if (st.s === 'aberto' || cadastroForaDaJanela()) {
+  if (!naTelaCadastro && ev) h += botaoCadastroAoVivo();
+  else if (st.s === 'aberto' || cadastroForaDaJanela()) {
     h += '<div class="big-cta" data-a="lvIrForm"><div class="bi"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div>' +
       '<div><b>Cadastrar visitante</b><span>toque para começar · leva 1 minuto</span></div></div>';
   }
@@ -10651,13 +10722,6 @@ function rInstituto() { if (!temInstSaude()) { var tb0 = instTabsLista()[0]; if 
       }).join('') : '<div class="g-empty" style="padding:12px">Nenhum profissional ainda.</div>') + '</div>' +
       '<div style="font-size:11.5px;color:var(--tx3);margin:-4px 4px 6px;line-height:1.45">Cada profissional tem a <b>própria agenda</b> e é o único a ver os nomes dos pacientes. Várias especialidades? Cadastre quantos profissionais precisar — o agendamento já pergunta primeiro a especialidade.</div>';
   }
-  // atalhos
-  h += '<h2 class="g-section-title">Mais do Instituto</h2><div class="g-tiles g-tiles--auto">' +
-    (instMostraNovoAtendido() ? '<button type="button" class="g-tile" data-area="igreja" data-a="instNovoAtendido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span class="g-tile__label">Novo atendido</span></button>' : '') +
-    (instD.perm && instD.perm.admin && cfg.token === 'supabase-v39' ? '<button type="button" class="g-tile" data-area="igreja" data-a="instIdentForm"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h10M7 16h6"/></svg><span class="g-tile__label">Dados do Instituto</span></button>' : '') +
-    (temEstMercado() ? '<button type="button" class="g-tile" data-area="igreja" data-a="aba" data-v="instmercado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg><span class="g-tile__label">Mercado</span></button>' : '') +
-    (temEstFarmacia() ? '<button type="button" class="g-tile" data-area="igreja" data-a="aba" data-v="instfarmacia"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3M12 12v6M9 15h6"/></svg><span class="g-tile__label">Farmácia</span></button>' : '') +
-    (temInstCursos() ? '<button type="button" class="g-tile" data-area="igreja" data-a="aba" data-v="instcursos"><svg viewBox="0 0 24 24" aria-hidden="true">' + IC_CURSO + '</svg><span class="g-tile__label">Cursos</span></button>' : '') + '</div>';
   h += '<div class="g-card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:var(--g-warning-soft)"><b>Privacidade:</b> o <b>nome</b> do paciente aparece para o profissional responsável pela agenda e para a <b>secretaria</b>. O <b>motivo</b> do atendimento, a ficha e o prontuário são só do profissional. ' +
     'Voluntários, pastor e master veem apenas “horário ocupado” e o protocolo. O <b>prontuário</b> (consultas, anamnese, receitas) é compartilhado só entre os profissionais de saúde que atendem o paciente; cada anotação pode ser marcada como <b>reservada</b>.</div>';
   return h;
@@ -12069,7 +12133,7 @@ var ACOES = {
   meusDados: function () { if (window.G2_USUARIOS && G2_USUARIOS.meusDados) G2_USUARIOS.meusDados(); else toast('Atualize a página para abrir Meus dados.'); },   // CONFIG-3
   cfPerfisMin: function () { if (window.G2_USUARIOS && G2_USUARIOS.perfis) G2_USUARIOS.perfis(); else toast('Atualize a página para abrir os perfis.'); },   // PERFIS-1
   mapaTipo: function (v) { if (!v) mapaFiltro = {}; else mapaFiltro[v] = !mapaFiltro[v]; redesenharBlocoMapa(); },   // MAPA-TIPOS-1
-  aba: function (v) { irAba(v); }, nav: function (v) { irRaiz(v); }, voltar: voltar, abrirGC: function (v) { abrirGC(v); }, editarGC: function (v) { editarGC(v); },
+  aba: function (v) { irAba(v); }, nav: function (v) { if (v === 'cultos' && cfg.cultosCartao) { cfg.cultosCartao = false; if (cfg.aba === 'cultos') { salvarCfg(); render(); return; } } irRaiz(v); }, voltar: voltar, abrirGC: function (v) { abrirGC(v); }, editarGC: function (v) { editarGC(v); },
   excluirGC: function (v) { excluirGC(v); }, reativarGC: function (v) { reativarGC(v); }, salvarGC: function () { salvarGC(false); }, salvarGCmodal: function () { salvarGC(true); },
   escolherFoto: function () { $('foto-input').click(); },
   removerFoto: function () { fotoNova = '__remover__'; var p = $('g-fotoprev'); if (p) { p.style.backgroundImage = ''; p.style.border = ''; p.style.color = ''; } },
@@ -12132,6 +12196,7 @@ var ACOES = {
     muralApagar: function (v) { if (confirm('Apagar esta mensagem do mural?')) muralAcao('muralApagar', { id: v }, 'Mensagem apagada'); },
     muralOrar: function (v) { muralAcao('muralOrar', { id: v }); }, muralReagir: muralReagir, notifAtivar: notifAtivar,
     filtroCh: function (v) { filtroCh = v; render(); }, chTodosP: chTodosP,
+    cadPasso: function (v) { cadPasso(v); window.scrollTo(0, 0); },
     lvIrForm: function () { var t = $('lv-tabs'); if (!t) { lvModoManual = false; irAba('lvnovo'); t = $('lv-tabs'); }   // INICIO-1: do Início, abre o cadastro
       if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { if ($('v-nome')) $('v-nome').focus(); }, 350); },
     evtAbrir: function (v) { AGI = true; cfg.evtSel = v; salvarCfg(); render(); window.scrollTo && window.scrollTo(0, 0); setTimeout(function () { var el = $('evt-gc'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); },   // GC-EVT-1
@@ -12622,11 +12687,28 @@ function instTabsLista() {
   if (temEstFarmacia()) l.push(['instfarmacia', 'Farmácia']);
   return l;
 }
+/* TELAS-PADRAO-2: um só caminho no Instituto: quadros no topo (antes havia abas no topo e os mesmos atalhos no rodapé) */
+var IC_INST_AREA = {
+  instituto: '<path d="M22 12h-4l-3 8L9 4l-3 8H2"/>',
+  instmercado: '<path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>',
+  instfarmacia: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3M12 12v6M9 15h6"/>',
+  novo: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  dados: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h10M7 16h6"/>'
+};
+function instQuadro(attrs, icone, nome, atual) {
+  return '<button type="button" class="g-tile" data-area="igreja" ' + attrs + (atual ? ' aria-current="page" style="box-shadow:inset 0 0 0 2px var(--g-coral)"' : '') + '>' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true">' + icone + '</svg><span class="g-tile__label">' + nome + '</span></button>';
+}
 function instTabs(cur) {
-  var l = instTabsLista(); if (l.length < 2) return '';
-  return '<div class="g-tabs g-tabs--page" role="tablist">' + l.map(function (x) {
-    return '<button type="button" role="tab" aria-selected="' + (cur === x[0]) + '" data-a="instTab" data-v="' + x[0] + '" class="g-tab' + (cur === x[0] ? ' is-active on' : '') + '">' + x[1] + '</button>';
-  }).join('') + '</div>';
+  var l = instTabsLista(); if (l.length < 2) l = [];
+  var q = l.map(function (x) {
+    return instQuadro('data-a="instTab" data-v="' + x[0] + '"', x[0] === 'instcursos' ? IC_CURSO : IC_INST_AREA[x[0]], x[1], cur === x[0]);
+  });
+  if (cur === 'instituto') {
+    if (instMostraNovoAtendido()) q.push(instQuadro('data-a="instNovoAtendido"', IC_INST_AREA.novo, 'Novo atendido'));
+    if (instD.perm && instD.perm.admin && cfg.token === 'supabase-v39') q.push(instQuadro('data-a="instIdentForm"', IC_INST_AREA.dados, 'Dados do Instituto'));
+  }
+  return q.length ? '<div class="g2-atalhos" style="margin:0 0 16px"><div class="g-tiles">' + q.join('') + '</div></div>' : '';
 }
 
 /* ── status do produto ── */
