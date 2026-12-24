@@ -27,6 +27,11 @@
 .g2-destaque__t { flex: 1; min-width: 0; }
 .g2-destaque small { display: block; font: 400 13px var(--g-font-ui); }
 .g2-destaque .g-btn { pointer-events: none; }
+/* GAB-5A: Palavra do pastor no topo do Gabinete (cartão com botão próprio) */
+.g2-palavra { cursor: default; margin: 0 0 var(--g-s3); }
+.g2-palavra p { margin: 8px 0 0; font: 400 15px var(--g-font-ui); }
+.g2-palavra h2 { margin: 4px 0; }
+.g2-palavra .g-btn { pointer-events: auto; margin-top: 12px; }
 .g2-meus__cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .g2-meus__op { display: flex; gap: 10px; padding: 8px 0; }
 .g2-lin[hidden], .cf-grupo[hidden], .cf-indice[hidden], .cf-topo[hidden], #cf-salvar[hidden], .pub-aba[hidden], .pub-salvar[hidden] { display: none; }

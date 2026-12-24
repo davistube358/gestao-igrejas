@@ -2636,6 +2636,7 @@ function blocoConta() {
 /* SOBRE-1: Configurações › Sobre. Sincronização (saiu do cabeçalho), versão do app e dos módulos, últimas atualizações.
    A lista de novidades é atualizada a cada versão publicada (texto para o usuário, sem código). */
 var NOVIDADES = [
+  ['23/12/2026', 'Gabinete: a Palavra do pastor fica em destaque no topo e saiu da tela Início. O Master também pode ter agenda pastoral.'],
   ['22/12/2026', 'Início: em Editar, escolha até 7 atalhos e só eles aparecem na grade. O resto fica no Menu; pendências aparecem no Menu e no sino.'],
   ['22/12/2026', 'Configurações: novo visual por assunto, com busca. Meus atalhos: cada pessoa escolhe os seus. Palavra do pastor em destaque no Início.'],
   ['08/12/2026', 'Configurações: a tela abre direto com Meus dados e Perfis e acessos, sem mostrar antes a versão antiga.'],
