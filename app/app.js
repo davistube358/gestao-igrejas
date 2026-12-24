@@ -13407,7 +13407,7 @@ if (cfg.token && cfg.usuario) {
 }
 else mostrarTela('s-login');
 
-window.__gc = { igreja: igrNome, toast: toast, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
+window.__gc = { igreja: igrNome, fotoCulto: fotoCulto, toast: toast, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
   estRecarregar: function () { estD = { mercado: estNovo(), farmacia: estNovo() }; if (cfg.token && /^inst(mercado|farmacia)$/.test(cfg.aba || '')) render(); },
   instRecarregar: function () { instD.t = 0; instD.carregando = false; if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '')) render(); },
     instFoto: function (pid, url) { if (instD.pac && instD.pac[pid]) instD.pac[pid].foto = url; },
