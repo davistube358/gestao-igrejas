@@ -11,7 +11,8 @@ Tela única do pastor. Front em `app/app_v39_gabinete.js` (`window.G2_GAB`); ban
 
 ## Permissões e sigilo
 - O módulo só aparece depois da virada da igreja (`pastoral_church_state`); o acesso é conferido no banco (`v39_gab_access`).
-- Cada pastor vê só a própria agenda (horários e atendimentos). Excluir agenda: o dono ou o Master, com motivo e sem atendimento pendente; a agenda é marcada como excluída, nada é apagado.
+- Cada pastor vê só a própria agenda (horários e atendimentos).
+- Excluir agenda inteira: só o Pastor Presidente (`senior_pastor`) ou o Master. O pastor continua editando, remarcando e cancelando os atendimentos da própria agenda. O nível `senior_pastor` não tem funções próprias: a conta mantém também o perfil Pastor. Vale a marca somada ao nível Pastor (regra do PRES_1); sozinha não vale. Pedido com motivo; a agenda para de aceitar marcações e o pastor não abre outra por cima. O pedido aparece para a Secretaria e o Master na Visão geral e na Agenda. Só se cancela o que ainda não começou. A Secretaria (ou o Master) confirma ou recusa. Ao confirmar, os atendimentos pendentes são cancelados e entram na lista **Reagendar**, com WhatsApp, Remarcar e Resolvido; quem ganha novo horário sai da lista. Nada é apagado.
 - Um pastor não marca na agenda de outro. Quem marca e não atende (Secretaria) marca em qualquer agenda. O Master pode ter agenda própria.
 - Nome da pessoa atendida: dono da agenda ou quem marca e não atende. Assunto, motivo e anotações: só o dono da agenda, nunca por permissão.
 - Anotações são cifradas no banco; leitura e gravação ficam registradas. A impressão também.
