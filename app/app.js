@@ -5012,14 +5012,48 @@ function cadFaltas(px) {
 }
 function cadRoteiroPintar() {
   var box = $('cad-roteiro'); if (!box) return;
-  var it = cadFaltas(box.getAttribute('data-px') || 'v'), falta = it.filter(function (x) { return !x[2]; });
-  var h = falta.length
+  var it = cadFaltas(box.getAttribute('data-px') || 'v'), passo = cadNoPasso();
+  if (passo) it = it.filter(function (x) { return cadDoPasso(x[0]); });   // nos passos 1 e 2, só o que é daquela tela
+  var falta = it.filter(function (x) { return !x[2]; });
+  if (passo && !it.length) { if (box.getAttribute('data-h') !== '') { box.setAttribute('data-h', ''); box.innerHTML = ''; } return; }
+  var h = passo
+    ? (falta.length
+      ? '<div class="g-alert g-alert--warning cad-passo-falta"><b>Falta aqui:</b>' + falta.map(function (x) { return '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="cadIr" data-v="' + esc(x[0]) + '">○ ' + esc(x[1]) + '</button>'; }).join('') + '</div>'
+      : '<div class="g-alert g-alert--success cad-passo-falta"><b>✓ Nada falta nesta etapa.</b></div>')
+    : falta.length
     ? '<div class="g-alert g-alert--warning" style="margin:0"><b>Para salvar, falta:</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' +
         falta.map(function (x) { return '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="cadIr" data-v="' + esc(x[0]) + '" style="width:auto">○ ' + esc(x[1]) + '</button>'; }).join('') +
         '</div><div style="font-size:12px;margin-top:6px">Feito: ' + (it.filter(function (x) { return x[2]; }).map(function (x) { return '✓ ' + esc(x[1]); }).join(' · ') || 'nada ainda') + '</div></div>'
     : '<div class="g-alert g-alert--success" style="margin:0"><b>✓ Tudo certo.</b> Confira o nome e toque em salvar.</div>';
   if (box.getAttribute('data-h') === h) return;   // sem redesenho à toa (o observador de telas chama esta função)
   box.setAttribute('data-h', h); box.innerHTML = h;
+}
+function cadNoPasso() { return !!$('cad-passos') && cadSecoes().length >= 3 && cadEtapa < 2; }
+function cadDoPasso(id) { var el = $(id), s = cadSecoes()[cadEtapa]; return !!(el && s && s.contains(el)); }
+/* Só avança com as etapas anteriores completas (botão ou bolinha 1-2-3); voltar é livre.
+   Faltando algo: o celular vibra, a bolinha do "Falta aqui" pisca e o cursor vai para o campo. Sem pop-up. */
+function cadAvancar(v) {
+  v = Math.max(0, Math.min(2, +v || 0));
+  for (var j = 0; j < v && v > cadEtapa && cadSecoes().length >= 3; j++) {
+    var sec = cadSecoes()[j];
+    var falta = cadFaltas('v').filter(function (x) { return !x[2] && $(x[0]) && sec.contains($(x[0])); });
+    if (falta.length) { if (j !== cadEtapa) cadPasso(j); cadCobrar(falta); return; }
+  }
+  cadPasso(v); window.scrollTo(0, 0);
+}
+function cadCobrar(falta) {
+  cadRoteiroPintar();
+  try { if (navigator.vibrate) navigator.vibrate([150, 80, 150]); } catch (eV) { /* iPhone não vibra */ }
+  var box = $('cad-roteiro');
+  falta.forEach(function (x) {
+    var b = box && box.querySelector('[data-v="' + x[0] + '"]'); if (!b) return;
+    b.classList.remove('cad-pisca'); void b.offsetWidth; b.classList.add('cad-pisca');
+  });
+  var id = falta[0][0], el = $(id), alvo = el.classList.contains('hide') ? ($(id + '-bt') || el.parentNode) : el;
+  var mais = alvo.closest('details'); if (mais && !mais.open) mais.open = true;
+  var foco = alvo.matches('input,select,textarea,button') ? alvo : alvo.querySelector('button,input,select,textarea');
+  if (foco) foco.focus({ preventScroll: true });   // no mesmo toque, para o celular abrir o teclado
+  alvo.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 function cadIr(id) {
   var el = $(id); if (!el) return;
@@ -10002,7 +10036,8 @@ function cadMontarEtapas() {
     var n = $('v-freqig').closest('.g2');
     while (n) { var p = n.nextElementSibling; t.appendChild(n); n = p; }
     s[0].parentNode.appendChild(t);
-    var nav = document.createElement('div'); nav.id = 'cad-nav'; s[0].parentNode.parentNode.insertBefore(nav, s[0].parentNode.nextSibling);
+    var nav = document.createElement('div'); nav.id = 'cad-nav'; var rt = $('cad-roteiro');
+    if (rt) rt.parentNode.insertBefore(nav, rt.nextSibling); else s[0].parentNode.parentNode.insertBefore(nav, s[0].parentNode.nextSibling);
   }
   cadPasso(cadEtapa);
 }
@@ -10024,7 +10059,7 @@ function cadPasso(i) {
     if (i === 2 && nav.firstElementChild) { nav.firstElementChild.classList.add('cad-voltar'); salvar.insertBefore(nav.firstElementChild, salvar.firstChild); }   // Voltar ao lado de Salvar
   }
   nav.classList.toggle('hide', i === 2);
-  if (rot) rot.classList.toggle('hide', i !== 2);
+  cadRoteiroPintar();
 }
 
 function inicioVoluntario(naTelaCadastro) {
@@ -12198,7 +12233,7 @@ var ACOES = {
     muralApagar: function (v) { if (confirm('Apagar esta mensagem do mural?')) muralAcao('muralApagar', { id: v }, 'Mensagem apagada'); },
     muralOrar: function (v) { muralAcao('muralOrar', { id: v }); }, muralReagir: muralReagir, notifAtivar: notifAtivar,
     filtroCh: function (v) { filtroCh = v; render(); }, chTodosP: chTodosP,
-    cadPasso: function (v) { cadPasso(v); window.scrollTo(0, 0); },
+    cadPasso: cadAvancar,
     lvIrForm: function () { var t = $('lv-tabs'); if (!t) { lvModoManual = false; irAba('lvnovo'); t = $('lv-tabs'); }   // INICIO-1: do Início, abre o cadastro
       if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { if ($('v-nome')) $('v-nome').focus(); }, 350); },
     evtAbrir: function (v) { AGI = true; cfg.evtSel = v; salvarCfg(); render(); window.scrollTo && window.scrollTo(0, 0); setTimeout(function () { var el = $('evt-gc'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); },   // GC-EVT-1
