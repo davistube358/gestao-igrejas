@@ -103,9 +103,10 @@
     novos: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
     passagem: '<path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2L12 16.4 5.7 20.8 8 13.6 2 9.2h7.6z"/>'
   };
-  function slide(id, tema, peq, grande, linha, extra, botao) {
-    return { id: id, html: '<div class="hero g2c-s" data-g2c-tema="' + tema + '" data-g2c-id="' + id + '">' +
-      '<svg class="g2c-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICONES[tema] || '') + '</svg>' +
+  /* FAIXA-IMG-1: foto = camada .hero__foto (imagem anexada, em degrade); com ela o icone decorativo sai. */
+  function slide(id, tema, peq, grande, linha, extra, botao, foto) {
+    return { id: id, html: '<div class="hero g2c-s' + (foto ? ' tem-foto' : '') + '" data-g2c-tema="' + tema + '" data-g2c-id="' + id + '">' +
+      (foto || '<svg class="g2c-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICONES[tema] || '') + '</svg>') +
       '<small>' + peq + '</small><div class="big">' + grande + '</div>' + (linha ? '<div class="mt">' + linha + '</div>' : '') + (extra || '') +
       (botao ? '<div class="acts"><button type="button" class="hbtn w" data-a="' + botao[1] + '"' + (botao[2] != null ? ' data-v="' + esc(botao[2]) + '"' : '') + '>' + botao[0] + '</button></div>' : '') + '</div>' };
   }
@@ -118,17 +119,19 @@
     }
     var t = String(w.texto || '').replace(/\s+/g, ' ').trim();
     return slide('mensagem', 'palavra', 'PALAVRA DO PASTOR',
-      (w.imagemPath ? '<img class="g2c-img" data-g2c-img="' + esc(w.imagemPath) + '" alt="" hidden>' : '') + esc(w.titulo),
-      esc(t.length > 140 ? t.slice(0, 140).trim() + '…' : t), '<div class="g2c-dim g2c-ler">' + esc(w.autor || '') + ' · toque para ler</div>');
+      esc(w.titulo),
+      esc(t.length > 140 ? t.slice(0, 140).trim() + '…' : t), '<div class="g2c-dim g2c-ler">' + esc(w.autor || '') + ' · toque para ler</div>', null,
+      w.imagemPath ? '<div class="hero__foto" data-g2c-img="' + esc(w.imagemPath) + '" aria-hidden="true"></div>' : '');
   }
   function fotoMensagem(raiz) {
-    var img = raiz.querySelector('[data-g2c-img]'), P = window.G2_PUBLICO;
-    if (img && P) P.imagem(img.getAttribute('data-g2c-img')).then(function (u) { if (u) { img.src = u; img.hidden = false; } });
+    var cx = raiz.querySelector('[data-g2c-img]'), P = window.G2_PUBLICO;
+    if (cx && P) P.imagem(cx.getAttribute('data-g2c-img')).then(function (u) { if (u) cx.style.backgroundImage = "url('" + u + "')"; });
   }
   function atualizarMensagem() {
     var el = document.querySelector('.g2c > .hero[data-g2c-id="mensagem"]'), s = el && slideMensagem(); if (!s) return;
     var tmp = document.createElement('div'); tmp.innerHTML = s.html;
     var novo = tmp.firstChild; el.innerHTML = novo.innerHTML; el.setAttribute('data-g2c-tema', novo.getAttribute('data-g2c-tema'));
+    el.classList.toggle('tem-foto', novo.classList.contains('tem-foto'));
     fotoMensagem(el);
   }
   var toque = null;
@@ -142,9 +145,27 @@
   document.addEventListener('keydown', function (ev) {
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.hero[data-g2c-id="mensagem"]') && window.G2_PUBLICO) { ev.preventDefault(); window.G2_PUBLICO.ler(); }
   });
-  function montarSlides(temAgenda) {
+  /* FAIXA-IMG-1: os outros cultos/eventos que vem pela frente e tem imagem na mensagem ganham um quadro proprio.
+     A imagem vem do app.js (fotoCulto), que so a entrega a quem pode ver eventos. */
+  function slidesImagem(temAgenda, hero) {
+    var g = G(); if (!g || !g.fotoCulto) return [];
+    var hj = hoje(), agM = new Date().getHours() * 60 + new Date().getMinutes();
+    return eventos().filter(function (e) {
+      if (!e.temImg || e.status === 'cancelled' || e.data < hj) return false;
+      if (hero.querySelector('[data-hero-foto="' + e.id + '"]')) return false;   // ja esta no quadro principal
+      if (e.data > hj) return true;
+      var f = minStr(e.fim) !== null ? minStr(e.fim) : (minStr(e.inicio) !== null ? minStr(e.inicio) + 120 : 1440);
+      return f >= agM;
+    }).sort(ordena).map(function (e) {
+      var foto = g.fotoCulto(e);
+      return foto ? slide('img-' + e.id, 'agenda', e.data === hj ? 'HOJE' : 'VEM AÍ', esc(e.titulo || 'Evento'), esc(quando(e.data, e.inicio)), '',
+        temAgenda ? ['Abrir agenda', 'aba', 'cultos'] : null, foto) : null;
+    }).filter(Boolean);
+  }
+  function montarSlides(temAgenda, hero) {
     var l = [], cu = proximoCulto(), msg = slideMensagem();
     if (msg) l.push(msg);
+    l = l.concat(slidesImagem(temAgenda, hero));
     if (cu && (cu.tituloPalavra || cu.tema || cu.pregador)) {
       l.push(slide('palavra', 'palavra', cu.data === hoje() ? 'PALAVRA DE HOJE' : 'PALAVRA DO PRÓXIMO CULTO',
         esc(cu.tituloPalavra || cu.tema || 'Pregação da Palavra'),
@@ -175,7 +196,7 @@
     l.push(slide('passagem', 'passagem', 'PASSAGEM DA SEMANA', esc(ps[0]), esc(ps[1])));
     return l;
   }
-  var CSS = '.g2c>.hero[data-g2c-id="mensagem"]{cursor:pointer}.g2c-img{float:right;width:84px;height:84px;object-fit:cover;border-radius:var(--g-r-md);margin:0 0 8px 12px}.g2c-img[hidden]{display:none}.g2c-vers{display:block;font-size:17px;line-height:1.45}.g2c-ler{font-size:13px;margin-top:8px}' +
+  var CSS = '.g2c>.hero[data-g2c-id="mensagem"]{cursor:pointer}.g2c>.hero.g2c-s.tem-foto>.big,.g2c>.hero.g2c-s.tem-foto>.mt,.g2c>.hero.g2c-s.tem-foto>.g2c-ler{max-width:68%}.g2c-vers{display:block;font-size:17px;line-height:1.45}.g2c-ler{font-size:13px;margin-top:8px}' +
     '.g2c{position:relative;display:grid}.g2c>.hero{grid-area:1/1;margin:0!important;transition:opacity .55s ease,visibility .55s;opacity:0;visibility:hidden;position:relative;overflow:hidden}' +
     '.g2c>.hero.on{opacity:1;visibility:visible}.g2c .g2c-ic{position:absolute;right:-14px;bottom:-18px;width:130px;height:130px;fill:none;stroke:currentColor;stroke-width:1.2;opacity:.13;pointer-events:none}' +
     '.g2c>.hero.g2c-s,.g2c>.hero.g2c-s *{color:var(--g-on-ink)}.g2c .g2c-dim{opacity:.75;font-weight:500}' +
@@ -230,7 +251,7 @@
     var hero = main.querySelector('.hero:not(.g2c-s):not([data-g2c-id])'); if (!hero || hero.closest('.g2c')) return;
     if (!ola.parentNode.contains(hero) || !(ola.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
     var temAgenda = !!hero.querySelector('[data-a="aba"][data-v="cultos"]');
-    var extras; try { extras = montarSlides(temAgenda); } catch (e) { console.warn('[2Gather][destaque]', e); return; }
+    var extras; try { extras = montarSlides(temAgenda, hero); } catch (e) { console.warn('[2Gather][destaque]', e); return; }
     if (!extras.length) return;
     estilo();
     var mb = getComputedStyle(hero).marginBottom;
