@@ -6208,7 +6208,7 @@ function calMinLista() {
 function calMinEventos(id) {
   if (CALMIN.ev[id] || CALMIN.carregandoEv[id]) return;
   CALMIN.carregandoEv[id] = true;
-  v39RpcApp('v39_min_events', { p_ministry_id: id, p_de: null, p_ate: null }).then(function (r) { CALMIN.ev[id] = Array.isArray(r) ? r : []; })
+  v39RpcApp('v39_min_events', { p_church_id: CALMIN.igreja, p_ministry_id: id, p_de: null, p_ate: null }).then(function (r) { CALMIN.ev[id] = Array.isArray(r) ? r : []; })
     .catch(function () { CALMIN.ev[id] = []; })
     .then(function () { CALMIN.carregandoEv[id] = false; calRepintar(); });
 }

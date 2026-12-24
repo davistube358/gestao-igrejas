@@ -11,6 +11,7 @@ Tela única do pastor. Front em `app/app_v39_gabinete.js` (`window.G2_GAB`); ban
 
 ## Permissões e sigilo
 - O módulo só aparece depois da virada da igreja (`pastoral_church_state`); o acesso é conferido no banco (`v39_gab_access`).
+- Cada pastor vê só a própria agenda (horários e atendimentos). Excluir agenda: o dono ou o Master, com motivo e sem atendimento pendente; a agenda é marcada como excluída, nada é apagado.
 - Um pastor não marca na agenda de outro. Quem marca e não atende (Secretaria) marca em qualquer agenda. O Master pode ter agenda própria.
 - Nome da pessoa atendida: dono da agenda ou quem marca e não atende. Assunto, motivo e anotações: só o dono da agenda, nunca por permissão.
 - Anotações são cifradas no banco; leitura e gravação ficam registradas. A impressão também.
