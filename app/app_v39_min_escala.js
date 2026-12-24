@@ -173,12 +173,16 @@
   /* ───────── aba "Hoje": evento de ontem a amanhã e quem está servindo (mesmo papel do "Hoje" do Kids) ───────── */
   function eventosHoje(evs) {
     var h0 = new Date(); h0.setHours(0, 0, 0, 0);
-    var de = h0.getTime() - 864e5, ate = h0.getTime() + 2 * 864e5;
-    var ativos = (evs || []).filter(function (e) { return e.status !== 'cancelled'; });
-    var perto = ativos.filter(function (e) { var t = new Date(e.inicio).getTime(); return t >= de && t < ate; });
-    if (perto.length) return { perto: true, lista: perto };
-    var prox = ativos.filter(function (e) { return new Date(e.inicio).getTime() >= ate; }).sort(function (a, b) { return new Date(a.inicio) - new Date(b.inicio); });
-    return { perto: false, lista: prox.slice(0, 1) };
+    var de = h0.getTime(), ate = de + 864e5;
+    var ativos = (evs || []).filter(function (e) { return e.status !== 'cancelled'; }).sort(function (a, b) { return new Date(a.inicio) - new Date(b.inicio); });
+    var hoje = ativos.filter(function (e) { var t = new Date(e.inicio).getTime(); return t >= de && t < ate; });
+    if (hoje.length) {
+      // o que está acontecendo agora (até 3h depois do início) ou o seguinte do dia
+      var agora = hoje.filter(function (e) { return new Date(e.inicio).getTime() + 3 * 36e5 > Date.now(); })[0] || hoje[hoje.length - 1];
+      return { hoje: true, lista: hoje, atual: agora };
+    }
+    var prox = ativos.filter(function (e) { return new Date(e.inicio).getTime() >= ate; })[0];
+    return { hoje: false, lista: prox ? [prox] : [], atual: prox };
   }
   function carregarHoje(m, evId) {
     if (S.off || S.hoje[evId] !== undefined) return;
@@ -204,30 +208,41 @@
     if (x) h += '<div class="mn-next"><div class="mn-next__eb">Sua próxima escala</div><div class="mn-next__nm">' + esc(diaHora(x.inicio)) + '</div><div class="mn-next__s">' + esc(x.culto || x.evento) + ' · ' + esc(x.funcao) +
       (x.resposta === 'confirmed' ? ' · confirmado' : x.resposta === 'declined' ? ' · você avisou que não pode' : '') + '</div><div style="display:flex;gap:8px;flex-wrap:wrap">' +
       (x.resposta !== 'confirmed' ? '<button class="g-btn g-btn--primary" data-e="mConfirmar" data-v="' + esc(x.staffId) + '">Confirmo</button>' : '') +
-      (x.resposta !== 'declined' ? '<button class="g-btn g-btn--secondary" data-e="mNaoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') +
-      (x.podeTrocar ? '<button class="g-btn g-btn--secondary" data-e="mTransferir" data-v="' + esc(x.staffId) + '">Passar para outro</button>' : '') + '</div></div>';
-    h += '<div class="g-card mn-pp--abre" role="button" tabindex="0" data-m="abaMin" data-v="indisp" style="display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:12px"><div style="flex:1"><div class="nm">Informar dias que não posso</div><div class="sb">Viagem, trabalho, prova…</div></div><span class="mn-chev" aria-hidden="true">›</span></div>';
+      (x.resposta !== 'declined' ? '<button class="g-btn g-btn--secondary" data-e="mNaoPosso" data-v="' + esc(x.staffId) + '">Não posso</button>' : '') + '</div></div>';
+    h += '<div class="g-card mn-lista">' + (x && x.podeTrocar ? window.G2_MLIN('equipe', 'Passar para outro', 'Pedir a troca desta escala', 'data-e="mTransferir" data-v="' + esc(x.staffId) + '"') : '') +
+      window.G2_MLIN('indisp', 'Informar dias que não posso', 'Viagem, trabalho, prova…', 'data-m="abaMin" data-v="indisp"') + '</div>';
     var resto = window.G2_ESCALA && G2_ESCALA.blocoMin ? G2_ESCALA.blocoMin(m.id, x && x.staffId) : '';
-    return h + resto + telaHoje(m, lid, evs, true);
+    return h + resto + telaHoje(m, lid, evs, true, !!x);   // um só cartão de destaque
   }
-  function telaHoje(m, lid, evs, semMinhas) {
+  function telaHoje(m, lid, evs, semMinhas, semHero) {
     if (!evs) return '<div class="g-empty">Carregando agenda…</div>';
     if (evs.erro) return '<div class="g-alert g-alert--danger">' + esc(evs.erro) + '</div>';
     var atualizar = '<button class="g-btn g-btn--outline g-btn--sm" data-x="hojeAtualizar">Atualizar</button>';
     var minhasH = !semMinhas && window.G2_ESCALA && G2_ESCALA.blocoMin ? G2_ESCALA.blocoMin(m.id) : '';
     var h0 = eventosHoje(evs);
     if (!h0.lista.length) return minhasH + atualizar + '<div class="g-card" style="margin-top:8px"><div class="g-empty">Nenhum evento à frente.' + (m.acompanhaCultos ? ' Os eventos aparecem sozinhos quando o culto é criado.' : '') + '</div></div>';
-    var e = h0.lista.filter(function (x) { return x.id === S.hojeEv; })[0] || h0.lista[0];
+    var e = h0.lista.filter(function (x) { return x.id === S.hojeEv; })[0] || h0.atual;
     carregarHoje(m, e.id);
-    var h = minhasH + (h0.perto ? '' : '<div class="ini-sub" style="margin-bottom:6px">Nenhum evento entre ontem e amanhã. Este é o próximo.</div>') +
-      '<div class="kd-topo"><select data-x-hoje="1">' + h0.lista.map(function (x) {
-        return '<option value="' + esc(x.id) + '"' + (x.id === e.id ? ' selected' : '') + '>' + esc(diaHora(x.inicio) + ' · ' + x.nome) + (x.status === 'completed' ? ' (encerrado)' : '') + '</option>'; }).join('') + '</select>' + atualizar + '</div>';
-    var d = S.hoje[e.id];
+    var d = S.hoje[e.id], aberto = !e.travado && e.status !== 'completed';
+    var desde = Date.now() - new Date(e.inicio).getTime(), agora = desde >= 0 && desde < 3 * 36e5;
+    var cont = d && d.equipe ? d.equipe.filter(function (x) { return x.resposta === 'confirmed'; }).length + ' de ' + d.equipe.length + ' confirmado(s)' : '';
+    var h = '';
+    // mais de um culto no mesmo dia (manhã e noite): só os de hoje
+    if (h0.lista.length > 1) h += '<div class="mn-chips">' + h0.lista.map(function (x) {
+      return '<button type="button" data-x="hojeVer" data-v="' + esc(x.id) + '" class="' + (x.id === e.id ? 'on' : '') + '">' + esc(diaHora(x.inicio)) + '</button>'; }).join('') + '</div>';
+    var quando = (h0.hoje ? (e.status === 'completed' ? 'Hoje · encerrado' : agora ? 'Acontecendo agora' : 'Hoje') : 'Próximo culto');
+    var total = d && d.equipe ? d.equipe.length : 0, ok = d && d.equipe ? d.equipe.filter(function (x) { return x.resposta === 'confirmed'; }).length : 0;
+    if (semHero) h += '<div class="kd-sec">Quem serve neste culto<small>' + esc(diaHora(e.inicio)) + '</small></div>';
+    else h += '<div class="mn-next"><div class="mn-next__eb">' + quando + '</div>' +
+      '<div class="mn-next__nm">' + esc(e.nome) + '</div><div class="mn-next__s">' + esc(diaHora(e.inicio)) + (cont ? ' · ' + cont : '') + '</div>' +
+      (total ? '<div class="mn-prog" aria-hidden="true"><i style="width:' + Math.round(ok * 100 / total) + '%"></i></div>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      (lid && aberto ? '<button class="g-btn g-btn--primary" data-m="ajustarEv" data-v="' + esc(e.id) + '">' + (total ? 'Ajustar a escala' : 'Montar a escala') + '</button>' : '') +
+      '<button class="g-btn g-btn--secondary" data-x="hojeAtualizar">Atualizar</button></div></div>';
     if (e.travado) h += '<div class="g-alert g-alert--warning">Evento travado (encerrado há mais de 24h).</div>';
-    if (!d) return h + '<div class="g-empty">Carregando a escala…</div>';
-    if (d.erro) return h + '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div>';
+    if (!d) return h + '<div class="g-empty">Carregando a escala…</div>' + minhasH;
+    if (d.erro) return h + '<div class="g-alert g-alert--danger">' + esc(d.erro) + '</div>' + minhasH;
     var conf = d.equipe.filter(function (x) { return x.resposta === 'confirmed'; }).length;
-    h += '<div class="kd-sec">Servindo neste evento · ' + d.equipe.length + '<small>' + conf + ' confirmado(s)</small></div>';
+    if (!semHero) h += '<div class="kd-sec">Servindo neste culto<small>' + d.equipe.length + '</small></div>';
     h += d.equipe.length ? '<div class="g-card" style="padding:4px 16px">' + d.equipe.map(function (x, i) {
       var st = RESP[x.resposta] || RESP.pending;
       return '<div class="mn-pp">' + avatar(x) + '<div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + esc(x.funcao) + (x.resposta === 'declined' && x.motivoRecusa ? ' · ' + esc(x.motivoRecusa) : '') + '</div>' + selosEsc(x) +
@@ -235,9 +250,16 @@
         '</div>' + pill(st[0], st[1]) + '</div>';
     }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Ninguém escalado ainda.</div></div>';
     S.hojeAtual = { ev: e, equipe: d.equipe, mid: m.id };
-    var aberto = !e.travado && e.status !== 'completed';
-    if (lid && aberto) h += '<div class="gap"></div><button class="g-btn g-btn--primary" data-m="ajustarEv" data-v="' + esc(e.id) + '">Montar ou ajustar a escala</button>' +
-      '<div class="gap"></div><button class="g-btn g-btn--outline" style="width:100%;color:var(--g-danger-ink)" data-x="hojeExcluir">Excluir este evento (' + esc(e.nome) + ')</button>';
+    var atalhos = '';
+    if (lid && aberto && window.G2_EVX) {
+      G2_EVX.lembrar(m, e, { escalados: d.equipe });   // guarda o evento e os pendentes para o botão de lembrar
+      var pend = d.equipe.filter(function (x) { return x.resposta === 'pending'; }).map(function (x) { return x.pessoaId; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length;
+      if (pend) atalhos += window.G2_MLIN('mens', 'Lembrar quem não respondeu', pend + (pend > 1 ? ' pessoas' : ' pessoa'), 'data-evx="lembrar"');
+    }
+    if (window.G2_REP && window.G2_LOUVOR(m)) { var nm = G2_REP.total(m, e.id); atalhos += window.G2_MLIN('rep', 'Músicas do culto', nm != null ? nm + ' escolhidas' : 'Ver o repertório deste culto', 'data-m="abrirEvM" data-v="' + esc(e.id) + '"'); }
+    if (atalhos) h += '<div class="g-card mn-lista">' + atalhos + '</div>';
+    if (lid && aberto) h += '<div class="gap"></div><button class="g-btn g-btn--outline" style="width:100%;color:var(--g-danger-ink)" data-x="hojeExcluir">Excluir este evento (' + esc(e.nome) + ')</button>';
+    h += minhasH;
     return h;
   }
 
@@ -344,6 +366,7 @@
     motivo: escolherMotivo, confirmarDia: confirmarDia,
     dia: marcarDia,
     diaEq: function (v) { S.sel = S.sel === v ? null : v; U().pintar(); },
+    hojeVer: function (v) { S.hojeEv = v; U().pintar(); },
     hojeAtualizar: function () { var a = U().minAtual(); S.hoje = {}; if (a) window.G2_MIN.abrir(a.id, 'hoje'); if (window.G2_ESCALA) G2_ESCALA.recarregar(); },
     hojeWhats: function (v) { var h = S.hojeAtual; if (h && h.equipe[Number(v)]) wa(h.equipe[Number(v)], h.ev); },
     hojeExcluir: function () { var h = S.hojeAtual; if (h) window.G2_MIN.excluirEventoDireto(h.mid, h.ev.id, function () { S.hoje = {}; }); },
@@ -364,7 +387,7 @@
     try { ACOES[a](t.getAttribute('data-v'), t); } catch (e) { console.warn('[2Gather] min-escala', e); toast('Não foi possível concluir.', true); }
   });
   document.addEventListener('change', function (ev) {
-    var t = ev.target; if (t && t.getAttribute && t.getAttribute('data-x-hoje')) { S.hojeEv = t.value; U().pintar(); return; }
+    var t = ev.target; 
     var i = t && t.getAttribute && t.getAttribute('data-x-fun'); if (i == null || !S.ed || !S.ed.equipe) return;
     var x = S.ed.equipe[Number(i)]; if (!x) return;
     x.funcaoId = t.value; x.funcao = t.value ? t.options[t.selectedIndex].textContent : 'Voluntário'; S.ed.sujo = true; pintarEd();
