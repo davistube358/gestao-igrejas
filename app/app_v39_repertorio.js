@@ -228,8 +228,20 @@
     if (!p.nome || !p.artista) return U().toast('Informe o nome e o grupo ou banda.', true);
     if (p.duracao !== null && !(p.duracao > 0)) return U().toast('Duração no formato minutos:segundos.', true);
     if (S.salvando) return; S.salvando = true;
-    U().rpc('v39_min_song_save', { p: p }).then(function () { depois('Música salva.'); })
+    var noCulto = S.novaNoEvento && !p.id ? S.evAtual : null;
+    U().rpc('v39_min_song_save', { p: p }).then(function (r) { if (noCulto) return incluirNova(noCulto, p, r); depois('Música salva.'); })
       .catch(function (e) { U().toast(msg(e), true); }).then(function () { S.salvando = false; });
+  }
+  /* REP-5: música cadastrada de dentro do culto já entra nele */
+  function incluirNova(ev, p, r) {
+    var mid = S.mid, id = r && (r.id || r.musicaId);
+    var achar = id ? Promise.resolve(id) : U().rpc('v39_min_repertoire', { p_ministry_id: mid }).then(function (x) {
+      var m = ((x && x.musicas) || []).filter(function (s) { return s.nome === p.nome && s.artista === p.artista; })[0]; return m && m.id; });
+    return achar.then(function (sid) {
+      if (!sid) return depois('Música salva no repertório.');
+      return U().rpc('v39_min_event_song_set', { p: { ministerioId: mid, eventoId: ev.id, musicaId: sid } }).then(function () {
+        S.novaNoEvento = false; delete S.ev[ev.id]; depois('Música salva e incluída no culto.'); carregarEv(mid, ev.id); });
+    });
   }
   function situacao() {
     var e = S.ed, inativar = e.status !== 'inactive';
@@ -457,7 +469,7 @@
 
   var ACOES = {
     destaques: destaques, voltarMusica: mostrarMusica, verRep: verRep, verEv: verEv, passar: passar, dest: marcarDestaque,
-    nova: function () { form(null); },
+    nova: function () { S.novaNoEvento = !!$('rp-inc'); form(null); },
     editar: function (v) { var s = ((S.rep[S.mid] || {}).musicas || []).filter(function (x) { return x.id === v; })[0]; if (s) form(JSON.parse(JSON.stringify(s))); },
     buscar: buscar, usar: usar, multitracks: multitracks, salvar: salvar, situacao: situacao,
     tipo: function (v) { S.tipo = v; U().pintar(); },
