@@ -16,7 +16,7 @@
   }
   function G() { return window.__gc || null; }
   function igrejaId() { var g = G(), c = g && g.cfg && g.cfg(); return c && c.usuario && c.usuario.igrejaId; }
-  function toast(msg, ms) { var t = $('toast'); if (!t) { alert(msg); return; } t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, ms || 4500); }
+  function toast(msg, ms) { if (window.__gc && window.__gc.gMsg) return window.__gc.gMsg(msg, false, ms); var t = $('toast'); if (!t) { alert(msg); return; } t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, ms || 4500); }
   function rpc(nome, args) {
     var V = window.G2_V39 || {};
     var pr = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
