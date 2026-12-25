@@ -338,7 +338,7 @@
     '.mn-2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:12px 0}.mn-2 .g-btn{width:100%;justify-content:center;text-align:center;text-decoration:none}' +
     '.mn-sec{font:800 15px var(--g-font-display);color:var(--g-ink);margin:18px 0 8px}' +
     '#g2min .g-card{border:0;border-radius:var(--g-r-xl);box-shadow:var(--g-shadow)}#g2min .mn-next + .g-alert{margin-top:0}#g2min .g-btn{border-radius:var(--g-r-full)}' +
-    '.mn-titulo{display:flex;align-items:center;gap:10px;min-width:0;flex:1}.mn-titulo__n{font:800 26px/32px var(--g-font-display);color:var(--g-ink);letter-spacing:-.02em;min-width:0;overflow-wrap:anywhere}' +
+    '.mn-titulo{display:flex;align-items:center;gap:10px;flex:1 1 auto}.mn-titulo__n{font:800 26px/32px var(--g-font-display);color:var(--g-ink);letter-spacing:-.02em;overflow-wrap:break-word}' +
     '.mn-volta-r{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:0;background:var(--g-surface);color:var(--g-ink);box-shadow:var(--g-shadow);font-size:24px;line-height:1;cursor:pointer}' +
     '.g-card.mn-lista,#g2min .g-card.mn-lista{padding:0;overflow:hidden;margin-bottom:12px}.mn-lin{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;background:none;text-align:left;color:var(--g-ink);cursor:pointer}' +
     '.mn-lin+.mn-lin{border-top:1px solid var(--g-line)}.mn-lin__t{flex:1;min-width:0}.mn-lin__t b{display:block;font:700 14px var(--g-font-display)}.mn-lin__t small{display:block;font:400 12.5px var(--g-font-ui);color:var(--g-muted)}' +
@@ -347,12 +347,11 @@
     '#g2min .mn-chips button{border:0;box-shadow:var(--g-shadow)}#g2min .mn-chips button.on{background:var(--g-ink)}#g2min .mn-busca{border:0;box-shadow:var(--g-shadow)}' +
     '.mn-pres{padding:14px 16px;margin-bottom:8px}.mn-pres .mn-2{display:flex;flex-wrap:wrap;margin:10px 0 0}.mn-pres .mn-2 .g-btn{width:auto;flex:1}' +
     '.mn-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}' +
-    '.mn-sel{height:44px;padding:0 14px;border-radius:var(--g-r-full);border:1px solid var(--g-line);background:var(--g-cloud);font:600 14px var(--g-font-ui);color:var(--g-ink);max-width:60%}' +
     '@media (min-width:769px){.mn-seg--sm{display:inline-flex;max-width:460px}.mn-seg--sm button{padding:0 22px}' +
     '.mn-tabs{background:none;border:0;border-radius:0;border-bottom:1px solid var(--g-line);padding:0;gap:6px;margin:12px 0 16px}.mn-tabs button{flex:0 0 auto;border-radius:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0 14px;font-weight:500}' +
     '.mn-tabs button.on{background:none;box-shadow:none;border-radius:0;border-bottom-color:var(--g-coral);color:var(--g-ink);font-weight:600}}' +
     '.mn-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.mn-head__t{min-width:0;flex:1 1 260px}.mn-head__a{flex:0 0 auto;margin-top:4px}' +
-    '.mn-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}' +
+    '.mn-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}' +
     '.mn-hub{display:grid;gap:16px}.mn-hub__side:empty{display:none}' +
     '@media (min-width:1101px){.mn-hub{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}.mn-hub__main{grid-column:1;grid-row:1}.mn-hub__side{grid-column:2;grid-row:1}}' +
     '.mn-next{background:var(--g-ink);color:var(--g-on-ink);border-radius:var(--g-r-xl);padding:20px;margin-bottom:16px}.mn-next__eb{font:600 12px/16px var(--g-font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--g-lavender)}' +
@@ -429,8 +428,7 @@
     var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'], lid = ehLider(m);
     if (S.evDet && Array.isArray(S.eventos[m.id])) { var ee = S.eventos[m.id].filter(function (x) { return x.id === S.evDet; })[0]; if (ee) return telaEvento(m, lid, ee); }   // MIN-APP-1: detalhe do evento em abas
     if (S.pessoa && S.aba === 'equipe') { var pp = podeAbrirPessoa(m, lid) && membroDe(S.pessoa); if (pp) { carregarPerfisEq(m.id); return telaPessoa(m, lid, pp); } S.pessoa = null; }
-    var h = '<div class="mn-top"><div class="mn-titulo"><button type="button" class="mn-volta-r" data-m="voltarLista" aria-label="Voltar aos ministérios">‹</button><div class="mn-titulo__n">' + esc(m.nome) + '</div>' + (m.status !== 'active' ? pill((ST_MIN[m.status] || [m.status])[0], (ST_MIN[m.status] || [0, 'var(--g-muted)'])[1]) : '') + '</div>' +
-      ((S.lista || []).length > 1 ? '<select class="mn-sel" data-mn-sel aria-label="Trocar de ministério">' + (S.lista || []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === m.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select>' : '') + '</div>';
+    var h = '<div class="mn-top"><div class="mn-titulo"><button type="button" class="mn-volta-r" data-m="voltarLista" aria-label="Voltar aos ministérios">‹</button><div class="mn-titulo__n">' + esc(m.nome) + '</div>' + (m.status !== 'active' ? pill((ST_MIN[m.status] || [m.status])[0], (ST_MIN[m.status] || [0, 'var(--g-muted)'])[1]) : '') + '</div></div>';   // TELAS-AJUSTES-1: sem seletor; troca-se pela lista (‹)
     if (temImagens(m)) {   // MIN-2: faixa no topo com o logo por cima (sem faixa, só o logo ao lado do nome)
       var fx = urlImg(m.faixa);
       if (m.faixa) h += '<div style="position:relative;margin-bottom:34px"><div style="width:100%;aspect-ratio:3/1;max-height:220px;border-radius:16px;background:var(--g-cloud) center/cover no-repeat' + (fx ? " url('" + esc(fx) + "')" : '') + '"></div>' +
@@ -1453,9 +1451,6 @@
   });
   document.addEventListener('input', function (ev) { var t = ev.target; if (t && t.hasAttribute && t.hasAttribute('data-mn-busca')) { S.qEq = t.value; filtrarEquipe(); } });
   document.addEventListener('keydown', function (ev) { var t = ev.target; if ((ev.key === 'Enter' || ev.key === ' ') && t && t.matches && t.matches('#g2min .mn-pp--abre')) { ev.preventDefault(); t.click(); } });
-  document.addEventListener('change', function (ev) {   // MIN-APP-1: trocar de ministério pelo seletor do topo
-    var t = ev.target; if (t && t.hasAttribute && t.hasAttribute('data-mn-sel')) ACOES.abrirMin(t.value);
-  });
   document.addEventListener('input', function (ev) {
     var c = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-busca-pessoa');
     if (c) buscarPessoa(c, ev.target.value);
