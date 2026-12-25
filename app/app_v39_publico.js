@@ -296,6 +296,13 @@
     return '<div data-pub-ini>' + htmlIni() + '</div>';
   }
 
+  /* PALAVRA-X-1: titulo com o X ao lado; fica preso no topo enquanto a janela rola. */
+  function cabecaPalavra(attr) {
+    return '<div class="g-modal__head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1;background:var(--g-canvas)"><div class="g-h2" role="heading" aria-level="2">Palavra do pastor</div>' +
+      '<button type="button" class="g-btn g-btn--ghost" ' + attr + '="fechar" data-g2x="1" aria-label="Fechar" title="Fechar" style="flex:none;width:44px;height:44px;padding:0;border-radius:50%">' +
+      '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';
+  }
+
   /* PUBLICO-7: tela so da Palavra do pastor: escrever ou colar e publicar. A lista completa (arquivar) segue em Configuracoes. */
   var pl = null, palavras = [], paginaNoAr = true;
   /* PALAVRA-IMG-1: uma imagem por mensagem. novo = foto escolhida (ainda nao enviada); tirou = remover a que estava */
@@ -336,7 +343,7 @@
   }
   function pintarPalavra() {
     var u = cfg().usuario || {};
-    pl.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Palavra do pastor"><div class="g-modal__head"><h2 class="g-h2">Palavra do pastor</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pal="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body">' +
+    pl.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Palavra do pastor">' + cabecaPalavra('data-pal') + '<div class="g-modal__body">' +
       (paginaNoAr ? '' : '<div class="g-alert g-alert--warning">A página pública está desligada: a palavra aparece quando o Master ligar a página.</div>') +
       '<input type="hidden" id="pl-id"><div class="g-field"><label class="g-field-label" for="pl-texto">Mensagem</label><textarea class="g-textarea" id="pl-texto" rows="11" maxlength="6000" placeholder="Escreva ou cole aqui. Se deixar o título em branco, a primeira linha vira o título."></textarea></div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 10px"><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pal="colar">Colar</button><span class="g-help" id="pl-conta">0 de 6000</span></div>' +
@@ -430,7 +437,7 @@
       corpo = v ? '<div class="g-eyebrow">VERSÍCULO DA SEMANA</div><h3 class="g-h2">' + esc(v.texto) + '</h3><p class="g-muted">' + esc(v.ref) + '</p><p class="g-help">A próxima mensagem do pastor aparece aqui.</p>' : '<p class="g-muted">Nenhuma mensagem publicada.</p>';
     }
     if (!lt) { lt = document.createElement('div'); lt.className = 'g-overlay g-overlay--sheet'; lt.style.zIndex = '1240'; lt.addEventListener('click', cliqueLeitura); }
-    lt.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Palavra do pastor"><div class="g-modal__head"><h2 class="g-h2">Palavra do pastor</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-ler="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body">' + corpo + '</div></div>';
+    lt.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Palavra do pastor">' + cabecaPalavra('data-ler') + '<div class="g-modal__body">' + corpo + '</div></div>';
     document.body.appendChild(lt);
     var m = lt.querySelector('.g-modal'); if (m) m.scrollTop = 0;
     var img = lt.querySelector('[data-pal-img]');
