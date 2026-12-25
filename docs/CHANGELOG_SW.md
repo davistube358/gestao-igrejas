@@ -6,6 +6,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
 - `treintela1` · TREIN-TELA-1 (abas, destaque das chamadas de hoje e cartões em grade em Treinamentos e Cursos).
+- `treintela1` · TREIN-TELA-1 (abas e cartões em grade em Treinamentos e Cursos).
 - `faixaimg2` · FAIXA-IMG-2 (evento com quadro próprio não repete na agenda da faixa).
 - `faixaimg1` · FAIXA-IMG-1 (imagens anexadas em degradê na faixa do Início).
 - `catfunc1` · CAT-FUNC-1 (cadastro de funções e acesso financeiro do Pastor).

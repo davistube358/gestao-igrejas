@@ -235,7 +235,7 @@
   function decorar(ov) {
     var box = acharBox(ov); ov._g2box = box;
     if (ov.classList && !ov.classList.contains('g2x-ov')) ov.classList.add('g2x-ov');
-    if (!xDe(ov) && !meuX(ov)) ov._g2xel = criarX(ov);
+    if (ov.id !== 'g-msg' && !xDe(ov) && !meuX(ov)) ov._g2xel = criarX(ov);   // MSG-TELAS-1: a mensagem já tem como fechar
     var h = achar(box, function (x) { return /^H[1-4]$/.test(String(x.tagName || '')); }, 4, 40);
     if (h && !h._g2pad) { h._g2pad = 1; h.style.paddingRight = '44px'; }
     alinharBotoes(box);
