@@ -110,24 +110,32 @@ function campoMoeda(v) { var n = valor(v); return n ? n.toFixed(2).replace('.', 
 function nomeChamado(p) { return String(p.apelido || '').trim() || pri(p.nome); }
 function num1(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ','); }
 var toastT;
-function toast(msg, ms) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(function () { t.style.display = 'none'; }, ms || 2800); }
+/* MSG-TELAS-2 (25/12/2026): todo aviso do app sai no padrão do gMsg; a faixa fica só para o que está em andamento ("..."). */
+function toast(msg, ms) { gMsg(msg, ms === true, ms === true ? 0 : ms); }
+function toastFaixa(msg, ms) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(function () { t.style.display = 'none'; }, ms || 2800); }
 /* MSG-TELAS-1 (24/12/2026, mockup aprovado): Usuários, Ministérios, Mensagens e Gabinete avisam no padrão do cadastro
    (ícone animado), numa camada própria POR CIMA da janela aberta, para não apagar o que foi digitado.
    ok/in fecham sozinhos; at/no esperam "Entendi"; q pergunta antes de agir. */
 var gMsgAtual = null, gMsgFila = [];
 function gMsgTipo(m, erro) {
+  // MSG-TELAS-2: o que não deu certo (ou deu só em parte) não pode sair com o visto de sucesso
+  if (/ mas .*(não|falh)/i.test(m)) return 'at';
+  if (/não (foi |foram )?(gravad|criad|registrad|salv)|não pode|^Sem (internet|conex)/i.test(m)) return 'no';
   if (/(foi feito|foi salvo|foram salvos|agendado|trocado|salvo)[^.]*[,✓] .*(mas|não saiu|não foi)/i.test(m)) return 'at';
   if (/✓/.test(m)) return 'ok';
   if (/^(Informe|Escolha|Preencha|Escreva|Marque|Selecione|Digite|Dê |Confirme|Aguarde|Cadastre|A data|A quantidade|O aviso no app|O limite|Use uma|Toque|Idade|Usuário:|Intervalo|Publique|Mensagem para grupo)/.test(m)) return 'at';
   if (erro || /^(Não|Arquivo|Formato|Somente|Só |Sem a )|não foi possível|não tem|sem permissão|inválid|falhou/i.test(m)) return 'no';
   if (/salv[oa]|excluíd[oa]|recusado|suspenso|reagendado|saiu da equipe|retirad[oa]|cancelad[oa]|alterad[oa]|somad[oa]|reenviad[oa]|inativad[oa]|registrad[oa]|Perfil dado|Acesso dado|Copiado|reimpressão/i.test(m)) return 'ok';
+  if (/precisa|não |Atualize|Sincronize|Tente |\bantes\b|^(Até|No máximo|Falta|Já |Deixe|Inclua|Mantenha|Algum|Há |Sem |Ainda )|encerrad|deve /i.test(m)) return 'at';
   return 'in';
 }
-function gMsg(msg, erro) {
+function gMsg(msg, erro, ms) {
   var m = String(msg == null ? '' : msg);
+  if (window.g2Amigavel) m = window.g2Amigavel(m);   // mesma troca de texto técnico que já valia para a faixa
   if (!m) return;
-  if (/(\.\.\.|…)$/.test(m)) return toast(m, 8000);   // andamento: continua o aviso curto
+  if (/(\.\.\.|…)$/.test(m)) return toastFaixa(m, 8000);   // andamento: continua o aviso curto
   var t = gMsgTipo(m, erro), titulo = '', texto = m, i = m.indexOf('✓');
+  if (t === 'in' && ms >= 6000) t = 'at';   // recado longo espera o "Entendi"
   if (i > 0 && i <= 60) { titulo = m.slice(0, i).trim(); texto = m.slice(i + 1).replace(/^[\s.]+/, ''); }
   else {
     texto = m.replace(/\s*✓/, '');
@@ -169,7 +177,8 @@ function gMsgAbrir(x) {
 function gMsgTirar() {
   var a = gMsgAtual; if (!a) return;
   gMsgAtual = null; clearTimeout(a.t); a.el.remove();
-  if (a.foco && a.foco.isConnected && a.foco.focus) a.foco.focus();
+  var f = document.activeElement;   // só devolve o foco se quem avisou não o levou para um campo
+  if ((!f || f === document.body) && a.foco && a.foco.isConnected && a.foco.focus) a.foco.focus();
 }
 function gMsgFechar() { gMsgTirar(); if (gMsgFila.length) gMsgAbrir(gMsgFila.shift()); }
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && gMsgAtual) { ev.stopImmediatePropagation(); ev.preventDefault(); gMsgFechar(); } }, true);
@@ -13850,6 +13859,7 @@ window.__gcConvite = {
     new MutationObserver(ap).observe(el, { childList: true, characterData: true, subtree: true });
     ap(); return true;
   }
+  window.g2Amigavel = amigavel;
   ['toast', 'h-sub', 'l-erro', 'c-erro'].forEach(function (id) {
     var n = 0, t = setInterval(function () { if (vigiar(id, id === 'h-sub' ? statusAmigavel : amigavel) || ++n > 100) clearInterval(t); }, 300);
   });

@@ -188,7 +188,7 @@
   }
   function visivel(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
   function toastMsg(m) {
-    if (typeof window.toast === 'function') { try { window.toast(m, 4500); return; } catch (e) { /* segue */ } }
+    if (window.__gc && window.__gc.toast) { try { window.__gc.toast(m, 4500); return; } catch (e) { /* segue */ } }
     var t = document.getElementById('toast');
     if (t) { t.textContent = m; t.style.display = 'block'; setTimeout(function () { t.style.display = 'none'; }, 4500); }
   }

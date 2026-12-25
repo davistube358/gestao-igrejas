@@ -20,7 +20,7 @@
   function igrejaId() { return eu().igrejaId; }
   function v39() { return cfg().token === 'supabase-v39'; }
   function lista(x) { return Array.isArray(x) ? x : (x && Array.isArray(x.items) ? x.items : []); }
-  function toast(msg, ms) { setTimeout(function () { var t = $('toast'); if (!t) return; t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, ms || 5000); }, 3200); }
+  function toast(msg, ms) { if (window.__gc && window.__gc.gMsg) return window.__gc.gMsg(msg, false, ms); setTimeout(function () { var t = $('toast'); if (!t) return; t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, ms || 5000); }, 3200); }
   function rpc(nome, args) {
     var V = window.G2_V39 || {};
     var pr = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
@@ -201,7 +201,7 @@
         p_payload: { nome: nome, supervisorUser: o.querySelector('#s-sup').value || null, pastorUser: o.querySelector('#s-pas').value || null,
           status: o.querySelector('#s-st').value, notas: o.querySelector('#s-obs').value.trim(), gcIds: ids } })
         .then(function () { fechar(); return carregar(); })
-        .then(function () { var g = G(); if (g) { g.render(); g.sincronizar(false); } var x = $('toast'); if (x) { x.textContent = 'Setor salvo ✓'; x.style.display = 'block'; setTimeout(function () { x.style.display = 'none'; }, 3000); } })
+        .then(function () { var g = G(); if (g) { g.render(); g.sincronizar(false); } toast('Setor salvo ✓'); })
         .catch(function (e) { er.textContent = traduz(e); er.style.display = 'block'; bt.disabled = false; bt.textContent = 'Salvar setor'; });
     });
   }

@@ -29,7 +29,7 @@ async function rpc(n,a){var c=await client(),r=await c.schema('app').rpc(n,a||{}
 async function rows(table,church){var c=await client(),r=await c.schema('app').from(table).select('*').eq('church_id',church);if(r.error)throw r.error;return r.data||[];}
 /* GC_AGENDA_1: dia/horario do GC vem de app.growth_group_schedules (leitura por app.v39_gc_agendas; gravacao por app.set_growth_group_schedule) */
 var FREQ_IN={weekly:'Semanal',biweekly:'Quinzenal',monthly:'Mensal'},FREQ_OUT={Semanal:'weekly',Quinzenal:'biweekly',Mensal:'monthly'};
-function avisar(m){try{var t=document.getElementById('toast');if(!t)return;t.textContent=m;t.style.display='block';clearTimeout(avisar._t);avisar._t=setTimeout(function(){t.style.display='none';},6000);}catch(e){}}
+function avisar(m){try{if(window.__gc&&window.__gc.gMsg)return window.__gc.gMsg(m,false,6000);var t=document.getElementById('toast');if(!t)return;t.textContent=m;t.style.display='block';clearTimeout(avisar._t);avisar._t=setTimeout(function(){t.style.display='none';},6000);}catch(e){}}
 function agendaNoGC(g,a){if(!g||!a)return g;g.diaSemana=String(a.diaSemana);g.horario=a.horario||'';g.frequencia=FREQ_IN[a.frequencia]||g.frequencia||'';g._agendaId=a.id||'';g._agendaDesde=a.desde||'';
  /* GC-ESCALA-1: guarda a agenda como veio do banco para saber se o usuario mudou e para nao perder o fim nem a frequencia propria */
  g._agendaOrig={diaSemana:String(a.diaSemana),horario:String(a.horario||'').slice(0,5),frequencia:g.frequencia,freqBanco:a.frequencia||'weekly',fim:a.fim||'',desde:a.desde||''};return g;}
