@@ -112,7 +112,7 @@
       ministerios: lider.map(function (id) { return { id: id, lider: true }; })
     };
     var mudouPix = ((c.pix || {}).chave || '') !== p.pix.chave;
-    if (mudouPix && p.pix.chave && !window.confirm('A chave Pix vai passar a ser: ' + p.pix.chave + '\nRecebedor: ' + p.pix.nome + '\nConfirma?')) return;
+    if (mudouPix && p.pix.chave && !window.__gc.gPerguntar('Mudar a chave Pix?', 'A chave Pix vai passar a ser: ' + p.pix.chave + '\nRecebedor: ' + p.pix.nome + '\nConfirma?', 'Confirmar', function () { salvar(); })) return;
     rpc('v39_public_page_save', { p_church_id: ig(), p: p }).then(function (r) { d.config = r.config; capaNova = ''; toast('Página salva.'); desenhar(); }).catch(erro);
   }
 
@@ -225,7 +225,7 @@
   /* PUBLICO-7: a secretaria aprova; o banco grava com o mesmo cadastro de pessoa do app (base unica) e a autorizacao LGPD. */
   function aprovar(b, confirma) {
     var x = itens.filter(function (i) { return i.id === b.dataset.id; })[0], tipo = b.dataset.v;
-    if (!x || (!confirma && !window.confirm('Aprovar ' + x.nome + ' como ' + tipo.toLowerCase() + ' e cadastrar em Pessoas?'))) return;
+    if (!x || (!confirma && !window.__gc.gPerguntar('Aprovar cadastro?', 'Aprovar ' + x.nome + ' como ' + tipo.toLowerCase() + ' e cadastrar em Pessoas?', 'Aprovar', function () { aprovar(b, confirma); }))) return;
     b.disabled = true;
     rpc('v39_public_member_approve', { p_church_id: ig(), p_id: x.id, p_tipo: tipo, p_confirma: !!confirma }).then(function () {
       x.situacao = 'cadastrado'; x.ficha = null; pintarPedidos(); contar(itens); toast('Aprovado. Já está em Pessoas.');
@@ -233,7 +233,7 @@
     }).catch(function (err) {
       b.disabled = false;
       var m = String((err && err.message) || err);
-      if (/PERSON_NAME_MATCH/.test(m)) { if (window.confirm('Já existe alguém chamado ' + x.nome + ' em Pessoas. É outra pessoa?')) aprovar(b, true); }
+      if (/PERSON_NAME_MATCH/.test(m)) { window.__gc.gConfirmar('Nome repetido', 'Já existe alguém chamado ' + x.nome + ' em Pessoas. É outra pessoa?', 'É outra pessoa', function () { aprovar(b, true); }); }
       else if (/PERSON_DUPLICATE/.test(m)) toast('Esta pessoa já está cadastrada em Pessoas. Confira lá e use Recusar com o motivo "já cadastrada".');
       else erro(err);
     });
@@ -370,7 +370,7 @@
   function cliquePalavra(e) {
     var b = e.target.closest('[data-pal]'); if (!b) return;
     var a = b.dataset.pal;
-    if (a === 'fechar') { if ((na('pl-texto').value.trim() || foto.novo) && !na('pl-id').value && !window.confirm('Sair sem publicar?')) return; limparFoto(); pl.remove(); }
+    if (a === 'fechar') { if ((na('pl-texto').value.trim() || foto.novo) && !na('pl-id').value && !window.__gc.gPerguntar('Sair sem publicar?', 'Sair sem publicar?', 'Sair', function () { cliquePalavra(e); })) return; limparFoto(); pl.remove(); }
     else if (a === 'foto') { na('pl-arq').value = ''; na('pl-arq').click(); }
     else if (a === 'tirar') { if (foto.url) URL.revokeObjectURL(foto.url); foto.url = ''; foto.novo = null; foto.tirou = true; mostrarFoto(); }
     else if (a === 'colar') {

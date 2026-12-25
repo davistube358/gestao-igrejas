@@ -464,8 +464,8 @@
     decidirEnviar(dec, id, null);
   }
   function decidirEnviar(dec, id, motivo) {   // PROMPT-1: resto do decidir(), depois do motivo
-    if (dec === 'approve' && !confirm('Aprovar este ajuste? O estoque será alterado agora.')) return;
-    if (dec === 'cancel' && !confirm('Cancelar este pedido?')) return;
+    if (dec === 'approve' && !window.__gc.gPerguntar('Aprovar o ajuste?', 'Aprovar este ajuste? O estoque será alterado agora.', 'Aprovar', function () { decidirEnviar(dec, id, motivo); })) return;
+    if (dec === 'cancel' && !window.__gc.gPerguntar('Cancelar o pedido?', 'Cancelar este pedido?', 'Cancelar o pedido', function () { decidirEnviar(dec, id, motivo); })) return;
     chamarRpc('v39_est_inventory_decide', { p_id: id, p_decision: dec, p_reason: motivo }).then(function (r) {
       aviso(dec === 'approve' ? 'Ajuste aprovado ✓ ' + ((r && r.ajustes) || 0) + ' lote(s) alterado(s).' : dec === 'reject' ? 'Pedido recusado.' : 'Pedido cancelado.');
       recarregarEstoque(); carregarAprovacoes();
@@ -747,7 +747,7 @@
     var acima = linhas.filter(function (it) { return it.fixo && num(it.qtd) > it.restante + 0.0005; });
     var q = 'Registrar a entrada no estoque ligada à despesa de ' + (d.fornecedor || 'fornecedor') + ' (' + brl(d.valor) + ')?';
     if (acima.length) q = 'Atenção: ' + acima.map(function (it) { return it.desc + ' (chegou ' + it.qtd + ', faltava ' + fq(it.restante) + ')'; }).join('; ') + ' — quantidade maior que a comprada.\n\n' + q;
-    if (!confirm(q)) return;
+    if (!window.__gc.gPerguntar('Registrar a entrada?', q, 'Registrar', function () { salvarCompra(btn); })) return;
     btn.disabled = true; btn.textContent = 'Registrando…';
     chamarRpc('v39_est_purchase_link', { p: { tipo: CP.tipo, despesaId: CP.despesaId, obs: CP.obs,
       itens: linhas.map(function (it) { return { produtoId: it.produtoId, qtd: num(it.qtd), lote: it.lote, validade: it.validade }; }) } }).then(function (r) {

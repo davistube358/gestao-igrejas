@@ -143,7 +143,17 @@ function gMsg(msg, erro, ms) {
   }
   gMsgPor({ t: t, titulo: titulo, texto: texto });
 }
-function gConfirmar(titulo, texto, sim, fn) { gMsgPor({ t: 'q', titulo: titulo, texto: texto, sim: sim, fn: fn }); }
+function gConfirmar(titulo, texto, sim, fn, nao) { gMsgPor({ t: 'q', titulo: titulo, texto: texto, sim: sim, fn: fn, nao: nao }); }
+/* MSG-TELAS-3: no lugar do confirm() do navegador. gPerguntar devolve false e abre a janela; no "sim" a mesma ação roda de novo
+   do começo (dados relidos na hora) e aí devolve true. gPergunta é a forma com await. */
+var gSim = [];
+function gPerguntar(titulo, texto, sim, refazer, nao) {
+  if (gSim.indexOf(texto) >= 0) return true;
+  var ja = gSim.slice();
+  gConfirmar(titulo, texto, sim, function () { var antes = gSim; gSim = ja.concat(texto); try { refazer(); } finally { gSim = antes; } }, nao);
+  return false;
+}
+function gPergunta(titulo, texto, sim) { return new Promise(function (r) { gConfirmar(titulo, texto, sim, function () { r(true); }, function () { r(false); }); }); }
 function gMsgEspera(x) { return x.t === 'at' || x.t === 'no' || x.t === 'q'; }
 function gMsgPor(x) {
   var a = gMsgAtual;
@@ -158,14 +168,14 @@ function gMsgAbrir(x) {
   var d = document.createElement('div'), espera = gMsgEspera(x);
   d.id = 'g-msg'; d.className = 'g-msg'; d._g2permitir = true;   // o toque fora é tratado aqui, não pelo módulo de pop-ups
   d.innerHTML = '<div class="g-msg__folha cad-msg" role="' + (espera ? 'alertdialog' : 'status') + '" aria-label="' + esc(x.titulo) + '">' + cadIcone(x.t) + '<h2 class="g-h2">' + esc(x.titulo) + '</h2><p>' + esc(x.texto) + '</p>' +
-    (x.t === 'q' ? '<button type="button" class="g-btn g-btn--primary g-btn--lg" data-gmsg="sim">' + esc(x.sim) + '</button><button type="button" class="g-btn g-btn--outline g-btn--lg" data-gmsg="nao">Cancelar</button>'
+    (x.t === 'q' ? '<button type="button" class="g-btn g-btn--primary g-btn--lg" data-gmsg="sim">' + esc(x.sim) + '</button><button type="button" class="g-btn g-btn--outline g-btn--lg" data-gmsg="nao">' + (/^Cancelar/.test(x.sim) ? 'Voltar' : 'Cancelar') + '</button>'
       : espera ? '<button type="button" class="g-btn g-btn--primary g-btn--lg" data-gmsg="nao">Entendi</button>' : '') + '</div>';
   d.addEventListener('click', function (ev) {
     ev.stopPropagation();
     var b = ev.target.closest('[data-gmsg]');
     if (!b) { if (!espera) gMsgFechar(); return; }
     var sim = b.getAttribute('data-gmsg') === 'sim';
-    gMsgFechar(); if (sim && x.fn) x.fn();
+    gMsgFechar(sim);
   });
   var foco = document.activeElement;
   gMsgAtual = { x: x, el: d, foco: espera ? foco : null, t: 0 };
@@ -180,7 +190,11 @@ function gMsgTirar() {
   var f = document.activeElement;   // só devolve o foco se quem avisou não o levou para um campo
   if ((!f || f === document.body) && a.foco && a.foco.isConnected && a.foco.focus) a.foco.focus();
 }
-function gMsgFechar() { gMsgTirar(); if (gMsgFila.length) gMsgAbrir(gMsgFila.shift()); }
+function gMsgFechar(sim) {
+  var x = gMsgAtual && gMsgAtual.x;
+  gMsgTirar(); if (gMsgFila.length) gMsgAbrir(gMsgFila.shift());
+  if (x && x.t === 'q') { if (sim === true) { if (x.fn) x.fn(); } else if (x.nao) x.nao(); }
+}
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && gMsgAtual) { ev.stopImmediatePropagation(); ev.preventDefault(); gMsgFechar(); } }, true);
 /* PROMPT-1: janela própria no lugar da caixa nativa window.prompt. O app instalado (PWA) no Android/Chrome lançou o erro "...is not supported"
    (log de 04/12/2026) e travava motivo da falta, justificativa do Lar de Vida, recusas etc. Mesmo texto, mesmo valor inicial;
@@ -1602,6 +1616,7 @@ function cadastrar() {
     .catch(function (e) { erroEm('c-erro', e.message); })
     .then(function () { $('b-cadastrar').disabled = false; carregando(false); });
 }
+function sairDeNovo(c) { var t = sair._tentou; sair._tentou = true; try { sair(c); } finally { sair._tentou = t; } }   // depois do "sim", não reenvia os pendentes antes de sair
 function sair(confirmar) {
   if (cfg.token === 'supabase-v39' && !sair._tentou) {
     var pend0 = pendentesLocais();
@@ -1611,8 +1626,8 @@ function sair(confirmar) {
     }
   }
   if (confirmar && pendentesLocais().pessoas.length + pendentesLocais().encontros.length > 0 &&
-      !confirm('Há alterações que ainda não foram enviadas. Se sair agora, elas serão perdidas. Sair mesmo assim?')) return;
-  if (confirmar && !confirm(cfg.token === 'supabase-v39' ? 'Sair do app? Você sairá deste e de todos os outros aparelhos onde entrou.' : 'Sair do app neste aparelho?')) return;
+      !gPerguntar('Sair sem enviar?', 'Há alterações que ainda não foram enviadas. Se sair agora, elas serão perdidas. Sair mesmo assim?', 'Sair mesmo assim', function () { sairDeNovo(confirmar); })) return;
+  if (confirmar && !gPerguntar('Sair do app?', cfg.token === 'supabase-v39' ? 'Sair do app? Você sairá deste e de todos os outros aparelhos onde entrou.' : 'Sair do app neste aparelho?', 'Sair', function () { sairDeNovo(confirmar); })) return;
   var sairP = Promise.resolve();
   if (cfg.token === 'supabase-v39') {   // SAIR-1: sair é sempre de todos os aparelhos (global); se falhar (sem rede), ao menos sai deste
     sairP = g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return window.g2Push && window.g2Push.sair(); }).then(function () { return v39SignOut('global'); })
@@ -2411,7 +2426,7 @@ function editarGC(id) {
    supervisor do setor; o banco confere). Não passa pelo salvar do formulário (agenda, equipe e foto ficam como estão). */
 function reativarGC(id) {
   var g = gcPor(id); if (!g || g.status !== 'Inativo') return;
-  if (!confirm('Reativar o GC "' + g.nome + '"?\n\nEle volta para a lista de GCs ativos, com as pessoas e o histórico que já tinha.')) return;
+  if (!gPerguntar('Reativar o GC?', 'Reativar o GC "' + g.nome + '"?\n\nEle volta para a lista de GCs ativos, com as pessoas e o histórico que já tinha.', 'Reativar', function () { reativarGC(id); })) return;
   if (cfg.token !== 'supabase-v39') { editarGC(id); return; }
   carregando(true, 'Reativando GC...');
   v39RpcApp('v39_set_growth_group_status', { p_growth_group_id: id, p_status: 'Ativo' }).then(function () {
@@ -2594,7 +2609,7 @@ function aprovar(id) {
   if ((p === 'lider' || p === 'discipulo') && !g) { toast('Escolha o GC para líder ou discípulo.'); return; }
   salvarUsuarioSrv({ id: id, papel: p, gcId: (p === 'lider' || p === 'discipulo') ? g : g, status: 'ativo' }, 'Cadastro aprovado ✓');
 }
-function recusar(id) { if (confirm('Recusar este cadastro?')) salvarUsuarioSrv({ id: id, status: 'recusado' }, 'Cadastro recusado'); }
+function recusar(id) { if (gPerguntar('Recusar cadastro?', 'Recusar este cadastro?', 'Recusar', function () { recusar(id); })) salvarUsuarioSrv({ id: id, status: 'recusado' }, 'Cadastro recusado'); }
 function editarUsuario(id) {
   var u = (usuariosCache || []).filter(function (x) { return x.id === id; })[0]; if (!u) return;
   var proprio = u.id === eu().id, bloqueado = u.papel === 'master' && papel() !== 'master';
@@ -2653,7 +2668,7 @@ function excluirUsuario(id) {
     (gcs.length ? '\n• Sai da liderança/discípulos de: ' + gcs.map(function (g) { return g.nome; }).join(', ') : '') +
     (casas ? '\n• ' + casas + ' casa(s) do Lar de Vida voltam para o líder liberar de novo.' : '') +
     '\n\nOs cadastros de pessoas, chamadas e histórico continuam guardados. Para só suspender o acesso, use Situação = Bloqueado.';
-  if (!confirm(msg)) return;
+  if (!gPerguntar('Excluir usuário?', msg, 'Excluir', function () { excluirUsuario(id); })) return;
   carregando(true, 'Excluindo...');
   chamar('excluirUsuario', { id: id }).then(function (r) {
     var e = r.efeitos || {};
@@ -3080,7 +3095,7 @@ function excluirPessoa() {
      contas ainda não lida), também vai direto: o banco confere. */
   var conta = pEx ? contaDaPessoa(pEx) : null, v39 = cfg.token === 'supabase-v39' && pEx && /^[0-9a-f-]{36}$/i.test(String(pEx.id || ''));
   if (conta && papel() !== 'master') return toast('Esta pessoa tem o usuário ' + conta.usuario + ' no app. Só o master exclui o cadastro (o usuário sai junto).', 6000);
-  if (!confirm(conta ? 'Esta pessoa tem o usuário ' + conta.usuario + ' no app.\n\nAo excluir o cadastro, o usuário também é excluído: perde o acesso e sai dos aparelhos. O histórico fica guardado.\n\nExcluir esta pessoa e o usuário?' : 'Excluir esta pessoa?')) return;
+  if (!gPerguntar('Excluir pessoa?', conta ? 'Esta pessoa tem o usuário ' + conta.usuario + ' no app.\n\nAo excluir o cadastro, o usuário também é excluído: perde o acesso e sai dos aparelhos. O histórico fica guardado.\n\nExcluir esta pessoa e o usuário?' : 'Excluir esta pessoa?', 'Excluir', function () { excluirPessoa(); })) return;
   if (v39 && (conta || contasPessoas === null)) {
     var idEx = pEx.id;
     carregando(true, 'Excluindo...');
@@ -4798,7 +4813,7 @@ if (!sel) return toast('Escolha o GC.');
 var g = gcPor(sel);
 if (!gcCompativel(g, p)) {
   if (!ehDecisor()) return toast('GC incompatível com a pessoa (sexo/idade).', 4500);
-  if (!confirm('EXCEÇÃO: ' + g.nome + ' não segue a regra (sexo/idade) para ' + p.nome + '.\nDirecionar mesmo assim? Fica registrado na auditoria.')) return;
+  if (!gPerguntar('Abrir exceção?', 'EXCEÇÃO: ' + g.nome + ' não segue a regra (sexo/idade) para ' + p.nome + '.\nDirecionar mesmo assim? Fica registrado na auditoria.', 'Direcionar', function () { lvDirecionar(pid); })) return;
   p.excecaoPor = eu().nome + ' em ' + hoje();
 }
 p.supRespId = ''; p.supRespNome = ''; p.filaMotivo = ''; p.gcSugeridoId = '';
@@ -5698,7 +5713,7 @@ function lvForaJanelaReenviar(pid) {
 }
 function lvForaJanelaDescartar(pid) {
   var p = pessoaPor(pid); if (!p) return;
-  if (!confirm('Descartar o cadastro de ' + (p.nome || 'esta pessoa') + '? Ele não foi gravado no servidor e sairá deste aparelho.')) return;
+  if (!gPerguntar('Descartar cadastro?', 'Descartar o cadastro de ' + (p.nome || 'esta pessoa') + '? Ele não foi gravado no servidor e sairá deste aparelho.', 'Descartar', function () { lvForaJanelaDescartar(pid); })) return;
   db.pessoas = db.pessoas.filter(function (x) { return x.id !== pid; });
   db.encontros.forEach(function (en) { if (en.presencas && en.presencas[pid] !== undefined) { delete en.presencas[pid]; en._pend = true; } });
   if (fotoPend[pid] || fotosP[pid]) { delete fotoPend[pid]; delete fotosP[pid]; salvarFotosP(); }
@@ -6650,7 +6665,7 @@ function evLiberar(id) {
 function evExcluir(id) {
   var atual = eventoPor(id);
   if (!atual) return toast('Evento não encontrado. Atualize a agenda e tente novamente.');
-  if (!confirm('Excluir o culto/evento "' + (atual.titulo || '') + '"?')) return;
+  if (!gPerguntar('Excluir culto/evento?', 'Excluir o culto/evento "' + (atual.titulo || '') + '"?', 'Excluir', function () { evExcluir(id); })) return;
   gPedirTexto({ texto: 'Informe o motivo da exclusão:', valor: 'Evento cancelado',   // PROMPT-1
     erro: function (v) { return String(v || '').trim().length < 3 ? 'Informe o motivo da exclusão com pelo menos 3 caracteres.' : ''; } }).then(function (motivo) {
     if (motivo === null) return;
@@ -6728,7 +6743,7 @@ function evSemana() {
     });
   }
   if (!novos.length) return toast('Os cultos fixos dos próximos 7 dias já estão criados.');
-  if (!confirm('Criar ' + novos.length + ' culto(s) com o cadastro de visitantes liberado?')) return;
+  if (!gPerguntar('Criar os cultos?', 'Criar ' + novos.length + ' culto(s) com o cadastro de visitantes liberado?', 'Criar', function () { evSemana(); })) return;
   carregando(true, 'Criando cultos...');
   var p = Promise.resolve();
   novos.forEach(function (ev) { p = p.then(function () { return salvarEventoV39(ev).then(function (r) { db.eventos = (db.eventos || []).concat([r.evento]); }); }); });
@@ -7241,7 +7256,7 @@ function lgpdPublicar() {
   var txt = $('cf-politica') ? $('cf-politica').value : '', ver = $('cf-politica-versao') ? $('cf-politica-versao').value.trim() : '';
   if (!txt.trim()) return toast('Escreva o texto da política.', 4000);
   if (!ver) return toast('Informe o número da nova versão (ex.: 2).', 4000);
-  if (!confirm('Publicar a versão ' + ver + ' da política de privacidade?\n\nEla não poderá ser alterada depois, e todos os usuários precisarão aceitá-la no próximo acesso.')) return;
+  if (!gPerguntar('Publicar a política?', 'Publicar a versão ' + ver + ' da política de privacidade?\n\nEla não poderá ser alterada depois, e todos os usuários precisarão aceitá-la no próximo acesso.', 'Publicar', function () { lgpdPublicar(); })) return;
   carregando(true, 'Publicando...');
   chamar('publicarPolitica', { versao: ver, texto: txt }).then(function (r) {
     if (cfgDraft) { cfgDraft.politica = txt; cfgDraft.politicaVersao = r.versao || ver; cfgDraft.politicaFonte = 'supabase'; cfgDraft.politicaPublicadaEm = agora(); cfgDraft.politicaNovaV = ''; }
@@ -7294,8 +7309,8 @@ function lgpdRetirarRestricao(pid) {
   });
 }
 function lgpdRetirarRestricaoEnviar(pid, x, motivo) {   // PROMPT-1: resto do lgpdRetirarRestricao(), depois do motivo
-  if (!confirm('Retirar a restrição de ' + (x.nome || 'esta pessoa') + '?\n\nA pessoa volta às listas com o status ' + lgpdStatusTxt(x.statusAnterior) + '. ' +
-    'O acesso ao app NÃO é reativado. Prontuário e receitas não mudam.')) return;
+  if (!gPerguntar('Retirar a restrição?', 'Retirar a restrição de ' + (x.nome || 'esta pessoa') + '?\n\nA pessoa volta às listas com o status ' + lgpdStatusTxt(x.statusAnterior) + '. ' +
+    'O acesso ao app NÃO é reativado. Prontuário e receitas não mudam.', 'Retirar', function () { lgpdRetirarRestricaoEnviar(pid, x, motivo); })) return;
   carregando(true, 'Retirando restrição...');
   G2_LGPD.retirarRestricao(pid, motivo).then(function () {
     var p = pessoaPor(pid); if (p) { delete p.restritoLgpd; salvarDB(); }
@@ -8225,7 +8240,7 @@ function rnSalvar(id) {
   }).catch(function () {});
 }
 function rnExcluir(id) {
-  if (!confirm('Excluir ' + ((reuniaoPor(id) || {}).modulo === 'inst' ? 'este curso' : 'este treinamento/reunião') + ' e todas as chamadas?')) return;
+  if (!gPerguntar('Excluir?', 'Excluir ' + ((reuniaoPor(id) || {}).modulo === 'inst' ? 'este curso' : 'este treinamento/reunião') + ' e todas as chamadas?', 'Excluir', function () { rnExcluir(id); })) return;
   salvarReuniaoSrv({ id: id, deleted: true }, 'Excluído').then(function () { fechar(); cursoAberto = ''; db.reunioes = db.reunioes.filter(function (x) { return x.id !== id; }); salvarDB(); render(); }).catch(function () {});
 }
 /* participantes */
@@ -8284,7 +8299,7 @@ function rnSalvarPart(id) {
 function rnRemPart(v) {
   var p = v.split('|'), r = reuniaoPor(p[0]); if (!r) return;
   var x = (r.participantes || []).filter(function (q) { return q.chave === p[1]; })[0];
-  if (!x || !confirm('Remover ' + x.nome + ' deste ' + (r.tipo || 'encontro').toLowerCase() + '?')) return;
+  if (!x || !gPerguntar('Remover participante?', 'Remover ' + x.nome + ' deste ' + (r.tipo || 'encontro').toLowerCase() + '?', 'Remover', function () { rnRemPart(v); })) return;
   salvarReuniaoSrv({ id: r.id, participantes: r.participantes.filter(function (q) { return q.chave !== p[1]; }) }, 'Participante removido').then(render).catch(function () {});
 }
 /* convites pelo WhatsApp (semiautomático) */
@@ -9160,7 +9175,7 @@ function evMensagem(id) {
 function msgApi(id) {
   var e = eventoPor(id); if (!e) return;
   if (evMsgV39()) {
-    if (!confirm('Enviar agora para ' + (msgLista ? msgLista.length : '') + ' pessoa(s) pelo número de WhatsApp da igreja?\nSai em lotes, respeitando a janela de horário e os limites do módulo Mensagens.')) return;
+    if (!gPerguntar('Enviar agora?', 'Enviar agora para ' + (msgLista ? msgLista.length : '') + ' pessoa(s) pelo número de WhatsApp da igreja?\nSai em lotes, respeitando a janela de horário e os limites do módulo Mensagens.', 'Enviar', function () { msgApi(id); })) return;
     carregando(true, 'Colocando na fila...');
     evMsgRpc('event_message_send_now', { p_church_id: cfg.usuario.igrejaId, p_origem: evMsgOrigem(e), p_id: id }).then(function (r) {
       if (r && r.mensagem) EVMSG.mapa[evMsgOrigem(e) + '|' + id] = r.mensagem;
@@ -9169,7 +9184,7 @@ function msgApi(id) {
     }).catch(function (er) { toast(er.message, 6000); }).then(function () { carregando(false); });
     return;
   }
-  if (!confirm('Enviar agora para ' + (msgLista ? msgLista.length : '') + ' pessoa(s) pela API oficial do WhatsApp?\nCada mensagem é cobrada pela Meta conforme a categoria do modelo.')) return;
+  if (!gPerguntar('Enviar agora?', 'Enviar agora para ' + (msgLista ? msgLista.length : '') + ' pessoa(s) pela API oficial do WhatsApp?\nCada mensagem é cobrada pela Meta conforme a categoria do modelo.', 'Enviar', function () { msgApi(id); })) return;
   carregando(true, 'Enviando...');
   chamar('msgEnviarAgora', { id: id }).then(function (r) {
     fechar(); sincronizar(false);
@@ -9204,7 +9219,7 @@ function msgBaixar(e, img, txt) {
 }
 function msgPerguntarFeito(id) {
   setTimeout(function () {
-    if (confirm('Conseguiu enviar a mensagem? Marcar como enviada?')) msgFeito(id);
+    gConfirmar('Mensagem enviada?', 'Conseguiu enviar a mensagem? Marcar como enviada?', 'Marcar como enviada', function () { msgFeito(id); });
   }, 1200);
 }
 function msgIndividual(id) {
@@ -9347,7 +9362,7 @@ function trvEncerrarConfirmar(tipo, id, k) {
   var aviso = k && +k.faltamRetirar ? '\n\nATENÇÃO: ' + k.faltamRetirar + ' criança(s) ainda no Kids sem retirada' + (k.pendentes && k.pendentes.length ? ':\n- ' + k.pendentes.join('\n- ') : '.') : '';
   // TRAVA24_3: reaberto pelo pastor e encerrado de novo trava na hora (o banco é quem trava)
   var reab = !!(TRAVAS[tipo][id] && TRAVAS[tipo][id].reabertoEm);
-  if (!confirm('Encerrar ' + (tipo === 'gc' ? 'o encontro' : 'o culto/evento') + '?\n\n' + (reab ? 'Ele foi reaberto para correção: ao encerrar, a edição trava na hora (só o pastor reabre de novo).' : 'Depois de 24 horas ninguém mais consegue editar (só o pastor reabre).') + aviso)) return;
+  if (!gPerguntar('Encerrar?', 'Encerrar ' + (tipo === 'gc' ? 'o encontro' : 'o culto/evento') + '?\n\n' + (reab ? 'Ele foi reaberto para correção: ao encerrar, a edição trava na hora (só o pastor reabre de novo).' : 'Depois de 24 horas ninguém mais consegue editar (só o pastor reabre).') + aviso, 'Encerrar', function () { trvEncerrarConfirmar(tipo, id, k); })) return;
   carregando(true, 'Encerrando...');
   v39RpcApp('v39_registro_encerrar', { p_church_id: cfg.usuario.igrejaId, p_tipo: tipo, p_id: id }).then(function (r) {
     var jaTrava = !!(r.travaEm && r.encerradoEm && new Date(r.travaEm).getTime() <= new Date(r.encerradoEm).getTime());   // TRAVA24_3: encerrado após reabrir
@@ -9706,7 +9721,7 @@ function evtCancelar(k) {
   var e = evtPor(k); if (!e) return;
   if (!podeEvtGC(e.gcId)) return toast('Sem permissão para cancelar eventos do GC.');
   if (Object.keys(e.presencas || {}).some(function (p) { return e.presencas[p] === 'P'; })) return toast('Este evento já tem visitante registrado e não pode ser cancelado.');
-  if (!confirm('Cancelar o evento ' + (e.titulo || '') + ' de ' + brCompleto(e.data) + '?')) return;
+  if (!gPerguntar('Cancelar o evento?', 'Cancelar o evento ' + (e.titulo || '') + ' de ' + brCompleto(e.data) + '?', 'Cancelar o evento', function () { evtCancelar(k); })) return;
   if (!evtUuid(e)) db.encontros = db.encontros.filter(function (x) { return x !== e; });   // nunca foi ao servidor: só sai do aparelho
   else { e.deleted = true; e.updatedAt = agora(); e._pend = true; }
   cfg.evtSel = ''; AGI = false; salvarCfg(); salvarDB(); render(); sincronizar(false); toast('Evento cancelado');
@@ -11175,12 +11190,12 @@ function instStatusAt(v) {
         if (mc === null) return;
         instStatusEnviar(id, st, mc);
       });
-    } else if (!confirm('Cancelar o atendimento ' + (a ? a.codigo : '') + '? O horário volta a ficar livre.')) return;
+    } else if (!gPerguntar('Cancelar o atendimento?', 'Cancelar o atendimento ' + (a ? a.codigo : '') + '? O horário volta a ficar livre.', 'Cancelar o atendimento', function () { instStatusAt(v); })) return;
   }
   instStatusEnviar(id, st, '');
 }
 function instStatusEnviar(id, st, motivoCanc) {   // PROMPT-1: resto do instStatusAt(), depois do motivo
-  if (st === 'faltou' && !confirm('Registrar falta?')) return;
+  if (st === 'faltou' && !gPerguntar('Registrar falta?', 'Registrar falta?', 'Registrar falta', function () { instStatusEnviar(id, st, motivoCanc); })) return;
   carregando(true, 'Salvando...');
   chamar('instStatus', { id: id, status: st, motivo: motivoCanc.trim() }).then(function () { toast(st === 'cancelado' ? 'Atendimento cancelado' : st === 'faltou' ? 'Falta registrada' : 'Atualizado ✓'); return carregarInst(true); })
     .catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); render(); });
@@ -11837,7 +11852,7 @@ function encCancelar(data) {
   var e = achaEnc(gcA(), data); if (!e) return;
   if (!podeGC(gcA(), 'abrir')) return toast('Só o líder cancela encontro.');   // GC_PERM_1
   if (marcados(e)) return toast('Este encontro já tem chamada lançada e não pode ser cancelado.');
-  if (!confirm('Cancelar o encontro de ' + brCompleto(data) + '?')) return;
+  if (!gPerguntar('Cancelar o encontro?', 'Cancelar o encontro de ' + brCompleto(data) + '?', 'Cancelar o encontro', function () { encCancelar(data); })) return;
   e.deleted = true; e.updatedAt = agora(); e._pend = true;
   salvarDB(); fechar(); render(); sincronizar(false); toast('Encontro cancelado');
 }
@@ -11927,7 +11942,7 @@ function aceitarPolitica() {
 }
 function sairTodos() {
   if (cfg.token === 'supabase-v39') { sair(true); return; }   // SAIR-1: na v39 o Sair já encerra todos os aparelhos
-  if (!confirm('Sair de TODOS os aparelhos onde você entrou (inclusive este)?')) return;
+  if (!gPerguntar('Sair de todos os aparelhos?', 'Sair de TODOS os aparelhos onde você entrou (inclusive este)?', 'Sair de todos', function () { sairTodos(); })) return;
   carregando(true, 'Encerrando sessões...');
   (cfg.token === 'supabase-v39' ? g2LogEvento('logout', 'saiu de todos os aparelhos').then(function () { return window.g2Push && window.g2Push.sair(); }).then(function () { return v39SignOut('global'); }) : chamar('sairTodos', {})).catch(function (e) { console.warn('[2Gather] sair de todos', e); }).then(function () {
     carregando(false); limparSessao(); mostrarTela('s-login'); erroEm('l-erro', 'Você saiu de todos os aparelhos. Entre novamente.');
@@ -11936,7 +11951,7 @@ function sairTodos() {
 }
 function encerrarSessoes(id) {
   var u = (usuariosCache || []).filter(function (x) { return x.id === id; })[0]; if (!u) return;
-  if (!confirm('Desconectar ' + u.nome + ' de todos os aparelhos? A pessoa precisará entrar de novo.')) return;
+  if (!gPerguntar('Desconectar?', 'Desconectar ' + u.nome + ' de todos os aparelhos? A pessoa precisará entrar de novo.', 'Desconectar', function () { encerrarSessoes(id); })) return;
   carregando(true, 'Encerrando...');
   chamar('encerrarSessoes', { id: id }).then(function () { toast('Sessões encerradas ✓'); fechar(); })
     .catch(function (e) { toast(e.message, 4500); }).then(function () { carregando(false); });
@@ -11944,11 +11959,11 @@ function encerrarSessoes(id) {
 function anonimizar(id) {
   var p = pessoaPor(id); if (!p) return;
   var v39a = cfg.token === 'supabase-v39';
-  if (!confirm('Anonimizar os dados de ' + p.nome + '?\n\nNome, telefone, endereço, nascimento e observações serão apagados de forma definitiva. ' +
+  if (!gPerguntar('Anonimizar os dados?', 'Anonimizar os dados de ' + p.nome + '?\n\nNome, telefone, endereço, nascimento e observações serão apagados de forma definitiva. ' +
     (v39a ? 'Também saem apelido, CPF, sexo e foto; do endereço ficam só cidade e UF. O acesso dela ao app é desligado. ' : '') +
     'Ficam só os números (presenças e totais' + (v39a ? ', lançamentos financeiros' : '') + '). ' +
     (v39a ? 'Prontuário e receitas não são apagados: se existirem, o app oferece restringir o cadastro. ' : '') +
-    'Use apenas quando a pessoa pedir a exclusão dos dados.')) return;
+    'Use apenas quando a pessoa pedir a exclusão dos dados.', 'Anonimizar', function () { anonimizar(id); })) return;
   gPedirTexto({ texto: 'Para confirmar, digite ANONIMIZAR', ok: 'Anonimizar' }).then(function (cf) {   // PROMPT-1
     if (cf !== 'ANONIMIZAR') return toast('Anonimização cancelada.');
     anonimizarEnviar(id, p);
@@ -11961,12 +11976,12 @@ function anonimizarEnviar(id, p) {   // PROMPT-1: resto da anonimização, depoi
     else { db.pessoas = db.pessoas.filter(function (x) { return x.id !== id; }).concat([r.pessoa]); salvarDB(); fechar(); render(); toast('Dados anonimizados ✓'); }
     if (r && r.avisoConta) lgpdRepetirConta(r.pedidoId, r.avisoConta);
   };
-  chamar('anonimizarPessoa', { id: id, confirmacao: 'ANONIMIZAR' }).then(fim).catch(function (e) {
+  chamar('anonimizarPessoa', { id: id, confirmacao: 'ANONIMIZAR' }).then(fim).catch(async function (e) {
     if (!(e && e.code === 'ANONYMIZATION_BLOCKED_HEALTH_RETENTION')) throw e;
     carregando(false);
-    if (!confirm(p.nome + ' tem prontuário ou receita: a guarda legal (20 anos) impede anonimizar.\n\nRestringir em vez de anonimizar? ' +
+    if (!(await gPergunta('Restringir o cadastro?', p.nome + ' tem prontuário ou receita: a guarda legal (20 anos) impede anonimizar.\n\nRestringir em vez de anonimizar? ' +
       'O cadastro some das listas, o acesso ao app é desligado e o pedido fica concluído como "restringido". Nenhum dado é apagado. ' +
-      'Depois é possível retirar a restrição em Configurações > Privacidade e LGPD > Pessoas restringidas.')) { toast('Nada foi alterado.'); return; }
+      'Depois é possível retirar a restrição em Configurações > Privacidade e LGPD > Pessoas restringidas.', 'Restringir'))) { toast('Nada foi alterado.'); return; }
     carregando(true, 'Restringindo...');
     return chamar('anonimizarPessoa', { id: id, confirmacao: 'ANONIMIZAR', modoSaude: 'restrict', pedidoId: e.pedidoId }).then(fim);
   }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
@@ -11974,12 +11989,15 @@ function anonimizarEnviar(id, p) {   // PROMPT-1: resto da anonimização, depoi
 /* LGPD-1: a parte da conta (Edge auth anonimizarConta) é idempotente; se falhou, oferece repetir só ela. */
 function lgpdRepetirConta(pedidoId, aviso) {
   setTimeout(function () {
-    if (!pedidoId || !window.G2_LGPD || !confirm(aviso + '\n\nTentar desligar o acesso e a foto de novo agora?')) { toast(aviso, 8000); return; }
+    var repetir = function () {
     carregando(true, 'Desligando acesso...');
     G2_LGPD.desligarConta(pedidoId).then(function (z) {
       carregando(false);
       if (z.ok) toast('Acesso ao app e foto desligados ✓'); else lgpdRepetirConta(pedidoId, z.aviso);
     });
+    };
+    if (!pedidoId || !window.G2_LGPD) { toast(aviso, 8000); return; }
+    gConfirmar('Tentar de novo?', aviso + '\n\nTentar desligar o acesso e a foto de novo agora?', 'Tentar agora', repetir, function () { toast(aviso, 8000); });
   }, 400);
 }
 function abrirAuditoria(filtro) {
@@ -12385,9 +12403,9 @@ function fechar() {
 /* ───────── eventos ───────── */
 var ACOES = {
   abrirPedidosAcesso: function () { if (window.G2_USUARIOS) G2_USUARIOS.abrir(); else toast('Atualize a página para abrir os pedidos de acesso.'); },
-  cfCadIgreja: function (v) {   // CAD-IGREJA-1
+  cfCadIgreja: async function (v) {   // CAD-IGREJA-1
     var novo = v === 'sim', ig = cfg.usuario && cfg.usuario.igrejaId;
-    if (!confirm(novo ? 'Liberar esta igreja no campo "Igreja" da tela Solicitar acesso?' : 'Tirar esta igreja da tela Solicitar acesso? Pedidos já enviados continuam na lista para liberar.')) return;
+    if (!(await gPergunta('Tela Solicitar acesso', novo ? 'Liberar esta igreja no campo "Igreja" da tela Solicitar acesso?' : 'Tirar esta igreja da tela Solicitar acesso? Pedidos já enviados continuam na lista para liberar.', 'Confirmar'))) return;
     v39RpcApp('v39_signup_church_set', { p_church_id: ig, p_aceita: novo })
       .then(function () { toast(novo ? 'Igreja liberada no cadastro ✓' : 'Igreja retirada do cadastro.'); })
       .catch(function (e) { toast(/SIGNUP_POLICY_REQUIRED/.test(String(e && (e.message || e.details))) ? 'Publique a Política de Privacidade antes de liberar o cadastro.' : 'Não foi possível salvar. Tente de novo.', 5000); })
@@ -12446,7 +12464,7 @@ var ACOES = {
     instCdIgreja: function (v) { instCd.igreja = v === '1'; instCdTela(); if (instCd.igreja) setTimeout(function () { try { $('cd-busca').focus(); } catch (e) {} }, 250); },
     instCdEscolher: function (v) { var x = (instCd.res || []).filter(function (r) { return r.id === v; })[0]; if (x) instCdConcluir({ id: x.id, nome: x.nome, codigo: x.codigo, autorizou: x.autorizou }); },
     instCdSalvar: instCdSalvar,
-    instAgendaForm: function (v) { instAgendaForm(v); }, instAgendaSalvar: function () { instAgendaSalvar(); }, instAgendaExcluir: function () { if (confirm('Excluir esta agenda? Os atendimentos já realizados continuam guardados.')) instAgendaSalvar(true); },
+    instAgendaForm: function (v) { instAgendaForm(v); }, instAgendaSalvar: function () { instAgendaSalvar(); }, instAgendaExcluir: function () { gConfirmar('Excluir a agenda?', 'Excluir esta agenda? Os atendimentos já realizados continuam guardados.', 'Excluir', function () { instAgendaSalvar(true); }); },
     instBloqAdd: function () { var d = $('ag-bloqd').value; if (d && instAgForm.bloq.indexOf(d) < 0) { instAgForm.bloq.push(d); pintarBloq(); } $('ag-bloqd').value = ''; },
     instBloqRem: function (v) { instAgForm.bloq = instAgForm.bloq.filter(function (x) { return x !== v; }); pintarBloq(); },
     instEmBreve: function (v) { abrirModal('<h2>' + esc(v) + '</h2><div class="g-alert g-alert--warning" style="margin-top:8px"><b>Em construção.</b> Entrada e saída de produtos, saldo em estoque, limite de entrega por pessoa' + (/Farm/.test(v) ? ' e receita registrada com imagem para medicamentos' : '') + ' — usando a mesma base de pessoas do Instituto.</div><div class="gap"></div><button class="g-btn g-btn--primary" data-a="fechar">Entendi</button>'); },
@@ -12456,7 +12474,7 @@ var ACOES = {
     muralTipo: function (v) { var t = $('mural-txt') ? $('mural-txt').value : ''; muralTipo = v; render(); if ($('mural-txt')) $('mural-txt').value = t; },
     muralFiltro: function (v) { muralFiltro = v; render(); },
     muralPostar: function () { var t = ($('mural-txt').value || '').trim(); if (t.length < 3) return toast('Escreva a mensagem.'); muralAcao('muralPostar', { tipo: muralTipo, texto: t }, 'Publicado no mural ✓'); },
-    muralApagar: function (v) { if (confirm('Apagar esta mensagem do mural?')) muralAcao('muralApagar', { id: v }, 'Mensagem apagada'); },
+    muralApagar: function (v) { gConfirmar('Apagar mensagem?', 'Apagar esta mensagem do mural?', 'Apagar', function () { muralAcao('muralApagar', { id: v }, 'Mensagem apagada'); }); },
     muralOrar: function (v) { muralAcao('muralOrar', { id: v }); }, muralReagir: muralReagir, notifAtivar: notifAtivar,
     filtroCh: function (v) { filtroCh = v; render(); }, chTodosP: chTodosP,
     cadPasso: cadAvancar,
@@ -12536,7 +12554,7 @@ var ACOES = {
     cfCorrigirBairros: function () {
       var mud = JSON.stringify((lerCfgForm() || {}).bairros || []) !== JSON.stringify((igr.config && igr.config.bairros) || []);
       if (mud) return toast('Salve as configurações antes de corrigir os cadastros.');
-      if (confirm('Ajustar a grafia do bairro nos cadastros para os nomes da lista?')) corrigirGrafiaBairros();
+      gConfirmar('Ajustar os bairros?', 'Ajustar a grafia do bairro nos cadastros para os nomes da lista?', 'Ajustar', corrigirGrafiaBairros);
     },
     filtroM: function (v) { filtroM = v; render(); }, irLetra: azIr, fichaPessoa: fichaPessoa,
     perfilEditar: function (v) { var p = pessoaPor(v); if (!p) return; if (p.gcId && cfg.modo === 'gc' && p.gcId === gcA()) abrirPessoa(v); else if (p.gcId) abrirPessoa(v); else lvEditar(v); }, csvConsulta: csvConsulta,
@@ -12884,7 +12902,7 @@ function partInstAdd(id) {
   var x = ((partInstCtx && partInstCtx.res) || []).filter(function (r) { return r.id === id; })[0]; if (!x) return;
   var novo = { chave: 'p:' + x.id, nome: x.nome, apelido: '', fone: '', origem: x.igreja ? 'pessoa' : 'instituto', codigo: x.codigo };
   if (x.autorizou === false) {
-    if (!confirm(x.nome + ' ainda não tem a autorização de uso dos dados (LGPD) registrada.\n\nConfirme que a pessoa autorizou o uso dos dados para este curso. Incluir?')) return;
+    if (!gPerguntar('Autorização LGPD', x.nome + ' ainda não tem a autorização de uso dos dados (LGPD) registrada.\n\nConfirme que a pessoa autorizou o uso dos dados para este curso. Incluir?', 'Incluir', function () { partInstAdd(id); })) return;
     novo.autorizadoAgora = true;
   }
   partSel[novo.chave] = novo; partInstAtualizar();
@@ -12893,7 +12911,7 @@ function partInstNovo(p) {
   if (!partInstCtx) return fechar();
   var novo = { chave: 'p:' + p.id, nome: p.nome, apelido: '', fone: '', origem: 'pessoa', codigo: p.codigo };
   if (p.autorizou === false) {
-    if (!confirm(p.nome + ' ainda não tem a autorização de uso dos dados (LGPD) registrada.\n\nConfirme que a pessoa autorizou o uso dos dados para este curso. Incluir?')) { partInstTela(); return; }
+    if (!gPerguntar('Autorização LGPD', p.nome + ' ainda não tem a autorização de uso dos dados (LGPD) registrada.\n\nConfirme que a pessoa autorizou o uso dos dados para este curso. Incluir?', 'Incluir', function () { partInstNovo(p); }, function () { partInstTela(); })) return;
     novo.autorizadoAgora = true;
   }
   partSel[novo.chave] = novo; partInstTela();
@@ -13480,7 +13498,7 @@ if (cfg.token && cfg.usuario) {
 }
 else mostrarTela('s-login');
 
-window.__gc = { igreja: igrNome, fotoCulto: fotoCulto, toast: toast, gMsg: gMsg, gConfirmar: gConfirmar, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
+window.__gc = { igreja: igrNome, fotoCulto: fotoCulto, toast: toast, gMsg: gMsg, gConfirmar: gConfirmar, gPerguntar: gPerguntar, gPergunta: gPergunta, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
   estRecarregar: function () { estD = { mercado: estNovo(), farmacia: estNovo() }; if (cfg.token && /^inst(mercado|farmacia)$/.test(cfg.aba || '')) render(); },
   instRecarregar: function () { instD.t = 0; instD.carregando = false; if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '')) render(); },
     instFoto: function (pid, url) { if (instD.pac && instD.pac[pid]) instD.pac[pid].foto = url; },

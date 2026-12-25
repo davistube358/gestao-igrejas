@@ -2452,15 +2452,15 @@ function itensAbertos(f) {
     if (!arq) return;
     if (arq.size > 3 * 1024 * 1024) return toast('Arquivo grande demais (máx. 3 MB).');
     var fr = new FileReader();
-    fr.onload = function () {
+    fr.onload = async function () {
       var r = lerExtrato(arq.name, String(fr.result || ''));
       if (r.erro) return toast(r.erro);
       if (!r.linhas.length) return toast('Nenhuma linha reconhecida. Use OFX, ou CSV com data;descrição;valor.');
       if (r.fonte === 'csv') {   // CSV-1: prévia antes de gravar
         var ent = 0, sai = 0; r.linhas.forEach(function (l) { if (l.valor > 0) ent += l.valor; else sai -= l.valor; });
-        if (!confirm('Conferir antes de importar\n\n' + r.linhas.length + ' linha(s) · entradas ' + brl(ent) + ' · saídas ' + brl(sai) +
+        if (!(await window.__gc.gPergunta('Conferir antes de importar', r.linhas.length + ' linha(s) · entradas ' + brl(ent) + ' · saídas ' + brl(sai) +
           (r.ignoradas ? '\n' + r.ignoradas + ' linha(s) sem valor reconhecido ficaram de fora' : '') + '\n\n' +
-          r.linhas.slice(0, 5).map(function (l) { return dataBR(l.data) + '  ' + brl(l.valor) + '  ' + l.descricao.slice(0, 30); }).join('\n') + '\n\nImportar?')) return;
+          r.linhas.slice(0, 5).map(function (l) { return dataBR(l.data) + '  ' + brl(l.valor) + '  ' + l.descricao.slice(0, 30); }).join('\n'), 'Importar'))) return;
       }
       rpc('v39_fin_statement_import', C({ p_account: S.concConta, p_lines: r.linhas, p_source: r.fonte, p_file: arq.name }))
         .then(function (x) { toast('Extrato: ' + x.novas + ' linha(s) nova(s), ' + x.repetidas + ' repetida(s).'); S.cache = null; recarregar(); })

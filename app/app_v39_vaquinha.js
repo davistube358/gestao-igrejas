@@ -256,8 +256,8 @@
         'Valor registrado.', function (r) { if (r && r.atingiu) festa(v); });
     },
     estornar: function (id) { comMotivo('Desfazer este valor. Informe o motivo:', function (m) { return U().rpc('v39_vaq_estorno', { p_id: id, p_reason: m }); }, 'Valor desfeito.'); },
-    excluir: function (id) {
-      if (!window.confirm('Excluir esta vaquinha? Ela ainda não começou e sai da lista.')) return;
+    excluir: async function (id) {
+      if (!(await window.__gc.gPergunta('Excluir a vaquinha?', 'Excluir esta vaquinha? Ela ainda não começou e sai da lista.', 'Excluir'))) return;
       U().rpc('v39_vaq_cancelar', { p_id: id, p_reason: '' }).then(function () { U().toast('Vaquinha excluída.'); recarregar(); }).catch(function (e) { U().toast(erro(e), true); });
     },
     cancelar: function (id) { comMotivo('Cancelar a vaquinha. Informe o motivo:', function (m) { return U().rpc('v39_vaq_cancelar', { p_id: id, p_reason: m }); }, 'Vaquinha cancelada.'); },

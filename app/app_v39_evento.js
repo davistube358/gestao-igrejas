@@ -118,7 +118,7 @@
     gravar('v39_min_event_comment', { ministerioId: S.m.id, eventoId: S.e.id, texto: t }, 'Recado enviado.', comentarios);
   }
   function apagar(id) {
-    if (!window.confirm('Remover este recado?')) return;
+    if (!window.__gc.gPerguntar('Remover recado?', 'Remover este recado?', 'Remover', function () { apagar(id); })) return;
     gravar('v39_min_event_comment', { ministerioId: S.m.id, eventoId: S.e.id, removerId: id }, 'Recado removido.', comentarios);
   }
 
