@@ -247,6 +247,7 @@
   }
   function semFuncao(e) { return /PGRST202|find the function/i.test(String((e && (e.message || e.code)) || '')); }
   function toast(msg, erro) {
+    var gm = G(); if (gm && gm.gMsg) return gm.gMsg(msg, erro);   // MSG-TELAS-1
     var d = document.createElement('div');
     d.textContent = msg; d.setAttribute('role', 'status');
     d.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;max-width:90vw;padding:10px 16px;border-radius:12px;font-size:13.5px;font-weight:600;color:var(--g-on-ink);box-shadow:var(--g-shadow-lg);background:' + (erro ? 'var(--g-danger)' : 'var(--g-success)');

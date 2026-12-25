@@ -37,7 +37,7 @@
   function igrejaId() { var u = cfg().usuario || {}; return cfg().token === 'supabase-v39' && uuid(u.igrejaId) ? u.igrejaId : null; }
   function igrejaNome() { var g = G(); return (g && g.igreja && g.igreja()) || '2Gather'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function toast(m, erro) { var g = G(); if (g && g.toast) g.toast(m, erro ? 6000 : 2800); }
+  function toast(m, erro) { var g = G(); if (g && g.gMsg) return g.gMsg(m, erro); if (g && g.toast) g.toast(m, erro ? 6000 : 2800); }
   function modal(h) { var g = G(); if (g) g.abrirModal(h); }
   function fechar() { var g = G(); if (g) g.fechar(); }
   function $(id) { return document.getElementById(id); }
@@ -894,7 +894,7 @@
     },
     compartilhar: function () { var t = textoComprovante(); if (navigator.share) navigator.share({ text: t }).catch(function () {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); },
     confirmar: function (id, b, c, el) { var a = atendPor(id); if (a) situacao(a, 'confirmed', '', el); },
-    faltou: function (id, b, c, el) { var a = atendPor(id); if (!a || !window.confirm('Registrar falta?')) return; if ($('gab-pr')) fechar(); situacao(a, 'no_show', '', el); },
+    faltou: function (id, b, c, el) { var a = atendPor(id); if (!a) return; G().gConfirmar('Registrar falta?', a.protocolo || '', 'Sim, registrar', function () { if ($('gab-pr')) fechar(); situacao(a, 'no_show', '', el); }); },
     cancelar: function (id) {
       var a = atendPor(id); if (!a) return;
       window.gPedirTexto({ texto: 'Cancelar o atendimento ' + a.protocolo + '? O horário volta a ficar livre.\nInforme o motivo (mín. 3 letras):', valor: '',
@@ -919,15 +919,17 @@
       }).catch(function (e) { var el = $('gab-agendas'); if (el) el.innerHTML = '<div class="g-alert g-alert--danger">' + esc(msg(e)) + '</div>'; });
     },
     excSim: function (id, b, c, el) {
-      if (!window.confirm('Confirmar a exclusão? Os atendimentos pendentes serão cancelados e entram na lista para reagendar.')) return;
-      ocupar(el, rpc('v39_gab_agenda_confirm', { p_id: id, p_confirmar: true }).then(function (r) {
-        toast('Agenda excluída ✓'); S.agenda = ''; S.pnEm = 0;
-        return carregar(true).then(carregarReag).then(function () { if (r && r.reagendar) telaReagendar(); });
-      }));
+      G().gConfirmar('Confirmar a exclusão?', 'Os atendimentos pendentes serão cancelados e entram na lista para reagendar.', 'Sim, excluir', function () {
+        ocupar(el, rpc('v39_gab_agenda_confirm', { p_id: id, p_confirmar: true }).then(function (r) {
+          toast('Agenda excluída ✓'); S.agenda = ''; S.pnEm = 0;
+          return carregar(true).then(carregarReag).then(function () { if (r && r.reagendar) telaReagendar(); });
+        }));
+      });
     },
     excNao: function (id, b, c, el) {
-      if (!window.confirm('Recusar o pedido? A agenda continua ativa.')) return;
-      ocupar(el, rpc('v39_gab_agenda_confirm', { p_id: id, p_confirmar: false }).then(function () { toast('Pedido recusado ✓'); return carregar(true); }));
+      G().gConfirmar('Recusar o pedido?', 'A agenda continua ativa.', 'Sim, recusar', function () {
+        ocupar(el, rpc('v39_gab_agenda_confirm', { p_id: id, p_confirmar: false }).then(function () { toast('Pedido recusado ✓'); return carregar(true); }));
+      });
     },
     reagendarLista: telaReagendar,
     reagZap: function (id) {
@@ -937,13 +939,14 @@
     },
     reagMarcar: function (id) { var a = reagPor(id); if (!a) return; S.fl = { agenda: '', data: '', hora: '', q: '', res: null, pessoa: { id: a.pessoaId, nome: a.pessoaNome, codigo: a.pessoaCodigo }, assunto: '', fim: null }; fluxo(); },
     reagFeito: function (id, b, c, el) {
-      if (!window.confirm('Tirar da lista? Use quando a pessoa já foi atendida por outro caminho ou não quer remarcar.')) return;
-      ocupar(el, rpc('v39_gab_reagendar_feito', { p_appointment_id: id }).then(function () { return carregarReag().then(telaReagendar); }));
+      G().gConfirmar('Tirar da lista?', 'Use quando a pessoa já foi atendida por outro caminho ou não quer remarcar.', 'Sim, tirar', function () {
+        ocupar(el, rpc('v39_gab_reagendar_feito', { p_appointment_id: id }).then(function () { return carregarReag().then(telaReagendar); }));
+      });
     },
     horarios: formHorarios, copiarSegunda: copiarSegunda, salvarHorarios: function (id, b, c, el) { salvarHorarios(id, el); },
     indisp: function (id) { formExcecao('unavailable', id); }, extra: function (id) { formExcecao('extra', id); },
     salvarExc: function (a, b, c, el) { salvarExcecao(false, el); }, confirmarExc: function (a, b, c, el) { salvarExcecao(true, el); },
-    tirarExc: function (id, b, c, el) { if (!window.confirm('Cancelar este registro? Os horários voltam ao padrão.')) return; ocupar(el, rpc('v39_gab_availability_cancel', { p_id: id }).then(function () { toast('Cancelado ✓'); return carregar(true); })); },
+    tirarExc: function (id, b, c, el) { G().gConfirmar('Cancelar este registro?', 'Os horários voltam ao padrão.', 'Sim, cancelar', function () { ocupar(el, rpc('v39_gab_availability_cancel', { p_id: id }).then(function () { toast('Cancelado ✓'); return carregar(true); })); }); },
     ficha: abrirFicha, atender: atender, salvarNota: function (m, b, c, el) { salvarNota(m === '1', el); }, imprimir: imprimir
   };
   document.addEventListener('click', function (ev) {

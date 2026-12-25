@@ -213,6 +213,12 @@
 @keyframes cad-balanca { 15% { transform: rotate(-12deg) scale(1.08); } 30% { transform: rotate(10deg) scale(1.08); } 45% { transform: rotate(-6deg); } 60% { transform: rotate(0); } }
 @keyframes cad-respira { 50% { transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .cad-av, .cad-av::after, .cad-av svg, .cad-av path { animation: none !important; } }
+/* MSG-TELAS-1: a mesma mensagem, em camada própria por cima de qualquer janela */
+.g-msg { position: fixed; inset: 0; z-index: 10060; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--g-ink) 45%, transparent); }
+.g-msg__folha { box-sizing: border-box; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; background: var(--g-surface); color: var(--g-ink); border-radius: var(--g-r-lg) var(--g-r-lg) 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); box-shadow: var(--g-shadow-lg); }
+.g-msg__folha p { overflow-wrap: anywhere; }
+body:has(> #g-msg) .g2x-x { visibility: hidden !important; }   /* o X da janela de baixo não passa por cima */
+@media (min-width: 769px) { .g-msg { align-items: center; } .g-msg__folha { border-radius: var(--g-r-lg); } }
 /* "Falta aqui" maior */
 .cad-etapas #main #cad-roteiro .g-alert.cad-passo-falta { padding: 10px 12px; border: 2px solid currentColor; }
 .cad-etapas #main #cad-roteiro .g-alert.cad-passo-falta > b { font-size: 15px; }

@@ -111,6 +111,68 @@ function nomeChamado(p) { return String(p.apelido || '').trim() || pri(p.nome); 
 function num1(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ','); }
 var toastT;
 function toast(msg, ms) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(function () { t.style.display = 'none'; }, ms || 2800); }
+/* MSG-TELAS-1 (24/12/2026, mockup aprovado): Usuários, Ministérios, Mensagens e Gabinete avisam no padrão do cadastro
+   (ícone animado), numa camada própria POR CIMA da janela aberta, para não apagar o que foi digitado.
+   ok/in fecham sozinhos; at/no esperam "Entendi"; q pergunta antes de agir. */
+var gMsgAtual = null, gMsgFila = [];
+function gMsgTipo(m, erro) {
+  if (/(foi feito|foi salvo|foram salvos|agendado|trocado|salvo)[^.]*[,✓] .*(mas|não saiu|não foi)/i.test(m)) return 'at';
+  if (/✓/.test(m)) return 'ok';
+  if (/^(Informe|Escolha|Preencha|Escreva|Marque|Selecione|Digite|Dê |Confirme|Aguarde|Cadastre|A data|A quantidade|O aviso no app|O limite|Use uma|Toque|Idade|Usuário:|Intervalo|Publique|Mensagem para grupo)/.test(m)) return 'at';
+  if (erro || /^(Não|Arquivo|Formato|Somente|Só |Sem a )|não foi possível|não tem|sem permissão|inválid|falhou/i.test(m)) return 'no';
+  if (/salv[oa]|excluíd[oa]|recusado|suspenso|reagendado|saiu da equipe|retirad[oa]|cancelad[oa]|alterad[oa]|somad[oa]|reenviad[oa]|inativad[oa]|registrad[oa]|Perfil dado|Acesso dado|Copiado|reimpressão/i.test(m)) return 'ok';
+  return 'in';
+}
+function gMsg(msg, erro) {
+  var m = String(msg == null ? '' : msg);
+  if (!m) return;
+  if (/(\.\.\.|…)$/.test(m)) return toast(m, 8000);   // andamento: continua o aviso curto
+  var t = gMsgTipo(m, erro), titulo = '', texto = m, i = m.indexOf('✓');
+  if (i > 0 && i <= 60) { titulo = m.slice(0, i).trim(); texto = m.slice(i + 1).replace(/^[\s.]+/, ''); }
+  else {
+    texto = m.replace(/\s*✓/, '');
+    titulo = t === 'ok' ? 'Deu certo' : t === 'no' ? 'Não deu certo' : t === 'at' && /^(Informe|Escolha|Preencha|Escreva|Marque|Selecione|Digite|Dê |A data|A quantidade)/.test(m) ? 'Falta uma informação' : t === 'at' ? 'Atenção' : 'Aviso';
+  }
+  gMsgPor({ t: t, titulo: titulo, texto: texto });
+}
+function gConfirmar(titulo, texto, sim, fn) { gMsgPor({ t: 'q', titulo: titulo, texto: texto, sim: sim, fn: fn }); }
+function gMsgEspera(x) { return x.t === 'at' || x.t === 'no' || x.t === 'q'; }
+function gMsgPor(x) {
+  var a = gMsgAtual;
+  if (a && gMsgEspera(a.x)) {
+    if (a.x.titulo !== x.titulo || a.x.texto !== x.texto) gMsgFila.push(x);
+    return;
+  }
+  if (a) gMsgTirar();
+  gMsgAbrir(x);
+}
+function gMsgAbrir(x) {
+  var d = document.createElement('div'), espera = gMsgEspera(x);
+  d.id = 'g-msg'; d.className = 'g-msg'; d._g2permitir = true;   // o toque fora é tratado aqui, não pelo módulo de pop-ups
+  d.innerHTML = '<div class="g-msg__folha cad-msg" role="' + (espera ? 'alertdialog' : 'status') + '" aria-label="' + esc(x.titulo) + '">' + cadIcone(x.t) + '<h2 class="g-h2">' + esc(x.titulo) + '</h2><p>' + esc(x.texto) + '</p>' +
+    (x.t === 'q' ? '<button type="button" class="g-btn g-btn--primary g-btn--lg" data-gmsg="sim">' + esc(x.sim) + '</button><button type="button" class="g-btn g-btn--outline g-btn--lg" data-gmsg="nao">Cancelar</button>'
+      : espera ? '<button type="button" class="g-btn g-btn--primary g-btn--lg" data-gmsg="nao">Entendi</button>' : '') + '</div>';
+  d.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    var b = ev.target.closest('[data-gmsg]');
+    if (!b) { if (!espera) gMsgFechar(); return; }
+    var sim = b.getAttribute('data-gmsg') === 'sim';
+    gMsgFechar(); if (sim && x.fn) x.fn();
+  });
+  var foco = document.activeElement;
+  gMsgAtual = { x: x, el: d, foco: espera ? foco : null, t: 0 };
+  var tc = $('toast'); if (tc) tc.style.display = 'none';
+  document.body.appendChild(d);
+  if (espera) { var bt = d.querySelector('[data-gmsg]'); if (bt) bt.focus(); }
+  else gMsgAtual.t = setTimeout(gMsgFechar, Math.min(6500, Math.max(2200, (x.titulo.length + x.texto.length) * 60)));
+}
+function gMsgTirar() {
+  var a = gMsgAtual; if (!a) return;
+  gMsgAtual = null; clearTimeout(a.t); a.el.remove();
+  if (a.foco && a.foco.isConnected && a.foco.focus) a.foco.focus();
+}
+function gMsgFechar() { gMsgTirar(); if (gMsgFila.length) gMsgAbrir(gMsgFila.shift()); }
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && gMsgAtual) { ev.stopImmediatePropagation(); ev.preventDefault(); gMsgFechar(); } }, true);
 /* PROMPT-1: janela própria no lugar da caixa nativa window.prompt. O app instalado (PWA) no Android/Chrome lançou o erro "...is not supported"
    (log de 04/12/2026) e travava motivo da falta, justificativa do Lar de Vida, recusas etc. Mesmo texto, mesmo valor inicial;
    Cancelar (botão, X do POPUP-4 ou Esc) devolve null, como a caixa nativa. o.erro(valor) devolve a mensagem de validação: a janela
@@ -13409,7 +13471,7 @@ if (cfg.token && cfg.usuario) {
 }
 else mostrarTela('s-login');
 
-window.__gc = { igreja: igrNome, fotoCulto: fotoCulto, toast: toast, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
+window.__gc = { igreja: igrNome, fotoCulto: fotoCulto, toast: toast, gMsg: gMsg, gConfirmar: gConfirmar, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
   estRecarregar: function () { estD = { mercado: estNovo(), farmacia: estNovo() }; if (cfg.token && /^inst(mercado|farmacia)$/.test(cfg.aba || '')) render(); },
   instRecarregar: function () { instD.t = 0; instD.carregando = false; if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '')) render(); },
     instFoto: function (pid, url) { if (instD.pac && instD.pac[pid]) instD.pac[pid].foto = url; },
