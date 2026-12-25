@@ -19,7 +19,7 @@
     }).then(function (r) { if (r.error) throw r.error; return r.data; });
   }
   function erro(e) { return String((e && (e.message || e.details)) || e || 'Erro').replace(/^[A-Z_]{4,}:\s*/, ''); }
-  function toast(msg, ms) { var t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, ms || 4000); }
+  function toast(msg, ms) { if (window.__gc && window.__gc.gMsg) return window.__gc.gMsg(msg, false, ms); var t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, ms || 4000); }
   function motivo(texto) {
     return window.gPedirTexto({ texto: texto + '\n\nMotivo (obrigatório):', valor: '', erro: 'Informe um motivo (mínimo 3 letras).' })
       .then(function (m) { return m === null || String(m).trim().length < 3 ? null : String(m).trim(); });

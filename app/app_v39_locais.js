@@ -34,7 +34,7 @@
       return (b.__rpcOriginal || b.rpc).call(b, nome, args);
     }).then(function (r) { if (r.error) throw r.error; return r.data; });
   }
-  function toast(m, erro) { if (typeof window.toast === 'function') window.toast(m, erro ? 6000 : 2800); }
+  function toast(m, erro) { var g = window.__gc; if (g && g.toast) g.toast(m, erro ? 6000 : 2800); }   // MSG-TELAS-2: window.toast era o elemento #toast, e o aviso se perdia
   function modal(h) { var g = G(); if (g.abrirModal) g.abrirModal(h); }
   function fechar() { var g = G(); if (g.fechar) g.fechar(); }
   function repintar() { var g = G(); try { if (g.render) g.render(); } catch (e) { /* tela sem render */ } }

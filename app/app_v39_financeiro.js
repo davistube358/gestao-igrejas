@@ -298,6 +298,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     return 'Não foi possível concluir. Tente novamente.';
   }
   function toast(msg, ms) {
+    if (window.__gc && window.__gc.gMsg) return window.__gc.gMsg(msg, false, ms);   // MSG-TELAS-2
     var t = $('g2f-toast');
     if (!t) { t = document.createElement('div'); t.id = 'g2f-toast'; document.body.appendChild(t); }
     t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t);
