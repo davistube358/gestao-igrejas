@@ -237,7 +237,7 @@
     }
   }
   async function desvincular(ident, btn) {
-    if (!confirm('Desvincular a conta Google? Você continua entrando com o seu usuário e senha.')) return false;
+    if (!(await window.__gc.gPergunta('Desvincular o Google?', 'Desvincular a conta Google? Você continua entrando com o seu usuário e senha.', 'Desvincular'))) return false;
     if (btn) btn.disabled = true;
     try {
       var cl = await cliente();

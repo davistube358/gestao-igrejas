@@ -42,7 +42,7 @@
   function musicas() { var m = U().minAtual(); if (m && EV && window.G2_REP && G2_REP.gerarPara) G2_REP.gerarPara(m, EV); }
   function excluir() {
     var m = U().minAtual(), e = EV; if (!m || !e) return;
-    if (!window.confirm('Excluir a escala deste culto? Ela é apagada de vez, em rascunho ou publicada, e não dá para recuperar. Quem já tinha sido avisado recebe um aviso. O culto continua na agenda.')) return;
+    if (!window.__gc.gPerguntar('Excluir a escala?', 'Excluir a escala deste culto? Ela é apagada de vez, em rascunho ou publicada, e não dá para recuperar. Quem já tinha sido avisado recebe um aviso. O culto continua na agenda.', 'Excluir', function () { excluir(); })) return;
     var feito = function () { U().fecharModal(); U().toast('Escala excluída.'); G2_MIN.recarregar(); };
     var p = U().rpc('v39_min_event_schedule_delete', { p: { ministerioId: m.id, eventoId: e.id } });
     p.then(feito).catch(erro);

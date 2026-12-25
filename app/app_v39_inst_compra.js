@@ -244,7 +244,7 @@
     lerForm();
     var msg = validar(); if (msg) { mostrarErro(msg); return; }
     var d = despDe(S.despesaId) || {}, linhas = S.itens.filter(function (it) { return num(it.qtd) > 0; });
-    if (!confirm('Registrar a entrada no estoque ligada à despesa de ' + (d.fornecedor || 'fornecedor') + ' (' + brl(d.valor) + ')?')) return;
+    if (!window.__gc.gPerguntar('Registrar a entrada?', 'Registrar a entrada no estoque ligada à despesa de ' + (d.fornecedor || 'fornecedor') + ' (' + brl(d.valor) + ')?', 'Registrar', function () { salvar(btn); })) return;
     btn.disabled = true; btn.textContent = 'Registrando…';
     rpc('v39_est_purchase_link', { p: { tipo: S.tipo, despesaId: S.despesaId, obs: S.obs,
       itens: linhas.map(function (it) { return { produtoId: it.produtoId, qtd: num(it.qtd), lote: it.lote, validade: it.validade }; }) } })
@@ -268,7 +268,7 @@
         if (motivo === null) return;
         encerrarEnviar(btn, d, motivo);
       });
-    } else if (!confirm('Encerrar o recebimento desta despesa? Ela deixa de aparecer para novas entradas.')) return;
+    } else if (!window.__gc.gPerguntar('Encerrar o recebimento?', 'Encerrar o recebimento desta despesa? Ela deixa de aparecer para novas entradas.', 'Encerrar', function () { encerrar(btn); })) return;
     encerrarEnviar(btn, d, '');
   }
   function encerrarEnviar(btn, d, motivo) {   // PROMPT-1: resto do encerrar(), depois do motivo
@@ -280,7 +280,7 @@
   }
   function reabrir(id) {
     var d = despDe(id); if (!d || d.finalizacao !== 'manual') return aviso('Só dá para reabrir o que foi encerrado à mão. Recebido 100% fica bloqueado; para receber mais, estorne a entrada.');
-    if (!confirm('Reabrir o recebimento desta despesa?')) return;
+    if (!window.__gc.gPerguntar('Reabrir o recebimento?', 'Reabrir o recebimento desta despesa?', 'Reabrir', function () { reabrir(id); })) return;
     rpc('v39_est_expense_finish', { p_expense: id, p_tipo: S.tipo, p_done: false }).catch(function (e) { throw erro(e); })
       .then(function () { return carregarDespesas(); }).then(function () { pintar(); aviso('Recebimento reaberto.'); })
       .catch(function (e) { mostrarErro(e.message); });

@@ -167,7 +167,7 @@
       caixa.appendChild(lf);
       lf.querySelector('.g2-liga').addEventListener('click', async function () {
         if (!aqui) { if (await ativar(this)) formas(alvo); return; }
-        if (!confirm('Desligar o Face ID / digital neste aparelho? Você continua entrando com a sua senha.')) return;
+        if (!(await window.__gc.gPergunta('Desligar o Face ID?', 'Desligar o Face ID / digital neste aparelho? Você continua entrando com a sua senha.', 'Desligar'))) return;
         this.disabled = true;
         try { await remover(meu); guardarId(u.id, ''); toast('Face ID / digital desligado.'); formas(alvo); }
         catch (e) { console.warn('[2Gather][passkey] remover', e && e.message); this.disabled = false; toast('Não foi possível desligar agora. Tente de novo.'); }
@@ -181,7 +181,7 @@
           d.innerHTML = '<div class="g2-forma__tx"><span>' + escH(p.friendly_name || 'Aparelho') + '</span><span class="g-muted g-sm">ativado em ' + quando(p.created_at) + '</span></div>' +
             '<button type="button" class="g-btn g-btn--outline g-btn--sm">Remover</button>';
           d.querySelector('button').addEventListener('click', async function () {
-            if (!confirm('Remover este aparelho? Ele deixará de entrar sem senha.')) return;
+            if (!(await window.__gc.gPergunta('Remover aparelho?', 'Remover este aparelho? Ele deixará de entrar sem senha.', 'Remover'))) return;
             this.disabled = true;
             try { await remover(p.id); toast('Aparelho removido.'); formas(alvo); }
             catch (e) { this.disabled = false; toast('Não foi possível remover agora. Tente de novo.'); }
