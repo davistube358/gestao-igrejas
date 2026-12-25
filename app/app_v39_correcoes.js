@@ -146,12 +146,14 @@
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.hero[data-g2c-id="mensagem"]') && window.G2_PUBLICO) { ev.preventDefault(); window.G2_PUBLICO.ler(); }
   });
   /* FAIXA-IMG-1: os outros cultos/eventos que vem pela frente e tem imagem na mensagem ganham um quadro proprio.
-     A imagem vem do app.js (fotoCulto), que so a entrega a quem pode ver eventos. */
+     A imagem vem do app.js (fotoCulto), que so a entrega a quem pode ver eventos.
+     FAIXA-IMG-3: no maximo 3 quadros, de eventos dos proximos 30 dias. */
   function slidesImagem(temAgenda, hero) {
     var g = G(); if (!g || !g.fotoCulto) return [];
     var hj = hoje(), agM = new Date().getHours() * 60 + new Date().getMinutes();
+    var ate = parse(hj); ate.setDate(ate.getDate() + 30); var ateIso = iso(ate);
     return eventos().filter(function (e) {
-      if (!e.temImg || e.status === 'cancelled' || e.data < hj) return false;
+      if (!e.temImg || e.status === 'cancelled' || e.data < hj || e.data > ateIso) return false;
       if (hero.querySelector('[data-hero-foto="' + e.id + '"]')) return false;   // ja esta no quadro principal
       if (e.data > hj) return true;
       var f = minStr(e.fim) !== null ? minStr(e.fim) : (minStr(e.inicio) !== null ? minStr(e.inicio) + 120 : 1440);
@@ -160,7 +162,7 @@
       var foto = g.fotoCulto(e);
       return foto ? slide('img-' + e.id, 'agenda', e.data === hj ? 'HOJE' : 'VEM AÍ', esc(e.titulo || 'Evento'), esc(quando(e.data, e.inicio)), '',
         temAgenda ? ['Abrir agenda', 'aba', 'cultos'] : null, foto) : null;
-    }).filter(Boolean);
+    }).filter(Boolean).slice(0, 3);
   }
   function montarSlides(temAgenda, hero) {
     var l = [], cu = proximoCulto(), msg = slideMensagem();
