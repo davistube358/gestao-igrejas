@@ -18,7 +18,7 @@
    Carregar DEPOIS do app.js. Diagnóstico no Console: G2_CAL.versao, G2_CAL._ctx */
 (function () {
   'use strict';
-  var VERSAO = 'CAL-TELA-1';   // CAL-TELA-1: contraste dos ícones do topo (celular), dias fora do mês e número de hoje. Antes: CAL-CLIQUE-1 · CAL-1I (FERIADOS-1): feriados marcados com o nome em todas as visões. Antes: CAL-1H · CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
+  var VERSAO = 'CAL-PREF-1';   // CAL-PREF-1: lembra os calendários marcados e a visão (Mês/Semana/Dia/Agenda) de cada usuário neste aparelho. Antes: CAL-TELA-1: contraste dos ícones do topo (celular), dias fora do mês e número de hoje. Antes: CAL-CLIQUE-1 · CAL-1I (FERIADOS-1): feriados marcados com o nome em todas as visões. Antes: CAL-1H · CAL-1G (ENVIO-VOL-1): opções diaExtra e topoDia. Antes: CAL-1F · ENVIOS-LAYOUT-1: opção tituloCamadas (Agenda de envios: "Mostrar" com os status). Antes: CAL-1E · AGENDA-PERIODO-1: item com dataFim aparece em cada dia do período; exporta o período inteiro. Antes: CAL-1D
   var VERSAO_ANT = 'CAL-CLIQUE-1';   // CAL-1D (GC-EVT-3): opções mvisPadrao e mesLista (mês com bolinhas e a lista do dia embaixo, no celular). Antes: CAL-1C   // CAL-1C: arrastar para reagendar. Antes: CAL-1A
   if (window.G2_CAL) return;
   var C = window.G2_CAL = { versao: VERSAO };
@@ -58,6 +58,20 @@
   var CTX = {};
   C._ctx = CTX;
   function novoEstado(opts) { return { vis: opts.visPadrao || 'mes', mvis: opts.mvisPadrao || 'dia', ref: new Date(), ocultos: {}, vistas: {}, busca: '', mExp: false, mMenu: false, mBusca: false, rolouKey: '' }; }
+  /* CAL-PREF-1: só o que a pessoa escolheu é guardado (por usuário e por tela, neste aparelho); calendário novo segue o padrão */
+  function quem() { try { var u = cfg.usuario; return u && u.id ? u.id + ':' + (u.igrejaId || '') : ''; } catch (e) { return ''; } }
+  function chavePref(ctx) { var q = quem(); return q ? '2g.cal.pref:' + q + ':' + ctx : ''; }
+  function lerPref(ctx) {
+    var p = null; try { var k = chavePref(ctx); if (k) p = JSON.parse(localStorage.getItem(k)); } catch (e) { p = null; }
+    p = p && typeof p === 'object' ? p : {}; p.camadas = p.camadas || {}; return p;
+  }
+  function gravarPref(ctx, muda) { try { var k = chavePref(ctx); if (!k) return; var p = lerPref(ctx); muda(p); localStorage.setItem(k, JSON.stringify(p)); } catch (e) { } }
+  function aplicarPref(st, ctx) {
+    var p = lerPref(ctx);
+    Object.keys(p.camadas).forEach(function (id) { st.vistas[id] = 1; st.ocultos[id] = !p.camadas[id]; });
+    if (['dia', 'semana', 'mes', 'agenda'].indexOf(p.vis) >= 0) { st.vis = p.vis; st.mvis = p.vis; }
+    return st;
+  }
   function dados(c) {
     var f = {}; try { f = c.fonte() || {}; } catch (e) { console.warn('[2Gather][calendario]', e); }
     var camadas = f.camadas || [], st = c.st;
@@ -108,7 +122,7 @@
   C.html = function (ctx, fonte, opts) {
     opts = opts || {};
     var c = CTX[ctx];
-    if (!c) c = CTX[ctx] = { st: novoEstado(opts) };
+    if (!c || c.dono !== quem()) c = CTX[ctx] = { st: aplicarPref(novoEstado(opts), ctx), dono: quem() };
     c.fonte = fonte; c.opts = opts; c.mob = mobile();
     estilo();
     setTimeout(function () { ajustar(ctx); }, 0);
@@ -401,7 +415,7 @@
     var st = c.st;
     if (a === 'nav') nav(c, +v);
     else if (a === 'hoje') st.ref = new Date();
-    else if (a === 'vis') { st.vis = v; st.mvis = v; }
+    else if (a === 'vis') { st.vis = v; st.mvis = v; gravarPref(ctx, function (p) { p.vis = v; }); }
     else if (a === 'mesmini') { var r = new Date(st.ref); r.setMonth(r.getMonth() + (+v), 1); st.ref = r; }
     else if (a === 'dia') { st.ref = pd(v); if (st.vis === 'mes' || st.vis === 'agenda') st.vis = 'dia'; }
     else if (a === 'ics') { var D = dados(c), lst = periodo(c, D.itens).filter(function (e) { return !e.cancelado && !e.cinza && !e.semExport; });   // semExport: atendimento pastoral não sai do app
@@ -410,7 +424,7 @@
     else if (a === 'mexp') st.mExp = !st.mExp;
     else if (a === 'mmenu') st.mMenu = !st.mMenu;
     else if (a === 'mbusca') { st.mBusca = !st.mBusca; if (!st.mBusca) st.busca = ''; }
-    else if (a === 'mvis') { st.mvis = v; st.vis = v; st.mMenu = false; st.mExp = false; }
+    else if (a === 'mvis') { st.mvis = v; st.vis = v; st.mMenu = false; st.mExp = false; gravarPref(ctx, function (p) { p.vis = v; }); }
     else if (a === 'mdia') { st.ref = pd(v); if (t.getAttribute('data-fechar')) st.mExp = false; }
     else if (a === 'mabrir') { if (c.opts.mesLista && st.selDia === v && c.opts.novoAttrs) return criar(c, ctx, v, null); if (c.opts.mesLista) st.selDia = v; else { st.ref = pd(v); st.mvis = 'dia'; } }   // CAL-1D
     else return;
@@ -436,6 +450,7 @@
     var t = ev.target; if (!t || t.getAttribute('data-cal') !== 'camada') return;
     var c = CTX[t.getAttribute('data-ctx')]; if (!c) return;
     c.st.ocultos[t.getAttribute('data-v')] = !t.checked;
+    gravarPref(t.getAttribute('data-ctx'), function (p) { p.camadas[t.getAttribute('data-v')] = t.checked; });
     if (c.opts.onCamada) try { c.opts.onCamada(t.getAttribute('data-v'), t.checked); } catch (e) { console.warn(e); }
     C.repintar(t.getAttribute('data-ctx'));
   });

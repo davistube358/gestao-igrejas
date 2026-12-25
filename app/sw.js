@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-msgtelas3';   // MSG-TELAS-3 (perguntas de confirmação no modelo de mensagem). Antes: faixaimg3 · FAIXA-IMG-3 ("VEM AÍ" da faixa: até 3 eventos, próximos 30 dias).
+var VERSAO = '2gather-v39-calpref1';   // CAL-PREF-1 (a agenda lembra os calendários marcados e a visão escolhida). Antes: msgtelas3 · MSG-TELAS-3 (perguntas de confirmação no modelo de mensagem).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {
