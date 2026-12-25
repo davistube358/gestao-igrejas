@@ -12993,7 +12993,7 @@ function instTabs(cur) {
     if (instMostraNovoAtendido()) q.push(instQuadro('data-a="instNovoAtendido"', IC_INST_AREA.novo, 'Novo atendido'));
     if (instD.perm && instD.perm.admin && cfg.token === 'supabase-v39') q.push(instQuadro('data-a="instIdentForm"', IC_INST_AREA.dados, 'Dados do Instituto'));
   }
-  return q.length ? '<div class="g2-atalhos" style="margin:0 0 16px"><div class="g-tiles">' + q.join('') + '</div></div>' : '';
+  return q.length ? '<div class="g2-atalhos g2-inst" style="margin:0 0 16px"><div class="g-tiles">' + q.join('') + '</div></div>' : '';
 }
 
 /* ── status do produto ── */

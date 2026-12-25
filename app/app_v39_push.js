@@ -61,7 +61,7 @@
     else if (Notification.permission === 'denied') texto = 'As notificações do 2Gather estão <b>bloqueadas</b> neste aparelho. Abra as configurações do navegador (ou do app), entre em <b>Notificações</b> e permita o 2Gather.';
     else { texto = 'Ative para receber escalas, Lar de Vida e comunicados mesmo com o app fechado.'; botao = true; }
     ultimo = Date.now();
-    p.abrirModal('<h2>Ativar notificações</h2><p>' + texto + '</p>' +
+    p.abrirModal('<h2>Ativar notificações</h2><p style="margin:8px 0 18px">' + texto + '</p>' +
       (botao ? '<button type="button" class="g-btn g-btn--primary" id="push-sim">Ativar notificações</button> ' : '') +
       '<button type="button" class="g-btn g-btn--secondary" id="push-nao">' + (botao ? 'Agora não' : 'Entendi') + '</button>');
     var nao = document.getElementById('push-nao'), sim = document.getElementById('push-sim');
