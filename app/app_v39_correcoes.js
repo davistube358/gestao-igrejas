@@ -173,7 +173,8 @@
         temAgenda ? ['Ver culto', 'aba', 'cultos'] : null));
     }
     var lim = parse(hoje()); lim.setDate(lim.getDate() + 7); var limIso = iso(lim);
-    var prox = eventos().filter(function (e) { return e.data >= hoje() && e.data <= limIso && (!cu || e.id !== cu.id); }).sort(ordena).slice(0, 3);
+    var prox = eventos().filter(function (e) { return e.data >= hoje() && e.data <= limIso && (!cu || e.id !== cu.id) &&
+        !l.some(function (s) { return s.id === 'img-' + e.id; }); }).sort(ordena).slice(0, 3);
     if (prox.length) {
       l.push(slide('agenda', 'agenda', 'AGENDA DOS PRÓXIMOS DIAS', prox.length === 1 ? esc(prox[0].titulo || 'Evento') : prox.length + ' encontros marcados', '',
         '<ul class="g2c-lista">' + prox.map(function (e) { return '<li><b>' + esc(quando(e.data, e.inicio)) + '</b><span>' + esc(e.titulo || 'Evento') + '</span></li>'; }).join('') + '</ul>',
