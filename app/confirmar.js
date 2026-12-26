@@ -1,4 +1,4 @@
-/* 2Gather KIDS-23 — página do responsável, sem login. O código vem depois do # (não vai para o log do site). */
+/* 2Gather KIDS-28 — página do responsável, sem login (KIDS-28: logo, fundo do app e animação no fim). O código vem depois do # (não vai para o log do site). */
 (function () {
   'use strict';
   var URL_EDGE = 'https://kybrwsxvdbwjtwakczyj.supabase.co/functions/v1/kids-confirma';
@@ -7,17 +7,19 @@
   var TERMO = 'Autorizo a igreja a guardar o cadastro, a foto do rosto (para conferência na entrega) e, no caso da criança, alergias, doenças e restrições, para o cuidado no Kids enquanto a criança participar (até 12 anos). Vale por 12 meses.';
   var token = location.hash.slice(1), nasc = '', dados = null, fotos = {};
   var tela = document.getElementById('tela');
+  var LOGO = '<span class="g-logo" aria-label="2Gather"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></span>';
+  var ICONE = { ok: '<path d="M22 44l14 14 27-30"/>', no: '<path d="M28 28l28 28"/><path d="M56 28L28 56"/>' };   // mesmo desenho das mensagens do app (CAD_ICONES)
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function chamar(corpo) {
     return fetch(URL_EDGE, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CHAVE, Authorization: 'Bearer ' + CHAVE }, body: JSON.stringify(corpo) })
       .then(function (r) { return r.json(); });
   }
-  function fim(tipo, titulo, texto) { tela.innerHTML = '<h1>' + titulo + '</h1><div class="al ' + tipo + '">' + texto + '</div>'; }
+  function fim(tipo, titulo, texto) { tela.onchange = null; tela.innerHTML = LOGO + '<div class="g-card cad-msg" role="alert"><div class="cad-av cad-av--' + tipo + '" aria-hidden="true"><svg viewBox="0 0 84 84">' + ICONE[tipo] + '</svg></div><h1>' + titulo + '</h1><p>' + texto + '</p></div>'; }
   function invalido() { fim('no', 'Este link não vale mais', 'Peça um novo para a equipe do Kids.'); }
 
   function pedirData(msg) {
-    tela.innerHTML = '<p class="sb">2Gather · Kids</p><h1>Qual a data de nascimento da criança?</h1>' +
+    tela.innerHTML = LOGO + '<p class="sb">Kids</p><h1>Qual a data de nascimento da criança?</h1>' +
       (msg ? '<div class="al no" role="alert">' + msg + '</div>' : '') +
       '<input type="date" class="g-input" id="nasc" aria-label="Data de nascimento da criança"><button class="g-btn g-btn--primary g-btn--lg" id="ir">Continuar</button>';
     document.getElementById('ir').onclick = function () {
@@ -45,7 +47,7 @@
   }
   function formulario() {
     var p = pendencias(), n = 0;
-    var h = '<p class="sb">' + esc(dados.igreja) + ' · Kids</p><h1>Oi, ' + esc(dados.nome) + '</h1><p class="sb">Para a entrada no Kids, falta:</p>';
+    var h = LOGO + '<p class="sb">' + esc(dados.igreja) + ' · Kids</p><h1>Oi, ' + esc(dados.nome) + '</h1><p class="sb">Para a entrada no Kids, falta:</p>';
     if (p.aut.length) h += '<div class="g-card"><h2>' + (++n) + '. Autorização ' + p.aut.join(' e ') + '</h2><p class="sb">' + TERMO + '</p><label class="chk"><input type="checkbox" id="aceite">Li e autorizo</label></div>';
     p.foto.forEach(function (f) {
       h += '<div class="g-card"><h2>' + (++n) + '. ' + f.titulo + '</h2><p class="sb">Rosto de frente, sem óculos escuros ou boné.</p><img class="prev" id="prev' + f.i + '" alt="Foto escolhida" hidden>' +
