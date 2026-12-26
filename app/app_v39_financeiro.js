@@ -1264,12 +1264,14 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     if (m.tipo === 'transfer_in' || m.tipo === 'transfer_out' || m.tipo === 'opening_balance') return 0;
     var c = num(m.efeitoCaixa); return c > 0 ? 1 : c < 0 ? -1 : 0;
   }
-  function ehFaturaPaga(m) { return norm(m.descricao).indexOf('liquidacao de fatura') >= 0; }
+  /* FIN-CRIT-1: o banco informa fatura e o tipo do lançamento estornado; o texto da descrição só vale para banco sem essa informação */
+  function ehFaturaPaga(m) { return typeof m.fatura === 'boolean' ? m.fatura : norm(m.descricao).indexOf('liquidacao de fatura') >= 0; }
   /* estorno: de que lado ele desfaz? 'expense' = devolveu uma saída; 'income' = desfez uma entrada; '' = não mexe nos totais (saldo inicial, transferência) */
   function natEstorno(m) {
     var d = norm(m.descricao);
     if (ehFaturaPaga(m)) return 'expense';
-    if (d.indexOf('saldo inicial') >= 0 || d.indexOf('transfer') >= 0) return '';
+    if (m.origTipo ? ['opening_balance', 'transfer_in', 'transfer_out'].indexOf(m.origTipo) >= 0
+      : d.indexOf('saldo inicial') >= 0 || d.indexOf('transfer') >= 0) return '';
     var cat = achar((S.cat && S.cat.categorias) || [], m.categoriaId);
     if (cat) return cat.natureza === 'expense' || cat.natureza === 'income' ? cat.natureza : '';
     return efCaixa(m) > 0 ? 'expense' : 'income';
