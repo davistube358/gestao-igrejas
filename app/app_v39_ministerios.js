@@ -97,8 +97,9 @@
   }
   function iniciais(nome) { return String(nome || '?').trim().split(/\s+/).slice(0, 2).map(function (p) { return p.charAt(0).toUpperCase(); }).join(''); }
   var MIC = { rep: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', locais: 'M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
-    indisp: 'M5 5h14v15H5zM9 11l6 6M15 11l-6 6M9 3v4M15 3v4', mens: 'M4 5h16v11H9l-5 4z', funcoes: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', equipe: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 6',
-    cal: 'M5 5h14v15H5zM5 9h14M9 3v4M15 3v4', editar: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4' };
+    indisp: 'M5 5h14v15H5zM9 11l6 6M15 11l-6 6M9 3v4M15 3v4', mens: 'M4 5h16v11H9l-5 4z', funcoes: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4', equipe: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 6',
+    cal: 'M5 5h14v15H5zM5 9h14M9 3v4M15 3v4', editar: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+    vaq: 'M12 20s-8-5-8-11a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 11-8 11z', perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6M15 18l2 2 4-4' };
   function icone(n) { return '<span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + (MIC[n] || MIC.funcoes) + '"/></svg></span>'; }
   /* MIN-36: ícone da função/instrumento pelo nome cadastrado (traço, na cor do texto); nome sem desenho próprio usa o de pessoa */
   var FIC = [
@@ -421,7 +422,7 @@
           (edita ? cardMais('editarMin', m.id, 'Editar ministério', 'Nome, líder, auxiliar, idade e imagens') : '') + '</div>'
         : '<div class="g-card mn-lista">' + extrasMin(m, lid, kids).filter(function (a) { return a[0] !== 'equipe'; }).map(function (a) { return linhaIcone(a[0], a[1], DESC_MAIS[a[0]] || '', 'data-m="abaMin" data-v="' + esc(a[0]) + '"'); }).join('') +
           (edita ? linhaIcone('editar', 'Editar ministério', 'Nome, líder, auxiliar e imagens', 'data-m="editarMin" data-v="' + esc(m.id) + '"') : '') + '</div>') +
-      (m.meuPapel && m.meuPapel !== 'admin' && window.G2_MINESC ? '<div class="g-card mn-lista">' + linhaIcone('funcoes', 'Meu perfil na escala', 'Instrumentos, funções e restrições', 'data-x="perfil" data-v="' + esc(m.id) + '"') + '</div>' : '') +
+      (m.meuPapel && m.meuPapel !== 'admin' && window.G2_MINESC ? '<div class="g-card mn-lista">' + linhaIcone('perfil', 'Meu perfil na escala', 'Instrumentos, funções e restrições', 'data-x="perfil" data-v="' + esc(m.id) + '"') + '</div>' : '') +
       (window.G2_KIDS && G2_KIDS.menuItens ? G2_KIDS.menuItens(m) : '');
   }
   function telaMinisterio(m) {
@@ -648,7 +649,7 @@
         '<span class="mn-dayh__r">' + MESES[d.getMonth()].toLowerCase() + ' · ' + esc(relativo(e.inicio)) + '</span><span class="mn-dayh__ln"></span></div>' + (kids ? cardEvento(m, lid, e) : cardResumo(m, lid, e));
     });
     if (!kids && m.meuPapel && m.meuPapel !== 'admin' && window.G2_MLIN) h += '<div class="g-card mn-lista">' + window.G2_MLIN('indisp', 'Informar dias que não posso', 'Viagem, trabalho, prova…', 'data-m="abaMin" data-v="indisp"') +
-      (window.G2_MINESC && G2_MINESC.ativo() ? window.G2_MLIN('funcoes', 'Meu perfil na escala', 'Instrumentos, funções e restrições', 'data-x="perfil" data-v="' + esc(m.id) + '"') : '') + '</div>';
+      (window.G2_MINESC && G2_MINESC.ativo() ? window.G2_MLIN('perfil', 'Meu perfil na escala', 'Instrumentos, funções e restrições', 'data-x="perfil" data-v="' + esc(m.id) + '"') : '') + '</div>';
     return h;
   }
   /* ESCALA-GERAL-1: quem está em quê nos próximos eventos */

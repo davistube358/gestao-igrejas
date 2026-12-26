@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `bi1` · BI-1 (Relatórios com abas Indicadores e Análises: perfil da igreja, leituras automáticas, bairros, cruzamentos, CSV e a aba Módulos).
 - `insttela1` · INST-TELA-1 (Instituto: foto do usuário inteira no topo, foto redonda do paciente, ícones em WhatsApp e Ligar, cadeado sem emoji e textos que cabem).
 - `kidstela1` · KIDS-TELA-1 (telas do Kids no padrão e página do responsável).
 - `telasajustes1` · TELAS-AJUSTES-1 (nome do ministério sem seletor ao lado, quadros do Instituto e aviso de notificações).
