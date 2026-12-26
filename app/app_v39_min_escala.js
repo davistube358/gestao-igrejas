@@ -245,7 +245,8 @@
     // mais de um culto no mesmo dia (manhã e noite): só os de hoje
     if (h0.lista.length > 1) h += '<div class="mn-chips">' + h0.lista.map(function (x) {
       return '<button type="button" data-x="hojeVer" data-v="' + esc(x.id) + '" class="' + (x.id === e.id ? 'on' : '') + '">' + esc(diaHora(x.inicio)) + '</button>'; }).join('') + '</div>';
-    h += '<div class="mn-hj"><div class="mn-hj__eb">' + (e.status === 'completed' ? 'Hoje · encerrado' : agora ? 'Acontecendo agora' : 'Hoje') + (rasc && !total ? ' · Escala em rascunho' : '') + '</div><div class="mn-hj__nm">' + esc(e.nome) + '</div><div class="sb">' + esc(diaHora(e.inicio)) + (lid && cont ? ' · ' + cont : '') + '</div></div>';
+    h += '<div class="mn-hj"><div class="mn-hj__eb">' + (e.status === 'completed' ? 'Hoje · encerrado' : agora ? 'Acontecendo agora' : 'Hoje') + (rasc && !total ? ' · Escala em rascunho' : '') + '</div><div class="mn-hj__nm">' + esc(e.nome) + '</div><div class="sb">' + esc(diaHora(e.inicio)) + (lid && cont ? ' · ' + cont : '') + '</div>' +
+      '<button type="button" class="mn-hj__rec" data-x="hojeAtualizar" aria-label="Atualizar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>';   // GAB-TELA-1: ícone no celular
     if (e.travado) h += '<div class="g-alert g-alert--warning">Evento travado (encerrado há mais de 24h).</div>';
     var meus = window.G2_ESCALA && G2_ESCALA.minhas ? G2_ESCALA.minhas().filter(function (x) { return x.eventoId === e.id; }) : [];
     meus.forEach(function (x) {
@@ -287,10 +288,10 @@
       var pend = publicados.filter(function (x) { return x.resposta === 'pending'; }).map(function (x) { return x.pessoaId; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length;
       if (pend) h += '<div class="g-card mn-lista">' + window.G2_MLIN('mens', 'Lembrar quem não respondeu', pend + (pend > 1 ? ' pessoas' : ' pessoa'), 'data-evx="lembrar"') + '</div>';
     }
-    return h + '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    return h + '<div class="mn-hj__bts">' +
       (lid && aberto ? '<button class="g-btn g-btn--primary" data-x="escalar" data-v="' + esc(e.id) + '">' + (equipe.length ? 'Ajustar a escala' : 'Montar a escala') + '</button>' : '') +
       (lid && louvor ? '<button class="g-btn g-btn--outline" data-m="abrirEvM" data-v="' + esc(e.id) + '">Ordem e tons</button>' : '') +
-      '<button class="g-btn g-btn--outline" data-m="abrirEv" data-v="' + esc(e.id) + '">Abrir o culto</button>' + atualizar + '</div>';
+      '<button class="g-btn g-btn--outline" data-m="abrirEv" data-v="' + esc(e.id) + '">Abrir o culto</button>' + atualizar.replace('class="', 'class="mn-hj__atu ') + '</div>';
   }
 
   /* MIN-ESC-7: função só entre as cadastradas na pessoa (a principal vem primeiro) e "nunca junto com" */

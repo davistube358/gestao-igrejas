@@ -232,6 +232,7 @@
   function cartao(h) { return '<div class="g-card" style="margin-bottom:var(--g-s3)">' + h + '</div>'; }
   function vazio(t) { return cartao('<div class="g-empty">' + esc(t) + '</div>'); }
   function linha(h) { return '<div style="display:flex;flex-wrap:wrap;gap:var(--g-s2);align-items:center">' + h + '</div>'; }
+  function cel() { return !!(window.matchMedia && window.matchMedia('(max-width:767px)').matches); }   // GAB-TELA-1: o computador fica como era
   function iniciais(n) { var p = String(n || '?').trim().split(/\s+/); return esc((p[0].charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase()); }
   function avatar(pid, nome) { var f = pid && S.fotos[pid]; return f ? '<img class="g-avatar" src="' + esc(f) + '" alt="">' : '<span class="g-avatar" aria-hidden="true">' + iniciais(nome) + '</span>'; }
   /* foto: pela regra da agenda pastoral (v39_gab_photo); sem ela, o leitor do Instituto como antes. O banco decide; sem permissão ficam as iniciais */
@@ -283,6 +284,13 @@
     carregarFicha(a.id);
   }
 
+  /* GAB-TELA-1: no celular, Atender/Faltou/Ficha numa linha; confirmar, remarcar e cancelar viram links abaixo */
+  function botoesCel(b) {
+    var todos = b.match(/<button[\s\S]*?<\/button>/g) || [], sec = /data-gab="(confirmar|remarcar|cancelar)\|/;
+    var pri = todos.filter(function (x) { return !sec.test(x); }), lk = todos.filter(function (x) { return sec.test(x); });
+    return (pri.length ? (/data-gab="faltou\|/.test(b) ? '<div class="gab-ac">' + pri.join('') + '</div>' : linha(pri.join(''))) : '') +
+      (lk.length ? '<div class="gab-lk">' + lk.join('') + '</div>' : '');
+  }
   function linhaAtend(a, ag, mostraDia) {
     var pend = a.status === 'scheduled' || a.status === 'confirmed', nome = a.pessoaNome, b = '';
     if (nome) buscarFoto(a.pessoaId);
@@ -299,7 +307,7 @@
       '<div class="g-list__meta">' + esc(a.protocolo) + (nome && a.pessoaCodigo ? ' · ' + esc(a.pessoaCodigo) : '') + (mostraDia ? ' · ' + esc(ag.pastor) : '') +
       (a.assunto ? '<br><i>' + esc(String(a.assunto).slice(0, 90)) + '</i>' : '') + '</div></div>' +
       linha(pill(a.status) + (a.remarcar ? selo('Remarcar', 'danger') : '')) +
-      (b ? '<div style="flex:1 0 100%">' + linha(b) + '</div>' : '') + '</div>';
+      (b ? '<div style="flex:1 0 100%">' + (cel() ? botoesCel(b) : linha(b)) + '</div>' : '') + '</div>';
   }
 
   function heroi() {
@@ -384,6 +392,11 @@
       return { camadas: meus.concat(r.camadas), itens: (podeAgenda() ? calAtendimentos() : []).concat(r.itens) };
     }, { nomeArquivo: 'gabinete', tituloCamadas: 'Mostrar', onCamada: I.onCamada });
   }
+  function botoesAgenda(ag) {
+    var c = cel(), tres = btn('horarios|' + ag.id, 'Meus horários') + btn('indisp|' + ag.id, 'Ficar indisponível') + btn('extra|' + ag.id, c ? 'Horário extra' : 'Abrir horário extra');
+    var exc = S.acc.excluir ? btn('excluirAgenda|' + ag.id, 'Excluir agenda', 'danger-text') : '';
+    return c ? '<div class="gab-tres">' + tres + '</div>' + (exc ? '<div class="gab-lk">' + exc + '</div>' : '') : linha(tres + exc);
+  }
   function corpoAgenda() {
     if (S.erro && !S.d) return cartao('<div class="g-alert g-alert--danger">' + esc(S.erro) + '</div>' + grande('recarregar|', 'Tentar de novo', 'outline'));
     if (!S.d) return vazio('Carregando agenda…');
@@ -394,13 +407,13 @@
     if (atende && !minha) h += cartao('<h2 class="g-card__title">Sua agenda pastoral</h2><p class="g-muted">Informe seus horários para que os atendimentos possam ser marcados.</p>' + grande('horarios|', 'Informar meus horários'));
     if (!ag) return h + (atende ? '' : vazio('Nenhum pastor com agenda ainda.'));
     if (l.length > 1) h += '<div class="g-chips" role="tablist" aria-label="Pastor">' + l.map(function (a) {
-      return '<button type="button" role="tab" aria-selected="' + (a.id === ag.id) + '" class="g-chip' + (a.id === ag.id ? ' is-active' : '') + '" data-gab="pastor|' + a.id + '">' + esc(a.pastor) + '</button>'; }).join('') + '</div>' +
-      cartao('<div class="g-eyebrow">Próximo horário livre</div>' + l.filter(function (a) { return a.ativa; }).map(function (a) {
-        return '<div class="g-sm"><b>' + esc(a.pastor) + ':</b> ' + (a.proximoLivre ? esc(quando(a.proximoLivre.data, a.proximoLivre.hora)) : 'sem horários livres') + '</div>'; }).join(''));
-    if (l.some(function (a) { return a.ativa && podeMarcar(a); })) h += grande('agendar|', 'Agendar atendimento');
+      return '<button type="button" role="tab" aria-selected="' + (a.id === ag.id) + '" class="g-chip' + (a.id === ag.id ? ' is-active' : '') + '" data-gab="pastor|' + a.id + '">' + esc(a.pastor) + (cel() && a.ativa ? ' <small>' + (a.proximoLivre ? 'livre ' + esc(quando(a.proximoLivre.data, a.proximoLivre.hora)) : 'sem horários livres') + '</small>' : '') + '</button>'; }).join('') + '</div>' +
+      (cel() ? '' : cartao('<div class="g-eyebrow">Próximo horário livre</div>' + l.filter(function (a) { return a.ativa; }).map(function (a) {
+        return '<div class="g-sm"><b>' + esc(a.pastor) + ':</b> ' + (a.proximoLivre ? esc(quando(a.proximoLivre.data, a.proximoLivre.hora)) : 'sem horários livres') + '</div>'; }).join('')));
+    if (l.some(function (a) { return a.ativa && podeMarcar(a); })) h += (cel() ? '<div class="gab-marcar">' + grande('agendar|', 'Agendar atendimento') + '</div>' : grande('agendar|', 'Agendar atendimento'));
     h += cartao('<div class="g-eyebrow">AGENDA PASTORAL</div><h2 class="g-card__title">' + esc(ag.pastor) + ' ' + (ag.minha ? selo('minha agenda', 'success') : '') + (ag.ativa ? '' : selo('inativa')) + '</h2>' +
       '<p class="g-sm g-muted">' + esc([ag.titulo, ag.local, (ag.duracao || 30) + ' min por atendimento', !ag.minha && ag.proximoLivre ? 'próximo livre: ' + quando(ag.proximoLivre.data, ag.proximoLivre.hora) : ''].filter(Boolean).join(' · ')) + '</p>' +
-      (ag.minha && ag.exclusaoPedida ? '<div class="g-alert g-alert--warning">Exclusão pedida: aguardando a Secretaria confirmar. A agenda não aceita novas marcações.</div>' : ag.minha ? linha(btn('horarios|' + ag.id, 'Meus horários') + btn('indisp|' + ag.id, 'Ficar indisponível') + btn('extra|' + ag.id, 'Abrir horário extra') + (S.acc.excluir ? btn('excluirAgenda|' + ag.id, 'Excluir agenda', 'danger-text') : '')) : (podeMarcar(ag) ? '' : '<p class="g-help">Agenda de outro pastor: somente consulta.</p>')));
+      (ag.minha && ag.exclusaoPedida ? '<div class="g-alert g-alert--warning">Exclusão pedida: aguardando a Secretaria confirmar. A agenda não aceita novas marcações.</div>' : ag.minha ? botoesAgenda(ag) : (podeMarcar(ag) ? '' : '<p class="g-help">Agenda de outro pastor: somente consulta.</p>')));
     var remarcar = atends().filter(function (a) { return a.remarcar; }), meus = atends().filter(function (a) { return a.meu && a.pessoaNome && a.status !== 'cancelled' && a.status !== 'rescheduled'; });
     var abas = [['semana', 'Semana']];
     if (remarcar.length) abas.push(['remarcar', 'Remarcar (' + remarcar.length + ')']);
@@ -451,12 +464,13 @@
     var d = Math.round((a - b) / Math.abs(b) * 100);
     return '<span class="g-kpi__delta' + (d < 0 ? ' is-down' : d > 0 ? ' is-up' : ' is-flat') + '">' + (d > 0 ? '+' : '') + d + '%<span class="gab-suf">&nbsp;sobre o período anterior</span></span>';
   }
+  function numeros(extras) { return extras.filter(Boolean).map(function (x) { return '<div class="g-sm">' + x + '</div>'; }).join(''); }
   function indicador(titulo, c, fmt, rotulo, extras, como, ir, irTxt) {
     var tem = c && vale(c.valor);
     return '<div class="g-card g-kpi"><div class="g-eyebrow">' + titulo + '</div><div class="g-kpi__value">' + (tem ? fmt(c.valor) : 'Sem dados') + '</div>' +
       '<div class="g-kpi__label">' + rotulo + '</div>' + (tem ? '<div>' + compara(c.valor, c.anterior) + '</div>' : '') +
-      (tem ? extras.filter(Boolean).map(function (x) { return '<div class="g-sm">' + x + '</div>'; }).join('') : '') +
-      '<details class="g-sm g-muted"><summary>Como é calculado</summary>' + como + '</details>' + (ir ? linha(btn('ir|' + ir, irTxt)) : '') + '</div>';
+      (tem && !cel() ? numeros(extras) : '') +
+      '<details class="g-sm g-muted"><summary>' + (cel() ? 'Detalhes' : 'Como é calculado') + '</summary>' + (tem && cel() ? numeros(extras) : '') + como + '</details>' + (ir ? linha(btn('ir|' + ir, irTxt)) : '') + '</div>';
   }
   function item(acao, titulo, meta, fim) {
     return '<button type="button" class="g-list__item" data-gab="' + acao + '"><div class="g-list__body"><div class="g-list__title">' + titulo + '</div>' +

@@ -315,3 +315,29 @@ button.rel-gc { display: flex; flex-direction: column; width: 100%; text-align: 
 #modal-sheet .perfil #pr-foto > .av { width: 72px !important; height: 72px !important; flex: 0 0 72px; border-radius: var(--g-r-full); }
 #pr-contato .qa { min-height: 56px; justify-content: center; gap: 4px; color: var(--g-ink); text-decoration: none; }
 #modal-sheet #pr-corpo [data-v="tudo"] { width: 100%; box-sizing: border-box; white-space: normal; height: auto; min-height: 48px; }
+
+/* GAB-TELA-1: Gabinete e aba Hoje dos ministérios (ajustes só no celular) */
+.mn-hj__rec { display: none; }
+.mn-hj__bts { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .mn-hj { position: relative; }
+  .mn-hj__eb, .mn-hj__nm { padding-right: 52px; }
+  .mn-hj__rec { display: grid; place-items: center; position: absolute; right: 0; top: 0; width: 44px; height: 44px; border-radius: 999px; border: var(--g-border); background: var(--g-surface); color: var(--g-ink); cursor: pointer; }
+  .mn-hj__bts > .g-btn { flex: 1 1 40%; }
+  .mn-hj__bts > .g-btn--primary { flex-basis: 100%; }
+  .mn-hj__bts > .mn-hj__atu { display: none; }
+  #gab-raiz > .g-tabs:first-child { gap: 4px; background: var(--g-surface); border: var(--g-border); border-radius: 999px; padding: 4px; }
+  #gab-raiz > .g-tabs:first-child .g-tab { flex: 1; justify-content: center; border: 0; border-radius: 999px; padding: 8px; }
+  #gab-raiz > .g-tabs:first-child .g-tab.is-active { background: var(--g-ink); color: var(--g-surface); }
+  #gab-raiz [aria-label="Pastor"] .g-chip small { font-weight: 500; }
+  .gab-marcar { margin-bottom: var(--g-s3); }
+  .gab-ac { display: flex; gap: var(--g-s2); }
+  .gab-ac > .g-btn { flex: 1; }
+  .gab-ac > .g-btn--secondary { flex: 1.4; }
+  .gab-lk { display: flex; flex-wrap: wrap; gap: var(--g-s5); }
+  .gab-lk > .g-btn { background: none; border-color: transparent; box-shadow: none; padding-left: 0; padding-right: 0; min-height: 44px; text-decoration: underline; }
+  .gab-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--g-s2); }
+  .gab-tres > .g-btn { width: 100%; min-width: 0; padding: 6px; white-space: normal; line-height: 1.2; }
+  #gab-raiz .gab-kpis .g-kpi { padding: 12px; }
+  #gab-raiz .gab-kpis .g-kpi__value { font-size: 24px; }
+}
