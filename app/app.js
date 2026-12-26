@@ -10254,7 +10254,7 @@ function visitantesDoMes() {
   return window.G2_GAB.visitantes(isoData(de), hoje(), isoData(ad), isoData(aa));
 }
 /* RELAT-ABAS-1: Relatórios em abas. Nenhum número saiu: as duas tabelas de GC viraram um cartão por GC. */
-var relAba = 'resumo', orgSel = '', orgGcAberto = '';
+var relAba = 'painel', orgSel = '', orgGcAberto = '';   // BI-1: Relatórios abre nos Indicadores
 function orgBola(nome, ids, cls) {
   var f = ''; (ids || []).forEach(function (id) { if (!f) f = fotoP(id); });
   return '<span class="org-bola ' + cls + '">' + (f ? '<img src="' + f + '" alt="">' : ini(nome)) + '</span>';
@@ -10346,7 +10346,7 @@ function relCartoesGC(gcs, ms, visaoPastor) {
 function rRelatorios() {
   if (cfg.modo !== 'ger') {   // CULTO-FIN-1: fora do modo gestor, Relatórios mostra só o financeiro dos cultos (Tesouraria e Secretaria)
     if (!podeVerValCulto()) return '<div class="g-card"><div class="g-empty">Sem acesso aos relatórios.</div></div>';
-    return '<div class="ini-ola" style="font-size:22px">Relatórios</div><div class="ini-sub">Dízimos, ofertas e outras entradas dos cultos e eventos.</div>' + blocoFinCultos();
+    return '<div class="ini-ola" style="font-size:22px">Relatórios</div><div class="ini-sub">Dízimos, ofertas e outras entradas dos cultos e eventos.</div>' + (window.G2_BIEXP ? window.G2_BIEXP.barra() + '<div id="rel-corpo">' + blocoFinCultos() + '</div>' : blocoFinCultos());
   }
   var gcs = GCSativos(), ids = gcs.map(function (g) { return g.id; }), visaoPastor = pode('relFin') || pode('usuarios');
   var ms = gcs.map(function (g) { return { g: g, m: metricas(g.id) }; });
@@ -10378,11 +10378,13 @@ function rRelatorios() {
       semLider.map(function (g) { return linhaAtencao('!', 'var(--amarelo)', esc(g.nome), 'GC sem líder definido', '', '', 'editarGC', g.id); }).join('') + '</div>';
   }
   var abas = [['resumo', 'Resumo'], ['org', 'Organograma'], ['gcs', 'GCs'], ['pessoas', 'Pessoas']];
+  if (window.G2_BI) abas = [['painel', 'Indicadores'], ['analises', 'Análises'], ['modulos', 'Módulos']].concat(abas);   // BI-1 (app_v39_bi.js)
   var finCultos = blocoFinCultos(), fin = arrec + finCultos + (podeFin() ? '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="aba" data-v="financeiro">Abrir o consolidado financeiro</button>' : '');   // CULTO-FIN-1
   if (fin) abas.push(['fin', 'Financeiro']);
   if (!abas.some(function (a) { return a[0] === relAba; })) relAba = 'resumo';
   var corpo;
-  if (relAba === 'resumo') corpo = resumo;
+  if (relAba === 'painel' || relAba === 'analises' || relAba === 'modulos') corpo = window.G2_BI.html(relAba);
+  else if (relAba === 'resumo') corpo = resumo;
   else if (relAba === 'org') corpo = orgArvore(gcs);
   else if (relAba === 'gcs') {
     corpo = '<h2 class="g-section-title">Rede de GCs</h2><div class="kpis">' +
@@ -10405,7 +10407,7 @@ function rRelatorios() {
   return '<div class="ini-ola" style="font-size:22px">Relatórios</div><div class="ini-sub">Indicadores da igreja, dos GCs e do Lar de Vida no período escolhido.</div>' +
     '<div class="rel-abas" role="tablist">' + abas.map(function (a) {
       return '<button type="button" role="tab" aria-selected="' + (relAba === a[0]) + '" data-a="relAba" data-v="' + a[0] + '">' + a[1] + '</button>';
-    }).join('') + '</div>' + barraPeriodo() + corpo + (relAba === 'pessoas' ? '' : '<!--rel-lv-off-->');
+    }).join('') + '</div>' + (relAba === 'analises' ? '' : barraPeriodo()) + (window.G2_BIEXP ? window.G2_BIEXP.barra() + '<div id="rel-corpo">' + corpo + '</div>' : corpo) + (relAba === 'pessoas' ? '' : '<!--rel-lv-off-->');
 }
 
 /** Consolidado financeiro: só valores e gráficos (cultos/eventos + GCs). */
@@ -13498,7 +13500,7 @@ if (cfg.token && cfg.usuario) {
 }
 else mostrarTela('s-login');
 
-window.__gc = { igreja: igrNome, fotoCulto: fotoCulto, toast: toast, gMsg: gMsg, gConfirmar: gConfirmar, gPerguntar: gPerguntar, gPergunta: gPergunta, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
+window.__gc = { periodo: function () { return periodoBI(); }, abrirPessoa: function (id) { abrirPessoa(id); }, abrirGC: function (id) { abrirGC(id); }, igreja: igrNome,fotoCulto: fotoCulto, toast: toast, gMsg: gMsg, gConfirmar: gConfirmar, gPerguntar: gPerguntar, gPergunta: gPergunta, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
   estRecarregar: function () { estD = { mercado: estNovo(), farmacia: estNovo() }; if (cfg.token && /^inst(mercado|farmacia)$/.test(cfg.aba || '')) render(); },
   instRecarregar: function () { instD.t = 0; instD.carregando = false; if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '')) render(); },
     instFoto: function (pid, url) { if (instD.pac && instD.pac[pid]) instD.pac[pid].foto = url; },

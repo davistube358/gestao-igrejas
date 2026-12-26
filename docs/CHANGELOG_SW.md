@@ -5,7 +5,8 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
-- `kidstela1` · KIDS-TELA-1 (telas do Kids no padrão: cartões na tela Hoje, sem emoji como ícone, botão do WhatsApp e quem trouxe corrigidos).
+- `insttela1` · INST-TELA-1 (Instituto: foto do usuário inteira no topo, foto redonda do paciente, ícones em WhatsApp e Ligar, cadeado sem emoji e textos que cabem).
+- `kidstela1` · KIDS-TELA-1 (telas do Kids no padrão e página do responsável).
 - `telasajustes1` · TELAS-AJUSTES-1 (nome do ministério sem seletor ao lado, quadros do Instituto e aviso de notificações).
 - `calpref1` · CAL-PREF-1 (a agenda lembra os calendários marcados e a visão escolhida).
 - `msgtelas3` · MSG-TELAS-3 (perguntas de confirmação no modelo de mensagem).
