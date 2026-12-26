@@ -11290,7 +11290,7 @@ function instAtender(id) {
     '<p>' + esc([pc.codigo, pc.idade !== null && pc.idade !== undefined ? pc.idade + ' anos' : '', pc.sexo, pc.bairro].filter(Boolean).join(' · ')) + '</p>' +
     '<div class="pills">' + pillAt(a.status) + '<span class="g-badge g-badge--neutral">consulta ' + esc(quando) + '</span>' + (pc.igreja ? '<span class="g-badge g-badge--coral">membro/visitante da igreja</span>' : '') + '</div></div>' +
     '<div id="pr-contato">' + instContatoHtml(pc.fone) + '</div>' +
-    '<div class="g-alert g-alert--warning" style="margin:10px 0 4px;font-size:12px;line-height:1.45">\uD83D\uDD12 Prontuário <b>cifrado</b>. ' + (modo === 'past' ? 'As anotações pastorais ficam <b>somente com você</b>.' : 'Visível só para <b>profissionais de saúde</b> que atendem este paciente; secretaria, voluntários, pastor e master não têm acesso. Marque como <b>reservada</b> o que só você deve ver.') + '</div>' +
+    '<div class="g-alert g-alert--warning" style="margin:10px 0 4px;font-size:12px;line-height:1.45"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Prontuário <b>cifrado</b>. ' + (modo === 'past' ? 'As anotações pastorais ficam <b>somente com você</b>.' : 'Visível só para <b>profissionais de saúde</b> que atendem este paciente; secretaria, voluntários, pastor e master não têm acesso. Marque como <b>reservada</b> o que só você deve ver.') + '</div>' +
     (a.motivo ? '<div style="background:var(--bg);border-radius:12px;padding:9px 12px;font-size:12.5px;margin:8px 0"><b>Motivo informado no agendamento:</b><br>' + esc(a.motivo) + '</div>' : '') +
     '<div id="pr-corpo"><div class="g-empty" style="padding:14px">Abrindo o prontuário…</div></div>');
   var semPres = function (msg) {
@@ -11318,7 +11318,7 @@ function instFotoNaFicha(pid, nome) {
 /* botões WhatsApp / Ligar com o telefone do cadastro (buscado no servidor, só para o profissional que atende o paciente) */
 function instContatoHtml(f) {
   var d = fone(f); if (!d) return '';
-  return '<div class="qas" style="grid-template-columns:1fr 1fr"><a class="qa" target="_blank" rel="noopener" href="https://wa.me/' + (d.length <= 11 ? '55' : '') + d + '"><span>WhatsApp</span></a><a class="qa" href="tel:' + d + '"><span>Ligar</span></a></div>';
+  return '<div class="qas" style="grid-template-columns:1fr 1fr"><a class="qa" target="_blank" rel="noopener" href="https://wa.me/' + (d.length <= 11 ? '55' : '') + d + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg><span>WhatsApp</span></a><a class="qa" href="tel:' + d + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span>Ligar</span></a></div>';
 }
 function instContatoCarregar(pid) {
   if (cfg.token !== 'supabase-v39' || !pid) return;
@@ -11519,7 +11519,7 @@ function rInstPac() {
   if (!instTemPront2()) return h + '<div class="g-alert g-alert--warning" style="font-size:12.5px;line-height:1.5"><b>Módulo do prontuário desatualizado.</b> Publique o <b>app_v39_inst_prontuario.js (PRONT-2)</b> e atualize a página.</div>';
   if (!instPac.itens && !instPac.carregando) carregarInstPac(instPac.q);
   setTimeout(instPintarReg, 0);
-  return h + '<div id="ip-reg"></div><div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="ip-busca" placeholder="Buscar pelo nome ou código do paciente" value="' + esc(instPac.q) + '" autocomplete="off"></div>' +
+  return h + '<div id="ip-reg"></div><div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="ip-busca" placeholder="Nome ou código do paciente" value="' + esc(instPac.q) + '" autocomplete="off"></div>' +
     '<div id="ip-lista">' + instPacLinhas() + '</div>' +
     '<div class="g-card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:var(--g-warning-soft)"><b>Privacidade:</b> a lista é só dos <b>seus</b> pacientes. A <b>receita</b> só é reimpressa por quem fez o atendimento; a 2ª via sai marcada e cada impressão fica registrada.</div>';
 }
@@ -11528,7 +11528,7 @@ function instPacVer(pid) {
   var pc = { nome: x.nome, codigo: x.codigo, idade: idadeDe({ nasc: x.nasc }), sexo: v39Sexo(x.sexo), bairro: '', foto: '' };
   instPr = { id: '', modo: 'med', itens: [], atual: {}, clinico: true, pc: pc, pessoaId: pid };
   abrirModal('<div class="perfil" style="padding-top:0"><div id="pr-foto" style="display:flex;justify-content:center">' + avatarInst(null, pc.nome, 72) + '</div><h2 style="font-size:19px">' + esc(pc.nome) + '</h2><p>' + esc([pc.codigo, pc.idade !== null && pc.idade !== undefined ? pc.idade + ' anos' : '', pc.sexo].filter(Boolean).join(' · ')) + '</p></div><div id="pr-contato"></div>' +
-    '<div class="g-alert g-alert--warning" style="margin:10px 0 4px;font-size:12px;line-height:1.45">\uD83D\uDD12 Prontuário <b>cifrado</b>: visível só para profissionais de saúde que atendem este paciente.</div><div id="pr-corpo"><div class="g-empty" style="padding:14px">Abrindo o prontuário…</div></div>');
+    '<div class="g-alert g-alert--warning" style="margin:10px 0 4px;font-size:12px;line-height:1.45"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Prontuário <b>cifrado</b>: visível só para profissionais de saúde que atendem este paciente.</div><div id="pr-corpo"><div class="g-empty" style="padding:14px">Abrindo o prontuário…</div></div>');
   instContatoCarregar(pid); instFotoNaFicha(pid, pc.nome);
   chamar('instProntuarioDe', { pessoaId: pid }).then(function (r) {
     if (!$('pr-corpo')) return;

@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `telasajustes1` · TELAS-AJUSTES-1 (nome do ministério sem seletor ao lado, quadros do Instituto e aviso de notificações).
 - `calpref1` · CAL-PREF-1 (a agenda lembra os calendários marcados e a visão escolhida).
 - `msgtelas3` · MSG-TELAS-3 (perguntas de confirmação no modelo de mensagem).
 - `msgtelas2` · MSG-TELAS-2 (todos os avisos do app no modelo de mensagem do cadastro).

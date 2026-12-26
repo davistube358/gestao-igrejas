@@ -309,3 +309,9 @@ button.rel-gc { display: flex; flex-direction: column; width: 100%; text-align: 
 
 /* TELAS-AJUSTES-1: só nos quadros do Instituto (o Início não usa .g2-inst): "Atendimentos" não encosta na borda */
 @media (max-width: 420px) { #main .g2-atalhos.g2-inst .g-tiles { gap: 4px; } #main .g2-atalhos.g2-inst .g-tile__label { font-size: 10.5px; letter-spacing: -0.02em; } }
+
+/* INST-TELA-1: topo com o nome da tela anterior cabe em 390 px (a tela inicial não tem o botão e não muda); foto redonda na ficha; contato com ícone */
+@media (max-width: 420px) { .g-apphead:has(#b-voltar.g2-nome:not(.hide)) { gap: 6px; padding-left: 12px; padding-right: 12px; } .g-apphead:has(#b-voltar.g2-nome:not(.hide)) .g-topbar__actions { gap: 4px; } }
+#modal-sheet .perfil #pr-foto > .av { width: 72px !important; height: 72px !important; flex: 0 0 72px; border-radius: var(--g-r-full); }
+#pr-contato .qa { min-height: 56px; justify-content: center; gap: 4px; color: var(--g-ink); text-decoration: none; }
+#modal-sheet #pr-corpo [data-v="tudo"] { width: 100%; box-sizing: border-box; white-space: normal; height: auto; min-height: 48px; }
