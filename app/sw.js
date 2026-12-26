@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-telasajustes1';   // TELAS-AJUSTES-1 (nome do ministério sem quebrar e sem o seletor ao lado, quadros do Instituto e botões do aviso de notificações). Antes: calpref1 · CAL-PREF-1 (a agenda lembra os calendários marcados e a visão escolhida).
+var VERSAO = '2gather-v39-kidstela1';   // KIDS-TELA-1 (telas do Kids no padrão: cartões na tela Hoje, sem emoji como ícone, botão do WhatsApp e quem trouxe corrigidos). Antes: telasajustes1 · TELAS-AJUSTES-1 (nome do ministério sem quebrar e sem o seletor ao lado, quadros do Instituto e botões do aviso de notificações).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {

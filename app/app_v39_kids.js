@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-26';   // KIDS-26: salas com busca, ativas/inativas e orientações. Antes: KIDS-25   // KIDS-24: funções à vista (salas e excluir na tela Hoje, Editar família na ficha; o menu ⋯ virou a aba Mais). Antes: KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-28';   // KIDS-28: telas no padrão (listas em cartões, sem emoji como ícone, botão do WhatsApp e nome/papel corrigidos). Antes: KIDS-26 // KIDS-26: salas com busca, ativas/inativas e orientações. Antes: KIDS-25   // KIDS-24: funções à vista (salas e excluir na tela Hoje, Editar família na ficha; o menu ⋯ virou a aba Mais). Antes: KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -150,7 +150,7 @@
     h += '<div class="g-card" style="padding:4px 16px;margin-top:12px">' + l.map(function (f) {
       var cr = (f.membros || []).filter(function (p) { return p.papel === 'crianca'; }), rs = (f.membros || []).filter(function (p) { return p.papel === 'responsavel'; });
       var alertas = [];
-      if (cr.some(function (p) { return p.temAlergia; })) alertas.push(pill('⚠ alergia', 'var(--g-danger)'));
+      if (cr.some(function (p) { return p.temAlergia; })) alertas.push(pill('alergia', 'var(--g-danger)'));
       if ((f.membros || []).some(function (p) { return (p.papel === 'crianca' || p.podeRetirar) && !fotoOk(p); })) alertas.push(pill('falta foto', 'var(--g-warning-ink)'));
       if ((f.membros || []).some(function (p) { return (p.papel === 'crianca' || p.podeRetirar) && !p.consentimento; })) alertas.push(pill('falta autorização', 'var(--g-warning-ink)'));
       return '<div class="row cl" data-k="abrir" data-v="' + esc(f.id) + '" style="cursor:pointer"><div class="info"><div class="nm">' + esc(f.nome) + ' ' + alertas.join(' ') + '</div>' +
@@ -530,7 +530,7 @@
     if (!vis.length) return h + '<div class="g-card" style="margin-top:12px"><div class="g-empty">' + (q ? 'Nada encontrado.' : 'Nenhuma criança cadastrada.') + '</div></div>';
     h += '<div class="g-card" style="padding:4px 16px;margin-top:12px">' + vis.map(function (x) {
       var p = x.p, rs = adultosDa(x).filter(function (a) { return a.papel === 'responsavel'; }), al = [];
-      if (p.temAlergia) al.push(pill('⚠ alergia', 'var(--g-danger)'));
+      if (p.temAlergia) al.push(pill('alergia', 'var(--g-danger)'));
       var pend = pendEntrada(x.familias[0], p);
       al.push(pend.length ? pill('entrada travada', 'var(--g-danger)') : pill('OK', 'var(--g-success-ink)'));
       return '<div class="row cl" data-k="abrirCrianca" data-v="' + esc(p.pessoaId) + '" style="cursor:pointer;gap:10px">' + foto(p, 40) +
@@ -867,7 +867,7 @@
       return '<div' + (some ? ' hidden' : '') + ' data-sala-nome="' + esc(String(r.nome).toLowerCase()) + '" class="row' + (lider(m) ? ' cl" data-k="editarSala" data-v="' + esc(r.id) + '" style="cursor:pointer' : '" style="') + ';' + (r.status === 'active' ? '' : 'opacity:.55') + '"><div class="info"><div class="nm">' + esc(r.nome) +
         (r.status === 'active' ? '' : ' ' + pill('inativa', 'var(--g-muted)')) + '</div><div class="sb">' + esc(faixa(r)) + ' · ' + esc(GEN[r.genero || '']) + (r.capacidade ? ' · até ' + esc(r.capacidade) : '') + (r.localNome ? ' · local: ' + esc(r.localNome) : '') + ('orientacoes' in r ? (r.orientacoes ? ' · com orientações' : ' · orientações e materiais') : '') + '</div>' + (auto ? G2_ESCAUTO.info(m, 'salas', r.id) : '') + '</div></div>';   // CAL-1B
     }).join('') : '<div class="g-empty">' + (SALAS.aba === 'active' ? 'Nenhuma sala cadastrada.' : 'Nenhuma sala inativa.') + '</div>') + '</div>';
-    if (lider(m)) h += '<button class="g-btn g-btn--primary" style="width:100%" data-k="novaSala">+ Cadastrar sala</button>';
+    if (lider(m)) h += '<button class="g-btn g-btn--primary kd-add" style="width:100%" data-k="novaSala">+ Cadastrar sala</button>';
     return h;
   }
   function camposSala(r, comStatus, ehEvento) {
@@ -932,7 +932,7 @@
     var ab = l.filter(function (r) { return r.status === 'open'; }), tot = 0, conf = 0, rec = 0, sem = 0, alerta = false;
     ab.forEach(function (r) { if (!r.professores.length) sem++; r.professores.forEach(function (x) { tot++; if (x.resposta === 'confirmed') conf++; if (x.resposta === 'declined') rec++; if (x.semResposta24h) alerta = true; }); });
     var h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px">' +
-      chip((alerta ? '🔔 ' : '👍 ') + conf + '/' + tot + ' confirmados', alerta ? 'var(--g-danger)' : (tot && conf === tot ? 'var(--g-success)' : null), alerta ? 'var(--g-danger-soft)' : null) +
+      chip(conf + '/' + tot + ' confirmados', alerta ? 'var(--g-danger)' : (tot && conf === tot ? 'var(--g-success)' : null), alerta ? 'var(--g-danger-soft)' : null) +
       chip(ab.length + ' sala(s)') + (sem ? chip(sem + ' sem professor', 'var(--g-danger)', 'var(--g-danger-soft)') : '') + (rec ? chip(rec + ' não pode(m)', 'var(--g-danger)', 'var(--g-danger-soft)') : '') + '</div>' +
       (ld && window.G2_AUTO ? G2_AUTO.marca('min_escala') : '');   // ATEND-ETQ-1
     if (!l.length) h += '<div class="g-card" style="text-align:center;padding:18px"><div class="sb">Nenhuma sala. Cadastre as salas padrão na aba Salas.</div></div>';
@@ -942,16 +942,16 @@
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">' +
           '<div style="font-weight:800;color:var(--pri);text-transform:uppercase;font-size:14px">' + esc(r.nome) + (fechada ? ' ' + pill('fechada', 'var(--g-muted)') : '') + '</div>' +
           '<div class="sb">' + esc(faixa(r)) + (r.genero && GEN[r.genero] ? ' · ' + esc(GEN[r.genero]) : '') + ' · ' + r.presentes + (r.capacidade ? '/' + r.capacidade : '') + ' criança(s)</div></div>' +
-          (ld ? '<button class="g-btn g-btn--outline g-btn--sm" data-k="editarSalaEvento" data-v="' + esc(r.id) + '" title="Ajustar sala">⚙ Ajustar</button>' : '') + '</div>';
+          (ld ? '<button class="g-btn g-btn--outline g-btn--sm" data-k="editarSalaEvento" data-v="' + esc(r.id) + '" title="Ajustar sala">Ajustar</button>' : '') + '</div>';
       if (!r.professores.length) {
         h += ld && !fechada ? '<div data-k="professoresSala" data-v="' + esc(r.id) + '" style="margin-top:10px;border:1.5px dashed var(--g-line);border-radius:12px;padding:12px;text-align:center;color:var(--g-danger);font-weight:700;cursor:pointer">+ Escalar professores</div>'
           : '<div class="sb" style="margin-top:8px;color:var(--g-danger)">Sem professor</div>';
       } else {
         h += '<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><div style="display:flex;padding-left:6px">' +
           r.professores.slice(0, 6).map(function (x) { return '<span style="margin-left:-6px;box-shadow:0 0 0 2px var(--g-surface);border-radius:50%;display:inline-flex">' + av(x, 30) + '</span>'; }).join('') + '</div>' +
-          chip('👍 ' + cf + '/' + r.professores.length, cf === r.professores.length ? 'var(--g-success)' : null) + '</div>' +
+          chip(cf + '/' + r.professores.length + ' confirmados', cf === r.professores.length ? 'var(--g-success)' : null) + '</div>' +
           '<div style="margin-top:6px">' + r.professores.map(function (x) { return linhaProfessor(r, x, ld); }).join('') + '</div>';
-        if (ld && !fechada) h += '<button class="g-btn g-btn--outline g-btn--sm" style="margin-top:8px;width:100%" data-k="professoresSala" data-v="' + esc(r.id) + '">👥 Editar professores</button>';
+        if (ld && !fechada) h += '<button class="g-btn g-btn--outline g-btn--sm" style="margin-top:8px;width:100%" data-k="professoresSala" data-v="' + esc(r.id) + '">Editar professores</button>';
       }
       h += '</div>';
     });
@@ -1139,7 +1139,7 @@
     if (!SALA.board || !SALA.board.evento || SALA.board.evento.id !== SALA.ev) setTimeout(function () { carregarSala(m, false); }, 0);
     var b = SALA.board && SALA.board.evento && SALA.board.evento.id === SALA.ev ? SALA.board : null;
     var h = '<div class="kd-topo"><select data-k-evento="1">' + evs.map(function (e) {
-      return '<option value="' + esc(e.id) + '"' + (e.id === SALA.ev ? ' selected' : '') + '>' + esc(diaHora(e.inicio) + ' · ' + e.nome) + (e.status === 'completed' ? ' (encerrado)' : '') + '</option>'; }).join('') + '</select>' + botaoAtualizar() + '</div>';
+      return '<option value="' + esc(e.id) + '"' + (e.id === SALA.ev ? ' selected' : '') + '>' + esc(diaHora(e.inicio) + ' · ' + e.nome) + (e.status === 'completed' ? ' (encerrado)' : '') + '</option>'; }).join('') + '</select><button class="g-btn g-btn--outline g-btn--sm kd-rec" data-k="atualizarSala" aria-label="Atualizar" title="Atualizar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button></div>';
     if (SALA.erro) h += '<div class="g-alert g-alert--danger">' + esc(SALA.erro) + '</div>';
     if (!b) return h + '<div class="g-empty">Carregando a sala…</div>';
     var fechado = b.evento.status === 'completed' || b.evento.travado;
@@ -1149,18 +1149,18 @@
     var pres = (b.entradas || []).filter(function (x) { return x.status === 'present'; }), sai = (b.entradas || []).filter(function (x) { return x.status === 'picked_up'; });
     h += '<div class="kd-sec">Na sala agora · ' + b.presentes + '<small>' + b.retiradas + ' já saíram · ' + b.visitantes + ' visitante(s)</small></div>' +
       (pres.length && !b.evento.travado ? '<div class="sb">Toque na criança para enviar mensagem, trocar de sala ou entregar sem código.</div>' : '') +
-      (pres.length ? pres.map(function (x) {
+      (pres.length ? '<div class="g-card kd-lista">' + pres.map(function (x) {
         var tag = b.evento.travado ? 'div' : 'button';
         return '<' + tag + ' class="kd-row"' + (b.evento.travado ? '' : ' data-k="acoesCrianca" data-v="' + esc(x.id) + '"') + '><span class="info"><span class="nm">' + esc(x.crianca) + '</span> ' + selos(x) +
           '<span class="sb" style="display:block">' + (x.sala ? esc(x.sala) : '<b style="color:var(--g-warning-ink)">sem sala</b>') + ' · ' + esc(x.idade) + ' anos</span></span>' + (b.evento.travado ? '' : '<span class="chev">›</span>') + '</' + tag + '>';
-      }).join('') : '<div class="g-empty">Nenhuma criança na sala.</div>');
+      }).join('') + '</div>' : '<div class="g-card"><div class="g-empty">Nenhuma criança na sala.</div></div>');
     var salasAb = (SALA.salas || []).filter(function (r) { return r.status === 'open'; });
-    if (salasAb.length) h += '<div class="kd-sec">Salas deste culto</div>' + salasAb.map(function (r) { return '<div class="kd-row"><div class="info"><div class="nm">' + esc(r.nome) + ' <span class="sb">' + esc(faixa(r)) + (r.genero ? ' · ' + esc(GEN[r.genero]) : '') + '</span></div><div class="sb">' + (r.professores.length ? r.professores.map(function (x) { return esc(x.nome); }).join(', ') : 'sem professor') + '</div></div><b>' + r.presentes + (r.capacidade ? '/' + r.capacidade : '') + '</b></div>'; }).join('');
+    if (salasAb.length) h += '<div class="kd-sec">Salas deste culto</div><div class="g-card kd-lista">' + salasAb.map(function (r) { return '<div class="kd-row"><div class="info"><div class="nm">' + esc(r.nome) + ' <span class="sb">' + esc(faixa(r)) + (r.genero ? ' · ' + esc(GEN[r.genero]) : '') + '</span></div><div class="sb">' + (r.professores.length ? r.professores.map(function (x) { return esc(x.nome); }).join(', ') : 'sem professor') + '</div></div><b>' + r.presentes + (r.capacidade ? '/' + r.capacidade : '') + '</b></div>'; }).join('') + '</div>';
     if (!b.evento.travado) h += '<div class="gap"></div><button class="g-btn g-btn--outline" data-k="salasEvento" style="width:100%">' + (lider(m) ? 'Ajustar salas e professores' : 'Ver salas e professores') + '</button>';
-    if (sai.length) h += '<div class="kd-sec">Já saíram · ' + sai.length + '</div>' + sai.map(function (x) {
+    if (sai.length) h += '<div class="kd-sec">Já saíram · ' + sai.length + '</div><div class="g-card kd-lista">' + sai.map(function (x) {
       return '<div class="kd-row"><div class="info"><div class="nm">' + esc(x.crianca) + '</div><div class="sb">retirada às ' + hora(x.retirada) + ' por ' + esc(x.retiradoPor) +
         (x.metodo === 'photo' ? ' · <b>sem código</b>: ' + esc(x.motivoFoto) : ' · com código') + '</div></div></div>';
-    }).join('');
+    }).join('') + '</div>';
     if (lider(m)) h += botaoExcluir();
     return h;
   }
@@ -1232,7 +1232,7 @@
     quem.sort(function (a, b) { return (b.contatoPrincipal ? 1 : 0) - (a.contatoPrincipal ? 1 : 0); });
     var marcado = (quem.filter(function (p) { return p.pessoaId === (S.form || {}).trouxe; })[0] || quem.filter(function (p) { return !faltasDe(p, true).length; })[0] || {}).pessoaId;
     S.form = { criancaId: pid, familiaId: x.f.id };
-    modal('<h2 class="g-h2">Entrada · ' + esc(x.p.nome) + '</h2>' + (x.p.temAlergia || x.p.temRestricao ? '<div class="g-alert g-alert--danger">⚠ Esta criança tem ' + (x.p.temAlergia ? 'alergia' : 'restrição') + ' na ficha.</div>' : '') +
+    modal('<h2 class="g-h2">Entrada · ' + esc(x.p.nome) + '</h2>' + (x.p.temAlergia || x.p.temRestricao ? '<div class="g-alert g-alert--danger">Esta criança tem ' + (x.p.temAlergia ? 'alergia' : 'restrição') + ' na ficha.</div>' : '') +
       '<label>Quem trouxe? Toque na pessoa *</label>' + (quem.length ? '<div class="kd-faces" id="ke-faces">' + facesTrouxe(quem, marcado) + '</div><div id="ke-trava"></div>'
         : '<div class="g-alert g-alert--danger">A família não tem responsável.</div><button class="g-btn g-btn--outline" data-k="addVinculo" data-v="responsavel">+ Responsável</button>') +
       (irmao ? '<label>Código do irmão que já entrou</label><input id="ke-cod" inputmode="numeric" maxlength="4" value="' + esc(codGuardado) + '" placeholder="4 dígitos (vazio = código novo)">' +
@@ -1291,7 +1291,7 @@
         : '<div class="sb" style="text-align:center">Este código só aparece agora: imprima as etiquetas e envie pelo WhatsApp.</div>' + (window.G2_AUTO ? G2_AUTO.marca('kids_lembrete') : '')) +
       (r.temAlergia || r.temRestricao ? '<div class="g-alert g-alert--danger">⚠ ' + (r.temAlergia ? 'Alergia' : 'Restrição') + ' na ficha.</div>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--primary" data-k="imprimir">Imprimir etiquetas</button>' +
-      (link && !sozinho('kids_lembrete') ? '<div class="gap"></div><a class="g-btn g-btn--secondary" href="' + esc(link) + '" target="_blank" rel="noopener">Enviar WhatsApp ao responsável (' + esc(fone(tel)) + ')</a>' : '') +
+      (link && !sozinho('kids_lembrete') ? '<div class="gap"></div><a class="g-btn g-btn--secondary kd-wpp" href="' + esc(link) + '" target="_blank" rel="noopener"><span>Enviar WhatsApp ao responsável<small>' + esc(fone(tel)) + '</small></span></a>' : '') +
       '<div class="gap"></div><button class="g-btn g-btn--outline" data-k="entrada">Próxima criança</button>' +
       '<div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
@@ -1595,7 +1595,7 @@
       '.kd-topo{display:flex;gap:8px;align-items:center;margin-top:4px}.kd-topo select{flex:1;min-width:0;margin:0}' +
       '.kd-cards{display:grid;gap:8px;margin:12px 0}.kd-card{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;border:1px solid var(--g-line);border-radius:var(--g-r-lg);background:var(--g-surface);text-align:left;cursor:pointer;font:14px var(--g-font-ui);color:var(--g-muted)}' +
       '.kd-card b{display:block;font:700 16px var(--g-font-ui);color:var(--g-ink)}.kd-card .sb{display:block}.kd-card .chev{font-size:20px}' +
-      '.kd-menu{margin-top:10px}.mn-volta{display:flex;align-items:center;gap:12px;margin:12px 0;font:800 18px var(--g-font-display);color:var(--g-ink)}' +
+      '.kd-lista{padding:2px 16px;margin:6px 0 0}.kd-lista .kd-row:last-child{border-bottom:0}.kd-faces label.kd-face{display:flex;flex-direction:column;align-items:center}.kd-faces .kd-face b,.kd-faces .kd-face .sb{display:block}.kd-wpp{width:100%;height:auto;white-space:normal;padding-top:10px;padding-bottom:10px;line-height:1.3}.kd-wpp span{display:block;width:100%;text-align:center}.kd-wpp small{display:block;text-align:center;font-weight:500}.kd-rec{flex:0 0 44px;width:44px;min-height:44px;padding:0}.kd-add{margin-top:10px}.kd-menu{margin-top:10px}.mn-volta{display:flex;align-items:center;gap:12px;margin:12px 0;font:800 18px var(--g-font-display);color:var(--g-ink)}' +
       '.kd-faces{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kd-face{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:14px 8px;border:2px solid var(--g-line);border-radius:var(--g-r-lg);cursor:pointer;margin:0}' +
       '.kd-face input{position:absolute;opacity:0;width:1px;height:1px}.kd-face:has(input:checked){border-color:var(--g-coral);background:var(--g-coral-soft)}.kd-face:has(input:focus-visible){box-shadow:var(--g-focus)}.kd-face:has(input:disabled){opacity:.5;cursor:default}' +
       '.kd-code{font:800 34px var(--g-font-display);letter-spacing:14px;text-align:center}.kd-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.kd-keys button{min-height:56px;border:0;border-radius:var(--g-r-md);background:var(--g-cloud);color:var(--g-ink);font:700 22px var(--g-font-display);cursor:pointer}';
