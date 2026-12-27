@@ -16,7 +16,7 @@
    Diagnóstico no Console: G2_ATEND.versao, G2_ATEND._s */
 (function () {
   'use strict';
-  var VERSAO = 'AUTO-TRAVA-1';   // AUTO-TRAVA-1: com o envio automático operando, o botão manual do mesmo aviso some. Antes: WA-GRUPOS-3: WA-GRUPOS-3: G2_AUTO.sozinho(ponto), para o módulo esconder o botão manual. Antes: WA-GRUPOS-2: comunicado para grupos do WhatsApp (WA_GRUPOS_2). Antes: ENVIO-24H-1: fim da janela de envio até 24h (ENVIO_24H_1). Antes: ENVIO-VOL-1: volume por dia na Agenda de envios, limite alterado só para um dia e aviso ao programar acima dele (ENVIO_VOL_1). Antes: WA-GRUPOS-1: aba Grupos do WhatsApp (buscar os grupos do número pela Zapster, liberar só para envio, inativar e reativar com motivo; WA_GRUPOS_1). Antes: ATEND-LIMPAR-2: escolher quais conversas com a equipe encerrar ou todas (ATEND_LIMPAR_EQUIPE_2). Antes: ATEND-LIMPAR-1: botão Limpar conversas com a equipe (só Master e Pastor; ATEND_LIMPAR_EQUIPE_1). Antes: ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
+  var VERSAO = 'AUTO-TRAVA-2';   // AUTO-TRAVA-2: vale também para os pontos agendados. Antes: AUTO-TRAVA-1: com o envio automático operando, o botão manual do mesmo aviso some. Antes: WA-GRUPOS-3: WA-GRUPOS-3: G2_AUTO.sozinho(ponto), para o módulo esconder o botão manual. Antes: WA-GRUPOS-2: comunicado para grupos do WhatsApp (WA_GRUPOS_2). Antes: ENVIO-24H-1: fim da janela de envio até 24h (ENVIO_24H_1). Antes: ENVIO-VOL-1: volume por dia na Agenda de envios, limite alterado só para um dia e aviso ao programar acima dele (ENVIO_VOL_1). Antes: WA-GRUPOS-1: aba Grupos do WhatsApp (buscar os grupos do número pela Zapster, liberar só para envio, inativar e reativar com motivo; WA_GRUPOS_1). Antes: ATEND-LIMPAR-2: escolher quais conversas com a equipe encerrar ou todas (ATEND_LIMPAR_EQUIPE_2). Antes: ATEND-LIMPAR-1: botão Limpar conversas com a equipe (só Master e Pastor; ATEND_LIMPAR_EQUIPE_1). Antes: ENVIOS-LAYOUT-1: Agenda de envios no mesmo calendário da agenda de Cultos e eventos (mini calendário, Mostrar por status, Hoje, Buscar, Mês/Semana/Dia/Agenda); tocar no envio abre o cartão com as ações. Antes: CANAIS-1: comunicado escolhe por onde vai: WhatsApp e/ou aviso no app (sino de Avisos); prévia mostra quem tem o app; cartão mostra canais e avisos criados (CANAIS_1). Antes: GRUPOS-1: aba Grupos de envio (por nível na igreja ou pessoas escolhidas, prévia, editar, inativar com motivo) e público Grupo nos comunicados; "Salvar como grupo" nas Pessoas escolhidas (GRUPOS_1). Antes: AGENDA-1: Agenda de envios (calendário do mês com comunicados e mensagens de eventos) e Pausar/Retomar um envio sem cancelar (AGENDA_1). Antes: ATEND-FILA-1: comunicado para Pessoas escolhidas, barra de andamento (% concluído, enviadas x faltam), Cancelar com mensagens ainda na fila e Cancelar todos os envios na fila (ATEND_FILA_1). Antes: ATEND-IA-2: perfil da atendente nos Ajustes (nome, saudação, emojis, tamanho, horário da equipe, orientações) + Sugestões para revisar em Informações para a IA (base inicial e o que a IA aprende com as respostas da equipe; ATEND_IA_2). Antes: ATEND-IA-1: barra Ligar/Desligar IA em Conversas (app.atend_ai_toggle). Antes: ATEND-PODE-1 · LOG-1D: pergunta app.atend_pode_ver antes de atend_channel_status (sem PERMISSION_DENIED a cada abertura; ATEND_PODE_1). Antes: ATEND-ETQ-1: etiqueta "Envio automático ligado" nos módulos (G2_AUTO). Antes: ATEND-2
   if (window.G2_ATEND) return;
   var A = window.G2_ATEND = { versao: VERSAO };
   console.info('[2Gather] atendimento ' + VERSAO);
@@ -1967,7 +1967,7 @@
   /* ───────── ATEND-ETQ-1: etiqueta nos módulos (G2_AUTO) ─────────
      Cada módulo põe um marcador <div data-g2-auto="código do ponto"></div> perto do botão manual de WhatsApp.
      Aqui o marcador é preenchido com o modo escolhido no módulo Mensagens (app.atend_points_mode, conferido no banco).
-     AUTO-TRAVA-1: botão que envia o MESMO aviso do ponto leva data-g2-man="código" e some quando o envio automático está
+     AUTO-TRAVA-1/2: botão que envia o MESMO aviso do ponto (automático ou agendado) leva data-g2-man="código" e some quando o envio automático está
      operando (sozinho); data-g2-so="código" é o contrário (só aparece nesse caso). Sem automático operando, tudo como antes. */
   var AUTO = { ig: null, d: null, em: 0, pedindo: false, t: 0 };
   function autoCarregar(forcar) {
@@ -1988,7 +1988,7 @@
     var tipo = m === 'scheduled' ? 'agendado' : 'automático', cls, txt;
     if (pausada) { cls = 'warning'; txt = 'Envio ' + tipo + ' pausado na igreja: se precisar, envie por aqui.'; }
     else if (!k) { cls = 'info'; txt = 'Envio ' + tipo + ' escolhido no módulo Mensagens.'; }
-    else if (k.filaLigada && k.numeroConectado) { cls = 'success'; txt = 'Envio ' + tipo + ' ligado: a mensagem sai sozinha pelo número da igreja.' + (m === 'scheduled' ? ' Use o botão só para reforçar.' : ''); }
+    else if (k.filaLigada && k.numeroConectado) { cls = 'success'; txt = 'Envio ' + tipo + ' ligado: a mensagem sai sozinha pelo número da igreja' + (m === 'scheduled' ? ', no horário programado.' : '.'); }
     else { cls = 'warning'; txt = 'Envio ' + tipo + ' escolhido, mas o número da igreja ainda não está enviando: envie por aqui.'; }
     var nome = (d.nomes && d.nomes[code]) || '';
     var ir = window.G2_MSGS && window.G2_MSGS.pode() ? ' <a href="#" data-g2-auto-ir="1" style="color:inherit;font-weight:600;text-decoration:underline">Ajustar em Mensagens</a>' : '';
@@ -2027,7 +2027,8 @@
   document.addEventListener('click', function (ev) {   // AUTO-TRAVA-1: segunda trava, caso a tela esteja desatualizada
     var b = ev.target && ev.target.closest ? ev.target.closest('[data-g2-man]') : null;
     if (!b || !window.G2_AUTO.sozinho(b.getAttribute('data-g2-man'))) return;
-    ev.preventDefault(); ev.stopImmediatePropagation(); autoTravar(); toast('Envio automático ligado: este aviso sai sozinho.');
+    ev.preventDefault(); ev.stopImmediatePropagation(); autoTravar();
+    toast('Envio ' + (window.G2_AUTO.modo(b.getAttribute('data-g2-man')) === 'scheduled' ? 'agendado' : 'automático') + ' ligado: este aviso sai sozinho.');
   }, true);
   document.addEventListener('click', function (ev) {
     var a = ev.target && ev.target.closest ? ev.target.closest('[data-g2-auto-ir]') : null; if (!a) return;
@@ -2042,10 +2043,10 @@
     marca: function (code) { return '<div data-g2-auto="' + esc(code) + '">' + autoHtml(code) + '</div>'; },
     modo: function (code) { return AUTO.d && AUTO.d.pontos ? (AUTO.d.pontos[code] || 'manual') : null; },
     recarregar: function () { autoCarregar(true); },
-    /** true só quando o envio sai mesmo sozinho (automático, sem pausa, número conectado) */
+    /** true só quando o envio sai mesmo sozinho (automático ou agendado, sem pausa, número conectado) */
     sozinho: function (code) {
       var d = AUTO.d, k = d && d.canal;
-      return !!(d && AUTO.ig === igrejaId() && d.pontos && d.pontos[code] === 'automatic' && !d.pausada && k && !k.pausada && k.filaLigada && k.numeroConectado);
+      return !!(d && AUTO.ig === igrejaId() && d.pontos && (d.pontos[code] === 'automatic' || d.pontos[code] === 'scheduled') && !d.pausada && k && !k.pausada && k.filaLigada && k.numeroConectado);
     },
     _s: AUTO
   };

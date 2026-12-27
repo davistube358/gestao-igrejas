@@ -2493,7 +2493,7 @@ function itensAbertos(f) {
       var g = CAMPS[q.gi], c = g.compromissos[q.ci], url = waLink(foneDe(c), msgTexto(q.tipo, g, c, { n: q.n }));
       return '<div class="row g2f-mv"><span class="g2f-ri ' + (q.tipo === 'atraso' ? 'out' : q.tipo === 'venc' ? 'amb' : 'in') + '">' + ic('chat') + '</span><div class="info"><div class="nm">' + esc(c.pessoa) + '</div>' +
         '<div class="sb">' + esc(tt[q.tipo] + ' · ' + g.nome + (q.tipo === 'atraso' ? ' · há ' + q.dias + ' dia(s)' : '') + (foneDe(c) ? '' : ' · sem telefone')) + '</div></div>' +
-        '<div class="g2f-acts">' + (url ? '<a class="g2f-ib t ok" href="' + esc(url) + '" target="_blank" rel="noopener" data-a="msgEnv" data-v="' + i + '">' + ic('send') + '<span>Enviar</span></a>' : '<button type="button" class="g2f-ib t" disabled>sem nº</button>') +
+        '<div class="g2f-acts">' + (url ? '<a class="g2f-ib t ok"' + (q.tipo === 'venc' ? ' data-g2-man="financeiro_compromisso"' : '') + ' href="' + esc(url) + '" target="_blank" rel="noopener" data-a="msgEnv" data-v="' + i + '">' + ic('send') + '<span>Enviar</span></a>' : '<button type="button" class="g2f-ib t" disabled>sem nº</button>') +
         bt('msgDisp', i, 'Dispensar', 'sec') + '</div></div>';
     }).join('') + '</div><div class="g2f-note">Toque em Enviar: o WhatsApp abre com a mensagem pronta e o envio fica registrado. "Dispensar" tira da fila sem enviar. As mensagens não mostram saldo nem valores em aberto.</div>';
   }
@@ -2643,12 +2643,13 @@ function itensAbertos(f) {
     return resolverFone(x.c, true).then(function () { abrirZap(x); });
   }
   function abrirZap(x) {
-    var padrao = SENT && (jaEnviou(x.c.id, 'inicio', 0) || jaEnviou(x.c.id, 'resumo', 0)) ? 'venc' : 'resumo';
+    var agendado = !!(window.G2_AUTO && G2_AUTO.sozinho('financeiro_compromisso'));   // AUTO-TRAVA-2: o lembrete de vencimento sai sozinho
+    var padrao = !agendado && SENT && (jaEnviou(x.c.id, 'inicio', 0) || jaEnviou(x.c.id, 'resumo', 0)) ? 'venc' : 'resumo';
     form('WhatsApp · ' + x.c.pessoa, [
       { k: 'tel', l: 'Telefone (com DDD)', v: foneDe(x.c), req: true, h: foneDe(x.c) ? '' : 'Sem WhatsApp no cadastro desta pessoa: digite o número.' },
-      { k: 'tipo', l: 'Mensagem', t: 'select', o: [['resumo', 'Resumo do compromisso'], ['venc', 'Lembrete de vencimento'], ['atraso', 'Parcela atrasada (gentil)'], ['recibo', 'Confirmação de recebimento']], v: padrao, vazio: false },
+      { k: 'tipo', l: 'Mensagem', t: 'select', o: [['resumo', 'Resumo do compromisso'], ['venc', 'Lembrete de vencimento'], ['atraso', 'Parcela atrasada (gentil)'], ['recibo', 'Confirmação de recebimento']].filter(function (o) { return !(agendado && o[0] === 'venc'); }), v: padrao, vazio: false },
       { k: 'texto', l: 'Texto', t: 'textarea', req: true, fill: { dep: 'tipo', sempre: true, fn: function (v) { var t = v.tipo || 'resumo'; return msgTexto(t, x.g, x.c, { n: alvoParcela(x.c, t) }); } } },
-      { t: 'info', l: 'O WhatsApp abre com a mensagem pronta; você confere e envia. O texto não mostra saldo nem valores em aberto.' }
+      { t: 'info', l: 'O WhatsApp abre com a mensagem pronta; você confere e envia. O texto não mostra saldo nem valores em aberto.' + (agendado ? ' O lembrete de vencimento está agendado e sai sozinho.' : '') }
     ], 'Abrir WhatsApp', function (v) {
       var url = waLink(v.tel, v.texto); if (!url) return Promise.reject(new Error('Telefone inválido.'));
       window.open(url, '_blank');

@@ -4183,7 +4183,7 @@ function linhaContato(p, tipo, encs) {
   return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div><div class="sb">' + sub + '</div></div>' +
     (l && tipo === 'contatar' ? (faltaDe(p.gcId || gcA(), p.id) ? '<span class="g-badge g-badge--success" data-g2-so="gc_falta_ausente">registrada</span>'
       : '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-g2-so="gc_falta_ausente" data-a="faltaRegistrar" data-v="' + esc((p.gcId || gcA()) + '|' + p.id) + '">Registrar falta</button>') : '') +
-    (l ? '<a class="wa"' + (tipo === 'contatar' ? ' data-g2-man="gc_falta_ausente"' : '') + ' href="' + l + '" target="_blank" rel="noopener"' + (tipo === 'contatar' ? ' data-a="faltaEnviar" data-v="' + esc((p.gcId || gcA()) + '|' + p.id) + '"' : '') + '>' +
+    (l ? '<a class="wa"' + (tipo === 'contatar' ? ' data-g2-man="gc_falta_ausente"' : tipo === 'aniversario' ? ' data-g2-man="aniversario"' : '') + ' href="' + l + '" target="_blank" rel="noopener"' + (tipo === 'contatar' ? ' data-a="faltaEnviar" data-v="' + esc((p.gcId || gcA()) + '|' + p.id) + '"' : '') + '>' +
       (tipo === 'contatar' && faltaDe(p.gcId || gcA(), p.id) ? 'Reenviar' : 'Enviar') + '</a>' : '<span class="g-badge g-badge--neutral">sem nº</span>') + '</div>';
 }
 /* ── GC-FALTAS-1: mensagem de faltas registrada no banco, justificativa ou retorno, Lar de Vida automático (GC_FALTAS_LV_1) ──
@@ -9457,7 +9457,7 @@ function textoEscala(e, funcao, nome) {
 }
 /** Envio assistido: abre o WhatsApp de cada escalado com a mensagem pronta (com a API oficial, o servidor envia sozinho). */
 function avisarEscalaModal(data, lista) {
-  if (autoSozinho('escala_lembrete')) return toast('Envio automático ligado: a escala é avisada sozinha pelo número da igreja.', 4500);   // AUTO-TRAVA-1
+  if (autoSozinho('escala_lembrete')) return toast('Envio ' + (G2_AUTO.modo('escala_lembrete') === 'scheduled' ? 'agendado' : 'automático') + ' ligado: a escala é avisada sozinha pelo número da igreja.', 4500);   // AUTO-TRAVA-1
   var e = String(data).indexOf('ev|') === 0 ? evtPor(String(data).slice(3)) : achaEnc(gcA(), data); if (!e) return;   // GC-EVT-3: evento do GC também
   lista = lista || FUNCOES_GC.filter(function (f) { return e.escala && e.escala[f[0]]; }).map(function (f) { return { funcao: f[0], uid: e.escala[f[0]] }; });
   if (!lista.length) return toast('Ninguém escalado neste encontro.');
@@ -10035,11 +10035,11 @@ function blocoAniversarios() {
       var quando = x.d === 0 ? '<b style="color:var(--g-success-ink)">hoje</b>' : x.d === 1 ? 'amanhã' : 'em ' + x.d + ' dias';
       var sub = quando + ' · ' + br(p.nasc) + (id ? ' · faz ' + id + ' anos' : '') + (cfg.modo !== 'gc' && p.gcId && gcNome(p.gcId) ? ' · ' + esc(gcNome(p.gcId)) : '');
       var bt = !lk ? '<span class="g-badge g-badge--neutral">sem nº</span>'
-        : '<a class="wa" href="' + lk + '" target="_blank" rel="noopener" data-a="anivEnviar" data-v="' + esc(ch) + '"' + (env[ch] ? ' style="background:var(--g-success)"' : '') + '>' +
+        : '<a class="wa"' + (p.status === 'Ativo' ? ' data-g2-man="aniversario"' : '') + ' href="' + lk + '" target="_blank" rel="noopener" data-a="anivEnviar" data-v="' + esc(ch) + '"' + (env[ch] ? ' style="background:var(--g-success)"' : '') + '>' +
           (env[ch] ? 'Enviado ✓' : x.d === 0 ? 'Parabenizar' : 'WhatsApp') + '</a>';
       return '<div class="row">' + avatarP(p) + '<div class="info" data-a="abrirPessoa" data-v="' + esc(p.id) + '" style="cursor:pointer"><div class="nm">' + esc(p.nome) +
         (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div><div class="sb">' + sub + '</div></div>' + bt + '</div>';
-    }).join('') + '<div style="font-size:11.5px;color:var(--g-muted);margin-top:8px">O botão abre o WhatsApp com a mensagem pronta; você confere e envia. “Enviado ✓” fica marcado só neste aparelho.</div></div>';
+    }).join('') + '<div style="font-size:11.5px;color:var(--g-muted);margin-top:8px"><span data-g2-man="aniversario">O botão abre o WhatsApp com a mensagem pronta; você confere e envia. “Enviado ✓” fica marcado só neste aparelho.</span><span data-g2-so="aniversario">Os parabéns dos membros saem sozinhos no dia; o botão fica só para quem não é membro ativo.</span></div></div>';
 }
 
 /* ── PASTOR / MASTER / SUPERVISOR ── */
@@ -10591,7 +10591,7 @@ function itensNotificaveis() {
   });
   try {   // ANIV-1: aniversário de hoje vai para a central de notificações uma vez por ano
     anivLista().filter(function (x) { return x.d === 0; }).forEach(function (x) {
-      out.push({ id: 'n:' + anivChave(x.p, 0), titulo: '🎂 Aniversário hoje · ' + x.p.nome, corpo: 'Toque para abrir os Avisos e enviar os parabéns pelo WhatsApp.', aba: cfg.modo === 'gc' ? 'alertas' : 'avisos' });
+      out.push({ id: 'n:' + anivChave(x.p, 0), titulo: '🎂 Aniversário hoje · ' + x.p.nome, corpo: autoSozinho('aniversario') && x.p.status === 'Ativo' ? 'O envio dos parabéns está agendado.' : 'Toque para abrir os Avisos e enviar os parabéns pelo WhatsApp.', aba: cfg.modo === 'gc' ? 'alertas' : 'avisos' });
     });
   } catch (e) {}
   return out;

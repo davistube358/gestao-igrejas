@@ -356,7 +356,7 @@
     if (!q) return saudacao(p) + obg + 'Qual dia e horário ficam bons para a próxima?';
     return saudacao(p) + obg + 'Combinado: a próxima fica para ' + q + '.' + (obs ? ' ' + obs : '') + ' Até lá!';
   }
-  function botaoWa(url, rot) { return url ? '<a class="wa" href="' + esc(url) + '" target="_blank" rel="noopener">' + rot + '</a>' : ''; }
+  function botaoWa(url, rot, ponto) { return url ? '<a class="wa"' + (ponto ? ' data-g2-man="' + ponto + '"' : '') + ' href="' + esc(url) + '" target="_blank" rel="noopener">' + rot + '</a>' : ''; }
   /* o envio do combinado lê o que está na tela de Combinar na hora do toque */
   function lvWaProxima(pid) {
     var p = pessoaPor(pid); if (!p) return;
@@ -385,7 +385,7 @@
     if (p.lvStatus === 'acompanhando' && waNum(p)) {
       var pv = p.lvPrevista || {}, c = p.lvCombinado || {}, vale = pv.fonte === 'combinado' && c.data;
       verFicha = botaoWa(waUrl(p, msgCheguei(p)), 'Avisar que cheguei') +
-        botaoWa(waUrl(p, vale ? msgProxima(p, c.data, c.hora, c.obs || '') : msgProxima(p, '', '', '', c.diaSemana, c.horaSemanal)), vale ? 'Lembrar o combinado' : 'Combinar a próxima') + verFicha;
+        botaoWa(waUrl(p, vale ? msgProxima(p, c.data, c.hora, c.obs || '') : msgProxima(p, '', '', '', c.diaSemana, c.horaSemanal)), vale ? 'Lembrar o combinado' : 'Combinar a próxima', vale ? 'lv_visita_combinada' : '') + verFicha;
     }
     var bloco = document.createElement('div');
     bloco.innerHTML = '<div class="lv2-pes">' + av + '<div><h2 class="g-h2">' + esc(p.nome) + '</h2>' + (p.apelido ? '<div class="sb">“' + esc(p.apelido) + '”</div>' : '') +
