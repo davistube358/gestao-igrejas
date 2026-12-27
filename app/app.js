@@ -9367,8 +9367,20 @@ function trvEncerrarConfirmar(tipo, id, k) {
   v39RpcApp('v39_registro_encerrar', { p_church_id: cfg.usuario.igrejaId, p_tipo: tipo, p_id: id }).then(function (r) {
     var jaTrava = !!(r.travaEm && r.encerradoEm && new Date(r.travaEm).getTime() <= new Date(r.encerradoEm).getTime());   // TRAVA24_3: encerrado após reabrir
     TRAVAS[tipo][id] = Object.assign({}, TRAVAS[tipo][id] || {}, { status: r.status, encerradoEm: r.encerradoEm, travaEm: r.travaEm, travado: jaTrava });
+    trvStatusLocal(tipo, id, r.status);
     toast(jaTrava ? 'Encerrado ✓ · edição travada.' : 'Encerrado ✓ · ajustes até ' + dataHoraTrv(r.travaEm), 4000); render();
   }).catch(function (e) { toast(msgErroTrv(e), 5000); }).then(function () { carregando(false); });
+}
+/* REABRIR-1: a cópia local precisa acompanhar Encerrar/Reabrir. O Salvar do culto manda o status dela:
+   com 'completed' antigo, o primeiro Salvar depois de reabrir encerrava e travava de novo, sem gravar. */
+function trvStatusLocal(tipo, id, status) {
+  if (!status) return;
+  ((tipo === 'gc' ? db.encontros : db.eventos) || []).forEach(function (x) {
+    if (x.id !== id && x.meetingId !== id) return;
+    x.status = status;
+    if (tipo !== 'gc' && (status === 'open' || status === 'completed')) x.liberado = true;
+  });
+  salvarDB();
 }
 function trvReabrir(v) {
   abrirModal('<h2 class="g-h2">Reabrir para correção</h2><div style="font-size:12.5px;color:var(--tx2);line-height:1.5;margin:4px 0 8px">A edição fica liberada por 24 horas; ao encerrar de novo, trava na hora. O motivo fica registrado na auditoria.</div>' +
@@ -9381,6 +9393,7 @@ function trvReabrirOk(v) {
   carregando(true, 'Reabrindo...');
   v39RpcApp('v39_registro_reabrir', { p_church_id: cfg.usuario.igrejaId, p_tipo: tipo, p_id: id, p_motivo: motivo }).then(function (r) {
     TRAVAS[tipo][id] = Object.assign({}, TRAVAS[tipo][id] || {}, { status: r.status, encerradoEm: null, travaEm: r.travaEm, travado: false, reabertoEm: new Date().toISOString() });
+    trvStatusLocal(tipo, id, r.status);
     fechar(); toast('Reaberto ✓ · edição liberada até ' + dataHoraTrv(r.travaEm), 4500); render();
   }).catch(function (e) { toast(msgErroTrv(e), 5000); }).then(function () { carregando(false); });
 }
