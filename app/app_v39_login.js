@@ -66,9 +66,9 @@
   /* ── fotos de fundo ── */
   var fs = sec.querySelectorAll('.lg-f'), at = 0, tm = null, parado = /estatico/.test(location.hash) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   var carregou = false;
-  function carregar() {   // as fotos 2 e 3 só descem depois que a 1ª já está na tela
+  function carregar() {   // as fotos 2 a 5 só descem depois que a 1ª já está na tela
     if (carregou) return; carregou = true;
-    for (var i = 1; i < fs.length; i++) fs[i].style.backgroundImage = 'url(img/login-' + (i + 1) + '.jpg)';
+    for (var i = 1; i < fs.length; i++) fs[i].style.backgroundImage = 'url(img/login-' + (i + 1) + '.jpg?v=F2)';
   }
   function trocar() { fs[at].classList.remove('on'); at = (at + 1) % fs.length; fs[at].classList.add('on'); }
   function fotos(liga) {
