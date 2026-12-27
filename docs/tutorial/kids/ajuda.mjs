@@ -12,7 +12,7 @@ rmSync(IMG, { recursive: true, force: true }); mkdirSync(IMG, { recursive: true 
 for (const p of passos) copyFileSync(path.join(RAIZ, 'docs', 'tutorial', 'kids', '_quadros', p.arq.replace('.png', '.jpg')), path.join(IMG, p.arq.replace('.png', '.jpg')));
 copyFileSync(path.join(PRIV, '2Gather_Tutorial_Kids.pdf'), path.join(K, 'tutorial-kids.pdf'));
 /* Endereço de cada vídeo no YouTube: preencher depois de subir; vazio = não mostra o botão. */
-const YOUTUBE = [['O líder prepara', ''], ['O voluntário usa o app', ''], ['No dia do culto', ''], ['Dados em dia', '']];
+const YOUTUBE = [['O líder prepara', 'https://youtu.be/U6nXN2Yf2A4'], ['O voluntário usa o app', 'https://youtu.be/ogKcooRymik'], ['No dia do culto', 'https://youtu.be/ynd5MgpC3Aw'], ['Dados em dia', 'https://youtu.be/Kf4KzWuAjWw']];
 for (const f of ['tutorial-kids.mp4', 'tutorial-kids-1-lider.mp4', 'tutorial-kids-2-voluntario.mp4', 'tutorial-kids-3-dia-do-culto.mp4', 'tutorial-kids-4-dados-em-dia.mp4']) rmSync(path.join(K, f), { force: true });
 const videos = YOUTUBE.filter(v => v[1]);
 
