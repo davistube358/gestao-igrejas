@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `gabtela1` · GAB-TELA-1 (Gabinete no celular: abas, agenda e indicadores; ministérios: botões da aba Hoje e ícones do Mais).
 - `fincrit1` · FIN-CRIT-1 (Financeiro: estorno é classificado pelo tipo do lançamento original, não pelo texto da descrição).
 - `bi1` · BI-1 (Relatórios com abas Indicadores e Análises: perfil da igreja, leituras automáticas, bairros, cruzamentos, CSV e a aba Módulos).
 - `insttela1` · INST-TELA-1 (Instituto: foto do usuário inteira no topo, foto redonda do paciente, ícones em WhatsApp e Ligar, cadeado sem emoji e textos que cabem).
