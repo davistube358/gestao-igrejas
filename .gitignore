@@ -16,3 +16,6 @@ supabase/.temp/
 # Design kit: dependências e prints da validação visual
 design/node_modules/
 design/_qa/
+docs/tutorial/kids/_previa.html
+docs/tutorial/kids/_quadros/
+docs/tutorial/kids/_mini.js

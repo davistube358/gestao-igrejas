@@ -1,0 +1,17 @@
+body{background:var(--g-canvas);color:var(--g-ink);font-family:var(--g-font-ui)}
+.aj-topo{display:flex;justify-content:space-between;align-items:center;gap:var(--g-space-3, 12px);max-width:960px;margin:0 auto;padding:16px}
+.aj{max-width:960px;margin:0 auto;padding:0 16px 48px}
+.aj p{line-height:1.5}
+.aj-sub{color:var(--g-muted);margin:4px 0 16px}
+.aj-acoes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.aj-pr dt{font-weight:700;margin-top:14px}
+.aj-pr dd{margin:4px 0 0;line-height:1.5}
+.aj-parte{font-family:var(--g-font-display);font-size:15px;margin:16px 0 0}
+.aj-ind{list-style:none;padding:0;margin:0}
+.aj-ind a{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--g-line);color:var(--g-ink);text-decoration:none}
+.aj-ind span{color:var(--g-muted);white-space:nowrap}
+.aj section{margin-top:32px}
+.aj-passos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:12px}
+.aj-passos figure{margin:0}
+.aj-passos img{width:100%;height:auto;border:1px solid var(--g-line);border-radius:var(--g-r-lg);display:block}
+.aj-passos figcaption{font-size:14px;line-height:1.45;margin-top:8px}

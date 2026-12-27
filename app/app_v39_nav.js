@@ -225,6 +225,10 @@
     return s.id === 'gabinete' && s.dica === 'Agenda pastoral' ? h.replace('<button ', '<button data-gab-agenda ') : h;   // GAB-4: abre a aba Agenda
   }
 
+  function linhaAjuda(a) {
+    return '<a class="g2-mod" href="' + a.url + '" data-q="' + esc(sem(a.t)) + '"><span class="g2-chip" data-area="pessoas">' + ic((DE.cursos || ['mais'])[0]) + '</span><span class="g2-t2">' + esc(a.t) + '<small>' + esc(a.d) + '</small></span></a>';
+  }
+
   /* ── busca (embaixo no celular, paleta no computador) ── */
   var busca = el('div', { id: 'g2-busca', 'aria-label': 'Buscar' });
   busca.innerHTML = '<div class="g2-folha"><div class="g2-res" id="g2-res"></div><div class="g2-linha"><label class="g2-filtro">' + ic('busca') + '<input id="g2-q" placeholder="O que você quer fazer?" aria-label="Escreva o que quer fazer ou o nome de um módulo ou pessoa" autocomplete="off" enterkeyhint="search"></label>' +
@@ -240,6 +244,10 @@
     modulos().forEach(function (m) { var d = DE[m.id] || ['mais', '']; if (!vistos[m.id] && !sugIds[m.id] && tem(m.nome + ' ' + d[1])) itens.push(['Módulos', linha('modulo', m.id, d[0], m.nome, d[1], m.n)]); });
     if (!sugIds[idAvisos()] && tem('mural alertas avisos')) itens.push(['Módulos', linha('nav', idAvisos(), 'avisos', 'Mural e alertas', 'Recados da igreja', 0)]);
     if (!sugIds[idAjustes()] && tem('configurações ajustes conta')) itens.push(['Módulos', linha('nav', idAjustes(), 'ajustes', 'Configurações', 'Conta e sistema', 0)]);
+    if (q.length >= 2 && window.G2_AJUDA) {   // AJUDA-1: "Ver tutorial", só do módulo que a pessoa abre
+      var temM = {}; principais().concat(modulos()).forEach(function (x) { temM[x.id] = 1; });
+      window.G2_AJUDA.buscar(q).forEach(function (a) { if (temM[a.m]) itens.push(['Tutorial', linhaAjuda(a)]); });
+    }
     if (q.length >= 2) {
       var ps = []; try { ps = B().pessoas(); } catch (e) { ps = []; }
       var nomes = ps.filter(function (p) { return sem(p.nome).indexOf(q) >= 0; });
