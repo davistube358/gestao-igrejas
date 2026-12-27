@@ -3196,7 +3196,7 @@ function rEncontroGC(id, d, e) {
   h += agBloco('Tema e pregador', ed ? agEditar('encEditar', e.data) : '', '<div style="font-size:13px;line-height:1.6"><b>Tema:</b> ' + esc(e.tema || '—') + '<br><b>Pregador:</b> ' + esc(e.anfitriao || '—') + '</div>');
   // Escala
   h += agBloco('Escala', ed ? agEditar('encEditar', e.data) : '', gradeEscala(e) +
-    (temEsc ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="avisarEscala" data-v="' + esc(e.data) + '" style="margin-top:8px">Avisar escala no WhatsApp</button>' : ''));
+    (temEsc ? '<button type="button" data-g2-man="escala_lembrete" class="g-btn g-btn--outline g-btn--sm" data-a="avisarEscala" data-v="' + esc(e.data) + '" style="margin-top:8px">Avisar escala no WhatsApp</button>' + etqAuto('escala_lembrete') : ''));
   // Recados
   h += agBloco('Recados', ed ? agEditar('encEditar', e.data) : '', '<div style="font-size:13px;white-space:pre-line">' + (e.recados ? esc(e.recados) : '<span class="g-muted">Sem recados.</span>') + '</div>');
   // Valores
@@ -4167,6 +4167,7 @@ async function salvarChamada() {
 
 /* ATEND-ETQ-1: marcador da etiqueta "Envio automático ligado" (preenchido pelo app_v39_atend.js, modo vindo do banco) */
 function etqAuto(c) { return window.G2_AUTO ? G2_AUTO.marca(c) : ''; }
+function autoSozinho(c) { return !!(window.G2_AUTO && G2_AUTO.sozinho && G2_AUTO.sozinho(c)); }   // AUTO-TRAVA-1
 function msgDe(p, tipo) {
   var n = nomeChamado(p), gc = gcNome(p.gcId);
   if (tipo === 'contatar') return 'Oi, ' + n + '! Tudo bem? Sentimos sua falta nos últimos encontros do ' + gc + '. Passando para saber como você está e dizer que estamos orando por você. Nos vemos no próximo encontro? Se precisar de algo, me chama!';
@@ -4179,7 +4180,9 @@ function linhaContato(p, tipo, encs) {
   var sub = tipo === 'aniversario' ? 'Faz ' + (new Date().getFullYear() - parseInt(p.nasc.slice(0, 4), 10)) + ' anos dia ' + p.nasc.slice(8, 10)
     : s.faltas + ' falta' + (s.faltas > 1 ? 's seguidas' : '') + ' · ' + (st.mar ? pct(st.pct) + ' presença' : '—');
   return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div><div class="sb">' + sub + '</div></div>' +
-    (l ? '<a class="wa" href="' + l + '" target="_blank" rel="noopener"' + (tipo === 'contatar' ? ' data-a="faltaEnviar" data-v="' + esc((p.gcId || gcA()) + '|' + p.id) + '"' : '') + '>' +
+    (l && tipo === 'contatar' ? (faltaDe(p.gcId || gcA(), p.id) ? '<span class="g-badge g-badge--success" data-g2-so="gc_falta_ausente">registrada</span>'
+      : '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-g2-so="gc_falta_ausente" data-a="faltaRegistrar" data-v="' + esc((p.gcId || gcA()) + '|' + p.id) + '">Registrar falta</button>') : '') +
+    (l ? '<a class="wa"' + (tipo === 'contatar' ? ' data-g2-man="gc_falta_ausente"' : '') + ' href="' + l + '" target="_blank" rel="noopener"' + (tipo === 'contatar' ? ' data-a="faltaEnviar" data-v="' + esc((p.gcId || gcA()) + '|' + p.id) + '"' : '') + '>' +
       (tipo === 'contatar' && faltaDe(p.gcId || gcA(), p.id) ? 'Reenviar' : 'Enviar') + '</a>' : '<span class="g-badge g-badge--neutral">sem nº</span>') + '</div>';
 }
 /* ── GC-FALTAS-1: mensagem de faltas registrada no banco, justificativa ou retorno, Lar de Vida automático (GC_FALTAS_LV_1) ──
@@ -4222,17 +4225,18 @@ function blocoFaltas(gcId, soLar) {
     fe.map(function (f) { return esc(f.nome) + ' · ' + esc(f.motivo || '') + ' (' + dataBR(f.encerradoEm) + ')'; }).join('<br>') + '</div>';
   return h + '</div>';
 }
-function faltaEnviar(v) {   // o link do WhatsApp abre normalmente; aqui só registra o envio
+function faltaEnviar(v, semLink) {   // o link do WhatsApp abre normalmente; aqui só registra o envio (semLink: AUTO-TRAVA-1, o aviso sai sozinho)
   var x = String(v || '').split('|'), gcId = x[0], pid = x[1];
   if (cfg.token !== 'supabase-v39' || !v39Uuid(gcId) || !v39Uuid(pid)) return;
   v39RpcApp('v39_gc_absence_contact', { p_growth_group_id: gcId, p_person_id: pid }).then(function (r) {
     var res = r && r.resultado;
-    toast(res === 'encaminhado' ? 'Mensagem registrada. Mais de 21 dias sem presença: encaminhado ao Lar de Vida de um discípulo do GC.'
+    toast(semLink && res !== 'encaminhado' && res !== 'sem_responsavel' && res !== 'ja_em_lar' ? 'Falta registrada. A mensagem sai sozinha pelo número da igreja.'
+      : res === 'encaminhado' ? 'Mensagem registrada. Mais de 21 dias sem presença: encaminhado ao Lar de Vida de um discípulo do GC.'
       : res === 'sem_responsavel' ? 'Mensagem registrada. Mais de 21 dias sem presença, mas ninguém do GC tem vaga no Lar de Vida: o líder foi avisado.'
       : res === 'ja_em_lar' ? 'Mensagem registrada. A pessoa já está em Lar de Vida.'
       : 'Mensagem registrada. Com 21 dias sem presença ela vai para o Lar de Vida.', 5500);
     carregarFaltas(true); if (res === 'encaminhado' || res === 'sem_responsavel') sincronizar(false);
-  }).catch(function (e) { console.warn('[2Gather][faltas] registro do envio', e); toast('A mensagem abriu, mas o envio não foi registrado: ' + ((e && e.message) || 'erro'), 5500); });
+  }).catch(function (e) { console.warn('[2Gather][faltas] registro do envio', e); toast((semLink ? 'Não foi possível registrar: ' : 'A mensagem abriu, mas o envio não foi registrado: ') + ((e && e.message) || 'erro'), 5500); });
 }
 function faltaResponder(id, tipo) {
   gPedirTexto({ texto: tipo === 'justificativa' ? 'Qual a justificativa da pessoa? (encerra o acompanhamento e o Lar de Vida aberto pelas faltas)'   // PROMPT-1
@@ -4262,7 +4266,7 @@ function rAlertas() {
   var an = pes.filter(function (p) { return p.status === 'Ativo' && p.nasc && parseInt(p.nasc.slice(5, 7), 10) === mes; })
     .sort(function (x, y) { return parseInt(x.nasc.slice(8, 10), 10) - parseInt(y.nasc.slice(8, 10), 10); });
   carregarFaltas(false);   // GC-FALTAS-1
-  return topo + '<div class="g-card" style="border-left:5px solid var(--vermelho)"><h3>Quem precisa de contato</h3><div style="font-size:13px;color:var(--g-muted);line-height:1.5">Duas ou mais faltas seguidas. Toque em <b>Enviar</b> para abrir o WhatsApp com a mensagem pronta.' +
+  return topo + '<div class="g-card" style="border-left:5px solid var(--vermelho)"><h3>Quem precisa de contato</h3><div style="font-size:13px;color:var(--g-muted);line-height:1.5">Duas ou mais faltas seguidas. <span data-g2-man="gc_falta_ausente">Toque em <b>Enviar</b> para abrir o WhatsApp com a mensagem pronta.</span><span data-g2-so="gc_falta_ausente">Toque em <b>Registrar falta</b>: a mensagem sai sozinha.</span>' +
     (cfg.token === 'supabase-v39' ? ' O envio fica registrado: se a pessoa passar de 21 dias sem presença, ela vai para o Lar de Vida de um discípulo do GC. Quando ela justificar ou voltar, informe em <b>Acompanhamento das faltas</b>.' : '') + '</div>' + etqAuto('gc_falta_ausente') + '</div>' +
     '<div class="g-card">' + (c.length ? c.map(function (p) { return linhaContato(p, 'contatar', encs); }).join('') : '<div class="g-empty">Ninguém com 2 faltas seguidas. 🙌</div>') + '</div>' +
     blocoFaltas(id, false) +
@@ -4396,6 +4400,7 @@ function rSemVisita() {
     return '<button data-a="filtroSV" data-v="' + x[0] + '" class="' + (filtroSV.per === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') +
     '<button data-a="filtroSV" data-v="volta" class="' + (filtroSV.volta ? 'on' : '') + '">Só quem voltou</button></div>';
   h += '<h2 class="g-section-title" style="margin-top:6px">' + l.length + ' pessoa(s)' + (l.length > 150 ? ' — mostrando 150' : '') + '</h2>';
+  h += etqAuto('visitante_boas_vindas');
   if (!l.length) return h + '<div class="g-card"><div class="g-empty">' + (todos.length ? 'Ninguém com esses filtros.' : 'Ninguém por aqui ainda. Quem visitar a igreja e não aceitar visita em casa aparece nesta lista.') + '</div></div>';
   h += l.slice(0, 150).map(function (p) {
     var end = separarBairroCidade(p.bairro, p.cidade), n = +p.visitasIgreja || 1, ult = svUltimaVisita(p), wa = linkWA(p.fone, svMsg(p));
@@ -4410,7 +4415,8 @@ function rSemVisita() {
         (p.canal ? ' · ' + esc(p.canal === 'Outros' && p.canalOutro ? p.canalOutro : p.canal) : '') + (p.conv ? ' · convidado(a) por ' + esc(p.conv) : '') +
         (p.frequentaIgreja === 'Sim' ? ' · frequenta ' + esc(p.igrejaQual || 'outra igreja') : '') + (p.obs ? '<br><i>"' + esc(p.obs) + '"</i>' : '') + '</div>' +
       '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap">' +
-        (wa ? '<a class="g-btn g-btn--outline g-btn--sm" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(wa) + '">WhatsApp</a>' : '') +
+        (wa ? '<a data-g2-man="visitante_boas_vindas" class="g-btn g-btn--outline g-btn--sm" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(wa) + '">WhatsApp</a>' +
+          '<a data-g2-so="visitante_boas_vindas" class="g-btn g-btn--outline g-btn--sm" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(wa.split('?')[0]) + '">Conversar</a>' : '') +
         (ev && !jaHoje ? '<button class="g-btn g-btn--primary g-btn--sm" data-a="lvVincular" data-v="' + esc(p.id) + '">Veio hoje — registrar ' + (n + 1) + 'ª visita</button>' : '') +
         '<button class="g-btn g-btn--outline g-btn--sm" data-a="fichaPessoa" data-v="' + esc(p.id) + '">Abrir ficha</button></div></div>';
   }).join('');
@@ -4589,7 +4595,9 @@ if (podeRegistrar && n >= LV_SEMANAS) h += '<button class="g-btn g-btn--secondar
 if (gere && n < LV_SEMANAS) h += '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvEncerrar" data-v="' + esc(p.id) + '">Encerrar antes</button>';
 if (gere) h += '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvTrocar" data-v="' + esc(p.id) + '">Trocar discípulo</button>';
 h += '<button class="g-btn g-btn--outline g-btn--sm" data-a="lvHistorico" data-v="' + esc(p.id) + '">Histórico</button>';
-if (wa) h += '<a class="wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>';
+if (wa && !n) h += '<a class="wa" data-g2-man="lv_convite_visita" href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' +
+  '<a class="wa" data-g2-so="lv_convite_visita" href="' + wa.split('?')[0] + '" target="_blank" rel="noopener">Conversar</a>';
+else if (wa) h += '<a class="wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>';
 return h + '</div></div>';
 }
 function opcoesDiscipulos(g, sel, ignorarId) {
@@ -8161,13 +8169,16 @@ function rCursoDetalhe(r) {
   }).join('') : '<div class="g-empty">Nenhuma data gerada.</div>') + '</div>';
   var pend = parts.filter(function (p) { return !p.enviadoEm; });
   h += '<h2 class="g-section-title">Participantes (' + parts.length + ')</h2>';
-  if (gere && pend.length) h += '<div class="g-alert g-alert--danger" data-a="rnConvites" data-v="' + esc(r.id) + '" style="cursor:pointer"><b>' + pend.length + ' convite(s) ainda não enviado(s).</b> Toque para enviar pelo WhatsApp.</div>';
+  if (gere) h += etqAuto('treinamento_convite');
+  var pendU = pend.filter(function (p) { return String(p.chave).indexOf('p:') !== 0; });   // AUTO-TRAVA-1
+  if (gere && pendU.length) h += '<div class="g-alert g-alert--danger" data-g2-so="treinamento_convite" data-a="rnConvites" data-v="' + esc(r.id) + '" style="cursor:pointer"><b>' + pendU.length + ' convite(s) sem envio automático.</b> Toque para enviar pelo WhatsApp.</div>';
+  if (gere && pend.length) h += '<div class="g-alert g-alert--danger" data-g2-man="treinamento_convite" data-a="rnConvites" data-v="' + esc(r.id) + '" style="cursor:pointer"><b>' + pend.length + ' convite(s) ainda não enviado(s).</b> Toque para enviar pelo WhatsApp.</div>';
   h += '<div class="g-card">' + (parts.length ? parts.map(function (p) {
     var st = presencaPart(r.id, p.chave);
     return '<div class="row">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + (p.apelido ? ' <span style="color:var(--g-warning-ink);font-weight:600">“' + esc(p.apelido) + '”</span>' : '') + '</div>' +
       '<div class="sb">' + (st.m ? st.p + ' de ' + st.m + ' · ' + pct(st.p / st.m) + ' presença' : 'sem chamada ainda') +
       (gere ? ' · ' + (p.enviadoEm ? 'convite enviado ' + br(p.enviadoEm.slice(0, 10)) : '<b style="color:var(--vermelho)">convite pendente</b>') : '') + '</div></div>' +
-      (gere && linkWA(p.fone, '') ? '<a class="wa" data-a="rnEnviar" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" href="' + linkWA(p.fone, msgConvite(r, p)) + '" target="_blank" rel="noopener">' + (p.enviadoEm ? 'Reenviar' : 'Convidar') + '</a>'
+      (gere && linkWA(p.fone, '') ? '<a class="wa"' + (!p.enviadoEm && String(p.chave).indexOf('p:') === 0 ? ' data-g2-man="treinamento_convite"' : '') + ' data-a="rnEnviar" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" href="' + linkWA(p.fone, msgConvite(r, p)) + '" target="_blank" rel="noopener">' + (p.enviadoEm ? 'Reenviar' : 'Convidar') + '</a>'
         : gere ? '<span class="g-badge g-badge--neutral">sem nº</span>' : '') +
       (gere ? '<button class="g-btn g-btn--danger g-btn--sm" data-a="rnRemPart" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" style="padding:6px 9px;margin-left:4px">×</button>' : '') + '</div>';
   }).join('') : '<div class="g-empty">Nenhum participante. ' + (gere ? 'Toque em “+ Participantes”.' : '') + '</div>') + '</div>';
@@ -8295,7 +8306,7 @@ function rnSalvarPart(id) {
   var novos = lista.filter(function (p) { return !antes[p.chave]; }).map(function (p) { return p.chave; });
   salvarReuniaoSrv({ id: id, participantes: lista }, null).then(function (rr) {
     fechar(); render();
-    if (novos.length) rnConvites(rr.id, novos); else toast('Participantes salvos ✓');
+    if (novos.length && !(autoSozinho('treinamento_convite') && novos.every(function (c) { return c.indexOf('p:') === 0; }))) rnConvites(rr.id, novos); else toast('Participantes salvos ✓');
   }).catch(function () {});
 }
 function rnRemPart(v) {
@@ -8317,7 +8328,7 @@ function rnConvites(id, chaves) {
       var w = linkWA(p.fone, msgConvite(r, p));
       return '<div class="row" id="cv-' + esc(p.chave.replace(':', '_')) + '">' + avatarP(p) + '<div class="info"><div class="nm">' + esc(p.nome) + '</div>' +
         '<div class="sb">' + esc(p.fone || 'sem telefone') + (p.enviadoEm ? ' · já enviado' : '') + '</div></div>' +
-        (w ? '<a class="wa" data-a="rnEnviar" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" href="' + w + '" target="_blank" rel="noopener">Enviar</a>' : '<span class="g-badge g-badge--neutral">sem nº</span>') + '</div>';
+        (w ? '<a class="wa"' + (!p.enviadoEm && p.chave.indexOf('p:') === 0 ? ' data-g2-man="treinamento_convite"' : '') + ' data-a="rnEnviar" data-v="' + esc(r.id) + '|' + esc(p.chave) + '" href="' + w + '" target="_blank" rel="noopener">Enviar</a>' : '<span class="g-badge g-badge--neutral">sem nº</span>') + '</div>';
     }).join('') + '</div><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Concluir</button>');
 }
 var envioPend = {}, envioT = null;
@@ -9445,6 +9456,7 @@ function textoEscala(e, funcao, nome) {
 }
 /** Envio assistido: abre o WhatsApp de cada escalado com a mensagem pronta (com a API oficial, o servidor envia sozinho). */
 function avisarEscalaModal(data, lista) {
+  if (autoSozinho('escala_lembrete')) return toast('Envio automático ligado: a escala é avisada sozinha pelo número da igreja.', 4500);   // AUTO-TRAVA-1
   var e = String(data).indexOf('ev|') === 0 ? evtPor(String(data).slice(3)) : achaEnc(gcA(), data); if (!e) return;   // GC-EVT-3: evento do GC também
   lista = lista || FUNCOES_GC.filter(function (f) { return e.escala && e.escala[f[0]]; }).map(function (f) { return { funcao: f[0], uid: e.escala[f[0]] }; });
   if (!lista.length) return toast('Ninguém escalado neste encontro.');
@@ -9651,7 +9663,7 @@ function rEventoGC(ev) {
   h += agBloco('Visitantes do evento', situ ? '<span class="pill ' + (aberto ? 'p-dour' : 'p-cinza') + '">' + situ + '</span>' : '', corpoV);
   h += agBloco('Tema e responsável', edita ? agEditar('evtEditar', k) : '', '<div style="font-size:13px;line-height:1.6"><b>Tema:</b> ' + esc(ev.tema || '—') + '<br><b>Responsável:</b> ' + esc(ev.anfitriao || '—') + '</div>');
   h += agBloco('Escala', edita ? agEditar('evtEditar', k) : '', gradeEscala(ev) +
-    (temEsc ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="avisarEscala" data-v="' + esc('ev|' + k) + '" style="margin-top:8px">Avisar escala no WhatsApp</button>' : ''));
+    (temEsc ? '<button type="button" data-g2-man="escala_lembrete" class="g-btn g-btn--outline g-btn--sm" data-a="avisarEscala" data-v="' + esc('ev|' + k) + '" style="margin-top:8px">Avisar escala no WhatsApp</button>' + etqAuto('escala_lembrete') : ''));
   h += agBloco('Recados', edita ? agEditar('evtEditar', k) : '', '<div style="font-size:13px;white-space:pre-line">' + (ev.recados ? esc(ev.recados) : '<span class="g-muted">Sem recados.</span>') + '</div>');
   if (podeGC(g, 'valores')) h += agBloco('Valores arrecadados', '<span class="g-sm g-muted">se houver</span>', agValores('evt', k, ev, trv));
   if (edita && !vis.length) h += '<button type="button" class="g-btn g-btn--danger" data-a="evtCancelar" data-v="' + esc(k) + '" style="width:100%">Cancelar este evento</button>';
@@ -9794,7 +9806,7 @@ function cartaoEncontro(e) {
     (e.recados ? '<div style="background:var(--cc);border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;white-space:pre-line"><b>Recados:</b> ' + esc(e.recados) + '</div>' : '') +
     (podeChamada(e) && e.data === hoje() && !travado('gc', e.id) ? '<button type="button" class="g-btn g-btn--primary" data-a="novoVisitanteChamada" style="width:100%;margin-top:10px">+ Cadastrar visitante (fica no GC e presente no encontro)</button>' : '') +   // GC-EVT-1: visitante do encontro à vista, como no evento
     (podeEditarEnc(e) && !travado('gc', e.id) ? '<div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap"><button class="g-btn g-btn--primary g-btn--sm" data-a="encEditar" data-v="' + esc(e.data) + '">Editar encontro e escala</button>' +
-      (temEsc ? '<button class="g-btn g-btn--outline g-btn--sm" data-a="avisarEscala" data-v="' + esc(e.data) + '">Avisar escala no WhatsApp</button>' : '') + '</div>' : '') + '</div>';
+      (temEsc ? '<button data-g2-man="escala_lembrete" class="g-btn g-btn--outline g-btn--sm" data-a="avisarEscala" data-v="' + esc(e.data) + '">Avisar escala no WhatsApp</button>' : '') + '</div>' : '') + '</div>';
 }
 function blocoMinhasEscalas() {
   var me = eu().id, hj = hoje(), l = [];
@@ -11190,7 +11202,7 @@ function instComprovante() {
   abrirModal('<div class="perfil" style="padding-top:2px"><div class="av" style="background:var(--verde);color:var(--g-on-ink);width:64px;height:64px;font-size:28px;margin:0 auto 8px">✓</div><h2>Agendado!</h2><p>Protocolo <b>' + esc(c.codigo) + '</b></p></div>' +
     '<div class="g-card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Com</span><b>' + esc(c.agenda) + '</b></div><div class="kv"><span>Quando</span><b>' + DIAS[parseData(c.data).getDay()] + ', ' + brCompleto(c.data) + ' · ' + esc(c.hora) + '</b></div>' +
     (c.local ? '<div class="kv"><span>Local</span><b>' + esc(c.local) + '</b></div>' : '') + '<div class="kv"><span>Atendido</span><b>' + esc(c.pessoaNome) + '</b></div></div>' +
-    etqAuto('inst_agendamento') + '<div class="gap"></div><button class="g-btn g-btn--primary" data-a="instCompartilhar">Enviar comprovante (WhatsApp)</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="instNovoAg">Novo agendamento</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Concluir</button>');
+    etqAuto('inst_agendamento') + '<div class="gap"></div><button class="g-btn g-btn--primary" data-g2-man="inst_agendamento" data-a="instCompartilhar">Enviar comprovante (WhatsApp)</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="instNovoAg">Novo agendamento</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Concluir</button>');
 }
 function instCompartilhar() {
   var t = textoComprovante(instFl.fim);
@@ -12625,6 +12637,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'marcar') { marcar(t.getAttribute('data-v'), t.getAttribute('data-m'), t); return; }
   if (a === 'auMarcar') { auMarcar(t.getAttribute('data-v'), t); return; }
   if (a === 'rnEnviar') { rnEnviar(t.getAttribute('data-v')); return; }      // deixa o link do WhatsApp abrir
+  if (a === 'faltaRegistrar') { t.disabled = true; faltaEnviar(t.getAttribute('data-v'), true); return; }   // AUTO-TRAVA-1
   if (a === 'faltaEnviar') { faltaEnviar(t.getAttribute('data-v')); return; }   // GC-FALTAS-1: registra o envio e deixa o WhatsApp abrir
   if (a === 'anivEnviar') { anivMarcar(t.getAttribute('data-v')); t.textContent = 'Enviado ✓'; t.style.background = 'var(--g-success)'; return; }   // ANIV-1: deixa o WhatsApp abrir
   if (a === 'waFeito') { t.textContent = 'Enviado ✓'; t.style.background = 'var(--g-success)'; return; }
@@ -12942,7 +12955,7 @@ function partInstSalvar() {
   var novos = lista.filter(function (p) { return !antes[p.chave]; }).map(function (p) { return p.chave; });
   salvarReuniaoSrv({ id: id, participantes: lista, autorizados: aut }, null).then(function (rr) {
     partInstCtx = null; fechar(); render();
-    if (novos.length) rnConvites(rr.id, novos); else toast('Participantes salvos ✓');
+    if (novos.length && !(autoSozinho('treinamento_convite') && novos.every(function (c) { return c.indexOf('p:') === 0; }))) rnConvites(rr.id, novos); else toast('Participantes salvos ✓');
   }).catch(function () {});
 }
 
@@ -13363,7 +13376,7 @@ function estComprovante() {
     '<div class="g-card kvs" style="background:var(--bg);box-shadow:none"><div class="kv"><span>Atendido</span><b>' + esc(c.pessoaNome) + '</b></div>' +
     c.itens.map(function (i) { return '<div class="kv"><span>' + esc(i.nome) + '</span><b>' + estQ(i.qtd) + ' ' + esc(i.unidade) + '</b></div>'; }).join('') +
     (c.receita ? '<div class="kv"><span>Receita</span><b>anexada ✓</b></div>' : '') + (c.excecao ? '<div class="kv"><span>Exceção ao limite</span><b>autorizada</b></div>' : '') + '</div>' +
-    etqAuto('est_comprovante') + '<div class="gap"></div><button class="g-btn g-btn--primary" data-a="estComprovante">Enviar comprovante (WhatsApp)</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="estNovaEntrega">Nova entrega</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Concluir</button>');
+    etqAuto('est_comprovante') + '<div class="gap"></div><button class="g-btn g-btn--primary" data-g2-man="est_comprovante" data-a="estComprovante">Enviar comprovante (WhatsApp)</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="estNovaEntrega">Nova entrega</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Concluir</button>');
 }
 function estComprovante2() {
   var f = estFl; if (!f || !f.fim) return;

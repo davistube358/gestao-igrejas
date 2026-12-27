@@ -221,7 +221,7 @@
   function linhaHoje(x, i, lid) {
     var st = RESP[x.resposta] || RESP.pending;
     return '<div class="mn-pp">' + avatar(x) + '<div class="info"><div class="nm">' + esc(x.nome) + '</div><div class="sb">' + window.G2_FUNICO(x.funcao) + esc(x.funcao) + (x.posto ? ' · ' + esc(x.posto.nome) : '') + (x.resposta === 'declined' && x.motivoRecusa ? ' · ' + esc(x.motivoRecusa) : '') + '</div>' + selosEsc(x) +
-      (lid && x.whatsapp && !x.rascunho ? '<button class="g-btn g-btn--outline g-btn--sm" style="margin-top:4px" data-x="hojeWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button>' : '') +
+      (lid && x.whatsapp && !x.rascunho ? '<button class="g-btn g-btn--outline g-btn--sm"' + (x.semResposta24h || x.whatsappEm ? '' : ' data-g2-man="min_escala"') + ' style="margin-top:4px" data-x="hojeWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button>' : '') +
       '</div>' + (x.rascunho ? pill('rascunho', 'var(--g-muted)') : pill(st[0], st[1])) + '</div>';
   }
   function telaHoje(m, lid, evs) {
@@ -276,6 +276,7 @@
     S.hojeAtual = { ev: e, equipe: equipe, mid: m.id };
     var idx = equipe.map(function (x, i) { return i; });
     var lista = function (ids) { return '<div class="g-card" style="padding:4px 16px">' + ids.map(function (i) { return linhaHoje(equipe[i], i, lid); }).join('') + '</div>'; };
+    if (lid && equipe.length && window.G2_AUTO) h += G2_AUTO.marca('min_escala');   // AUTO-TRAVA-1
     if (lid) {
       var sem = idx.filter(function (i) { return !equipe[i].rascunho && equipe[i].resposta === 'pending'; });
       if (sem.length) h += '<div class="kd-sec">Ainda sem resposta<small>' + sem.length + '</small></div>' + lista(sem);
@@ -434,6 +435,7 @@
     var usados = {}; ed.equipe.forEach(function (x) { usados[x.pessoaId] = true; });
     var livres = mb.filter(function (p) { return p.status !== 'paused' && p.temLogin && !usados[p.pessoaId]; });
     var h = '<div class="nm" style="margin-bottom:4px">Escala do evento</div><div class="sb" style="margin-bottom:6px">Escolha quem participa e a função. Cada pessoa recebe o aviso e confirma pelo app.</div>';
+    h += window.G2_AUTO ? G2_AUTO.marca('min_escala') : '';   // AUTO-TRAVA-1
     h += ed.equipe.length ? '<div class="g-card" style="padding:2px 12px;margin:0 0 8px">' + ed.equipe.map(function (x, i) {
       var st = RESP[x.resposta || 'pending'] || RESP.pending, ind = indisponivel(ed, x.pessoaId);
       return '<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + avatar(x) + '<b>' + esc(x.nome) + '</b>' + (x.rascunho ? pill('rascunho', 'var(--g-muted)') : x.staffId ? pill(st[0], st[1]) : pill('novo', 'var(--pri)')) + '</div>' +
@@ -442,7 +444,7 @@
         ((ed.locais || []).length ? '<select data-x-loc="' + i + '" style="width:100%;margin-top:6px" aria-label="Local de ' + esc(x.nome) + '"><option value="">Local: não definido</option>' + ed.locais.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === x.localId ? ' selected' : '') + '>Local: ' + esc(l.nome) + '</option>'; }).join('') + '</select>' : '') +
         (ind ? '<div class="sb" style="color:var(--g-danger);margin-top:4px">Atenção: marcou que não pode neste dia' + (ind.motivo ? ': ' + esc(ind.motivo) : '') + '</div>' : '') +
         (x.resposta === 'declined' && x.motivo ? '<div class="sb">Motivo: ' + esc(x.motivo) + '</div>' : '') +
-        (x.staffId && !x.rascunho && x.whatsapp ? '<div style="margin-top:4px"><button class="g-btn g-btn--outline g-btn--sm" data-x="edWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button></div>' : '') + selosEsc(x) + '</div>';
+        (x.staffId && !x.rascunho && x.whatsapp ? '<div style="margin-top:4px"><button class="g-btn g-btn--outline g-btn--sm"' + (x.semResposta24h || x.whatsappEm ? '' : ' data-g2-man="min_escala"') + ' data-x="edWhats" data-v="' + i + '">' + (x.resposta === 'pending' ? 'Lembrar' : 'Avisar') + ' pelo WhatsApp</button></div>' : '') + selosEsc(x) + '</div>';
     }).join('') + '</div>' : '<div class="g-card" style="margin:0 0 8px"><div class="g-empty">Ninguém escalado ainda.</div></div>';
     if ((ed.locais || []).length) {
       var doEv = ed.locais.filter(function (l) { return (ed.pontos || []).indexOf(l.id) >= 0; });
