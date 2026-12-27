@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `loginfotos1` · LOGIN-FOTOS-1 (login: cinco fotos novas no rodízio).
 - `finp2a1` · FIN-P2A (Financeiro: resumos só com o realizado, previsto à parte, CSV seguro).
 - `miniinicio1` · MIN-INICIO-1 (aba Início de cada ministério; chave "Ministério de música" e lista compartilhada).
 - `logindesk1` · LOGIN-DESK-1 (login no computador volta a ser como antes; celular sem mudança).

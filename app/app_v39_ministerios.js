@@ -313,7 +313,7 @@
     '.mn-seg button{flex:1 0 auto;min-height:44px;padding:0 12px;border-radius:var(--g-r-full);border:0;background:none;font:600 14px var(--g-font-ui);color:var(--g-muted);white-space:nowrap;cursor:pointer}' +
     '.mn-seg button.on{background:var(--g-ink);color:var(--g-on-ink);box-shadow:var(--g-shadow)}' +
     '.mn-mc{position:relative;display:block;background:var(--g-surface);border:1px solid var(--g-line);border-radius:var(--g-r-lg);box-shadow:var(--g-shadow);overflow:hidden;margin-bottom:12px;cursor:pointer}' +
-    '.mn-mc__cv{height:84px;background:var(--g-cloud) center/cover no-repeat}.mn-mc__lg{position:absolute;left:14px;top:56px;border:3px solid var(--g-surface);border-radius:var(--g-r-lg);background:var(--g-surface);line-height:0}' +
+    '.mn-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;margin-top:12px;align-items:start}.mn-lista .mn-mc{margin:0}.mn-mc.mn-mc--curto{display:flex;align-items:center;gap:14px;padding:14px}.mn-mc--curto .mn-mc__bd{padding:0;flex:1;min-width:0}.mn-mc__cv{height:84px;background:var(--g-cloud) center/cover no-repeat}.mn-mc__lg{position:absolute;left:14px;top:56px;border:3px solid var(--g-surface);border-radius:var(--g-r-lg);background:var(--g-surface);line-height:0}' +
     '.mn-mc__bd{padding:34px 14px 14px}.mn-mc__nm{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;font:800 18px/24px var(--g-font-display);color:var(--g-ink)}' +
     '.mn-mc__sb{color:var(--g-muted);font-size:13px;margin-top:2px}.mn-mc__tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}' +
     '.mn-dayh{display:flex;align-items:baseline;gap:10px;margin:18px 0 8px}.mn-dayh__d{font:800 30px/1 var(--g-font-display);color:var(--g-ink);min-width:38px}' +
@@ -385,15 +385,16 @@
       h += '<div class="g-card" style="margin-top:12px"><div class="g-empty">' + (ehAdmin() ? 'Nenhum ministério cadastrado. Comece pelo Kids.' : 'Você ainda não participa de nenhum ministério. Fale com a liderança.') + '</div></div>';
       return h;
     }
-    h += '<div style="margin-top:12px">' + l.map(function (m) {
+    h += '<div class="mn-lista">' + l.map(function (m) {
       var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'], fx = m.faixa ? urlImg(m.faixa) : '';
-      return '<div class="mn-mc" role="button" tabindex="0" data-m="abrirMin" data-v="' + esc(m.id) + '">' +
-        '<div class="mn-mc__cv"' + (fx ? ' style="background-image:url(\'' + esc(fx) + '\')"' : '') + '></div>' +
-        (temImagens(m) ? '<div class="mn-mc__lg">' + logoHtml(m, 56) + '</div>' : '') +
-        '<div class="mn-mc__bd"><div class="mn-mc__nm"><span>' + esc(m.nome) + '</span>' + pill(st[0], st[1]) + '</div>' +
+      var nome = '<div class="mn-mc__nm"><span>' + esc(m.nome) + '</span>' + pill(st[0], st[1]) + '</div>' +
         '<div class="mn-mc__sb">' + (m.liderNome ? 'Líder: ' + esc(m.liderNome) : 'Sem líder definido') + (m.auxiliarNome ? ' · aux.: ' + esc(m.auxiliarNome) : '') + '</div>' +
         '<div class="mn-mc__tags"><span class="g-badge g-badge--neutral">' + (m.membrosAtivos || 0) + ' na equipe</span>' + (m.tipo === 'kids' ? pill('Kids', 'var(--g-coral-deep)') : '') +
-        (m.meuPapel ? '<span class="g-badge g-badge--lavender">você: ' + esc(PAPEL[m.meuPapel] || m.meuPapel) + '</span>' : '') + '</div></div></div>';
+        (m.meuPapel ? '<span class="g-badge g-badge--lavender">você: ' + esc(PAPEL[m.meuPapel] || m.meuPapel) + '</span>' : '') + '</div>';
+      /* VARREDURA-GAB-1: sem capa, cartão curto (sem a faixa cinza vazia) */
+      return '<div class="mn-mc' + (m.faixa ? '' : ' mn-mc--curto') + '" role="button" tabindex="0" data-m="abrirMin" data-v="' + esc(m.id) + '">' +
+        (m.faixa ? '<div class="mn-mc__cv"' + (fx ? ' style="background-image:url(\'' + esc(fx) + '\')"' : '') + '></div>' + (temImagens(m) ? '<div class="mn-mc__lg">' + logoHtml(m, 56) + '</div>' : '') : logoHtml(m, 56)) +
+        '<div class="mn-mc__bd">' + nome + '</div></div>';
     }).join('') + '</div>';
     return h;
   }
@@ -802,7 +803,7 @@
   function telaEquipe(m, lid) {
     var mb = S.membros[m.id], h = '';
     if ((lid || ehAdmin()) && m.status !== 'closed') carregarPerfisEq(m.id);   // MIN-15 (PERFIS_FIM_B): sem o quadro Perfis padrão (CAD-MIN-1)
-    var incluir = lid && m.status !== 'closed' ? '<div class="gap"></div><button class="g-btn g-btn--primary" style="width:100%" data-m="novoMembro">Incluir pessoa na equipe</button>' : '';
+    var incluir = lid && m.status !== 'closed' ? '<div class="gap"></div><button class="g-btn g-btn--primary g-btn-pc" style="width:100%" data-m="novoMembro">Incluir pessoa na equipe</button>' : '';
     if (!mb) return h + '<div class="g-empty">Carregando equipe…</div>';
     if (mb.erro) return h + '<div class="g-alert g-alert--danger">' + esc(mb.erro) + '</div>';
     if (!mb.length) return h + '<div class="g-card"><div class="g-empty">Ninguém na equipe ainda.</div></div>' + incluir;

@@ -410,7 +410,7 @@
       return '<button type="button" role="tab" aria-selected="' + (a.id === ag.id) + '" class="g-chip' + (a.id === ag.id ? ' is-active' : '') + '" data-gab="pastor|' + a.id + '">' + esc(a.pastor) + (cel() && a.ativa ? ' <small>' + (a.proximoLivre ? 'livre ' + esc(quando(a.proximoLivre.data, a.proximoLivre.hora)) : 'sem horários livres') + '</small>' : '') + '</button>'; }).join('') + '</div>' +
       (cel() ? '' : cartao('<div class="g-eyebrow">Próximo horário livre</div>' + l.filter(function (a) { return a.ativa; }).map(function (a) {
         return '<div class="g-sm"><b>' + esc(a.pastor) + ':</b> ' + (a.proximoLivre ? esc(quando(a.proximoLivre.data, a.proximoLivre.hora)) : 'sem horários livres') + '</div>'; }).join('')));
-    if (l.some(function (a) { return a.ativa && podeMarcar(a); })) h += (cel() ? '<div class="gab-marcar">' + grande('agendar|', 'Agendar atendimento') + '</div>' : grande('agendar|', 'Agendar atendimento'));
+    if (l.some(function (a) { return a.ativa && podeMarcar(a); })) h += (cel() ? '<div class="gab-marcar">' + grande('agendar|', 'Agendar atendimento') + '</div>' : '<div class="gab-marcar-pc">' + grande('agendar|', 'Agendar atendimento') + '</div>');
     h += cartao('<div class="g-eyebrow">AGENDA PASTORAL</div><h2 class="g-card__title">' + esc(ag.pastor) + ' ' + (ag.minha ? selo('minha agenda', 'success') : '') + (ag.ativa ? '' : selo('inativa')) + '</h2>' +
       '<p class="g-sm g-muted">' + esc([ag.titulo, ag.local, (ag.duracao || 30) + ' min por atendimento', !ag.minha && ag.proximoLivre ? 'próximo livre: ' + quando(ag.proximoLivre.data, ag.proximoLivre.hora) : ''].filter(Boolean).join(' · ')) + '</p>' +
       (ag.minha && ag.exclusaoPedida ? '<div class="g-alert g-alert--warning">Exclusão pedida: aguardando a Secretaria confirmar. A agenda não aceita novas marcações.</div>' : ag.minha ? botoesAgenda(ag) : (podeMarcar(ag) ? '' : '<p class="g-help">Agenda de outro pastor: somente consulta.</p>')));
@@ -472,43 +472,45 @@
       (tem && !cel() ? numeros(extras) : '') +
       '<details class="g-sm g-muted"><summary>' + (cel() ? 'Detalhes' : 'Como é calculado') + '</summary>' + (tem && cel() ? numeros(extras) : '') + como + '</details>' + (ir ? linha(btn('ir|' + ir, irTxt)) : '') + '</div>';
   }
-  function item(acao, titulo, meta, fim) {
-    return '<button type="button" class="g-list__item" data-gab="' + acao + '"><div class="g-list__body"><div class="g-list__title">' + titulo + '</div>' +
-      (meta ? '<div class="g-list__meta">' + meta + '</div>' : '') + '</div>' + (fim || '') + '</button>';
-  }
   /* GAB-5A: a Palavra do pastor saiu do Início e fica em destaque no topo do Gabinete */
   function palavra(mp) {
     if (!mp) return '';
     var u = mp.ultima, pode = mp.podeEscrever && window.G2_PUBLICO;
     var meta = u ? [u.autor, br(u.publicadoEm)].filter(Boolean).join(' · ') : '';
     var botao = pode ? btn('escrever|', 'Escrever', 'secondary') : '';
-    var h = u ? '<div class="g2-destaque g2-palavra"><div class="g2-destaque__t"><div class="g-eyebrow">PALAVRA DO PASTOR</div><h2 class="g-h2">' + esc(u.titulo) + '</h2><small>' + esc(meta) + '</small><p>' + esc(u.trecho) + (u.mais ? '…' : '') + '</p>' + botao + '</div></div>'
-      : '<div class="g2-destaque g2-palavra is-vazia"><div class="g2-destaque__t">Palavra do pastor<small>Nenhuma mensagem publicada</small></div>' + botao + '</div>';
-    return h + (mp.paginaAtiva ? '' : '<div class="g-alert g-alert--warning">A página pública está desligada: a mensagem não aparece para quem está fora do app.</div>');
+    var h = '<div class="g-card g-card--lavender g2-palavra"><div class="g-eyebrow">PALAVRA DO PASTOR</div>' +
+      (u ? '<h2 class="g-h2">' + esc(u.titulo) + '</h2><small>' + esc(meta) + '</small><p>' + esc(u.trecho) + (u.mais ? '…' : '') + '</p>' : '<p>Nenhuma mensagem publicada</p>') + botao + '</div>';
+    return '<div class="gab-a-pal">' + h + (mp.paginaAtiva ? '' : '<div class="g-alert g-alert--warning">A página pública está desligada: a mensagem não aparece para quem está fora do app.</div>') + '</div>';
   }
+  /* VARREDURA-GAB-1: Visão geral em cartões (no computador em colunas, no celular empilhada) */
+  function caixa(area, titulo, corpoCx) { return '<section class="g-card gab-box gab-a-' + area + '"><h2 class="g-section-title">' + titulo + '</h2>' + corpoCx + '</section>'; }
   function geral() {
     var d = S.pn;
     if (!d) return S.pnErro ? cartao('<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' + grande('recarregarPainel|', 'Tentar de novo', 'outline')) : vazio('Carregando…');
-    var h = (S.pnErro ? '<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' : '') + palavra(d.mensagem) + reagAvisos();
+    var h = (S.pnErro ? '<div class="g-alert g-alert--danger">' + esc(S.pnErro) + '</div>' : '') + reagAvisos();
+    var pal = palavra(d.mensagem);
+    h += '<div class="gab-geral' + (pal ? '' : ' sem-pal') + '">' + pal;
 
     var pend = (S.pd && S.pd.itens) || [], falhas = (S.pd && S.pd.falhas) || [];
-    h += '<h2 class="g-section-title">Precisa de você</h2>' + (S.pdErro ? '<div class="g-alert g-alert--danger">' + esc(S.pdErro) + '</div>' : !S.pd ? vazio('Conferindo pendências…') :
+    h += caixa('pend', 'Precisa de você', S.pdErro ? '<div class="g-alert g-alert--danger">' + esc(S.pdErro) + '</div>' : !S.pd ? '<p class="g-muted">Conferindo pendências…</p>' :
       (falhas.length ? '<div class="g-alert g-alert--warning">Não foi possível conferir: ' + esc(falhas.map(function (k) { return (PEND[k] || [k, k])[1]; }).join(', ')) + '.</div>' : '') +
-      (pend.length ? '<div class="g-list">' + pend.map(function (x) {
-        var t = PEND[x.k] || [x.k, x.k];
-        return item('pend|' + x.k, esc(x.n) + ' ' + esc(x.n === 1 ? t[0] : t[1]), '', '<span class="g-muted" aria-hidden="true">›</span>');
-      }).join('') + '</div>' : falhas.length ? '' : vazio('Nenhuma pendência agora.')));
+      (pend.length ? pend.map(function (x) {
+        var t = PEND[x.k] || [x.k, x.k], txt = String(x.n === 1 ? t[0] : t[1]);
+        return '<button type="button" class="gab-lin" data-gab="' + esc('pend|' + x.k) + '"><span class="gab-lin__n">' + esc(x.n) + '</span><span class="gab-lin__tx">' + esc(txt.charAt(0).toUpperCase() + txt.slice(1)) + '</span><span class="g-muted" aria-hidden="true">›</span></button>';
+      }).join('') : falhas.length ? '' : '<p class="g-muted">Nenhuma pendência agora.</p>'));
 
     var ag = d.agenda || [];
-    h += '<h2 class="g-section-title">Hoje</h2>' + (ag.length ? '<div class="g-list">' + ag.map(function (x) {
-      var hora = x.hora ? esc(x.hora) + (x.fim ? '–' + esc(x.fim) : '') : 'dia todo';
+    h += caixa('hoje', 'Hoje', ag.length ? ag.map(function (x) {
       var acao = x.tipo === 'atendimento' ? 'verDia|' + x.agendaId : x.tipo === 'planejamento' ? 'ir|planejamento' : 'ir|cultos';
       var at = x.tipo === 'atendimento' && atendPor(x.id);   // GAB-5C: situação vem da agenda já carregada
-      return item(acao, esc(x.titulo), hora + ' · ' + esc(x.sub), at ? pill(at.status) : '');
-    }).join('') + '</div>' : '<p class="g-muted">Nada marcado para hoje.</p>');
+      var tit = String(x.titulo || ''), sub = String(x.sub || '');
+      if (sub && tit.indexOf(sub + ' · ') === 0) tit = tit.slice(sub.length + 3);
+      return '<button type="button" class="gab-lin" data-gab="' + esc(acao) + '"><span class="gab-lin__h">' + (x.hora ? esc(x.hora) + (x.fim ? '<small>' + esc(x.fim) + '</small>' : '') : '<small>dia todo</small>') +
+        '</span><span class="gab-lin__tx">' + esc(tit) + '<small>' + esc(sub) + '</small></span>' + (at ? pill(at.status) : '') + '</button>';
+    }).join('') : '<p class="g-muted">Nada marcado para hoje.</p>');
 
     var c = d.cards || {}, nomes = { mes: 'Mês', tri: 'Trimestre', ano: 'Ano' };
-    h += '<h2 class="g-section-title">Indicadores</h2><div class="g-chips" role="tablist" aria-label="Período">' + ['mes', 'tri', 'ano'].map(function (k) {
+    h += '<section class="g-card gab-box gab-a-ind"><h2 class="g-section-title">Indicadores</h2><div class="g-chips" role="tablist" aria-label="Período">' + ['mes', 'tri', 'ano'].map(function (k) {
       return '<button type="button" role="tab" aria-selected="' + (S.periodo === k) + '" class="g-chip' + (S.periodo === k ? ' is-active' : '') + '" data-gab="periodo|' + k + '">' + nomes[k] + '</button>'; }).join('') + '</div>';
     var datas = br(d.de) + ' a ' + br(d.ate) + ', comparado com ' + br(d.antDe) + ' a ' + br(d.antAte) + ' (os mesmos dias do período anterior).';
     h += '<p class="g-help">' + (d.periodo !== S.periodo ? 'Atualizando…' : datas) + '</p><div class="g-cards gab-kpis">';
@@ -529,7 +531,7 @@
     if (x) h += indicador('Financeiro', x, dinheiro, 'resultado do período', [vale(x.entradas) ? 'Receitas ' + dinheiro(x.entradas) + ' · despesas ' + dinheiro(x.saidas) : '',
       vale(x.saldo) ? 'Saldo em contas: ' + dinheiro(x.saldo) : '', vale(x.vencidas) ? (x.vencidas ? num(x.vencidas) + ' conta(s) vencida(s): ' + dinheiro(x.vencidasValor) : 'Nenhuma conta vencida') : ''],
       'Só a entidade Igreja. Receitas menos despesas dos lançamentos efetivados, como no Relatório financeiro; transferências não entram. O painel do Financeiro pode mostrar outro número porque segue o caixa.', 'financeiro', 'Ver Financeiro');
-    h += '</div>';
+    h += '</div></section>';
 
     var pl = d.planejamento;
     if (pl) {
@@ -538,10 +540,10 @@
         '<p class="g-sm g-muted">' + (pl.ciclo ? esc(pl.ciclo.titulo) + ' · ' + br(pl.ciclo.inicio) + ' a ' + br(pl.ciclo.fim) : 'Sem ciclo em andamento') + '</p>' +
         '<p>' + (pl.metas ? num(pl.emRisco) + ' de ' + num(pl.metas) + ' meta(s) em risco · ' : 'Sem metas · ') + num(pl.atrasadas) + ' ação(ões) atrasada(s)</p>' +
         ((pl.risco || []).length ? '<ul class="g-sm">' + pl.risco.map(function (m) { return '<li>' + esc(m.nome) + ': ' + num(m.atingimento) + '%</li>'; }).join('') + '</ul>' : '');
-      h += cartao('<div class="g-eyebrow">Planejamento</div>' + corpoPl + linha(btn('ir|planejamento', 'Abrir planejamento')));
+      h += '<div class="g-card gab-box gab-a-plan"><div class="g-eyebrow">Planejamento</div>' + corpoPl + linha(btn('ir|planejamento', 'Abrir planejamento')) + '</div>';
     }
 
-    return h;
+    return h + '</div>';
   }
   var DEST = { cadastros: 'usuarios', fila: 'lv', devolutivas: 'planejamento', despesas: 'financeiro', lv: 'lv', eventos: 'cultos' };
   function ir(aba) { var g = G(); if (g && g.irAba) g.irAba(aba); }

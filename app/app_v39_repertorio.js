@@ -69,7 +69,7 @@
     var lista = d.podeDecidir ? d.itens.filter(function (x) { return x.situacao === 'pending'; }) : d.itens.filter(function (x) { return x.minha; });
     var h = lista.length ? '<div class="g-card" style="padding:12px 16px 4px"><b>' + (d.podeDecidir ? 'Sugestões para avaliar (' + lista.length + ')' : 'Minhas sugestões') + '</b>' +
       lista.map(function (x) { return sugestao(x, d.podeDecidir); }).join('') + '</div>' : '';
-    if (!d.podeDecidir) h = '<button class="g-btn g-btn--primary" style="width:100%" data-rp="sugerirNova">+ Sugerir música</button><div class="gap"></div>' + h;
+    if (!d.podeDecidir) h = '<button class="g-btn g-btn--primary g-btn-pc" style="width:100%" data-rp="sugerirNova">+ Sugerir música</button><div class="gap"></div>' + h;
     return h;
   }
   function formSugestao() {
@@ -134,7 +134,7 @@
       h += lista.length ? '<div class="g-card" style="padding:4px 16px">' + lista.map(linha).join('') + '</div>'
         : '<div class="g-card"><div class="g-empty">Nenhuma música no repertório ainda.</div></div>';
     }
-    if (r.podeEditar) h += '<button class="g-btn g-btn--primary" style="width:100%" data-rp="nova">+ Cadastrar música</button>';
+    if (r.podeEditar) h += '<button class="g-btn g-btn--primary g-btn-pc" style="width:100%" data-rp="nova">+ Cadastrar música</button>';
     if (S.q || S.tipo) setTimeout(filtrar, 0);
     return h;
   }
