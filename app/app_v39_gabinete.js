@@ -715,7 +715,7 @@
         (ag.local ? '<div><b>Local:</b> ' + esc(ag.local) + '</div>' : '') + '<div><b>Pessoa:</b> ' + esc(f.pessoa.nome) + '</div>') +
       (av.length ? '<div class="g-alert g-alert--warning">Atenção: o pastor tem ' + av.map(function (x) { return esc(x.nome); }).join(', ') + ' neste mesmo horário.</div>' : '') +
       (window.G2_AUTO ? window.G2_AUTO.marca('gab_agendamento') : '') +   // etiqueta de envio automático (GAB_3: ação gab_agendamento)
-      grande('compartilhar|', 'Enviar comprovante (WhatsApp)') + grande('agendar|', 'Novo agendamento', 'outline') + grande('fechar|', 'Concluir', 'ghost'));
+      '<div data-g2-man="gab_agendamento">' + grande('compartilhar|', 'Enviar comprovante (WhatsApp)') + '</div>' + grande('agendar|', 'Novo agendamento', 'outline') + grande('fechar|', 'Concluir', 'ghost'));
   }
 
   /* ───── situação ───── */
