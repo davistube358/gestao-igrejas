@@ -4294,13 +4294,15 @@ function rMaisGC() {
   h += '<h2 class="g-section-title">Minha conta</h2>' + blocoConta();
   return h;
 }
+/* FIN-P2A (F18): no CSV, texto que o Excel leria como fórmula ganha apóstrofo; número negativo continua número */
+function csvSeguro(v) { v = String(v == null ? '' : v); return /^[=+\-@\t\r]/.test(v) && !/^-?\d+([.,]\d+)?$/.test(v) ? "'" + v : v; }
 function exportarCSV() {
   var id = gcA(), encs = encOrd(id);
   chamar('registrarEvento', { tipo: 'exportou CSV', detalhe: gcNome(id) + ' · ' + PES(id).length + ' pessoa(s)' }).catch(function () {});
   var hd = ['Nome', 'Apelido', 'Tipo', 'Status', 'WhatsApp', 'Nascimento', 'Sexo', 'CEP', 'Endereco', 'Numero', 'Complemento', 'Bairro', 'Cidade', '1a participacao', 'Jornada', 'Como chegou', 'Convidado por', 'Discipulador', 'Presencas', 'Marcacoes', '% presenca', 'Faltas seguidas'];
   var rows = PES(id).map(function (p) { var s = statsDe(p, encs), st = statusDe(p, encs);
     return [p.nome, p.apelido || '', p.tipo, p.status, p.fone, p.nasc, p.sexo || '', p.cep || '', p.endereco || '', p.numero || '', p.complemento || '', separarBairroCidade(p.bairro, p.cidade).bairro, separarBairroCidade(p.bairro, p.cidade).cidade, p.prim, p.jornada, p.canal, p.conv, p.disc, s.pres, s.mar, s.mar ? pct(s.pct) : '', st.faltas]; });
-  var csv = [hd].concat(rows).map(function (r) { return r.map(function (c) { return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\n');
+  var csv = [hd].concat(rows).map(function (r) { return r.map(function (c) { return '"' + csvSeguro(c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\n');
   var b = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = (gcNome(id) + '-' + hoje()).replace(/\s+/g, '_') + '.csv';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -8031,7 +8033,7 @@ function csvConsulta() {
             st && st.mar ? pct(st.pct) : '', p.gcId ? ultimaPresenca(p) : '', lv, p.aceitaVisita, p.frequentaIgreja === 'Sim' ? (p.igrejaQual || 'Sim') : '',
             p.conv, p.disc, p.obs];
   });
-  var csv = [hd].concat(rows).map(function (r) { return r.map(function (c) { return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\n');
+  var csv = [hd].concat(rows).map(function (r) { return r.map(function (c) { return '"' + csvSeguro(c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\n');
   var b = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
   chamar('registrarEvento', { tipo: 'exportou CSV', detalhe: 'consulta de pessoas · ' + rows.length + ' pessoa(s)' }).catch(function () {});
   a.href = URL.createObjectURL(b); a.download = 'cadastro-pessoas-' + hoje() + '.csv';
@@ -13457,7 +13459,7 @@ function estEstornarOk() {
 }
 
 /* ═════ exportar CSV (abre no Excel) ═════ */
-function csvCel(v) { v = String(v == null ? '' : v); return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function csvCel(v) { v = csvSeguro(v); return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function estExportar(modo) {
   var tipo = modEst(), d = estD[tipo].d, linhas = [];
   if (modo === 'estoque') {
