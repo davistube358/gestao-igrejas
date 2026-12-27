@@ -27,7 +27,7 @@
    Diagnóstico no Console: G2_KIDS.versao, G2_KIDS._s */
 (function () {
   'use strict';
-  var VERSAO = 'KIDS-30';   // KIDS-28: telas no padrão (listas em cartões, sem emoji como ícone, botão do WhatsApp e nome/papel corrigidos). Antes: KIDS-26 // KIDS-26: salas com busca, ativas/inativas e orientações. Antes: KIDS-25   // KIDS-24: funções à vista (salas e excluir na tela Hoje, Editar família na ficha; o menu ⋯ virou a aba Mais). Antes: KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
+  var VERSAO = 'KIDS-31';   // KIDS-31: Ajuda com o tutorial na aba Mais. Antes: KIDS-28: telas no padrão (listas em cartões, sem emoji como ícone, botão do WhatsApp e nome/papel corrigidos). Antes: KIDS-26 // KIDS-26: salas com busca, ativas/inativas e orientações. Antes: KIDS-25   // KIDS-24: funções à vista (salas e excluir na tela Hoje, Editar família na ficha; o menu ⋯ virou a aba Mais). Antes: KIDS-23: responsável confirma autorização e foto pelo QR code. Antes: KIDS-21   // KIDS-20: telas simples (Hoje, Entrada, Saída, menu da criança, Resolver). Antes: KIDS-19   // KIDS-19: antes de criar pessoa, mostra quem já existe na igreja com o mesmo nome (KIDS_19). Antes: KIDS-18: criança já retirada pode entrar de novo no mesmo evento (KIDS_18). Antes: KIDS-17: com o envio automático funcionando, não mostra o botão manual de WhatsApp na entrada e na retirada. Antes: KIDS-16: Enviar mensagem aos responsáveis de quem está na sala (KIDS_17). Antes: KIDS-15: aviso de retirada ao responsável (botão do WhatsApp; o automático sai pelo banco, KIDS_15). Antes: KIDS-14 (CAL-1B): sala padrão ligada a um local (reserva o local no culto). Antes: KIDS-13 · PROMPT-1: motivos pela janela própria (gPedirTexto). Antes: KIDS-12
   if (window.G2_KIDS) return;
   var K = window.G2_KIDS = { versao: VERSAO };
   console.info('[2Gather] kids ' + VERSAO);
@@ -1602,7 +1602,10 @@
     (document.head || document.documentElement).appendChild(st);
   })();
   /* KIDS-24: quem lidera vê "Excluir" na tela Hoje; para os demais continua na aba Mais (o banco confere a permissão) */
-  K.menuItens = function (m) { return lider(m) ? '' : botaoExcluir(); };
+  K.menuItens = function (m) {   // KIDS-31: Ajuda (tutorial em app/ajuda/) na aba Mais
+    var ajuda = m && m.tipo === 'kids' ? '<div class="gap"></div><a class="g-btn g-btn--outline" href="ajuda/kids/index.html" style="width:100%">Ajuda: tutorial do Kids</a>' : '';
+    return ajuda + (lider(m) ? '' : botaoExcluir());
+  };
   K.tela = telaCriancas;   // KIDS-5: lista por criança (a tela por família saiu)
   K.telaSala = telaSala;
   K.telaSalas = telaSalas;
