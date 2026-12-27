@@ -25,12 +25,6 @@
   function desenhar() {
     var c = d.config || {}, pix = c.pix || {}, m = d.podeConfigurar, u = url();
     var ocultos = c.ocultos || [], lideres = {}; (c.ministerios || []).forEach(function (x) { if (x.lider) lideres[x.id] = 1; });
-    var palavra = cartao('Palavra do pastor',
-      '<input type="hidden" id="pw-id">' + campo('pw-autor', 'Autor', '', 'maxlength="80"') + campo('pw-titulo', 'Título', '', 'maxlength="120"') + campo('pw-vers', 'Versículo (opcional)', '', 'maxlength="80"') +
-      area('pw-texto', 'Texto', '', 6, 6000) + campo('pw-video', 'Link do vídeo (opcional)', '', 'maxlength="300" placeholder="https://"') +
-      '<button type="button" class="g-btn g-btn--primary" data-pub="publicar">Publicar palavra</button>' +
-      (d.palavras || []).map(function (w) { return '<div class="g-list__item"><div class="g-list__body"><div class="g-list__title">' + esc(w.titulo) + '</div><div class="g-list__meta">' + esc(w.autor) + ' · ' + new Date(w.publicadoEm).toLocaleDateString('pt-BR') + '</div></div><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pub="editar" data-id="' + w.id + '">Editar</button><button type="button" class="g-btn g-btn--danger-text g-btn--sm" data-pub="arquivar" data-id="' + w.id + '">Arquivar</button></div>'; }).join(''));
-
     var gerar = !m || c.ativa ? '' : cartao('Versão membro', '<p class="g-help">Um toque coloca a página da igreja no ar, com a agenda e os ministérios já cadastrados, e libera o link e o QR Code. Pix, Instagram, pastores e foto você completa depois.</p><button type="button" class="g-btn g-btn--primary" data-pub="gerar">Gerar versão membro</button>');
     var qrCard = !m || !c.ativa ? '' : cartao('QR Code para as cadeiras', '<p class="g-help">Use este mesmo endereço na bio do Instagram, no WhatsApp e no telão. Quem já tem login no celular cai direto no app.</p><p class="g-help" style="overflow-wrap:anywhere">' + esc(u) + '</p><div id="pb-qr" style="max-width:200px"></div><div class="g-actions"><button type="button" class="g-btn g-btn--secondary" data-pub="baixar">Baixar imagem</button><button type="button" class="g-btn g-btn--outline" data-pub="copiar">Copiar link</button><a class="g-btn g-btn--outline" target="_blank" rel="noopener" href="publico.html?igreja=' + encodeURIComponent(d.slug) + '&ver=1">Ver como o membro vê</a></div>');
     var dados = !m ? '' : cartao('Boas-vindas e contatos', campo('pb-boas', 'Frase de boas-vindas', c.boasVindas, 'maxlength="80" placeholder="Que bom que você veio."') +
@@ -42,22 +36,23 @@
       cartao('Pix', '<p class="g-help">Confira duas vezes: a oferta cai direto nesta chave. Celular como chave: +55 e o DDD.</p>' +
         campo('px-chave', 'Chave Pix', pix.chave, 'maxlength="77"') + campo('px-nome', 'Nome do recebedor (como no banco)', pix.nome, 'maxlength="25"') + campo('px-cidade', 'Cidade', pix.cidade, 'maxlength="15"')) +
       cartao('Pastores', '<div id="pb-pastores">' + (c.pastores || []).map(pastorLinha).join('') + '</div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="maispastor">Adicionar pastor</button>');
-    var aparece = !m ? '' : cartao('Ministérios que aparecem', '<p class="g-help">Todos os ativos aparecem. Desmarque o que quiser esconder.</p>' + (d.ministerios || []).map(function (x) { return '<div class="pub-min">' + marca('pm-on', x.id, '<b>' + esc(x.nome) + '</b>', ocultos.indexOf(x.id) < 0) + (x.lider ? marca('pm-lider', x.id, 'Mostrar o líder: ' + esc(x.lider) + ' (com autorização)', lideres[x.id]) : '') + '</div>'; }).join('') || '<p class="g-muted">Nenhum ministério ativo.</p>') +
+    var aparece = !m ? '' : cartao('Palavra do pastor', marca('pub-palavra', '1', '<b>Mostrar na página pública</b> a mensagem escrita no Gabinete', c.palavra !== false)) +
+      cartao('Ministérios que aparecem', '<p class="g-help">Todos os ativos aparecem. Desmarque o que quiser esconder.</p>' + (d.ministerios || []).map(function (x) { return '<div class="pub-min">' + marca('pm-on', x.id, '<b>' + esc(x.nome) + '</b>', ocultos.indexOf(x.id) < 0) + (x.lider ? marca('pm-lider', x.id, 'Mostrar o líder: ' + esc(x.lider) + ' (com autorização)', lideres[x.id]) : '') + '</div>'; }).join('') || '<p class="g-muted">Nenhum ministério ativo.</p>') +
       cartao('Quero ser membro', marca('pub-membro', '1', '<b>Mostrar o botão na página</b> (o pedido vai para a secretaria, o pastor e o Master)', c.membro !== false)) +
       cartao('Oração e servir', marca('pub-oracao', '1', '<b>Receber pedidos de oração</b> (só pastor e Master leem)', c.oracao !== false) + marca('pub-servir', '1', '<b>Mostrar "Quero servir"</b> nos ministérios (o líder é avisado; sem líder com acesso, pastor e Master)', c.servir !== false)) +
       cartao('GCs perto de você', marca('pub-gcs', '1', '<b>Mostrar os GCs na página</b> (só nome, bairro, dia e distância aproximada)', c.gcs !== false) + '<p class="g-help">Desmarque o GC que não deve aparecer.</p>' + (d.grupos || []).map(function (x) { return marca('pg-on', x.id, esc(x.nome) + (x.bairro ? ' · ' + esc(x.bairro) : ''), ocultos.indexOf(x.id) < 0); }).join('')) +
       cartao('Comunicados que aparecem', '<p class="g-help">Comunicado enviado para a <b>igreja toda</b> aparece sozinho na página, que qualquer pessoa abre sem login. Só aparece o que está no prazo: comunicado de evento (até o evento terminar) ou com data limite de inscrição. Comunicado sem data não aparece. Desmarque o que quiser esconder.</p>' + ((d.comunicados || []).map(function (x) { return marca('pc-on', x.id, esc(x.titulo) + ' · ' + new Date(x.data).toLocaleDateString('pt-BR'), ocultos.indexOf(x.id) < 0); }).join('') || '<p class="g-muted">Nenhum comunicado recente.</p>')) +
       cartao('Eventos que aparecem', '<p class="g-help">Os eventos da igreja toda aparecem sozinhos. Desmarque o que quiser esconder.</p>' + ((d.eventos || []).map(function (e) { return marca('pe-on', e.id, esc(e.nome) + ' · ' + new Date(e.inicio).toLocaleDateString('pt-BR') + (e.vao ? ' · ' + e.vao + ' vão' : ''), ocultos.indexOf(e.id) < 0); }).join('') || '<p class="g-muted">Nenhum evento próximo.</p>'));
     /* AJUSTES-1: status em cima; o resto em abas. Todas ficam na tela (só escondidas), então Salvar lê tudo como antes. */
-    var abas = m ? [['aparece', 'O que aparece'], ['dados', 'Dados da igreja'], ['palavra', 'Palavra']] : [['palavra', 'Palavra']];
-    if (!abas.some(function (a) { return a[0] === abaPub; })) abaPub = abas[0][0];
+    var abas = m ? [['aparece', 'O que aparece'], ['dados', 'Dados da igreja']] : [];
+    if (m && !abas.some(function (a) { return a[0] === abaPub; })) abaPub = abas[0][0];
     var parte = function (id, h) { return '<div class="pub-aba" data-aba="' + id + '"' + (abaPub === id ? '' : ' hidden') + '>' + h + '</div>'; };
     el.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-label="Página pública"><div class="g-modal__head"><h2 class="g-h3">Página pública</h2><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pub="fechar" data-g2x="1">Fechar</button></div><div class="g-modal__body">' +
       (m ? cartao('Situação', marca('pub-ativa', '1', '<b>Página no ar</b> (aberta para qualquer pessoa, sem login)', c.ativa)) : '') + gerar + qrCard +
       '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-pub="pedidos" style="margin-bottom:12px">Pedidos recebidos</button>' +
       (abas.length > 1 ? '<div class="g-chips" role="tablist" style="margin-bottom:12px">' + abas.map(function (a) { return '<button type="button" role="tab" class="g-chip' + (abaPub === a[0] ? ' is-active on' : '') + '" aria-selected="' + (abaPub === a[0]) + '" data-pub="aba" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>' : '') +
-      (m ? parte('aparece', aparece) + parte('dados', dados) : '') + parte('palavra', palavra) +
-      (m ? '<div class="g-actions g-actions--sticky pub-salvar" style="bottom:0"' + (abaPub === 'palavra' ? ' hidden' : '') + '><button type="button" class="g-btn g-btn--primary" data-pub="salvar">Salvar página</button></div>' : '') +
+      (m ? parte('aparece', aparece) + parte('dados', dados) : '') + (m ? '' : '<p class="g-help">A Palavra do pastor é escrita no Gabinete. O que aparece na página é escolhido pelo Master.</p>') +
+      (m ? '<div class="g-actions g-actions--sticky pub-salvar" style="bottom:0"><button type="button" class="g-btn g-btn--primary" data-pub="salvar">Salvar página</button></div>' : '') +
       '</div></div>';
     if (qrCard) qr();
   }
@@ -106,6 +101,7 @@
       pastores: todos('.pub-pastor').map(function (l) { return { nome: l.querySelector('.pp-nome').value.trim(), cargo: l.querySelector('.pp-cargo').value.trim(), instagram: l.querySelector('.pp-insta').value.trim() }; }).filter(function (x) { return x.nome; }),
       ocultos: todos('.pe-on:not(:checked),.pc-on:not(:checked),.pm-on:not(:checked),.pg-on:not(:checked)').map(function (x) { return x.value; }),
       gcs: !!el.querySelector('.pub-gcs:checked'),
+      palavra: !!el.querySelector('.pub-palavra:checked'),
       membro: !!el.querySelector('.pub-membro:checked'),
       oracao: !!el.querySelector('.pub-oracao:checked'),
       servir: !!el.querySelector('.pub-servir:checked'),
@@ -140,7 +136,6 @@
       abaPub = b.dataset.v;
       todos('.pub-aba').forEach(function (x) { x.hidden = x.dataset.aba !== abaPub; });
       todos('[role=tab]').forEach(function (x) { var on = x.dataset.v === abaPub; x.classList.toggle('is-active', on); x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
-      if ($('.pub-salvar')) $('.pub-salvar').hidden = abaPub === 'palavra';
     }
     else if (a === 'gerar') gerar(b);
     else if (a === 'pedidos') pedidos();
@@ -149,32 +144,6 @@
     else if (a === 'copiar') navigator.clipboard.writeText(url()).then(function () { toast('Link copiado.'); });
     else if (a === 'maispastor') $('#pb-pastores').insertAdjacentHTML('beforeend', pastorLinha());
     else if (a === 'tirarpastor') b.closest('.pub-pastor').remove();
-    else if (a === 'editar') {
-      var w = d.palavras.filter(function (x) { return x.id === b.dataset.id; })[0];
-      $('#pw-id').value = w.id; $('#pw-autor').value = w.autor; $('#pw-titulo').value = w.titulo; $('#pw-vers').value = w.versiculo || ''; $('#pw-texto').value = w.texto; $('#pw-video').value = w.video || '';
-      $('#pw-titulo').focus();
-    } else if (a === 'publicar') {
-      b.disabled = true;
-      rpc('v39_public_word_save', { p_church_id: ig(), p: { id: v('pw-id'), autor: v('pw-autor'), titulo: v('pw-titulo'), versiculo: v('pw-vers'), texto: v('pw-texto'), video: v('pw-video') } })
-        .then(function () { toast('Palavra publicada.'); return rpc('v39_public_page_get', { p_church_id: ig() }); })
-        .then(function (r) { d.palavras = r.palavras; atualizarPalavras(); }).catch(erro).then(function () { b.disabled = false; });
-    } else if (a === 'arquivar') {
-      window.gPedirTexto({ titulo: 'Arquivar palavra', texto: 'Motivo para arquivar:', ok: 'Arquivar', erro: function (x) { return String(x || '').trim() ? '' : 'Informe o motivo.'; } }).then(function (motivo) {
-        if (!motivo) return;
-        return rpc('v39_public_word_archive', { p_church_id: ig(), p_id: b.dataset.id, p_reason: motivo }).then(function () {
-          d.palavras = d.palavras.filter(function (x) { return x.id !== b.dataset.id; }); atualizarPalavras(); toast('Palavra arquivada.'); });
-      }).catch(erro);
-    }
-  }
-  /* redesenhar apagaria o que foi digitado nos outros cartoes e ainda nao salvo: guarda e devolve */
-  function atualizarPalavras() {
-    var guard = todos('input:not([type=file]),textarea').filter(function (x) { return !/^pw-/.test(x.id); }).map(function (x) { return x.type === 'checkbox' ? x.checked : x.value; });
-    var pastores = $('#pb-pastores') ? todos('.pub-pastor').map(function (l) { return { nome: l.querySelector('.pp-nome').value, cargo: l.querySelector('.pp-cargo').value, instagram: l.querySelector('.pp-insta').value }; }) : null;
-    var tinha = pastores ? (d.config.pastores || []) : null;
-    if (pastores) d.config.pastores = pastores;
-    desenhar();
-    if (pastores) d.config.pastores = tinha;
-    todos('input:not([type=file]),textarea').filter(function (x) { return !/^pw-/.test(x.id); }).forEach(function (x, i) { if (i < guard.length) { if (x.type === 'checkbox') x.checked = guard[i]; else x.value = guard[i]; } });
   }
 
   /* PUBLICO-2: pedidos "Quero conhecer". O banco so devolve os que a pessoa pode ver (lider do GC, supervisor, pastor, master). */
@@ -303,8 +272,8 @@
       '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';
   }
 
-  /* PUBLICO-7: tela so da Palavra do pastor: escrever ou colar e publicar. A lista completa (arquivar) segue em Configuracoes. */
-  var pl = null, palavras = [], paginaNoAr = true;
+  /* PALAVRA-GAB-1: toda a Palavra do pastor fica aqui: escrever, editar e excluir. Publicar outra arquiva a anterior. */
+  var pl = null, palavras = [], arquivadas = [], paginaNoAr = true, depoisPalavra = null;
   /* PALAVRA-IMG-1: uma imagem por mensagem. novo = foto escolhida (ainda nao enviada); tirou = remover a que estava */
   var foto = { novo: null, url: '', tinha: false, tirou: false };
   function limparFoto() { if (foto.url) URL.revokeObjectURL(foto.url); foto = { novo: null, url: '', tinha: false, tirou: false }; }
@@ -353,18 +322,33 @@
       '<input type="file" id="pl-arq" accept="image/*" hidden></div>' +
       '<details style="margin-bottom:12px"><summary class="g-help">Versículo, vídeo e autor</summary>' + campo('pl-vers', 'Versículo', '', 'maxlength="80"') + campo('pl-video', 'Link do vídeo', '', 'maxlength="300" placeholder="https://"') + campo('pl-autor', 'Autor', u.nome || '', 'maxlength="80"') + '</details>' +
       '<div class="g-alert g-alert--danger" id="pl-erro" role="alert" hidden></div>' +
+      (palavras.length ? '<p class="g-help">Ao publicar uma nova, a mensagem atual vai para Arquivadas.</p>' : '') +
       '<button type="button" class="g-btn g-btn--primary" data-pal="publicar">Publicar</button>' +
-      (palavras.length ? '<h3 class="g-card__title" style="margin-top:18px">Já publicadas</h3>' + palavras.map(function (w) { return '<div class="g-list__item"><div class="g-list__body"><div class="g-list__title">' + esc(w.titulo) + '</div><div class="g-list__meta">' + esc(w.autor) + ' · ' + new Date(w.publicadoEm).toLocaleDateString('pt-BR') + '</div></div><button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pal="editar" data-id="' + w.id + '">Editar</button></div>'; }).join('') : '') +
+      lista('No ar', palavras, true) + lista('Arquivadas', arquivadas, false) +
       '</div></div>';
+  }
+  function lista(titulo, itens, noAr) {
+    if (!itens.length) return '';
+    return '<h3 class="g-card__title" style="margin-top:18px">' + titulo + '</h3>' + itens.map(function (w) { return '<div class="g-list__item"><div class="g-list__body"><div class="g-list__title">' + esc(w.titulo) + '</div><div class="g-list__meta">' + esc(w.autor) + ' · ' + new Date(w.publicadoEm).toLocaleDateString('pt-BR') + '</div></div>' +
+      (noAr ? '<button type="button" class="g-btn g-btn--ghost g-btn--sm" data-pal="editar" data-id="' + w.id + '">Editar</button>' : '') + '<button type="button" class="g-btn g-btn--danger-text g-btn--sm" data-pal="excluir" data-id="' + w.id + '">Excluir</button></div>'; }).join('');
+  }
+  /* exclusao logica, com motivo: some das telas e continua guardada no banco */
+  function excluirPalavra(id, depois) {
+    window.gPedirTexto({ titulo: 'Excluir mensagem', texto: 'Ela sai de todas as telas. Motivo:', ok: 'Excluir', erro: function (x) { return String(x || '').trim() ? '' : 'Informe o motivo.'; } }).then(function (motivo) {
+      if (!motivo) return;
+      return rpc('v39_public_word_delete', { p_church_id: ig(), p_id: id, p_reason: motivo }).then(function () { lidas.em = 0; toast('Mensagem excluída.'); if (depois) depois(); });
+    }).catch(erro);
   }
   function na(id) { return pl.querySelector('#' + id); }
   function contarLetras() { na('pl-conta').textContent = na('pl-texto').value.length + ' de 6000'; }
-  function palavra() {
+  function palavra(op) {
+    op = op || {}; depoisPalavra = op.depois || null;
     if (!ig() || cfg().token !== 'supabase-v39') { toast('Entre no app para publicar.'); return; }
     rpc('v39_public_page_get', { p_church_id: ig() }).then(function (r) {
-      palavras = r.palavras || []; paginaNoAr = !!(r.config && r.config.ativa);
+      palavras = r.palavras || []; arquivadas = r.arquivadas || []; paginaNoAr = !!(r.config && r.config.ativa);
       if (!pl) { pl = document.createElement('div'); pl.className = 'g-overlay g-overlay--sheet'; pl.style.zIndex = '1240'; pl.addEventListener('click', cliquePalavra); pl.addEventListener('input', function (e) { if (e.target.id === 'pl-texto') contarLetras(); }); pl.addEventListener('change', function (e) { if (e.target.id === 'pl-arq' && e.target.files[0]) escolherFoto(e.target.files[0]); }); }
       document.body.appendChild(pl); limparFoto(); pintarPalavra();
+      if (op.editar) { var be = pl.querySelector('[data-pal="editar"][data-id="' + op.editar + '"]'); if (be) be.click(); }
     }).catch(erro);
   }
   function cliquePalavra(e) {
@@ -380,6 +364,13 @@
     } else if (a === 'editar') {
       var w = palavras.filter(function (x) { return x.id === b.dataset.id; })[0];
       na('pl-id').value = w.id; na('pl-texto').value = w.texto; na('pl-titulo').value = w.titulo; na('pl-vers').value = w.versiculo || ''; na('pl-video').value = w.video || ''; na('pl-autor').value = w.autor; contarLetras(); limparFoto(); foto.tinha = !!w.imagemPath; mostrarFoto(); if (w.imagemPath) verFotoGravada(w.imagemPath); na('pl-texto').focus();
+    } else if (a === 'excluir') {
+      var alvo = b.dataset.id;
+      excluirPalavra(alvo, function () {
+        var semEla = function (x) { return x.id !== alvo; }; palavras = palavras.filter(semEla); arquivadas = arquivadas.filter(semEla);
+        if (na('pl-id').value === alvo) limparFoto();
+        pintarPalavra(); if (depoisPalavra) depoisPalavra();
+      });
     } else if (a === 'publicar') {
       var txt = na('pl-texto').value.trim(), tit = na('pl-titulo').value.trim();
       var av = na('pl-erro'); av.hidden = true;
@@ -388,7 +379,7 @@
       b.disabled = true; b.textContent = 'Publicando…';
       var dados = { id: na('pl-id').value, autor: na('pl-autor').value.trim(), titulo: partes.titulo, versiculo: na('pl-vers').value.trim(), texto: partes.texto, video: na('pl-video').value.trim() };
       enviarFoto().then(function (path) { if (path !== null) dados.imagem = path; return rpc('v39_public_word_save', { p_church_id: ig(), p: dados }); })
-        .then(function () { limparFoto(); pl.remove(); toast('Palavra publicada.'); lidas.em = 0; })
+        .then(function () { limparFoto(); pl.remove(); toast('Palavra publicada.'); lidas.em = 0; if (depoisPalavra) depoisPalavra(); })
         .catch(function (err) {
           b.disabled = false; b.textContent = 'Publicar';
           var m = String((err && (err.message || err.details)) || err);
@@ -458,7 +449,7 @@
     }
   }
 
-  window.G2_PUBLICO = { pedidos: pedidos, blocoIni: blocoIni, acoesAviso: acoesAviso, palavra: palavra, mensagens: mensagens, imagem: imagem, ler: ler };
+  window.G2_PUBLICO = { pedidos: pedidos, blocoIni: blocoIni, acoesAviso: acoesAviso, palavra: palavra, excluirPalavra: excluirPalavra, mensagens: mensagens, imagem: imagem, ler: ler };
 
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
