@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   if (window.G2_ESCAUTO) return;
-  var X = window.G2_ESCAUTO = { versao: 'ESC-AUTO-3' };
+  var X = window.G2_ESCAUTO = { versao: 'ESC-AUTO-4' };
   console.info('[2Gather] escala automatica ' + X.versao);
   function U() { return window.G2_MIN && G2_MIN._u; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -83,21 +83,46 @@
   function contador(tipo, id, campo, valor, rotulo, sub) {
     return '<div class="ea-row"><div class="info"><div class="nm">' + esc(rotulo) + '</div><div class="sb">' + esc(sub) + '</div></div><div class="ea-num"><button data-ea="menos" data-t="' + tipo + '" data-v="' + esc(id) + '" data-c="' + campo + '" aria-label="Menos">−</button><span>' + valor + '</span><button data-ea="mais" data-t="' + tipo + '" data-v="' + esc(id) + '" data-c="' + campo + '" aria-label="Mais">+</button></div></div>';
   }
+  /* ESC-AUTO-4: antes de gerar, diz o que falta (quantidade por função ou salas, e função marcada nas pessoas) */
+  function total() {
+    var c = S.cfg;
+    return S.kids ? (c.salas || []).reduce(function (n, s) { return n + Number(s.professores || 0) + Number(s.auxiliares || 0); }, 0)
+      : (c.funcoes || []).reduce(function (n, f) { return n + (f.lideranca ? 0 : Number(f.porEvento || 0)); }, 0);
+  }
+  function faltas() {
+    var lista = (S.kids ? S.cfg.salas : (S.cfg.funcoes || []).filter(function (f) { return !f.lideranca; })) || [];
+    if (!lista.length) return '';   // sem salas ou funções: o aviso de cadastro já aparece na lista
+    var t = [], mb = U().membros(S.min);
+    if (!total()) t.push('Toque em + para dizer quantas pessoas são precisas. Com tudo em zero, nada é gerado.');
+    if (Array.isArray(mb)) {
+      var aptos = mb.filter(function (p) { return (!p.status || p.status === 'active') && p.temLogin; });
+      if (!aptos.length) t.push('Ninguém da equipe tem acesso ao app. Só quem tem acesso entra na escala.');
+      else if (!S.kids) {
+        var sem = lista.filter(function (f) { return !aptos.some(function (p) { return (p.funcoes || []).some(function (x) { return x.id === f.id; }); }); });
+        var pedidas = sem.filter(function (f) { return f.porEvento > 0; });
+        if (sem.length === lista.length) t.push('Ninguém com acesso ao app tem função marcada. Marque as funções de cada pessoa na aba Equipe.');
+        else if (pedidas.length) t.push('Ninguém pode assumir: ' + pedidas.map(function (f) { return f.nome; }).join(', ') + '. Marque essas funções nas pessoas, na aba Equipe.');
+      }
+    }
+    return t.length ? '<div class="g-alert g-alert--warning">' + t.map(esc).join('<br>') + '</div>' : '';
+  }
   function pintarPergunta() {
     var c = S.cfg, linhas = '';
     if (S.kids) linhas = (c.salas || []).map(function (s) { return contador('salas', s.id, 'professores', s.professores, s.nome, 'professores por culto') + contador('salas', s.id, 'auxiliares', s.auxiliares, s.nome, 'auxiliares por culto'); }).join('');
     else linhas = (c.funcoes || []).filter(function (f) { return !f.lideranca; }).map(function (f) { return contador('funcoes', f.id, 'porEvento', f.porEvento, f.nome, 'pessoas por evento'); }).join('');
     U().modal('<h2 class="g-h2">Gerar escala</h2>' + (S.ev ? '<div class="sb">Só para ' + esc(S.ev.nome) + ' · ' + esc(quando(S.ev.inicio)) + '. Quem já está na escala continua.</div>' : '<label for="ea-qtd">Para quantos cultos?</label><select id="ea-qtd">' +
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<option value="' + n + '"' + ((S.qtd || 4) === n ? ' selected' : '') + '>' + (n === 1 ? 'Só o próximo culto' : 'Os próximos ' + n + ' cultos') + '</option>'; }).join('') + '</select>') + '<label>Quantos são precisos?</label>' + (linhas || '<div class="g-alert g-alert--warning">' + (S.kids ? 'Cadastre as salas do Kids antes.' : 'Cadastre as funções do ministério antes.') + '</div>') +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<option value="' + n + '"' + ((S.qtd || 4) === n ? ' selected' : '') + '>' + (n === 1 ? 'Só o próximo culto' : 'Os próximos ' + n + ' cultos') + '</option>'; }).join('') + '</select>') + '<label>Quantos são precisos?</label>' + (linhas || '<div class="g-alert g-alert--warning">' + (S.kids ? 'Cadastre as salas do Kids antes.' : 'Cadastre as funções do ministério antes.') + '</div>') + '<div id="ea-falta">' + faltas() + '</div>' +
       '<div class="sb" style="margin-top:10px">Considera funções de cada pessoa, dias indisponíveis, restrições e quem serviu menos no ano. Ninguém é avisado antes de você publicar.</div>' +
       '<div class="gap"></div><button class="g-btn g-btn--primary g-btn--lg" data-ea="gerar">Gerar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
   }
   function mudarQtd(t, delta) {
     var lista = S.cfg[t.getAttribute('data-t')] || [], it = lista.filter(function (x) { return x.id === t.getAttribute('data-v'); })[0], campo = t.getAttribute('data-c');
     if (!it) return; it[campo] = Math.max(0, Math.min(20, Number(it[campo] || 0) + delta)); t.parentNode.querySelector('span').textContent = it[campo];
+    var av = $('ea-falta'); if (av) av.innerHTML = faltas();
   }
   function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function gerar(bt) {
+    if (!total()) return U().toast((S.cfg[S.kids ? 'salas' : 'funcoes'] || []).length ? 'Diga quantas pessoas são precisas, no botão +.' : (S.kids ? 'Cadastre as salas do Kids antes.' : 'Cadastre as funções do ministério antes.'), true);
     if (bt) bt.disabled = true;
     var p = { ministerioId: S.min }; p[S.kids ? 'salas' : 'funcoes'] = S.cfg[S.kids ? 'salas' : 'funcoes'];
     S.qtd = Number(($('ea-qtd') || {}).value) || S.qtd || 4;
