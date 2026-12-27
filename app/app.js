@@ -2725,6 +2725,7 @@ function blocoConta() {
 /* SOBRE-1: Configurações › Sobre. Sincronização (saiu do cabeçalho), versão do app e dos módulos, últimas atualizações.
    A lista de novidades é atualizada a cada versão publicada (texto para o usuário, sem código). */
 var NOVIDADES = [
+  ['27/12/2026', 'Gabinete: dá para excluir a Palavra do pastor; publicar uma nova arquiva a anterior. Na Página pública fica só a chave para mostrar a mensagem.'],
   ['24/12/2026', 'A Palavra do pastor passa na faixa do topo do Início; toque para ler a mensagem inteira. Sem mensagem, aparece um versículo. O botão dela saiu de Ajustes (escreva pelo Gabinete).'],
   ['24/12/2026', 'Delegação: líder e auxiliar de ministério podem liberar funções para voluntários da própria equipe, quando o Master ligar.'],
   ['23/12/2026', 'Gabinete: a Palavra do pastor fica em destaque no topo e saiu da tela Início. O Master também pode ter agenda pastoral.'],

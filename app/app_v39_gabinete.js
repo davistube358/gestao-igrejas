@@ -434,6 +434,7 @@
     pedidos: ['pedido novo da página pública', 'pedidos novos da página pública'], fila: ['visitante na fila do pastor', 'visitantes na fila do pastor'],
     devolutivas: ['devolutiva do planejamento para avaliar', 'devolutivas do planejamento para avaliar'], despesas: ['despesa para aprovar', 'despesas para aprovar'],
     lv: ['casa do Lar de Vida com visita atrasada', 'casas do Lar de Vida com visita atrasada'], atendimentos: ['atendimento a confirmar ou remarcar', 'atendimentos a confirmar ou remarcar'] };
+  function relerPainel() { S.pnEm = 0; carregarPainel(true); }
   function carregarPainel(forcar) {
     if (!temGeral()) return;
     var eu = S;
@@ -477,7 +478,7 @@
     if (!mp) return '';
     var u = mp.ultima, pode = mp.podeEscrever && window.G2_PUBLICO;
     var meta = u ? [u.autor, br(u.publicadoEm)].filter(Boolean).join(' · ') : '';
-    var botao = pode ? btn('escrever|', 'Escrever', 'secondary') : '';
+    var botao = pode ? '<div class="g-actions">' + btn('escrever|', u ? 'Escrever nova' : 'Escrever', 'secondary') + (u && u.id ? btn('editarPalavra|' + u.id, 'Editar', 'outline') + btn('excluirPalavra|' + u.id, 'Excluir', 'danger-text') : '') + '</div>' : '';
     var h = '<div class="g-card g-card--lavender g2-palavra"><div class="g-eyebrow">PALAVRA DO PASTOR</div>' +
       (u ? '<h2 class="g-h2">' + esc(u.titulo) + '</h2><small>' + esc(meta) + '</small><p>' + esc(u.trecho) + (u.mais ? '…' : '') + '</p>' : '<p>Nenhuma mensagem publicada</p>') + botao + '</div>';
     return '<div class="gab-a-pal">' + h + (mp.paginaAtiva ? '' : '<div class="g-alert g-alert--warning">A página pública está desligada: a mensagem não aparece para quem está fora do app.</div>') + '</div>';
@@ -891,7 +892,9 @@
       if (k === 'atendimentos') { S.vista = 'agenda'; pintar(); return carregar(true); }
       S.pdEm = 0; ir(DEST[k]);
     },
-    escrever: function () { S.pnEm = 0; window.G2_PUBLICO.palavra(); },
+    escrever: function () { window.G2_PUBLICO.palavra({ depois: relerPainel }); },
+    editarPalavra: function (id) { window.G2_PUBLICO.palavra({ editar: id, depois: relerPainel }); },
+    excluirPalavra: function (id) { window.G2_PUBLICO.excluirPalavra(id, relerPainel); },
     recarregar: function () { carregar(true); }, fechar: function () { S.fl = null; S.pr = null; S.exc = null; fechar(); },
     pastor: function (id) { S.agenda = id; S.aba = 'semana'; pintar(); }, aba: function (v) { S.aba = v; pintar(); },
     semana: irSemana, dia: function (d) { S.dia = d; pintar(); },
