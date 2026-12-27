@@ -944,7 +944,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
       return '<div class="lin"><span>' + rot + '</span><span><b class="' + cls + '">' + brl(real) + '</b> <span class="g2f-mut">de ' + brl(tot) + '</span></span></div><div class="bar" role="img" aria-label="' + rot + ': ' + pc + '% realizado"><i style="width:' + pc + '%;background:' + cor + '"></i></div>'; };
     el.innerHTML = '<div class="c sal"><select data-c="resConta" aria-label="Conta do saldo"><option value="">Todas as contas</option>' + contas.map(function (a) { return '<option value="' + esc(a.id) + '"' + (sel && sel.id === a.id ? ' selected' : '') + '>' + esc(a.nome) + '</option>'; }).join('') + '</select>' +
       '<b class="' + (saldo < 0 ? 'g2f-neg' : '') + '">' + brl(saldo) + '</b><small>saldo atual</small></div>' +
-      '<div class="c">' + bar('Receitas', R.recPago, R.rec, 'var(--g-success)', 'g2f-pos') + bar('Despesas', R.despPago, R.desp, 'var(--g-danger)', 'g2f-neg') +
+      '<div class="c">' + bar('Receitas', R.recPago, R.recPago + R.recAb, 'var(--g-success)', 'g2f-pos') + bar('Despesas', R.despPago, R.despPago + R.despAb, 'var(--g-danger)', 'g2f-neg') +
       '<div class="g2f-mut" style="font-size:11px;margin-top:-4px">Realizado (recebido/pago) de previsto no mês · ' + MESES[S.mes - 1] + '</div></div>';
   }
   function legendaSt() {
@@ -1552,12 +1552,14 @@ function desenharLivro() {
     el.innerHTML = h;
     if (S.cache && S.cache.aba === 'livro') S.cache.t = Date.now();
   }
+  /* FIN-P2A (F18): texto que o Excel leria como fórmula ganha apóstrofo; número negativo continua número */
+  function csvTxt(c) { c = String(c == null ? '' : c); if (/^[=+\-@\t\r]/.test(c) && !/^-?\d+([.,]\d+)?$/.test(c)) c = "'" + c; return /[;"\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }
   function csvLivro() {
     var L = (S.ov && S.ov.livro) || []; if (!L.length) return toast('Nada para exportar.');
-    var lin = [['Data', 'Tipo', 'Descricao', 'Categoria', 'Conta', 'Forma', 'Pessoa', 'Valor', 'Situacao']].concat(L.map(function (m) {
-      return [dataBR(m.data), ROT.mov[m.tipo] || m.tipo, m.descricao, m.categoria, m.conta, m.forma || '', m.pessoa || '', String((num(m.valor) * num(m.efeitoCaixa || m.efeitoResultado || 0)).toFixed(2)).replace('.', ','), ROT.movSt[m.status] || m.status];
+    var lin = [['Data', 'Tipo', 'Descricao', 'Categoria', 'Conta', 'Forma', 'Pessoa', 'Caixa', 'Resultado', 'Situacao']].concat(L.map(function (m) {
+      return [dataBR(m.data), ROT.mov[m.tipo] || m.tipo, m.descricao, m.categoria, m.conta, m.forma || '', m.pessoa || '', String((num(m.valor) * num(m.efeitoCaixa)).toFixed(2)).replace('.', ','), String((num(m.valor) * num(m.efeitoResultado)).toFixed(2)).replace('.', ','), ROT.movSt[m.status] || m.status];
     }));
-    var txt = '\ufeff' + lin.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';'); }).join('\r\n');
+    var txt = '\ufeff' + lin.map(function (r) { return r.map(csvTxt).join(';'); }).join('\r\n');
     var b = new Blob([txt], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'livro_' + S.ano + '-' + pad(S.mes) + '.csv'; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -2768,7 +2770,7 @@ function itensAbertos(f) {
      Despesas = pago (caixa, líquido de estornos) + a pagar que vence no período. Receitas = recebido + a receber que vence no período. */
   function modeloPeriodo(d1, d2, L, saldoIni) {
     var hj = hoje(), cc = catCartao(), kCart = cc ? cc.id : '__cartao', nCart = cc ? cc.nome : 'Cartão de crédito', cCart = cc && cc.contabil ? cc.contabil : '';
-    var R = { d1: d1, d2: d2, ini: saldoIni == null ? null : arr2(saldoIni), recPago: 0, recAb: 0, despPago: 0, despAb: 0, faturaPaga: 0, faturaAb: 0, nRecAb: 0, nDespAb: 0, net: 0, atraso: 0, atrasoRec: 0, cats: { 'in': {}, out: {} } };
+    var R = { d1: d1, d2: d2, ini: saldoIni == null ? null : arr2(saldoIni), recPago: 0, recAb: 0, despPago: 0, despAb: 0, faturaPaga: 0, faturaAb: 0, nRecAb: 0, nDespAb: 0, net: 0, atraso: 0, atrasoRec: 0, acumRec: 0, acumDesp: 0, cats: { 'in': {}, out: {} } };
     function lin(lado, key, nome, cod) { var o = R.cats[lado]; if (!o[key]) o[key] = { key: key, nome: nome, contabil: cod, qtd: 0, pago: 0, aberto: 0, cartao: false }; return o[key]; }
     (L || []).forEach(function (m) {
       var d = String(m.data || '').slice(0, 10); if (d < d1 || d > d2) return;
@@ -2783,6 +2785,7 @@ function itensAbertos(f) {
     });
     despesasPrevistas(null).forEach(function (x) {
       var v = x.vencimento || hj, val = num(x.valor); if (!(val > 0)) return;
+      if (v <= d2) R.acumDesp += val;
       if (v < d1) { if (hj >= d1 && hj <= d2 && v < hj) R.atraso += val; return; }
       if (v > d2) return;
       var fat = x.tipo === 'fatura' || x.tipo === 'cartao', e = fat ? null : despesa(x.despesaId);
@@ -2792,14 +2795,17 @@ function itensAbertos(f) {
     });
     previstos().forEach(function (p) {
       var v = p.venc || hj, val = num(p.valor); if (!(val > 0)) return;
+      if (v <= d2) R.acumRec += val;
       if (v < d1) { if (hj >= d1 && hj <= d2 && v < hj) R.atrasoRec += val; return; }
       if (v > d2) return;
       var o = lin('in', 'camp:' + p.g.id, 'Campanha · ' + p.g.nome, ''); o.aberto += val; o.qtd++; R.recAb += val; R.nRecAb++;
     });
-    ['recPago', 'recAb', 'despPago', 'despAb', 'net', 'faturaPaga', 'faturaAb', 'atraso', 'atrasoRec'].forEach(function (k) { R[k] = arr2(R[k]); });
-    R.rec = arr2(R.recPago + R.recAb); R.desp = arr2(R.despPago + R.despAb); R.resultado = arr2(R.rec - R.desp);
-    R.fim = R.ini == null ? null : arr2(R.ini + R.net + R.recAb - R.despAb);
-    R.realizado = R.ini == null ? null : arr2(R.ini + R.net);
+    ['recPago', 'recAb', 'despPago', 'despAb', 'net', 'faturaPaga', 'faturaAb', 'atraso', 'atrasoRec', 'acumRec', 'acumDesp'].forEach(function (k) { R[k] = arr2(R[k]); });
+    // FIN-P2A (F12/F13): demonstrativo só com o realizado; o que está em aberto fica no previsto
+    R.rec = R.recPago; R.desp = R.despPago; R.resultado = arr2(R.rec - R.desp);
+    R.fim = R.ini == null ? null : arr2(R.ini + R.net);
+    R.futuro = d1 > hj;
+    R.prevFim = R.ini == null || d2 < hj ? null : arr2(R.ini + R.net + R.acumRec - R.acumDesp);   // mês passado não tem previsão
     R.outros = arr2(R.net - (R.recPago - R.despPago));
     return R;
   }
@@ -2810,20 +2816,18 @@ function itensAbertos(f) {
   }
   function resumoModelo(R, titulo, rotFim) {
     var h = titulo ? '<div class="g2f-xh" style="margin-top:4px">' + titulo + '</div>' : '';
-    var fimSub = [];
+    var fimSub = [], fut = R.futuro && R.prevFim != null;
     if (R.fim != null) fimSub.push('resultado ' + sgn(R.resultado));
-    if (R.fim != null && Math.abs(R.fim - R.realizado) > 0.004) fimSub.push('realizado até agora ' + brl(R.realizado));
     if (Math.abs(R.outros) > 0.004) fimSub.push(sgn(R.outros) + ' de saldo inicial e transferências');
-    h += painelPeriodo({ ini: R.ini, rec: R.rec, desp: R.desp, fim: R.fim == null ? R.resultado : R.fim, fimRot: R.fim == null ? 'Resultado' : rotFim,
-      subRec: 'recebidas ' + brl(R.recPago) + (R.recAb > 0 ? '<br>a receber ' + brl(R.recAb) : ''),
-      subDesp: 'pagas ' + brl(R.despPago) + (R.despAb > 0 ? '<br>a pagar ' + brl(R.despAb) : '') + (R.faturaPaga + R.faturaAb > 0.004 ? '<br>inclui cartão de crédito ' + brl(R.faturaPaga + R.faturaAb) : ''),
-      sub: fimSub.join('<br>') });
-    if (R.atraso > 0.004 || R.atrasoRec > 0.004) h += '<div class="g2f-note">Há ' + (R.atraso > 0.004 ? brl(R.atraso) + ' a pagar' : '') + (R.atraso > 0.004 && R.atrasoRec > 0.004 ? ' e ' : '') + (R.atrasoRec > 0.004 ? brl(R.atrasoRec) + ' a receber' : '') + ' em atraso de meses anteriores: aparecem em Lançamentos futuros, não neste período.</div>';
+    h += painelPeriodo({ ini: R.ini, rec: R.rec, desp: R.desp, fim: R.fim == null ? R.resultado : fut ? R.prevFim : R.fim, fimRot: R.fim == null ? 'Resultado' : fut ? 'Saldo previsto' : rotFim,
+      subRec: 'já recebidas', subDesp: 'já pagas' + (R.faturaPaga > 0.004 ? '<br>inclui fatura de cartão ' + brl(R.faturaPaga) : ''), sub: fimSub.join('<br>') });
+    if (R.recAb > 0.004 || R.despAb > 0.004) h += '<div class="g2f-note"><b>Previsto no período</b> (ainda não recebido nem pago): a receber ' + brl(R.recAb) + ' · a pagar ' + brl(R.despAb) + (R.prevFim == null ? '' : ' · saldo previsto no fim ' + brl(R.prevFim)) + '</div>';
+    if (R.atraso > 0.004 || R.atrasoRec > 0.004) h += '<div class="g2f-note">Há ' + (R.atraso > 0.004 ? brl(R.atraso) + ' a pagar' : '') + (R.atraso > 0.004 && R.atrasoRec > 0.004 ? ' e ' : '') + (R.atrasoRec > 0.004 ? brl(R.atrasoRec) + ' a receber' : '') + ' em atraso de meses anteriores: entram no saldo previsto, não nas receitas e despesas deste período.</div>';
     return h;
   }
   function notaModelo() {
-    return '<div class="g2f-note">Despesas = o que já foi pago (saída de caixa, inclusive fatura de cartão) + o que ainda vence no período (parcelas, faturas, despesas aprovadas). Receitas = recebido + a receber do período. ' +
-      'Compra no cartão vale pelo pagamento/vencimento da fatura, e o cartão aparece numa linha só nas categorias.</div>';
+    return '<div class="g2f-note">Receitas e despesas = só o que já foi recebido e pago (inclusive fatura de cartão). O que ainda vence aparece como previsto e não muda o resultado. ' +
+      'Compra no cartão vale pelo pagamento da fatura, e o cartão aparece numa linha só nas categorias.</div>';
   }
   function htmlCatsModelo(R) {
     function linhaCat(c, nivel) {
@@ -2853,7 +2857,7 @@ function itensAbertos(f) {
       var linhas = temArvore() ? arvoreLinhas(l, lado) : l.map(function (c) { return linhaCat(c, 0); }).join('');
       return linhas + '<tr><td><b>Total</b><div class="g2f-mut">' + tq + ' lançamento(s)</div></td><td class="r"><b>' + brl(tp) + '</b></td><td class="r"><b>' + brl(ta) + '</b></td><td class="r"><b>' + brl(tp + ta) + '</b></td></tr>';
     }
-    var cab = function (a, b) { return '<thead><tr><th>Categoria</th><th class="r">' + a + '</th><th class="r">' + b + '</th><th class="r">Total</th></tr></thead>'; };
+    var cab = function (a, b) { return '<thead><tr><th>Categoria</th><th class="r">' + a + '</th><th class="r">' + b + '</th><th class="r">Com previsto</th></tr></thead>'; };
     return '<div class="g-card"><h3>Resultado por categoria · Despesas</h3><div class="g2f-tw"><table class="g2f-tbl">' + cab('Pago', 'A pagar') + '<tbody>' + tab('out') + '</tbody></table></div></div>' +
       '<div class="g-card"><h3>Resultado por categoria · Receitas</h3><div class="g2f-tw"><table class="g2f-tbl">' + cab('Recebido', 'A receber') + '<tbody>' + tab('in') + '</tbody></table></div></div>' + notaModelo();
   }
@@ -2912,8 +2916,8 @@ function itensAbertos(f) {
           mm.map(function (m, i) { return m ? '<tr><td>' + MESES[i] + '</td><td class="r">' + brl(m.rec) + '</td><td class="r">' + brl(m.desp) + '</td><td class="r ' + (m.resultado < 0 ? 'g2f-neg' : 'g2f-pos') + '">' + brl(m.resultado) + '</td><td>' + (trava[i + 1] ? '\uD83D\uDD12' : '') + '</td></tr>' : '<tr><td>' + MESES[i] + '</td><td colspan="4">sem dados</td></tr>'; }).join('') + '</tbody></table></div></div>';
       }
       var cp = x.contasPagar || [], cr = x.compromissos || [];
-      h += '<div class="g-card"><h3>Contas a pagar (' + cp.length + ')</h3>' + (cp.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cp.map(function (e) { return '<tr><td>' + esc(e.descricao) + '<div class="g2f-mut">' + esc(e.fornecedor || '') + '</div></td><td>' + dataBR(e.vencimento) + '</td><td class="r">' + brl(e.saldo) + '</td><td>' + esc(ROT.desp[e.status] || e.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="g-empty">Nada a pagar.</div>') + '</div>';
-      h += '<div class="g-card"><h3>Compromissos a receber (' + cr.length + ')</h3>' + (cr.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cr.map(function (c) { return '<tr><td>' + esc(c.pessoa) + '<div class="g2f-mut">' + esc(c.campanha) + '</div></td><td class="r">' + brl(c.saldo) + '</td><td>' + (c.proximo ? dataBR(c.proximo) : '—') + '</td><td>' + esc(ROT.comp[c.status] || c.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="g-empty">Nada a receber.</div>') + '<div class="g2f-mut">Compromissos não são receita até o recebimento.</div></div>';
+      h += '<div class="g-card"><h3>Contas a pagar (' + cp.length + ') · posição de hoje</h3>' + (cp.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cp.map(function (e) { return '<tr><td>' + esc(e.descricao) + '<div class="g2f-mut">' + esc(e.fornecedor || '') + '</div></td><td>' + dataBR(e.vencimento) + '</td><td class="r">' + brl(e.saldo) + '</td><td>' + esc(ROT.desp[e.status] || e.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="g-empty">Nada a pagar.</div>') + '</div>';
+      h += '<div class="g-card"><h3>Compromissos a receber (' + cr.length + ') · posição de hoje</h3>' + (cr.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cr.map(function (c) { return '<tr><td>' + esc(c.pessoa) + '<div class="g2f-mut">' + esc(c.campanha) + '</div></td><td class="r">' + brl(c.saldo) + '</td><td>' + (c.proximo ? dataBR(c.proximo) : '—') + '</td><td>' + esc(ROT.comp[c.status] || c.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="g-empty">Nada a receber.</div>') + '<div class="g2f-mut">Compromissos não são receita até o recebimento.</div></div>';
       var cv = x.comprovantes || [], sem = cv.filter(function (c) { return /sem comprovante/.test(c.arquivo); }).length;
       h += '<div class="g-card"><h3>Relação de comprovantes (' + cv.length + (sem ? ', ' + sem + ' sem comprovante' : '') + ')</h3>' + (cv.length ? '<div class="g2f-tw"><table class="g2f-tbl"><tbody>' + cv.map(function (c) { return '<tr><td>' + dataBR(c.data) + '</td><td>' + esc(c.descricao) + '<div class="g2f-mut">' + esc(c.conta) + '</div></td><td class="r">' + brl(c.valor) + '</td><td>' + esc(c.arquivo) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="g-empty">Sem movimentos.</div>') + '</div>';
       corpo(h);
@@ -3171,7 +3175,7 @@ function itensAbertos(f) {
     var lin = [['Data', 'Descricao', 'Conta contabil', 'Codigo contabil', 'Favorecido', 'Valor', 'Comprovante', 'Conta do convenio']].concat(mov.map(function (m) {
       return [dataBR(m.data), m.descricao, m.categoria, m.contabil || cod[m.categoria] || '', m.favorecido || '', String(num(m.valor).toFixed(2)).replace('.', ','), m.comprovante ? 'sim' : 'nao', m.noConvenio === true ? 'sim' : m.noConvenio === false ? 'nao' : ''];
     }));
-    var txt = '\ufeff' + lin.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';'); }).join('\r\n');
+    var txt = '\ufeff' + lin.map(function (r) { return r.map(csvTxt).join(';'); }).join('\r\n');
     var b = new Blob([txt], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'prestacao_convenio_' + String((R.convenio || {}).numero || 'sem-numero').replace(/[^A-Za-z0-9_-]+/g, '_') + '.csv'; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -3508,7 +3512,7 @@ function itensAbertos(f) {
     if (an) {
       var cols = an.map(function (m, i) { var rr = m || { rec: 0, desp: 0 }; return { rot: MES3[i], a: rr.rec, b: rr.desp, on: i + 1 === S.mes, tit: MESES[i] + ': receitas ' + brl(rr.rec) + ' · despesas ' + brl(rr.desp) }; });
       var tr = an.reduce(function (s0, m) { return s0 + (m ? m.rec : 0); }, 0), td = an.reduce(function (s0, m) { return s0 + (m ? m.desp : 0); }, 0);
-      h += '<div class="g-card"><div class="g2f-dh"><h3>Receitas × despesas · ' + S.ano + '</h3><span class="g2f-mut">' + brlK(tr) + ' · ' + brlK(td) + '</span></div>' + grafico(cols) + '<div class="g2f-note" style="margin:6px 0 0">Pago + a pagar de cada mês, igual ao painel acima.</div></div>';
+      h += '<div class="g-card"><div class="g2f-dh"><h3>Receitas × despesas · ' + S.ano + '</h3><span class="g2f-mut">' + brlK(tr) + ' · ' + brlK(td) + '</span></div>' + grafico(cols) + '<div class="g2f-note" style="margin:6px 0 0">Recebido e pago em cada mês, igual ao painel acima.</div></div>';
     } else if (podeAno() && d.ov) h += '<div class="g-card"><div class="g2f-dh"><h3>Receitas × despesas · ' + S.ano + '</h3></div><div class="g-empty">Carregando o ano…</div></div>';
     if (d.ov) {
       var dias = new Date(S.ano, S.mes, 0).getDate(), porDia = []; for (var i = 1; i <= dias; i++) porDia.push({ a: 0, b: 0 });
@@ -3517,12 +3521,13 @@ function itensAbertos(f) {
         var p = parteCaixa(m), di = parseInt(String(m.data).slice(8, 10), 10);
         if (di >= 1 && di <= dias) { porDia[di - 1].a += Math.max(0, p.e); porDia[di - 1].b += Math.max(0, p.s); }
       });
-      var listaIn = listaCats(R, 'in').filter(function (c) { return c.total > 0.004; }).map(function (c) { return { n: c.nome, v: c.total }; }),
-        listaOut = listaCats(R, 'out').filter(function (c) { return c.total > 0.004; }).map(function (c) { return { n: c.nome, v: c.total }; });
+      var porValor = function (a, b) { return b.v - a.v; };
+      var listaIn = listaCats(R, 'in').filter(function (c) { return c.pago > 0.004; }).map(function (c) { return { n: c.nome, v: c.pago }; }).sort(porValor),
+        listaOut = listaCats(R, 'out').filter(function (c) { return c.pago > 0.004; }).map(function (c) { return { n: c.nome, v: c.pago }; }).sort(porValor);
       var colsD = porDia.map(function (x, k) { var dia = k + 1; return { rot: (dia === 1 || dia % 5 === 0) ? String(dia) : '', a: x.a, b: x.b, on: false, tit: 'Dia ' + dia + ': entradas ' + brl(x.a) + ' · saídas ' + brl(x.b) }; });
       h += '<div class="g-card"><div class="g2f-dh"><h3>Fluxo do mês, dia a dia</h3><span class="g2f-mut">' + MESES[S.mes - 1] + '</span></div>' + grafico(colsD, 'dia') + '</div>';
       h += '<div class="g2f-two"><div class="g-card"><div class="g2f-dh"><h3>De onde vem</h3><span class="g2f-mut">receitas</span></div>' + barrasH(listaIn.slice(0, 6), 'var(--g-success)') + '</div>' +
-        '<div class="g-card"><div class="g2f-dh"><h3>Para onde vai</h3><span class="g2f-mut">despesas · pago + a pagar</span></div>' + barrasH(listaOut.slice(0, 6), 'var(--g-danger)') + '</div></div>';
+        '<div class="g-card"><div class="g2f-dh"><h3>Para onde vai</h3><span class="g2f-mut">despesas pagas</span></div>' + barrasH(listaOut.slice(0, 6), 'var(--g-danger)') + '</div></div>';
     }
     if (contas.length) {
       var pos = contas.reduce(function (s, a) { return s + Math.max(0, num(a.saldoAtual)); }, 0) || 1;
