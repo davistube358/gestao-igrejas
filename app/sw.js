@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-telasgab1';   // VARREDURA-GAB-1 (Gabinete em cartões, lista de ministérios, botões no computador, janela Novo setor). Antes: finp2b1 · FIN-P2B (Financeiro: fatura pelo mês do vencimento, cartão quitado, chave por formulário).
+var VERSAO = '2gather-v39-escaviso1';   // ESC-AUTO-4 (Gerar escala diz o que falta configurar). Antes: telasgab1 · VARREDURA-GAB-1 (Gabinete em cartões, lista de ministérios, botões no computador).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {
