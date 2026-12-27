@@ -11551,7 +11551,7 @@ function rInstPac() {
   setTimeout(instPintarReg, 0);
   return h + '<div id="ip-reg"></div><div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="ip-busca" placeholder="Nome ou código do paciente" value="' + esc(instPac.q) + '" autocomplete="off"></div>' +
     '<div id="ip-lista">' + instPacLinhas() + '</div>' +
-    '<div class="g-card" style="font-size:11.5px;color:var(--tx2);line-height:1.55;background:var(--g-warning-soft)"><b>Privacidade:</b> a lista é só dos <b>seus</b> pacientes. A <b>receita</b> só é reimpressa por quem fez o atendimento; a 2ª via sai marcada e cada impressão fica registrada.</div>';
+    '<div class="g-card" style="margin-top:12px;font-size:11.5px;color:var(--tx2);line-height:1.55;background:var(--g-warning-soft)"><b>Privacidade:</b> a lista é só dos <b>seus</b> pacientes. A <b>receita</b> só é reimpressa por quem fez o atendimento; a 2ª via sai marcada e cada impressão fica registrada.</div>';
 }
 function instPacVer(pid) {
   var x = (instPac.itens || []).filter(function (i) { return i.pessoaId === pid; })[0]; if (!x) return;

@@ -193,7 +193,7 @@
       var mostrar = ov === TOPO && visivel(ov) && r.width > 0 && r.height > 0, d = mostrar ? 'flex' : 'none';
       if (b._g2d !== d) { b._g2d = d; b.style.display = d; }
       if (!mostrar) return;
-      var top = Math.max(6, Math.round(r.top + 8)), left = Math.max(6, Math.min(W - 42, Math.round(r.right - 42)));
+      var top = Math.max(6, Math.round(r.top + 8)), left = Math.max(6, Math.min(W - 54, Math.round(r.right - 54)));
       if (b._g2t !== top || b._g2l !== left) { b._g2t = top; b._g2l = left; b.style.top = top + 'px'; b.style.left = left + 'px'; }
     }
   /* ───────── 3) botões alinhados ───────── */

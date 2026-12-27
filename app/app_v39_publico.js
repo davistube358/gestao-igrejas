@@ -322,7 +322,7 @@
       '<input type="file" id="pl-arq" accept="image/*" hidden></div>' +
       '<details style="margin-bottom:12px"><summary class="g-help">Versículo, vídeo e autor</summary>' + campo('pl-vers', 'Versículo', '', 'maxlength="80"') + campo('pl-video', 'Link do vídeo', '', 'maxlength="300" placeholder="https://"') + campo('pl-autor', 'Autor', u.nome || '', 'maxlength="80"') + '</details>' +
       '<div class="g-alert g-alert--danger" id="pl-erro" role="alert" hidden></div>' +
-      (palavras.length ? '<p class="g-help">Ao publicar uma nova, a mensagem atual vai para Arquivadas.</p>' : '') +
+      (palavras.length ? '<p class="g-help" style="margin:0 0 12px">Ao publicar uma nova, a mensagem atual vai para Arquivadas.</p>' : '') +
       '<button type="button" class="g-btn g-btn--primary" data-pal="publicar">Publicar</button>' +
       lista('No ar', palavras, true) + lista('Arquivadas', arquivadas, false) +
       '</div></div>';
