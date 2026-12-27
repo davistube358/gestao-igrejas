@@ -1,0 +1,18 @@
+/* Painel do administrador: só o que o tokens.css não cobre. */
+.p-oculto { position: absolute; }
+.p-cartao { background: var(--g-surface); border: var(--g-border); border-radius: var(--g-r-lg); padding: var(--g-s5); margin-bottom: var(--g-s5); }
+.p-largo { width: 100%; }
+.p-erro { color: var(--g-danger-ink); font-size: 14px; margin: var(--g-s2) 0 0; }
+.p-erro:empty { display: none; }
+.p-qr { display: block; width: 200px; height: 200px; margin: var(--g-s3) auto; }
+.p-chave { word-break: break-all; text-align: center; }
+.p-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 var(--g-s4); }
+.p-mods { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 var(--g-s4); margin-bottom: var(--g-s4); }
+.p-nav-mob { display: none; margin-bottom: var(--g-s4); }
+.p-titulo { font-family: var(--g-font-display); font-weight: 800; color: var(--g-ink); margin: 0 0 var(--g-s4); }
+.p-nav-botao { border: 0; background: none; width: 100%; text-align: left; cursor: pointer; font-family: var(--g-font-ui); }
+.p-nav-botao.is-active { background: var(--g-surface); color: var(--g-ink); font-weight: 600; }
+@media (max-width: 900px) {
+  .p-nav-mob { display: flex; gap: var(--g-s2); flex-wrap: wrap; }
+}
+.g-modal__head { display: flex; align-items: center; justify-content: space-between; gap: var(--g-s3); }
