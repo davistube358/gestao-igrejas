@@ -668,10 +668,13 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
       });
     });
     f.addEventListener('change', atualizar); f.addEventListener('input', function (ev) { if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-pid') === null) atualizar(); });
+    var chaveForm = '', conteudoForm = null;   // FIN-P2B (F16): reenviar o mesmo conteúdo usa a mesma chave; mudou o conteúdo, chave nova
     f.addEventListener('submit', function (ev) {
       ev.preventDefault(); err.textContent = '';
       var r = ler(true); if (r.falta.length) { err.textContent = 'Preencha: ' + r.falta.join(', ') + '.'; return; }
       btn1.disabled = true; btn1.textContent = 'Salvando…';
+      var conteudo = JSON.stringify(r.val); if (conteudo !== conteudoForm) { conteudoForm = conteudo; chaveForm = uuid(); }
+      r.val._chave = chaveForm;
       Promise.resolve().then(function () { return aoSalvar(r.val); }).then(function (msg) {
         fecharMod(); if (msg !== false) toast(msg || 'Salvo.'); S.cache = null; recarregar(); dashCarregar(true);
       }).catch(function (e) {
@@ -1341,9 +1344,9 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
       var k = cartao(pl.cartaoId); if (!k) return;
       var n = Math.max(1, parseInt(pl.parcelas, 10) || 1), tot = arr2(num(e.aprovado || e.valor)), base = arr2(tot / n), d = String(pl.data).slice(0, 10);
       for (var i = 0; i < n; i++) {
-        var f = mesFechamento(k, d, i), venc = vencFatura(k, f.ano, f.mes);
+        var f = mesFechamento(k, d, i), venc = vencFatura(k, f.ano, f.mes), rf = mesRef(k, f);
         out.push({ tipo: 'cartao', id: e.id + ':' + (i + 1), despesaId: e.id, cartaoId: k.id, cartao: k.nome + ' •' + k.final, descricao: e.descricao, parcela: n > 1 ? (i + 1) + '/' + n : '',
-          compra: d, ref: pad(f.mes) + '/' + f.ano, vencimento: venc, valor: i < n - 1 ? base : arr2(tot - base * (n - 1)), vencida: !!venc && venc < hj });
+          compra: d, ref: pad(rf.mes) + '/' + rf.ano, vencimento: venc, valor: i < n - 1 ? base : arr2(tot - base * (n - 1)), vencida: !!venc && venc < hj });
       }
     });
     out.pendentes = pend;
@@ -1678,7 +1681,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       if (v.categoriaId === '__camp') {
         var x = achaComp(v.compromissoId); if (!x) return Promise.reject(new Error('Escolha a campanha e quem está pagando.'));
         return enviarComprovante(v.arq).then(function (ev) {
-          return rpc('v39_fin_commitment_receive', C({ p: { compromissoId: v.compromissoId, data: v.data, valor: v.valor, contaId: v.contaId, formaId: v.formaId, comprovanteId: ev, categoriaId: v.catCamp || null, obs: v.obs || null, chave: uuid() } }));
+          return rpc('v39_fin_commitment_receive', C({ p: { compromissoId: v.compromissoId, data: v.data, valor: v.valor, contaId: v.contaId, formaId: v.formaId, comprovanteId: ev, categoriaId: v.catCamp || null, obs: v.obs || null, chave: v._chave || uuid() } }));
         }).then(function (rr) {
           setTimeout(function () { ofertarRecibo(x.g, x.c, v.valor); }, 500);
           if (rr && rr.categoriaAplicada === false) setTimeout(function () { toast('O recebimento foi lançado, mas a conta contábil não pôde ser aplicada: ' + (rr.categoriaErro || 'o banco recusou a troca') + '. Avise o administrador.', 9000); }, 900);
@@ -1686,7 +1689,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
         });
       }
       return enviarComprovante(v.arq).then(function (ev) {
-        return rpc('v39_fin_post_income', C({ p: { data: v.data, valor: v.valor, categoriaId: v.categoriaId, contaId: v.contaId, formaId: v.formaId, anonimo: v.anonimo || !v.pessoaId, pessoaId: v.pessoaId || null, origemTipo: v.origemTipo || null, descricao: v.descricao, comprovanteId: ev, obs: v.obs || null, chave: uuid() } }));
+        return rpc('v39_fin_post_income', C({ p: { data: v.data, valor: v.valor, categoriaId: v.categoriaId, contaId: v.contaId, formaId: v.formaId, anonimo: v.anonimo || !v.pessoaId, pessoaId: v.pessoaId || null, origemTipo: v.origemTipo || null, descricao: v.descricao, comprovanteId: ev, obs: v.obs || null, chave: v._chave || uuid() } }));
       }).then(function (r) { return vincularConv('ent', r && r.id, '', v).then(function (a) { return 'Entrada lançada.' + a; }); });
     });
   }
@@ -1718,6 +1721,10 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
     var ult = new Date(y, m + 1, 0).getDate();
     return isoD(new Date(y, m, Math.min(num(k.vencimento), ult)));
   }
+  /* FIN-P2B (F21): a fatura é chamada pelo mês do VENCIMENTO (mesma regra do banco). mesFechamento/vencFatura seguem como ciclo interno. */
+  function difVenc(k) { return k && num(k.vencimento) > 0 && num(k.vencimento) < num(k.fechamento) ? 1 : 0; }
+  function mesDe(ano, mes, soma) { var m = mes - 1 + soma, y = ano + Math.floor(m / 12); return { ano: y, mes: ((m % 12) + 12) % 12 + 1 }; }
+  function mesRef(k, f) { return mesDe(f.ano, f.mes, difVenc(k)); }
   function previstasCartao(abertas) {
     var out = [];
     (abertas || []).forEach(function (e) {
@@ -1808,7 +1815,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
     }
     return h + '</div>';
   }
-  function dueISO(k, ano, mes) { return vencFatura(k, ano, mes) || ''; }
+  function dueISO(k, ano, mes) { var f = mesDe(ano, mes, -difVenc(k)); return vencFatura(k, f.ano, f.mes) || ''; }   // (ano, mes) = mês do vencimento
   function formImportarFatura() {
     var K = opCartoes(); if (!K.length) return toast('Cadastre um cartão primeiro.');
     var hj = new Date();
@@ -1818,7 +1825,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
     };
     form('Importar fatura do cartão', [
       { k: 'cartaoId', l: 'Cartão', t: 'select', o: K, v: K[0][0], req: true, vazio: false },
-      { k: 'mes', l: 'Mês da fatura (mês em que ela fecha)', t: 'select', o: MESES.map(function (m, i) { return [String(i + 1), m]; }), v: String(hj.getMonth() + 1), req: true, vazio: false,
+      { k: 'mes', l: 'Mês da fatura (mês do vencimento)', t: 'select', o: MESES.map(function (m, i) { return [String(i + 1), m]; }), v: String(hj.getMonth() + 1), req: true, vazio: false,
         fill: { dep: 'cartaoId', fn: function (v) { var u = ult(v.cartaoId); return u ? String(u.mes) : null; } } },
       { k: 'ano', l: 'Ano', t: 'number', v: hj.getFullYear(), req: true, fill: { dep: 'cartaoId', fn: function (v) { var u = ult(v.cartaoId); return u ? u.ano : null; } } },
       { k: 'vencimento', l: 'Vencimento da fatura', t: 'date', req: true, fill: { dep: 'cartaoId,mes,ano', sempre: true, fn: function (v) { return dueISO(cartao(v.cartaoId), parseInt(v.ano, 10), parseInt(v.mes, 10)) || null; } } },
@@ -1865,7 +1872,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
     var gConv = convPor(convDe('desp', e.id));
     if (GVINC && !GVINC.semSql && (gConv || convAtivos('').length) && ['cancelled', 'rejected', 'reversed'].indexOf(st) < 0 && (pode('financial.expenses.approve') || pode('financial.accounts.manage') || (pode('financial.expenses.create') && e.meu && ['draft', 'correction_requested', 'pending_approval'].indexOf(st) >= 0))) a.push(bt('convDesp', e.id, 'Convênio', 'sec'));
     var tom = st === 'paid' ? 'verde' : (st === 'pending_approval' || st === 'correction_requested') ? 'amarelo' : (st === 'rejected' || st === 'cancelled') ? 'vermelho' : 'cinza';
-    var chip = naFatura ? pill('na fatura do cartão', 'verde') : (pl ? pill('cartão ' + (cartao(pl.cartaoId) ? '•' + cartao(pl.cartaoId).final : '') + (pl.parcelas > 1 ? ' · ' + pl.parcelas + 'x' : ''), 'dour') : (cron.length > 1 ? pill(cron.length + ' parcelas', 'dour') : ''));
+    var chip = naFatura ? pill(e.cartaoQuitado ? 'liquidada no cartão' : 'na fatura do cartão', 'verde') : (pl ? pill('cartão ' + (cartao(pl.cartaoId) ? '•' + cartao(pl.cartaoId).final : '') + (pl.parcelas > 1 ? ' · ' + pl.parcelas + 'x' : ''), 'dour') : (cron.length > 1 ? pill(cron.length + ' parcelas', 'dour') : ''));
     var stc = st === 'paid' ? 'st-ok' : ['cancelled', 'rejected', 'reversed'].indexOf(st) >= 0 ? 'st-cz' : (e.vencimento && String(e.vencimento).slice(0, 10) < hoje() && ['approved', 'partially_paid'].indexOf(st) >= 0) ? 'st-at' : 'st-ab';
     return '<div class="row g2f-mv ' + stc + '"><span class="g2f-ri ' + (st === 'paid' ? 'in' : 'out') + '">' + ic(pl ? 'card' : 'receipt') + '</span><div class="info"><div class="nm">' + esc(e.descricao) + '</div>' +
       '<div class="sb">' + esc([temInstituto() ? visaoRot() + (visaoCnpj() ? ' · ' + visaoCnpj() : '') : '', e.categoria, e.fornecedor, e.vencimento ? 'vence ' + dataBR(e.vencimento) : '', e.solicitante ? 'por ' + e.solicitante : ''].filter(Boolean).join(' · ')) + '</div>' +
@@ -1932,7 +1939,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       { k: 'cartaoId', l: 'Cartão de crédito', t: 'select', o: K, v: (pl && pl.cartaoId) || pre.cartaoId || '', req: true, vis: noCartao },
       { k: 'dataCompra', l: 'Data da compra', t: 'date', v: (pl && String(pl.data).slice(0, 10)) || pre.dataCompra || hoje(), req: true, vis: noCartao },
       { k: 'parcelasCartao', l: 'Parcelas no cartão', t: 'number', v: (pl && pl.parcelas) || pre.parcelas || 1, vis: noCartao,
-        h: '1 = à vista. A despesa entra na fatura do mês em que a compra fecha e nas seguintes. Aprovar não paga: depois de aprovada, a Tesouraria lança na fatura.' },
+        h: '1 = à vista. A despesa entra na fatura em que a compra cai (nomeada pelo mês do vencimento) e nas seguintes. Aprovar não paga: depois de aprovada, a Tesouraria lança na fatura.' },
       { t: 'info', l: K.length ? 'Despesa já lançada na fatura do cartão.' : 'Para marcar como cartão de crédito, cadastre o cartão em Transf. e cartões.', vis: function () { return travada || !K.length; } },
       { t: 'info', l: 'Falta rodar o v39_cartoes_c3.sql no Supabase para marcar despesas como cartão de crédito.', vis: function () { return CARTSQL === false && K.length > 0; } },
       { k: 'fornecedorId', l: 'Fornecedor / beneficiário', t: 'select', o: opFornec(), v: e.fornecedorId, vazio: '— nenhum —' },
@@ -1958,7 +1965,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
         cron = ed.map(function (p) { return { venc: p.venc, valor: p.valor }; });
       }
       return enviarComprovante(v.arq).then(function (ev) {
-        return rpc('v39_fin_expense_save', C({ p_id: e.id || null, p: { descricao: v.descricao, categoriaId: v.categoriaId, valor: v.valor, fornecedorId: v.fornecedorId || null, emissao: v.emissao || null, vencimento: v.vencimento || null, competencia: v.competencia || null, linhaDigitavel: v.linhaDigitavel || null, comprovanteId: ev, obs: v.obs || null, chave: uuid(), cronograma: cron } }));
+        return rpc('v39_fin_expense_save', C({ p_id: e.id || null, p: { descricao: v.descricao, categoriaId: v.categoriaId, valor: v.valor, fornecedorId: v.fornecedorId || null, emissao: v.emissao || null, vencimento: v.vencimento || null, competencia: v.competencia || null, linhaDigitavel: v.linhaDigitavel || null, comprovanteId: ev, obs: v.obs || null, chave: v._chave || uuid(), cronograma: cron } }));
       }).then(function (r) {
         id = r && r.id;
         if (!(visaoInst() && id)) return r;
@@ -1988,8 +1995,8 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
     if (!k || !(tot > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
     var base = arr2(tot / n), out = [];
     for (var i = 0; i < n; i++) {
-      var parte = i < n - 1 ? base : arr2(tot - base * (n - 1)), f = mesFechamento(k, d, i), venc = vencFatura(k, f.ano, f.mes);
-      out.push('<div>' + (i + 1) + 'ª · fatura ' + pad(f.mes) + '/' + f.ano + (venc ? ' · vence ' + dataBR(venc) : '') + ' · ' + brl(parte) + '</div>');
+      var parte = i < n - 1 ? base : arr2(tot - base * (n - 1)), f = mesFechamento(k, d, i), venc = vencFatura(k, f.ano, f.mes), rf = mesRef(k, f);
+      out.push('<div>' + (i + 1) + 'ª · fatura ' + pad(rf.mes) + '/' + rf.ano + (venc ? ' · vence ' + dataBR(venc) : '') + ' · ' + brl(parte) + '</div>');
     }
     return '<b>Como entra no Livro (previsto):</b>' + out.join('') + '<div style="margin-top:4px">Cada parcela entra no Livro na data de vencimento da fatura. O sistema confirma as datas ao lançar.</div>';
   }
@@ -2019,7 +2026,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
         if (!v.cartaoId) return Promise.reject(new Error('FIN_CARD_INVALID'));
         if (!e.comprovantePath && !v.arqCompra) return Promise.reject(new Error('Anexe o comprovante da compra. Ele é exigido para lançar a despesa na fatura do cartão.'));
         return enviarComprovante(v.arqCompra).then(function (ev) {
-          var pay = { data: v.data, valor: v.valor, cartaoId: v.cartaoId, parcelas: Math.max(1, Math.min(24, parseInt(v.parcelas, 10) || 1)), obs: v.obs || null, chave: uuid() };
+          var pay = { data: v.data, valor: v.valor, cartaoId: v.cartaoId, parcelas: Math.max(1, Math.min(24, parseInt(v.parcelas, 10) || 1)), obs: v.obs || null, chave: v._chave || uuid() };
           if (ev) pay.comprovanteId = ev;
           return rpc('v39_fin_expense_pay', C({ p_id: id, p: pay }));
         }).then(function () { return 'Compra lançada na fatura do cartão.'; }, function (er) {
@@ -2031,7 +2038,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       if (!v.formaId) return Promise.reject(new Error('FIN_METHOD_INVALID'));
       if (!v.arq) return Promise.reject(new Error('FIN_EVIDENCE_REQUIRED'));
       return enviarComprovante(v.arq).then(function (ev) {
-        return rpc('v39_fin_expense_pay', C({ p_id: id, p: { parcelaId: v.parcelaId || null, data: v.data, valor: v.valor, contaId: v.contaId, formaId: v.formaId, comprovanteId: ev, obs: v.obs || null, chave: uuid() } }));
+        return rpc('v39_fin_expense_pay', C({ p_id: id, p: { parcelaId: v.parcelaId || null, data: v.data, valor: v.valor, contaId: v.contaId, formaId: v.formaId, comprovanteId: ev, obs: v.obs || null, chave: v._chave || uuid() } }));
       }).then(function () { return 'Pagamento registrado.'; });
     });
   }
@@ -2140,7 +2147,7 @@ function itensAbertos(f) {
   function proximaFatura(f) {
     var k = cartao(f.cartaoId), nk = ymAdd(f.ano + '-' + pad(f.mes), 1), ny = +nk.slice(0, 4), nm = +nk.slice(5, 7);
     var ex = FATS.filter(function (x) { return x.cartaoId === f.cartaoId && +x.ano === ny && +x.mes === nm && x.status !== 'cancelled'; })[0] || null;
-    return { ano: ny, mes: nm, rot: pad(nm) + '/' + ny, venc: ex ? String(ex.vencimento).slice(0, 10) : vencFatura(k, ny, nm), existe: !!ex, status: ex ? ex.status : 'open' };
+    return { ano: ny, mes: nm, rot: pad(nm) + '/' + ny, venc: ex ? String(ex.vencimento).slice(0, 10) : dueISO(k, ny, nm), existe: !!ex, status: ex ? ex.status : 'open' };
   }
   function formPagarFatura(f) {
     var itens = itensAbertos(f), imp = impDoMes(f.cartaoId, f.ano, f.mes), ct = (achar(S.cat.cartoes, f.cartaoId) || {}).contaId || '', aberto = arr2(num(f.aberto)), venc = String(f.vencimento || '').slice(0, 10);
@@ -2178,7 +2185,7 @@ function itensAbertos(f) {
       if (resto > 0.004 && pr.existe && pr.status !== 'open') return Promise.reject(new Error('FIN_NEXT_STATEMENT_CLOSED'));
       if (jr > 0 && !catJuros()) return Promise.reject(new Error('FIN_INTEREST_CATEGORY'));
       return enviarComprovante(x.arq).then(function (ev2) {
-        var p = { data: x.data, valor: val, itens: ids, contaId: x.contaId, formaId: x.formaId, comprovanteId: ev2, obs: x.obs || null, chave: uuid() };
+        var p = { data: x.data, valor: val, itens: ids, contaId: x.contaId, formaId: x.formaId, comprovanteId: ev2, obs: x.obs || null, chave: x._chave || uuid() };
         if (jr > 0) { p.juros = jr; p.categoriaJurosId = catJuros().id; }
         return rpc('v39_fin_card_statement_pay', C({ p_statement_id: f.id, p: p }));
       }).then(function (r) {
@@ -2299,7 +2306,7 @@ function itensAbertos(f) {
             var e = x.e, pl = x.pl, a = [];
             if ((e.status === 'approved' || e.status === 'partially_paid') && tes() && pode('financial.expenses.pay')) a.push(bt('pagarDesp', e.id, 'Lançar na fatura'));
             return '<div class="row g2f-mv"><span class="g2f-ri amb">' + ic('card') + '</span><div class="info"><div class="nm">' + esc(e.descricao) + '</div><div class="sb">' +
-              esc(cartaoNome(pl.cartaoId) + ' · compra ' + dataBR(pl.data) + ' · ' + (pl.parcelas > 1 ? pl.parcelas + 'x' : 'à vista') + ' · entra na fatura ' + pad(x.f.mes) + '/' + x.f.ano + ' · ' + (ROT.desp[e.status] || e.status).toLowerCase()) + '</div></div>' +
+              esc(cartaoNome(pl.cartaoId) + ' · compra ' + dataBR(pl.data) + ' · ' + (pl.parcelas > 1 ? pl.parcelas + 'x' : 'à vista') + ' · entra na fatura ' + pad(mesRef(x.k, x.f).mes) + '/' + mesRef(x.k, x.f).ano + ' · ' + (ROT.desp[e.status] || e.status).toLowerCase()) + '</div></div>' +
               '<div class="g2f-amt"><span>' + brl(e.aprovado || e.valor) + '</span>' + pill('prevista', 'amarelo') + '</div>' + (a.length ? '<div class="g2f-acts g2f-noprint">' + a.join('') + '</div>' : '') + '</div>';
           }).join('') + '</div><div class="g2f-note">Despesas marcadas como cartão de crédito em Despesas. Depois de aprovadas, a Tesouraria lança na fatura e a compra passa a valer como despesa. Aprovar não paga nada.</div>';
         }
@@ -2604,7 +2611,7 @@ function itensAbertos(f) {
       if (Math.abs(arr2(ed.reduce(function (s, p) { return s + p.valor; }, 0)) - num(v.total)) > 0.01) return Promise.reject(new Error('FIN_SCHEDULE_SUM'));
       var mudou = ed.some(function (p, i) { return !padrao[i] || p.venc !== padrao[i].venc || arr2(p.valor) !== arr2(padrao[i].valor); });
       var primeira = ed.map(function (p) { return p.venc; }).sort()[0];
-      return rpc('v39_fin_commitment_create', C({ p: { campanhaId: v.campanhaId, pessoaId: v.pessoaId, total: v.total, parcelas: n, primeiroVencimento: primeira, formaId: v.formaId || null, obs: v.obs || null } })).then(function (r) {
+      return rpc('v39_fin_commitment_create', C({ p: { campanhaId: v.campanhaId, pessoaId: v.pessoaId, total: v.total, parcelas: n, primeiroVencimento: primeira, formaId: v.formaId || null, obs: v.obs || null, chave: v._chave || uuid() } })).then(function (r) {
         if (!mudou) return 'Participante incluído. O que falta receber já aparece no Livro como previsto.';
         return rpc('v39_fin_commitment_schedule', C({ p_commitment: r.id, p_items: ed })).then(function () { return 'Participante incluído com as datas combinadas.'; })
           .catch(function (e) { return 'Participante incluído, mas as datas personalizadas não foram aplicadas: ' + traduz(e); });
@@ -2660,7 +2667,7 @@ function itensAbertos(f) {
       var tp = formaTipo(v.formaId);
       if ((tp === 'pix' || tp === 'bank_transfer') && !v.arq) return Promise.reject(new Error('FIN_EVIDENCE_REQUIRED'));
       return enviarComprovante(v.arq).then(function (ev) {
-        return rpc('v39_fin_commitment_receive', C({ p: { compromissoId: x.c.id, data: v.data, valor: v.valor, contaId: v.contaId, formaId: v.formaId, comprovanteId: ev, obs: v.obs || null, chave: uuid() } }));
+        return rpc('v39_fin_commitment_receive', C({ p: { compromissoId: x.c.id, data: v.data, valor: v.valor, contaId: v.contaId, formaId: v.formaId, comprovanteId: ev, obs: v.obs || null, chave: v._chave || uuid() } }));
       }).then(function () { setTimeout(function () { ofertarRecibo(x.g, x.c, v.valor); }, 500); return 'Recebimento lançado no Livro.'; });
     });
   }
@@ -3089,6 +3096,7 @@ function itensAbertos(f) {
     var mov = R.movimentos || [], ent = 0, sai = 0, tr = 0, ab = 0, sem = 0;
     mov.forEach(function (m) {
       var v = num(m.valor), t = String(m.tipo || '');
+      if (t === 'reversal' && /^(opening_balance|transfer_in|transfer_out)$/.test(String(m.origTipo || ''))) t = String(m.origTipo);   // FIN-P2B (F14): vale o tipo do original
       if (t === 'opening_balance') ab += v;
       else if (t === 'transfer_in' || t === 'transfer_out') tr += v;
       else if (t === 'reversal') { if (v > 0) sai -= v; else ent -= -v; }
@@ -3260,7 +3268,7 @@ function itensAbertos(f) {
           { k: 'descricao', l: 'Descrição', v: 'Depósito do caixa no banco' }, { k: 'arq', l: 'Comprovante', t: 'file' }
         ], 'Transferir', function (x) {
           if (x.origemId === x.destinoId) return Promise.reject(new Error('FIN_ACCOUNT_INVALID'));
-          return enviarComprovante(x.arq).then(function (ev2) { return rpc('v39_fin_transfer', C({ p: { origemId: x.origemId, destinoId: x.destinoId, valor: x.valor, data: x.data, descricao: x.descricao, comprovanteId: ev2, chave: uuid() } })); }).then(function () { return 'Transferência lançada.'; });
+          return enviarComprovante(x.arq).then(function (ev2) { return rpc('v39_fin_transfer', C({ p: { origemId: x.origemId, destinoId: x.destinoId, valor: x.valor, data: x.data, descricao: x.descricao, comprovanteId: ev2, chave: x._chave || uuid() } })); }).then(function () { return 'Transferência lançada.'; });
         });
       case 'estTransf': return motivo('Estornar transferência', function (m) { return rpc('v39_fin_transfer_reverse', C({ p_id: v, p_reason: m })).then(function () { return 'Transferência estornada.'; }); }, 'Estornar');
       case 'novoCartao': return formCartao(null);
@@ -3305,7 +3313,7 @@ function itensAbertos(f) {
           { k: 'contaId', l: 'Conta', t: 'select', o: opContas(true), v: ct, req: true }, { k: 'formaId', l: 'Forma', t: 'select', o: opFormas(true), req: true },
           { k: 'arq', l: 'Comprovante', t: 'file', req: true }, { k: 'obs', l: 'Observação', t: 'textarea' }
         ], 'Pagar', function (x) {
-          return enviarComprovante(x.arq).then(function (ev2) { return rpc('v39_fin_card_statement_pay', C({ p_statement_id: f.id, p: { data: x.data, valor: x.valor, contaId: x.contaId, formaId: x.formaId, comprovanteId: ev2, obs: x.obs || null, chave: uuid() } })); }).then(function () { return 'Fatura paga.'; });
+          return enviarComprovante(x.arq).then(function (ev2) { return rpc('v39_fin_card_statement_pay', C({ p_statement_id: f.id, p: { data: x.data, valor: x.valor, contaId: x.contaId, formaId: x.formaId, comprovanteId: ev2, obs: x.obs || null, chave: x._chave || uuid() } })); }).then(function () { return 'Fatura paga.'; });
         });
       }
       case 'casar': { var pp = String(v).split('|'); return acao(rpc('v39_fin_statement_match', C({ p_line: pp[0], p_movement: pp[1] })).then(function () { return 'Linha conciliada.'; })); }
@@ -3490,7 +3498,7 @@ function itensAbertos(f) {
     var saldo = contas.reduce(function (s, a) { return s + num(a.saldoAtual); }, 0), prev = d.camps ? previstos() : [];
     var nPend = d.pend && d.pend.itens ? d.pend.itens.length : 0;
     var nAprov = (d.desp || []).filter(function (e) { return e.status === 'pending_approval' && !e.souSolicitante; }).length;
-    var nPagar = (d.desp || []).filter(function (e) { return e.status === 'approved' || e.status === 'partially_paid'; }).length;
+    var nPagar = (d.desp || []).filter(function (e) { return (e.status === 'approved' || e.status === 'partially_paid') && !e.noCartao; }).length;
     var nMsg = d.camps && SENT ? filaMsgs().length : 0;
     if (d.ov) {
       if (!dentro) h += '<div class="g2f-per g2f-dashper"><button type="button" data-d="mesAnt" aria-label="Mês anterior">' + ic('chevl') + '</button><b>' + MESES[S.mes - 1] + ' ' + S.ano + '</b><button type="button" data-d="mesProx" aria-label="Próximo mês">' + ic('chevr') + '</button></div>';

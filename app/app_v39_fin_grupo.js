@@ -184,11 +184,15 @@
   function salvar(btn) {
     var err = $('g-err'), v = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
     var p = { contaOrigemId: v('g-co'), igrejaDestinoId: v('g-ig'), contaDestinoId: v('g-cd'), valor: valorBR(v('g-val')), data: v('g-dt'), descricao: v('g-desc'),
-      chave: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random() };
+      chave: '' };
     if (!p.contaOrigemId || !p.igrejaDestinoId || !p.contaDestinoId) { err.textContent = 'Escolha a conta de origem, a igreja e a conta de destino.'; return; }
     if (!(p.valor > 0)) { err.textContent = 'Informe o valor.'; return; }
+    // FIN-P2B (F16): reenviar o mesmo repasse usa a mesma chave; mudou o conteúdo ou concluiu, chave nova
+    var conteudo = JSON.stringify(p); if (conteudo !== G.repConteudo) { G.repConteudo = conteudo; G.repChaveEnvio = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random(); }
+    p.chave = G.repChaveEnvio;
     btn.disabled = true; btn.textContent = 'Repassando…';
     rpc('v39_fin_repasse', { p: p }).then(function () {
+      G.repConteudo = null;
       fechar(); G.repChave = ''; G.relChave = ''; var w = $('g2g-rep'); if (w) w.remove();
       var t = T(); if (t && typeof t.carregarCtx === 'function') t.carregarCtx().catch(function () {});
     }).catch(function (e) { console.warn('[2Gather][grupo]', e); err.textContent = traduz(e); btn.disabled = false; btn.textContent = 'Repassar'; });
