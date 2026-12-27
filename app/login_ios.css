@@ -123,3 +123,16 @@
   #s-login #lg-email .lg-h { margin-bottom: 18px; }
 }
 #s-cadastro .g-page-head__sub.lema { margin: 4px 0 14px; }
+
+/* LOGIN-FOTOS-1: enquadramento de cada foto (mão no culto, luzes, oração, lâmpada, letreiros) no celular e no computador */
+#s-login .lg-f:nth-child(2) { background-position: 50% 60%; }
+#s-login .lg-f:nth-child(3) { background-position: 42% 50%; }
+#s-login .lg-f:nth-child(4) { background-position: 70% 45%; }
+#s-login .lg-f:nth-child(5) { background-position: 45% 55%; }
+@media (min-width: 900px) {
+  #s-login .lg-f:nth-child(1) { background-position: 50% 53%; }
+  #s-login .lg-f:nth-child(2) { background-position: 50% 70%; }
+  #s-login .lg-f:nth-child(3) { background-position: 50% 45%; }
+  #s-login .lg-f:nth-child(4) { background-position: 60% 30%; }
+  #s-login .lg-f:nth-child(5) { background-position: 50% 55%; }
+}
