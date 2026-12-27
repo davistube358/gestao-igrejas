@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-logindesk1';   // LOGIN-DESK-1 (login no computador volta a ser como antes; celular sem mudança). Antes: reabrir1 · REABRIR-1 (reabrir o culto e salvar não encerra mais de novo).
+var VERSAO = '2gather-v39-miniinicio1';   // MIN-INICIO-1 (aba Início de cada ministério; chave "Ministério de música" e lista compartilhada). Antes: logindesk1 · LOGIN-DESK-1 (login no computador volta a ser como antes; celular sem mudança).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {
