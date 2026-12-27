@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `escaviso1` · ESC-AUTO-4 (Gerar escala diz o que falta configurar).
 - `telasgab1` · VARREDURA-GAB-1 (Gabinete em cartões, lista de ministérios, botões no computador, janela Novo setor).
 - `finp2b1` · FIN-P2B (Financeiro: fatura pelo mês do vencimento, cartão quitado, chave por formulário).
 - `loginfotos1` · LOGIN-FOTOS-1 (login: cinco fotos novas no rodízio).
