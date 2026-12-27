@@ -163,7 +163,7 @@
   function janela(html) {
     fechar(); var o = document.createElement('div'); o.id = 'g2-setor-modal';
     o.style.cssText = 'position:fixed;inset:0;background:var(--g-scrim);z-index:10000;display:flex;align-items:flex-end;justify-content:center';
-    o.innerHTML = '<div style="background:var(--bg);width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))">' + html + '</div>';
+    o.innerHTML = '<div class="g2-form" style="background:var(--bg);width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))">' + html + '</div>';
     o.addEventListener('click', function (ev) { if (ev.target === o) fechar(); }); document.body.appendChild(o); return o;
   }
   function fechar() { var o = $('g2-setor-modal'); if (o) o.remove(); }
