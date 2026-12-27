@@ -115,3 +115,15 @@
 }
 @media (min-width: 900px) and (max-height: 760px) { .lg-com-igreja .lg-marca .g-auth__church { width: 72px; max-height: 72px; margin-top: 0; } }
 @media (prefers-reduced-motion: reduce) { .lg-f { transition: none; } .lg-f.on { transform: none; } .lg-veu, .lg-bt, .lg-sw, .lg-sw::after { transition: none; } }
+
+/* LOGIN-TELA-1: campos em cápsula (a regra geral de campos sobrepunha), respiro nos títulos e, no computador, foto em meia tela (deixa de ser ampliada) */
+#s-login .lg-campo { border-radius: var(--g-r-full); padding: 0 20px; }
+#s-login #lg-email .lg-h { margin-bottom: 18px; }
+#s-cadastro .g-page-head__sub.lema { margin: 4px 0 14px; }
+@media (min-width: 900px) {
+  #s-login.lg-ios { justify-content: center; align-items: flex-end; padding-right: calc(25% - 190px); }
+  #s-login .lg-fotos, #s-login .lg-veu { right: 50%; overflow: hidden; }
+  #s-login .lg-veu { background: linear-gradient(180deg, color-mix(in srgb, var(--g-ink) 70%, transparent) 0, transparent 30%); }   /* ds-exception: véu só no topo da foto, para a marca ficar legível */
+  #s-login .lg-marca { right: 50%; top: 40px; }
+  #s-login .lg-acesso { padding-bottom: 0; }
+}
