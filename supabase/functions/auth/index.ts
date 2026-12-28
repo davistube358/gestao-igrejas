@@ -91,6 +91,7 @@ const M = {
   identificador: "Informe o e-mail ou o usuário.",
   erroGeral: "Não foi possível concluir agora. Tente novamente.",
   config: "Serviço indisponível no momento.",
+  instavel: "O sistema está instável agora. Sua senha não foi recusada: tente de novo em 1 minuto.",
   politicaAtualizada: "A Política de Privacidade foi atualizada. Abra a política, leia a versão atual e aceite de novo para concluir o cadastro.",
   politicaAusente: "O cadastro está temporariamente indisponível: a Política de Privacidade ainda não foi publicada. Tente mais tarde.",
   anonNaoAtivo: "A anonimização da conta ainda não está ativada no servidor.",
@@ -263,6 +264,21 @@ async function logRecusa(c: Clients, usuario: string, motivo: string) {
   }).catch(() => {});
 }
 
+// LOGIN-ERROS-1: falha do servidor ao conferir a senha nao e senha errada (nao conta tentativa nem bloqueia).
+//   Senha recusada pelo Auth vem como 4xx; 408, 429, 5xx, sem status ou sem sessao e sem erro sao falha do servidor.
+// deno-lint-ignore no-explicit-any
+function servidorFalhou(data: any, error: any): boolean {
+  if (!error) return !data?.session;
+  const s = Number(error.status ?? 0);
+  return !(s >= 400 && s < 500) || s === 408 || s === 429;
+}
+// Registra em "Acessos e erros" (motivo servidor_instavel, SQL LOGIN_ERROS_1) e no log da funcao. Espera no maximo 3s.
+async function instavel(c: Clients, usuario: string, origin: string | null) {
+  console.error("auth: servidor instavel ao conferir o login");
+  await Promise.race([logRecusa(c, usuario, "servidor_instavel"), new Promise((ok) => setTimeout(ok, 3000))]);
+  return fail(503, M.instavel, origin, { codigo: "SERVIDOR_INSTAVEL" });
+}
+
 // ---------- acoes ----------
 async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) {
   const usuario = norm(b.usuario), senha = String(b.senha ?? "");
@@ -271,7 +287,7 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
   if (!await loginPermitido(c, lim)) return fail(429, M.muitas, origin);
 
   const pre = await rpc(c.admin, "edge_login_precheck", { p_username: usuario });
-  if (pre.code) return fail(500, M.erroGeral, origin);
+  if (pre.code) return instavel(c, usuario, origin);
   const st = pre.data?.state as string;
   const fp = await fingerprint(req);
 
@@ -290,6 +306,7 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
   }
 
   const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
+  if (servidorFalhou(data, error) && !emailNaoConfirmado(error)) return instavel(c, usuario, origin);
   // EMAIL-1: senha certa, mas e-mail ainda nao confirmado (o Auth so diz isso com a senha correta)
   if (error && emailNaoConfirmado(error)) {
     await logRecusa(c, usuario, "email_nao_confirmado");
@@ -580,7 +597,7 @@ async function aGoogleVincular(c: Clients, b: Json, user: Chamador, req: Request
 
   // conta real (A): as mesmas travas do login com senha
   const pre = await rpc(c.admin, "edge_login_precheck", { p_username: usuario });
-  if (pre.code) return fail(500, M.erroGeral, origin);
+  if (pre.code) return instavel(c, usuario, origin);
   const pst = pre.data?.state as string;
   const fp = await fingerprint(req);
   if (pst === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, pre.data?.permanent ? M.bloqueioTotal : M.bloqueio, origin); }
@@ -589,6 +606,7 @@ async function aGoogleVincular(c: Clients, b: Json, user: Chamador, req: Request
     return fail(401, M.invalido, origin);
   }
   const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
+  if (servidorFalhou(data, error) && !emailNaoConfirmado(error)) return instavel(c, usuario, origin);
   if (error && emailNaoConfirmado(error)) {
     await logRecusa(c, usuario, "email_nao_confirmado");
     return fail(403, M.emailNaoConfirmado, origin, { codigo: "EMAIL_NAO_CONFIRMADO" });
@@ -670,11 +688,12 @@ async function aResendConfirm(c: Clients, b: Json, req: Request, origin: string 
   const lim = await chavesLogin(req, usuario);
   if (!await loginPermitido(c, lim)) return fail(429, M.muitas, origin);
   const pre = await rpc(c.admin, "edge_login_precheck", { p_username: usuario });
-  if (pre.code) return fail(500, M.erroGeral, origin);
+  if (pre.code) return instavel(c, usuario, origin);
   if (pre.data?.state === "locked") return fail(429, pre.data?.permanent ? M.bloqueioTotal : M.bloqueio, origin);
   if (!pre.data?.user_account_id && !await semContaPermitido(c, lim)) return fail(429, M.muitas, origin);
   if (!pre.data?.login_email) { await loginErrou(c, lim); return fail(401, M.invalido, origin); }
   const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
+  if (servidorFalhou(data, error) && !emailNaoConfirmado(error)) return instavel(c, usuario, origin);
   if (!error && data?.session) {
     await c.admin.auth.admin.signOut(data.session.access_token).catch(() => {});
     return out(200, { ok: true, jaConfirmado: true }, origin);
@@ -1187,6 +1206,7 @@ async function aChangePassword(c: Clients, b: Json, user: { id: string; email?: 
   if (!acc.data.must_change_password) {
     if (!user.email) return fail(500, M.erroGeral, origin);
     const t = await c.anon().auth.signInWithPassword({ email: user.email, password: atual });
+    if (servidorFalhou(t.data, t.error)) return instavel(c, user.email ?? "", origin);
     if (t.error || !t.data?.session) return fail(403, M.senhaAtual, origin);
     await c.admin.auth.admin.signOut(t.data.session.access_token).catch(() => {}); // descarta a sessao de teste
   }
