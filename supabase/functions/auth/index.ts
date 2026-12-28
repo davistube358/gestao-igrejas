@@ -60,7 +60,7 @@ const M = {
   informe: "Informe usuário e senha.",
   bloqueioTotal: "Conta bloqueada por muitas senhas erradas. Toque em “Esqueci minha senha” ou fale com o Master da sua igreja.",
   muitas: "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
-  tempVencida: "Sua senha temporária venceu. Toque em “Esqueci minha senha” ou peça outra à liderança.",
+  tempVencida: "Sua senha temporária venceu. Toque em “Esqueci a senha ou o usuário” ou peça outra à liderança.",
   bloqueio: "Muitas tentativas. Aguarde 10 minutos e tente de novo.",
   invalido: "Usuário ou senha incorretos.",
   pendente: "Seu cadastro ainda está aguardando aprovação.",
@@ -324,7 +324,7 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
   // SENHA_BANCO_1: senha temporaria vale 72h
   if (pre.data.temp_expired) {
     await c.admin.auth.admin.signOut(data.session.access_token).catch(() => {});
-    await logRecusa(c, usuario, "conta_bloqueada");
+    await logRecusa(c, usuario, "senha_temp_vencida");
     return fail(403, M.tempVencida, origin, { codigo: "TEMP_PASSWORD_EXPIRED" });
   }
   await rpc(c.admin, "edge_login_register_success", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
