@@ -121,6 +121,8 @@
         var em = (ur.data && ur.data.user && ur.data.user.email) || '';
         try { if (em) sessionStorage.setItem(K_PRE, JSON.stringify({ u: em, em: Date.now() })); } catch (e2) { /* sem sessionStorage */ }
         await sair(client);
+        // LOGIN-AVISO-4: senha nova libera o acesso no servidor; some também o contador guardado neste aparelho
+        try { if (window.g2LimparAvisosLogin) window.g2LimparAvisosLogin(); else localStorage.removeItem('g2_login_bloqueio'); } catch (e3) { /* ok */ }
         aviso('Senha alterada ✓', 'Pronto, a sua senha nova foi salva. Por segurança você saiu da conta: toque em “Ir para o login” e entre com ' +
           (em ? 'o e-mail <b>' + esc(em) + '</b> (ou o seu usuário)' : 'o seu usuário') + ' e a senha nova.', 'var(--g-success)');
       } catch (err) {
