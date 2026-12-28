@@ -32,7 +32,8 @@
     }).then(function (r) { if (r.error) throw r.error; return r.data; }).catch(function (e) {
       // FIN-P3 (F10): saldo insuficiente no repasse pede justificativa e repete com a mesma chave
       if (!(args && args.p) || !/FIN_NEGATIVE_BALANCE|Saldo insuficiente/i.test(String(e.message || '') + ' ' + String(e.details || ''))) throw e;
-      return window.gPedirTexto({ titulo: 'Saldo insuficiente', texto: String(e.message || ''), ok: 'Registrar mesmo assim',
+      var det = ''; try { det = JSON.parse(e.details).message || ''; } catch (_) {}   // o banco manda o código em message e a explicação em details
+      return window.gPedirTexto({ titulo: 'Saldo insuficiente', texto: det || String(e.message || ''), ok: 'Registrar mesmo assim',
         erro: function (v) { return String(v || '').trim().length < 5 ? 'Escreva a justificativa (pelo menos 5 letras).' : ''; } }).then(function (j) {
         if (j == null) throw e;
         args.p.justificativaNegativo = j; return rpc(nome, args);
