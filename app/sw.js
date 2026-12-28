@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-loginaviso3';   // LOGIN-AVISO-3 (orientação sobre o usuário digitado no painel de tentativas). Antes: loginaviso1 · LOGIN-AVISO (painel de tentativas e bloqueio, manter conectado, mostrar senha).
+var VERSAO = '2gather-v39-loginaviso3';   // LOGIN-AVISO-3 (orientação sobre o usuário digitado no painel de tentativas). Antes: perfsemef1 · PERFIS-SEMEF-1 (marca "ainda sem efeito" na tela de Perfis).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {
