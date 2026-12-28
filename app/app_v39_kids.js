@@ -71,7 +71,7 @@
     KIDS_PHOTO_REQUIRED: 'Falta a foto do rosto, ou ela tem mais de 12 meses.', KIDS_ADULT_PHOTO_REQUIRED: 'Entrada travada: a foto de quem está trazendo a criança falta ou tem mais de 12 meses.', KIDS_ALREADY_IN: 'A criança já está na sala.', KIDS_CODE_INVALID: 'Código não confere.',
     KIDS_EVENT_CLOSED: 'Evento encerrado ou cancelado.', KIDS_PICKUP_NOT_AUTHORIZED: 'Esta pessoa não está autorizada a retirar a criança.', KIDS_NOT_PRESENT: 'A criança não está mais na sala.',
     KIDS_BROUGHT_BY_INVALID: 'Quem trouxe precisa ser responsável ou autorizado na família.', KIDS_BROUGHT_BY_REQUIRED: 'Informe quem trouxe a criança.', KIDS_CODE_EXHAUSTED: 'Não foi possível gerar um código livre. Tente de novo.',
-    KIDS_CHECKIN_NOT_FOUND: 'Entrada não encontrada.', REGISTRO_TRAVADO: 'Evento encerrado há mais de 24h: travado. Peça ao pastor para reabrir.',
+    KIDS_CHECKIN_NOT_FOUND: 'Entrada não encontrada.', REGISTRO_TRAVADO: 'Evento encerrado há mais de 24h: travado. Peça ao Pastor Presidente ou ao Master para reabrir.',
     PHOTO_SIZE_INVALID: 'A foto deve ter até 5 MB.',
     KIDS_BIRTH_REQUIRED: 'Informe antes a data de nascimento da criança (Editar dados).', KIDS_LINK_NOTHING: 'Este responsável não tem nada para atualizar.',
     KIDS_LINK_CLOSED: 'Este link já foi encerrado.', KIDS_LINK_PENDING: 'Ainda falta salvar a foto ou a autorização.', KIDS_LINK_STATE: 'O responsável ainda não enviou.', PHOTO_OWNED_BY_OTHER_CHURCH: 'A foto desta pessoa pertence a outra igreja.'

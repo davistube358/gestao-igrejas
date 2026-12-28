@@ -234,8 +234,8 @@
     MIN_FUNCTION_DUPLICATE: 'Já existe uma função com este nome.', MIN_FUNCTION_INVALID: 'Função inválida ou inativa.', MIN_LEADER_ACTIVE: 'Troque o líder/auxiliar no cadastro do ministério antes de pausar ou encerrar.',
     MIN_MEMBER_NOT_FOUND: 'A pessoa não participa deste ministério.', MIN_INACTIVE: 'O ministério não está ativo.', EVENT_TITLE_REQUIRED: 'Informe o nome do evento.',
     EVENT_START_REQUIRED: 'Informe a data.', EVENT_DATES_INVALID: 'O término está antes do início.', EVENT_NOT_FOUND: 'Evento não encontrado.',
-    EVENT_CANCELLED_CANNOT_REOPEN: 'Evento cancelado não pode ser reaberto.', EVENT_COMPLETED: 'Evento encerrado: peça ao pastor para reabrir.',
-    REGISTRO_TRAVADO: 'Evento encerrado há mais de 24h: edição travada. Peça ao pastor para reabrir.', MIN_EVENT_LINK_IMMUTABLE: 'O vínculo do evento com o ministério não pode ser alterado.'
+    EVENT_CANCELLED_CANNOT_REOPEN: 'Evento cancelado não pode ser reaberto.', EVENT_COMPLETED: 'Evento encerrado: peça ao Pastor Presidente ou ao Master para reabrir.',
+    REGISTRO_TRAVADO: 'Evento encerrado há mais de 24h: edição travada. Peça ao Pastor Presidente ou ao Master para reabrir.', MIN_EVENT_LINK_IMMUTABLE: 'O vínculo do evento com o ministério não pode ser alterado.'
   };
   function traduz(e) {
     var t = String((e && (e.message || e.code)) || e || '');

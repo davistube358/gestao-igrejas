@@ -6404,7 +6404,7 @@ function calItemCulto(e, ab) {
 function calMoverEvento(it, novo) {
   if (it.camada !== 'igreja') return;
   var e = eventoPor(it.id); if (!e || e.deleted) return toast('Evento não encontrado. Atualize a agenda e tente novamente.');
-  if (travado('evento', e.id)) return toast('Encerrado há mais de 24 horas: a edição está travada. Peça ao pastor para reabrir.');
+  if (travado('evento', e.id)) return toast('Encerrado há mais de 24 horas: a edição está travada. Peça ao Pastor Presidente ou ao Master para reabrir.');
   return salvarEventoSrv(eventoCompleto(e.id, { data: novo.data, inicio: novo.ini, fim: novo.fim }), 'Reagendado para ' + brCompleto(novo.data) + (novo.ini ? ' às ' + novo.ini : '') + ' ✓');
 }
 function calItemMin(m, e, cor) {
@@ -6448,7 +6448,7 @@ function calCultos() {
     onCamada: calCamadaIgreja,
     onMover: calMoverEvento,   // CAL-1C
     notaCamadas: 'Ministérios: os que você já vê hoje. Listrado = evento do ministério (edita-se na Agenda do ministério).',
-    legenda: '<span>● cadastro de visitantes aberto agora</span><span>⏰ mensagem programada</span><span>✓ encerrado (ajustes em até 24 h)</span><span>🔒 travado (só o pastor reabre)</span><span>listrado = ministério</span><span>suavizado = ação concluída</span>'
+    legenda: '<span>● cadastro de visitantes aberto agora</span><span>⏰ mensagem programada</span><span>✓ encerrado (ajustes em até 24 h)</span><span>🔒 travado (só o Pastor Presidente ou o Master reabre)</span><span>listrado = ministério</span><span>suavizado = ação concluída</span>'
   });
 }
 function calEv(id) {   // CAL-1A: clique no calendário = a tela de hoje, só com este evento
@@ -9415,13 +9415,13 @@ function travaDe(tipo, id) { return (TRAVAS[tipo] || {})[id] || null; }
 function travado(tipo, id) { var t = travaDe(tipo, id); return !!(t && t.travado); }
 function dataHoraTrv(s) { var d = new Date(s); return !s || isNaN(d) ? '' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' às ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 function podeEncerrar(tipo) { return tipo === 'gc' ? (pode('gc') || pode('gcEvento') || ehDecisor()) : (pode('eventos') || pode('financeiro') || ehDecisor()); }
-function msgErroTrv(e) { var c = String((e && (e.message || e.code)) || ''); return ({ REGISTRO_TRAVADO: 'Encerrado há mais de 24 horas: a edição está travada. Peça ao pastor para reabrir.', REGISTRO_CANCELADO: 'Registro cancelado não pode ser encerrado nem reaberto.', REGISTRO_FUTURO: 'Ainda não aconteceu: só dá para encerrar a partir do dia (culto: depois do início).', PERMISSION_DENIED: 'Você não tem permissão para esta ação.', REASON_REQUIRED: 'Informe o motivo (mínimo de 10 caracteres).' })[c] || (e && e.message) || 'Não foi possível concluir.'; }
+function msgErroTrv(e) { var c = String((e && (e.message || e.code)) || ''); return ({ REGISTRO_TRAVADO: 'Encerrado há mais de 24 horas: a edição está travada. Peça ao Pastor Presidente ou ao Master para reabrir.', REGISTRO_CANCELADO: 'Registro cancelado não pode ser encerrado nem reaberto.', REGISTRO_FUTURO: 'Ainda não aconteceu: só dá para encerrar a partir do dia (culto: depois do início).', PERMISSION_DENIED: 'Você não tem permissão para esta ação.', REASON_REQUIRED: 'Informe o motivo (mínimo de 10 caracteres).' })[c] || (e && e.message) || 'Não foi possível concluir.'; }
 /** Linha de estado + botões (Encerrar / Reabrir). Vazio se o banco ainda não respondeu ou o registro está cancelado. */
 function blocoTrava(tipo, id, futuro) {   // futuro: ainda não aconteceu (sem botão Encerrar; o banco também recusa com REGISTRO_FUTURO)
   var t = travaDe(tipo, id), nome = tipo === 'gc' ? 'encontro' : (((eventoPor(id) || {}).tipo || 'culto').toLowerCase());
   if (!t || t.status === 'cancelled') return '';
   if (t.travado) return '<div class="trv trv-on">🔒 <b>Encerrado</b> · edição travada desde ' + dataHoraTrv(t.travaEm) + '.' +
-    (pode('presidente') ? ' <button class="g-btn g-btn--outline g-btn--sm" data-a="trvReabrir" data-v="' + tipo + '|' + esc(id) + '">Reabrir</button>' : ' Para corrigir, peça ao pastor para reabrir.') + '</div>';
+    (pode('presidente') ? ' <button class="g-btn g-btn--outline g-btn--sm" data-a="trvReabrir" data-v="' + tipo + '|' + esc(id) + '">Reabrir</button>' : ' Para corrigir, peça ao Pastor Presidente ou ao Master para reabrir.') + '</div>';
   if (t.status === 'completed') return '<div class="trv">✓ Encerrado em ' + dataHoraTrv(t.encerradoEm) + ' · ajustes até ' + dataHoraTrv(t.travaEm) + '</div>';
   return '<div class="trv">' + (podeEncerrar(tipo) && !futuro ? '<button class="g-btn g-btn--secondary g-btn--sm" data-a="trvEncerrar" data-v="' + tipo + '|' + esc(id) + '">Encerrar ' + esc(nome) + '</button> ' : '') +
     '<span>' + (t.reabertoEm ? 'Reaberto · ' : '') + 'trava automática em ' + dataHoraTrv(t.travaEm) + '</span></div>';
@@ -9453,7 +9453,7 @@ function trvEncerrarConfirmar(tipo, id, k) {
   var aviso = k && +k.faltamRetirar ? '\n\nATENÇÃO: ' + k.faltamRetirar + ' criança(s) ainda no Kids sem retirada' + (k.pendentes && k.pendentes.length ? ':\n- ' + k.pendentes.join('\n- ') : '.') : '';
   // TRAVA24_3: reaberto pelo pastor e encerrado de novo trava na hora (o banco é quem trava)
   var reab = !!(TRAVAS[tipo][id] && TRAVAS[tipo][id].reabertoEm);
-  if (!gPerguntar('Encerrar?', 'Encerrar ' + (tipo === 'gc' ? 'o encontro' : 'o culto/evento') + '?\n\n' + (reab ? 'Ele foi reaberto para correção: ao encerrar, a edição trava na hora (só o pastor reabre de novo).' : 'Depois de 24 horas ninguém mais consegue editar (só o pastor reabre).') + aviso, 'Encerrar', function () { trvEncerrarConfirmar(tipo, id, k); })) return;
+  if (!gPerguntar('Encerrar?', 'Encerrar ' + (tipo === 'gc' ? 'o encontro' : 'o culto/evento') + '?\n\n' + (reab ? 'Ele foi reaberto para correção: ao encerrar, a edição trava na hora (só o Pastor Presidente ou o Master reabre de novo).' : 'Depois de 24 horas ninguém mais consegue editar (só o Pastor Presidente ou o Master reabre).') + aviso, 'Encerrar', function () { trvEncerrarConfirmar(tipo, id, k); })) return;
   carregando(true, 'Encerrando...');
   v39RpcApp('v39_registro_encerrar', { p_church_id: cfg.usuario.igrejaId, p_tipo: tipo, p_id: id }).then(function (r) {
     var jaTrava = !!(r.travaEm && r.encerradoEm && new Date(r.travaEm).getTime() <= new Date(r.encerradoEm).getTime());   // TRAVA24_3: encerrado após reabrir
@@ -11937,7 +11937,7 @@ function encAgendar() {
     '<label>Tema / estudo</label><input id="ag-tema" placeholder="Ex.: Mateus 5">' +
     '<label>Casa / local</label><input id="ag-local" placeholder="Ex.: casa da família Souza · Rua Tiradentes, 120">' +   // GC-EVT-3
     '<label>Recados</label><textarea id="ag-rec" rows="3" placeholder="Ex.: trazer lanche, encontro na casa da família Souza"></textarea>' + agExtraCampos({}) + escalaCampos({}, gcA()) +
-    '<div style="font-size:11px;color:var(--g-muted);margin-top:6px">A chamada deste encontro abre no dia, 1h antes do horário até 4h depois.</div>' +
+    '<div style="font-size:11px;color:var(--g-muted);margin-top:6px">A chamada deste encontro abre no dia, 1h antes do horário até 2h depois.</div>' +
     '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="encSalvarAgenda">Agendar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function encSalvarAgenda() {
@@ -13889,7 +13889,7 @@ window.__gcConvite = {
     GC_MEETING_TIME_INVALID: 'O horário de término precisa ser depois do início.',
     GC_MEETING_NOT_FOUND: 'Encontro não encontrado. Atualize a página e tente de novo.',
     GC_MEETING_CLOSED: 'Este encontro foi cancelado e não pode ser reaberto.',
-    REGISTRO_TRAVADO: 'Encerrado há mais de 24 horas: a edição está travada. Peça ao pastor para reabrir.',
+    REGISTRO_TRAVADO: 'Encerrado há mais de 24 horas: a edição está travada. Peça ao Pastor Presidente ou ao Master para reabrir.',
     CONFIG_NOME_INVALIDO: 'Informe o nome da igreja (até 120 caracteres).',   // CONFIG-1
     CONFIG_COR_INVALIDA: 'Cor inválida: use o formato #RRGGBB.',
     CONFIG_EMAIL_INVALIDO: 'E-mail do encarregado inválido.',
