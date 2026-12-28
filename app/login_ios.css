@@ -66,6 +66,40 @@
 .lg-volta svg { width: 22px; height: 22px; }
 .lg-esq { display: inline-block; margin: 4px 0 0; padding: 6px; font-size: 14px; font-weight: 600; color: var(--g-on-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
+/* LOGIN-AVISO-1: ver a senha digitada e manter conectado */
+.lg-senha { position: relative; }
+.lg-senha .lg-campo { padding-right: 56px; }
+#s-login .lg-senha .lg-campo { padding-right: 56px; }
+.lg-ver { position: absolute; right: 6px; top: 2px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--g-muted); cursor: pointer; }
+.lg-ver svg { width: 22px; height: 22px; }
+.lg-ver .lg-ver__ocultar, .lg-ver[aria-pressed="true"] .lg-ver__ver { display: none; }
+.lg-ver[aria-pressed="true"] .lg-ver__ocultar { display: block; }
+#s-login .lg-manter { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0 0 6px; padding: 0 6px; color: var(--g-on-ink); font: 500 14px var(--g-font-ui); text-align: left; cursor: pointer; }
+.lg-manter input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--g-coral); }
+.lg-ver:focus-visible, .lg-manter input:focus-visible { outline: 2px solid var(--g-focus); outline-offset: 2px; }
+
+/* LOGIN-AVISO-2: painel de tentativas e bloqueio */
+.lg-aviso { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 2px 0 10px; padding: 14px 16px; border: 2px solid; border-radius: var(--g-r-lg); color: var(--g-ink); font: 500 14px var(--g-font-ui); line-height: 19px; text-align: center; }
+.lg-aviso.hide { display: none; }
+.lg-aviso--alerta { background: var(--g-warning-soft); border-color: var(--g-warning); }
+.lg-aviso--perigo { background: var(--g-danger-soft); border-color: var(--g-danger); }
+.lg-aviso--ok { background: var(--g-success-soft); border-color: var(--g-success); }
+.lg-aviso strong { font: 800 18px var(--g-font-display); }
+.lg-aviso--perigo strong, .lg-aviso--perigo svg { color: var(--g-danger-ink); }
+.lg-aviso svg { width: 30px; height: 30px; }
+.lg-pontos { display: flex; gap: 8px; }
+.lg-pontos i { width: 34px; height: 8px; border-radius: var(--g-r-full); background: var(--g-surface); }
+.lg-pontos i.on { background: var(--g-danger); }
+.lg-tempo { font: 800 44px var(--g-font-display); line-height: 48px; font-variant-numeric: tabular-nums; color: var(--g-danger-ink); }
+.lg-barra { width: 100%; height: 8px; border-radius: var(--g-r-full); background: var(--g-surface); overflow: hidden; }
+.lg-barra i { display: block; height: 100%; background: var(--g-danger); transition: width .5s linear; }
+.lg-hora { font-weight: 600; }
+#s-login .lg-aviso__link { min-height: 36px; border: 0; background: none; color: var(--g-ink); font: 600 13px var(--g-font-ui); text-decoration: underline; cursor: pointer; }
+.lg-campo:disabled { opacity: .5; }
+/* o painel precisa de espaço: some o slogan; bloqueado, somem também "Manter conectado" e Face ID */
+#s-login:has(.lg-aviso:not(.hide)) .lg-slogan { display: none; }
+#s-login:has(.lg-aviso__link) .lg-manter, #s-login:has(.lg-aviso__link) .lg-face { display: none; }
+
 /* Face ID: linha discreta com interruptor */
 .lg-face { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; color: var(--g-lavender); text-align: left; }
 .lg-face.hide { display: none; }

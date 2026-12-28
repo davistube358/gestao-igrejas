@@ -1392,7 +1392,7 @@ function v39AuthLogin(usuario, senha) {
       catch (_) { throw new Error('Resposta inválida do serviço de autenticação.'); }
       if (!res.ok || data.ok === false) {
         var msg = data.erro || data.message || data.mensagem || data.error_description || data.error || 'Usuário ou senha inválidos.';   // EMAIL-1: a Edge responde em "erro" (antes caía sempre na mensagem padrão)
-        var e = new Error(msg); e.status = res.status; e.code = data.code || data.codigo || 'AUTH_LOGIN_FAILED'; throw e;
+        var e = new Error(msg); e.status = res.status; e.code = data.code || data.codigo || 'AUTH_LOGIN_FAILED'; e.dados = data; throw e;
       }
       return data;
     });
@@ -1487,14 +1487,90 @@ function entrar() {
   var u = $('l-usuario').value.trim().toLowerCase(), s = $('l-senha').value;
   if (!u || !s) { erroEm('l-erro', 'Informe usuário (ou e-mail) e senha.'); return; }   // LOGIN-EMAIL-1: aceita o e-mail de login
   erroEm('l-erro', ''); $('b-entrar').disabled = true; carregando(true, 'Entrando...');
+  var manter = !!($('l-manter') && $('l-manter').checked);
+  var av = avisosLogin()[u]; if (av && av.tipo === 'tempo' && av.ate > Date.now()) { $('b-entrar').disabled = false; carregando(false); avisoLoginMostrar(); return; }
   v39AuthLogin(u, s)
-    .then(function (auth) { $('l-senha').value = ''; return v39EntrarComAuth(u, auth); })
+    .then(function (auth) { loginGuardar(u, s, manter); $('l-senha').value = ''; verSenha(false); return v39EntrarComAuth(u, auth); })
     .catch(function (e) {
       var msg = e && e.message ? e.message : 'Não foi possível entrar.';
-      erroEm('l-erro', msg);
+      if (!avisoLoginRecebe(u, e)) erroEm('l-erro', msg);
       if (e && e.code === 'EMAIL_NAO_CONFIRMADO') v39BotaoReenviar(u, s);   // EMAIL-1
     })
-    .then(function () { $('b-entrar').disabled = false; carregando(false); });
+    .then(function () { $('b-entrar').disabled = false; carregando(false); avisoLoginMostrar(); });
+}
+/* LOGIN-AVISO-1: "Manter conectado" guarda só o usuário e a escolha; a senha nunca fica no app. Quem quiser que o
+   aparelho preencha a senha aceita a oferta do próprio navegador (PasswordCredential no Android/Chrome; no iPhone o Safari pergunta pelo formulário). */
+var K_MANTER = 'g2_manter', K_MANTER_USU = 'g2_manter_usuario';
+function loginGuardar(u, s, manter) {
+  if (!manter) { lsDel(K_MANTER); lsDel(K_MANTER_USU); return; }
+  lsSet(K_MANTER, '1'); lsSet(K_MANTER_USU, u);
+  try { if (window.PasswordCredential && navigator.credentials) navigator.credentials.store(new window.PasswordCredential({ id: u, password: s })).catch(function () {}); } catch (e) { /* navegador sem suporte */ }
+}
+function verSenha(ver) {
+  var i = $('l-senha'), b = $('b-ver-senha'); if (!i || !b) return;
+  i.type = ver ? 'text' : 'password'; b.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha'); b.setAttribute('aria-pressed', ver ? 'true' : 'false');
+}
+/* LOGIN-AVISO-2: painel de tentativas e de bloqueio com contador. Vale só para o usuário/e-mail digitado: trocar o campo libera.
+   Quem decide o bloqueio é o servidor; aqui só se mostra. Só o bloqueio por tempo sobrevive a recarregar a tela. */
+var K_BLOQ = 'g2_login_bloqueio', avisosMem = null, avisoRelogio = null;
+function avisosLogin() {
+  if (avisosMem) return avisosMem;
+  try { avisosMem = JSON.parse(lsGet(K_BLOQ) || '{}') || {}; } catch (e) { avisosMem = {}; }
+  return avisosMem;
+}
+function avisosLoginGravar() {
+  var m = avisosLogin(), g = {};
+  Object.keys(m).forEach(function (u) { if (m[u].tipo === 'tempo' && m[u].ate > Date.now()) g[u] = m[u]; });
+  if (Object.keys(g).length) lsSet(K_BLOQ, JSON.stringify(g)); else lsDel(K_BLOQ);
+}
+function avisoLoginRecebe(u, e) {
+  var d = (e && e.dados) || {}, m = avisosLogin();
+  if (d.codigo === 'TENTATIVAS') m[u] = { tipo: 'tentativas', restam: Number(d.restam) || 1, semVolta: !!d.semVolta };
+  else if (d.codigo === 'BLOQUEIO_TEMPO') m[u] = { tipo: 'tempo', ate: Date.now() + (Number(d.segundos) || 600) * 1000 };
+  else if (d.codigo === 'BLOQUEIO_TOTAL') m[u] = { tipo: 'total' };
+  else return false;
+  avisosLoginGravar(); $('l-senha').value = ''; verSenha(false); return true;
+}
+function avisoLoginMostrar() {
+  var box = $('l-aviso'); if (!box) return;
+  clearTimeout(avisoRelogio);
+  var u = $('l-usuario').value.trim().toLowerCase(), m = avisosLogin(), a = u && m[u], liberado = false;
+  if (a && a.tipo === 'tempo' && a.ate <= Date.now()) { delete m[u]; avisosLoginGravar(); a = null; liberado = true; }
+  var preso = !!a && a.tipo !== 'tentativas';
+  $('l-senha').disabled = preso; $('b-entrar').disabled = preso;
+  $('b-entrar').textContent = preso ? 'Bloqueado' : 'Entrar';
+  if (!a) {
+    box.className = 'lg-aviso' + (liberado ? ' lg-aviso--ok' : ' hide'); box.removeAttribute('data-estado');
+    box.innerHTML = liberado ? '<strong>Liberado</strong><span>Já pode tentar de novo.</span>' : '';
+    return;
+  }
+  var estado = u + '|' + a.tipo + '|' + (a.restam || '');
+  if (box.getAttribute('data-estado') !== estado) {   // monta uma vez; o contador só troca os números
+    box.setAttribute('data-estado', estado);
+    var cadeado = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    if (a.tipo === 'tentativas') {
+      var usadas = 5 - a.restam, pontos = '';
+      for (var i = 0; i < 5; i++) pontos += '<i' + (i < usadas ? ' class="on"' : '') + '></i>';
+      box.className = 'lg-aviso' + (a.restam <= 2 ? ' lg-aviso--perigo' : ' lg-aviso--alerta');
+      box.innerHTML = '<strong>Senha incorreta</strong><div class="lg-pontos" aria-hidden="true">' + pontos + '</div>' +
+        '<span><b>' + (a.restam === 1 ? 'Resta 1 tentativa' : 'Restam ' + a.restam + ' tentativas') + '</b> antes de ' +
+        (a.semVolta ? 'a conta ser bloqueada. Só libera trocando a senha ou pelo Master.' : 'o acesso ser bloqueado por 10 minutos.') + '</span>';
+    } else {
+      box.className = 'lg-aviso lg-aviso--perigo';
+      box.innerHTML = cadeado + '<strong>' + (a.tipo === 'total' ? 'Conta bloqueada' : 'Acesso bloqueado') + '</strong>' +
+        (a.tipo === 'total' ? '<span>Toque em “Esqueci a senha ou o usuário” ou fale com o Master da sua igreja.</span>'
+          : '<span>Senha errada 5 vezes. Tente de novo em</span><div class="lg-tempo" role="timer"></div><div class="lg-barra" aria-hidden="true"><i></i></div><span class="lg-hora"></span>') +
+        '<button type="button" class="lg-aviso__link">Já recebi uma senha nova</button>';
+      box.querySelector('.lg-aviso__link').addEventListener('click', function () { delete m[u]; avisosLoginGravar(); avisoLoginMostrar(); $('l-senha').focus(); });
+    }
+  }
+  if (a.tipo === 'tempo') {
+    var s = Math.max(0, Math.ceil((a.ate - Date.now()) / 1000));
+    box.querySelector('.lg-tempo').textContent = ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2);
+    box.querySelector('.lg-barra i').style.width = Math.min(100, s / 6) + '%';
+    box.querySelector('.lg-hora').textContent = 'Liberado às ' + new Date(a.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    avisoRelogio = setTimeout(avisoLoginMostrar, 500);
+  }
 }
 /* LOGIN-GOOGLE-1: o que acontece depois da senha conferida, separado do entrar() para o "Entrar com Google" usar igual
    (app_v39_google.js). auth = { data, session, context }; u = usuário de acesso. */
@@ -12764,8 +12840,11 @@ document.addEventListener('change', function (ev) {
 });
 $('modal').addEventListener('click', function (ev) { if (ev.target === this && !consentAberto && !senhaObrig) fechar(); });
 if ($('b-esqueci')) $('b-esqueci').addEventListener('click', abrirRecuperar);
-$('b-entrar').addEventListener('click', entrar);
-$('l-senha').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+$('lg-form').addEventListener('submit', function (e) { e.preventDefault(); if (!$('b-entrar').disabled) entrar(); });   // LOGIN-AVISO-1: formulário (o navegador oferece salvar a senha)
+$('l-usuario').addEventListener('input', function () { erroEm('l-erro', ''); avisoLoginMostrar(); });
+$('b-ver-senha').addEventListener('click', function () { verSenha($('l-senha').type === 'password'); });
+if (lsGet(K_MANTER) === '1') { $('l-manter').checked = true; if (!$('l-usuario').value) $('l-usuario').value = lsGet(K_MANTER_USU) || ''; }
+avisoLoginMostrar();
 $('b-ir-cadastro').addEventListener('click', abrirCadastro);
 $('b-ir-login').addEventListener('click', function () { mostrarTela('s-login'); });
 $('b-cad-voltar').addEventListener('click', function () { mostrarTela('s-login'); });
@@ -12786,6 +12865,7 @@ setInterval(function () {
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && cfg.token) sincronizar(false); });
 /* SAIR-1: (a) sem uso por SAIR_INATIVO_MS, o app sai sozinho neste aparelho; (b) se a pessoa saiu em outro aparelho (sessão revogada no
    servidor), este aparelho percebe em até 5 min com a tela aberta, ou ao voltar ao app, e volta ao login. Alterações não enviadas ficam guardadas. */
+var SAIR_INATIVO_MANTER_MS = 30 * 24 * 3600 * 1000;   // LOGIN-AVISO-1: com "Manter conectado", 30 dias sem uso
 var SAIR_INATIVO_MS = 8 * 3600 * 1000, K_ATIVIDADE = 'gcbv5_ultima_atividade', sairUltMarca = 0, sairChecando = false, sairUltCheck = 0;
 function sairMarcarAtividade(forcar) {
   var t = Date.now(); if (!forcar && t - sairUltMarca < 60000) return;
@@ -12804,7 +12884,7 @@ function sairVigiar(forcarServidor) {
   if (cfg.token !== 'supabase-v39' || sairChecando) return;
   var ult = Number(lsGet(K_ATIVIDADE) || 0);
   if (!ult) { sairMarcarAtividade(true); return; }
-  if (Date.now() - ult > SAIR_INATIVO_MS) { sairPorInatividade(); return; }
+  if (Date.now() - ult > (lsGet(K_MANTER) === '1' ? SAIR_INATIVO_MANTER_MS : SAIR_INATIVO_MS)) { sairPorInatividade(); return; }
   if (document.visibilityState !== 'visible' || (!forcarServidor && Date.now() - sairUltCheck < 300000)) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   sairChecando = true; sairUltCheck = Date.now();
