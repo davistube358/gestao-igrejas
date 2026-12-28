@@ -6,3 +6,27 @@
   Strict-Transport-Security: max-age=31536000
   Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org https://viacep.com.br https://kybrwsxvdbwjtwakczyj.supabase.co wss://kybrwsxvdbwjtwakczyj.supabase.co; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
   Cache-Control: no-cache
+
+# SEO-1: arquivos internos fora dos buscadores
+/sql/*
+  X-Robots-Tag: noindex
+/supabase/*
+  X-Robots-Tag: noindex
+/docs/*
+  X-Robots-Tag: noindex
+/.claude/*
+  X-Robots-Tag: noindex
+/.github/*
+  X-Robots-Tag: noindex
+/design/reference/*
+  X-Robots-Tag: noindex
+/CLAUDE.md
+  X-Robots-Tag: noindex
+/AGENTS.md
+  X-Robots-Tag: noindex
+/README.md
+  X-Robots-Tag: noindex
+/design/DESIGN.md
+  X-Robots-Tag: noindex
+/design/VALIDACAO_VISUAL.md
+  X-Robots-Tag: noindex
