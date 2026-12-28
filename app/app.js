@@ -780,11 +780,11 @@ function ruaSugerir(prefixo) {
     if (document.activeElement !== el) return;
     var meu = ++ruaSugSeq;
     fetch('https://viacep.com.br/ws/' + encodeURIComponent(cu.uf) + '/' + encodeURIComponent(cu.cidade) + '/' + encodeURIComponent(termo) + '/json/', { credentials: 'omit' })
-      .then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (l) {
         if (meu !== ruaSugSeq || document.activeElement !== el) return;
         var vistos = {}, it = (Array.isArray(l) ? l : []).filter(function (x) { var k = x.cep; if (!x.logradouro || vistos[k]) return false; vistos[k] = 1; return true; }).slice(0, 8);
         ruaSugFechar(prefixo);
-        if (!it.length) return;
+        if (!it.length) { if (Array.isArray(l) && !l.length && termo.length >= 5 && window.gRuaNaoAchou) gRuaNaoAchou(prefixo, el, cu.cidade); return; }   // CIDADE-1
         var box = document.createElement('div'); box.id = prefixo + '-ruasug'; box.className = 'rua-sug'; box.setAttribute('role', 'listbox');
         box.innerHTML = '<div class="rua-sug__t">Ruas de ' + esc(cu.cidade) + '/' + esc(cu.uf) + '</div>' + it.map(function (x) {
           return '<button type="button" role="option" class="rua-sug__i" data-a="ruaSugEsc" data-v="' + esc(prefixo + '|' + x.cep + '|' + x.logradouro) + '">' +
@@ -801,6 +801,156 @@ function ruaSugEscolher(v) {
   var n = $(prefixo + '-numero'); if (n) n.focus();   // antes do CEP: aplicarCep devolve o foco a quem estava ativo
   if (cep) { cep.value = p[1]; aplicarCep(prefixo); }
 }
+/* CIDADE-1: cidade do endereço no cadastro (v-) e na ficha (f-). A cidade vira uma faixa acima da rua, com busca na lista do IBGE
+   (lib/municipios.js), sem digitar o estado. O campo #px-cidade continua no formulário (escondido) e guarda "Cidade/UF" como sempre:
+   salvar, rascunho, CEP, sugestões de rua e GC leem o mesmo campo. */
+(function () {
+  var nat = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  var RE_UF = /\s*[\/\-–,]\s*([A-Za-z]{2})\s*$/;
+  var PINO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+  var lista = null;
+
+  function nome(c) { return normalizar(String(c || '').replace(RE_UF, '')); }
+  function uf(c) { var m = RE_UF.exec(c || ''); return m ? m[1].toUpperCase() : ''; }
+  function mesma(a, b) { return nome(a) === nome(b) && (!uf(a) || !uf(b) || uf(a) === uf(b)); }
+  function deFora(v) { return !!String(v || '').trim() && !mesma(v, cidadeIgreja()); }
+
+  function municipios() {
+    if (lista) return lista;
+    lista = [];
+    var g = window.G_MUNICIPIOS || {};
+    Object.keys(g).forEach(function (u) {
+      g[u].split('|').forEach(function (n) { lista.push({ n: n, uf: u, k: normalizar(n) }); });
+    });
+    return lista;
+  }
+  /* estado da igreja primeiro; quem começa com o texto antes de quem só contém */
+  function buscar(texto) {
+    var k = normalizar(texto), minha = uf(cidadeIgreja());
+    if (k.length < 2) return [];
+    return municipios().filter(function (m) { return m.k.indexOf(k) >= 0; }).map(function (m) {
+      return { m: m, p: (m.k.indexOf(k) === 0 ? 0 : 2) + (m.uf === minha ? 0 : 1) };
+    }).sort(function (a, b) { return a.p - b.p || a.m.n.localeCompare(b.m.n, 'pt-BR'); }).slice(0, 8).map(function (x) { return x.m; });
+  }
+  /* cidade da igreja + as mais usadas nos cadastros (no máximo 4) */
+  function maisUsadas() {
+    var cont = {}, minha = uf(cidadeIgreja()), out = [cidadeIgreja()];
+    try {
+      ((db && db.pessoas) || []).forEach(function (p) {
+        if (p.deleted) return;
+        var c = separarBairroCidade(p.bairro, p.cidade).cidade;
+        if (!c || mesma(c, cidadeIgreja())) return;
+        var k = nome(c), u = uf(c) || minha;
+        var m = municipios().filter(function (x) { return x.k === k && x.uf === u; })[0];
+        if (!m) return;
+        var v = m.n + '/' + m.uf; cont[v] = (cont[v] || 0) + 1;
+      });
+    } catch (e) { /* sem base local: só a cidade da igreja */ }
+    return out.concat(Object.keys(cont).sort(function (a, b) { return cont[b] - cont[a]; }).slice(0, 3));
+  }
+
+  function pintar(px) {
+    var cid = $(px + '-cidade'), faixa = $(px + '-cidfaixa'); if (!cid || !faixa) return;
+    var v = String(nat.get.call(cid) || '').trim(), b = faixa.querySelector('button');
+    faixa.querySelector('b').textContent = v || 'Não informada';
+    b.textContent = !v ? 'Escolher' : deFora(v) ? 'Trocar' : 'Outra cidade';
+    b.classList.toggle('hide', cid.disabled);
+  }
+
+  /* fora da cidade da igreja, a lista de bairros dela não vale: o bairro é digitado */
+  window.gCidadeBairro = function (px) {
+    var cid = $(px + '-cidade'), inp = $(px + '-bairro'), sel = $(px + '-bairrosel');
+    if (!cid || !inp || !cid.getAttribute('data-cid-ok')) return;
+    if (deFora(nat.get.call(cid))) {
+      if (inp.hasAttribute('list')) { inp.setAttribute('data-cid-list', inp.getAttribute('list')); inp.removeAttribute('list'); }
+      if (!inp.hasAttribute('data-cid-ph')) inp.setAttribute('data-cid-ph', inp.placeholder);
+      inp.placeholder = 'Digite o bairro';
+      if (sel) { sel.value = '__outro__'; sel.classList.add('hide'); inp.classList.remove('hide'); inp.setAttribute('data-cid-fora', '1'); }
+      return;
+    }
+    if (inp.hasAttribute('data-cid-list')) { inp.setAttribute('list', inp.getAttribute('data-cid-list')); inp.removeAttribute('data-cid-list'); }
+    if (inp.hasAttribute('data-cid-ph')) { inp.placeholder = inp.getAttribute('data-cid-ph'); inp.removeAttribute('data-cid-ph'); }
+    if (sel && inp.hasAttribute('data-cid-fora')) { inp.removeAttribute('data-cid-fora'); sel.classList.remove('hide'); bairroSync(px); }
+  };
+
+  window.gCidadeAprimorar = function () {
+    ['v', 'f'].forEach(function (px) {
+      var cid = $(px + '-cidade'), rua = $(px + '-endereco');
+      if (!cid || !rua || cid.getAttribute('data-cid-ok')) return;
+      cid.setAttribute('data-cid-ok', '1');
+      var faixa = document.createElement('div'); faixa.className = 'cid-faixa'; faixa.id = px + '-cidfaixa';
+      faixa.innerHTML = PINO + '<div class="cid-faixa__t"><small>Cidade</small><b></b></div><button type="button" class="g-btn g-btn--outline g-btn--sm" data-cid="' + px + '"></button>';
+      var rot = rua.previousElementSibling && rua.previousElementSibling.tagName === 'LABEL' ? rua.previousElementSibling : rua;
+      rot.parentNode.insertBefore(faixa, rot);
+      var col = cid.parentNode; col.classList.add('hide');
+      if (col.parentNode.classList.contains('g2')) col.parentNode.classList.add('cid-g1');
+      Object.defineProperty(cid, 'value', { configurable: true, get: function () { return nat.get.call(cid); },
+        set: function (v) { nat.set.call(cid, v); pintar(px); gCidadeBairro(px); } });
+      cid.focus = function () { faixa.querySelector('button').focus(); };
+      pintar(px); gCidadeBairro(px);
+    });
+  };
+
+  /* rua sem resultado nos Correios: oferece trocar a cidade, sem bloquear nada */
+  window.gRuaNaoAchou = function (px, el, cidade) {
+    if (!$(px + '-cidfaixa')) return;
+    var box = document.createElement('div'); box.id = px + '-ruasug'; box.className = 'g-alert g-alert--warning cid-aviso'; box.setAttribute('role', 'status');
+    box.innerHTML = '<span>Não achamos essa rua em ' + esc(cidade) + '. A pessoa mora em outra cidade?</span>' +
+      '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-cid="' + px + '">Escolher a cidade</button>';
+    el.parentNode.insertBefore(box, el.nextSibling);
+  };
+
+  function escolher(px, valor) {
+    var cid = $(px + '-cidade'); if (!cid) return;
+    var antes = String(cid.value || '').trim(), mudou = !!antes && !mesma(antes, valor);
+    fechar();
+    ruaSugFechar(px);
+    var cep = $(px + '-cep'), info = $(px + '-cepinfo'), inp = $(px + '-bairro'), sel = $(px + '-bairrosel');
+    if (mudou) {   // CEP e bairro eram da cidade anterior; a rua digitada fica
+      if (cep) cep.value = '';
+      if (info) info.textContent = '';
+      if (inp) { bairroTravar(px, false); inp.value = ''; if (sel) { sel.value = ''; if (!deFora(valor)) inp.classList.add('hide'); } }
+    }
+    cid.value = valor;
+    ['input', 'change'].forEach(function (t) { cid.dispatchEvent(new Event(t, { bubbles: true })); });
+    var rua = $(px + '-endereco');
+    if (rua && !rua.disabled) { rua.focus(); if (rua.value.trim().length >= 3) ruaSugerir(px); }
+  }
+
+  var volta = null;
+  function fechar() { var o = $('cid-overlay'); if (o) { o.remove(); if (volta && document.body.contains(volta)) volta.focus(); } volta = null; }
+
+  function abrir(px, origem) {
+    fechar();
+    volta = origem;
+    var o = document.createElement('div'); o.id = 'cid-overlay'; o.className = 'g-overlay g-overlay--sheet cid-overlay';
+    o.innerHTML = '<div class="g-modal" role="dialog" aria-modal="true" aria-labelledby="cid-tit"><div class="g-modal__head"><h3 class="g-h3" id="cid-tit">Em que cidade mora?</h3></div>' +
+      '<div class="g-modal__body"><div class="cid-rot">Mais usadas na igreja</div><div class="cid-chips">' +
+      maisUsadas().map(function (c) { return '<button type="button" class="g-chip" data-cid-v="' + esc(c) + '">' + esc(c.replace(RE_UF, '')) + '</button>'; }).join('') +
+      '</div><label class="cid-rot" for="cid-q">Outra</label><input id="cid-q" autocomplete="off" placeholder="Nome da cidade"><div id="cid-res" aria-live="polite"></div></div>' +
+      '<div class="g-modal__foot"><button type="button" class="g-btn g-btn--ghost" data-cid-fechar="1">Cancelar</button></div></div>';
+    o.setAttribute('data-px', px);
+    document.body.appendChild(o);
+    var q = $('cid-q');
+    q.addEventListener('input', function () {
+      var t = q.value.trim(), r = buscar(t), h = '';
+      if (r.length) h = r.map(function (m) { return '<button type="button" class="rua-sug__i" data-cid-v="' + esc(m.n + '/' + m.uf) + '"><b>' + esc(m.n) + '</b><span>' + esc(m.uf) + '</span></button>'; }).join('');
+      else if (t.length >= 3) h = '<button type="button" class="rua-sug__i" data-cid-v="' + esc(t) + '"><b>Usar “' + esc(t) + '”</b><span>Não está na lista de cidades do Brasil</span></button>';
+      $('cid-res').innerHTML = h ? '<div class="rua-sug">' + h + '</div>' : '';
+    });
+    q.focus();
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-cid],[data-cid-v],[data-cid-fechar]') : null;
+    if (!t) { if (e.target && e.target.id === 'cid-overlay') fechar(); return; }
+    e.preventDefault(); e.stopPropagation();
+    if (t.hasAttribute('data-cid')) return abrir(t.getAttribute('data-cid'), t);
+    if (t.hasAttribute('data-cid-fechar')) return fechar();
+    var o = $('cid-overlay'); if (o) escolher(o.getAttribute('data-px'), t.getAttribute('data-cid-v'));
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('cid-overlay')) { e.stopPropagation(); fechar(); } }, true);
+})();
 var CN = 0;
 /** Consulta o CEP no ViaCEP (gratuito). Usa JSONP: funciona no arquivo local e no Apps Script. */
 function buscarCep(cep) {
@@ -7629,6 +7779,7 @@ function bairroSync(px) {
   if (achado) { sel.value = achado; inp.value = achado; inp.classList.add('hide'); }
   else if (inp.value.trim()) { sel.value = '__outro__'; inp.classList.remove('hide'); }
   else { sel.value = ''; inp.classList.add('hide'); }
+  if (window.gCidadeBairro) gCidadeBairro(px);   // CIDADE-1: fora da cidade da igreja o bairro é digitado
 }
 function bairroEscolhido(sel) {
   var px = sel.id.replace('-bairrosel', ''), inp = $(px + '-bairro'); if (!inp) return;
@@ -12513,12 +12664,12 @@ function gRotular(raiz) {
 }
 (function () {
   function ligar() {
-    gRotular(document.body); try { gNascAprimorar(document.body); } catch (e) { /* CAD-ROTEIRO-3 */ }
+    gRotular(document.body); try { gNascAprimorar(document.body); } catch (e) { /* CAD-ROTEIRO-3 */ } try { if (window.gCidadeAprimorar) gCidadeAprimorar(); } catch (e) { /* CIDADE-1 */ }
     if (!window.MutationObserver) return;
     var pend = false;
     new MutationObserver(function () {
       if (pend) return; pend = true;
-      (window.requestAnimationFrame || setTimeout)(function () { pend = false; gRotular(document.body); try { gNascAprimorar(document.body); } catch (e) { /* CAD-ROTEIRO-3 */ } try { cadBotoes(); cadRoteiroPintar(); } catch (e) { /* CAD-ROTEIRO-1: não derruba a tela */ } });
+      (window.requestAnimationFrame || setTimeout)(function () { pend = false; gRotular(document.body); try { gNascAprimorar(document.body); } catch (e) { /* CAD-ROTEIRO-3 */ } try { if (window.gCidadeAprimorar) gCidadeAprimorar(); } catch (e) { /* CIDADE-1 */ } try { cadBotoes(); cadRoteiroPintar(); } catch (e) { /* CAD-ROTEIRO-1: não derruba a tela */ } });
     }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);

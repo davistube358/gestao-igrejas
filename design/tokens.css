@@ -634,6 +634,16 @@ span.g-list__title, span.g-list__meta { display: block; }
 .rua-sug__i b { display: block; font-size: 14px; }
 .rua-sug__i span { display: block; font-size: 12px; color: var(--g-muted); }
 .rua-sug__i:hover, .rua-sug__i:focus-visible { background: var(--g-info-soft); }
+/* CIDADE-1: faixa da cidade acima da rua e janela de escolha */
+.cid-faixa { display: flex; align-items: center; gap: var(--g-s2); background: var(--g-lavender-soft); border-radius: var(--g-r-md); padding: var(--g-s2) var(--g-s3); margin: var(--g-s3) 0; min-height: 52px; }
+.cid-faixa svg { width: 20px; height: 20px; flex: none; color: var(--g-ink); }
+.cid-faixa__t { flex: 1; min-width: 0; line-height: 1.25; color: var(--g-ink); }
+.cid-faixa__t small { display: block; font-size: 12px; color: var(--g-muted); }
+.g2.cid-g1 { grid-template-columns: minmax(0, 1fr); }
+.cid-aviso { display: flex; flex-wrap: wrap; gap: var(--g-s2); align-items: center; margin-top: var(--g-s2); }
+.g-overlay.cid-overlay { z-index: 10100; }
+.cid-rot { display: block; font-size: 12px; font-weight: 700; color: var(--g-muted); text-transform: uppercase; margin: var(--g-s3) 0 var(--g-s2); }
+.cid-chips { display: flex; flex-wrap: wrap; gap: var(--g-s2); }
 
 /* AGENDA-HERO-1: cartão do próximo culto (Agenda) */
 .g-hero-culto { margin-bottom: var(--g-s4); }
