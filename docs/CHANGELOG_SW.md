@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `gctexto2h1` · GC-TEXTO-2H-1 (chamada até 2h depois; quem reabre registro travado).
 - `loginaviso3` · LOGIN-AVISO-3 (orientação sobre o usuário digitado no painel de tentativas).
 - `perfsemef1` · PERFIS-SEMEF-1 (marca "ainda sem efeito" na tela de Perfis).
 - `loginaviso1` · LOGIN-AVISO (painel de tentativas e bloqueio, manter conectado, mostrar senha).

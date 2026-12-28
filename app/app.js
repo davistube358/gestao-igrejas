@@ -1523,6 +1523,9 @@ function avisosLoginGravar() {
   Object.keys(m).forEach(function (u) { if (m[u].tipo === 'tempo' && m[u].ate > Date.now()) g[u] = m[u]; });
   if (Object.keys(g).length) lsSet(K_BLOQ, JSON.stringify(g)); else lsDel(K_BLOQ);
 }
+/* LOGIN-AVISO-4: pediu ou concluiu a troca de senha: some o contador deste aparelho. O servidor continua decidindo. */
+function limparAvisosLogin() { avisosMem = {}; lsDel(K_BLOQ); avisoLoginMostrar(); }
+window.g2LimparAvisosLogin = limparAvisosLogin;
 function avisoLoginRecebe(u, e) {
   var d = (e && e.dados) || {}, m = avisosLogin();
   if (d.codigo === 'TENTATIVAS') m[u] = { tipo: 'tentativas', restam: Number(d.restam) || 1, semVolta: !!d.semVolta };
@@ -9937,6 +9940,7 @@ function recEnviar() {
       return link ? 'Se houver cadastro com esse e-mail, enviamos um link para você criar uma senha nova. Confira também a caixa de spam. O link vale por pouco tempo.' : r.msg;
     });
   }).then(function (msg) {
+    limparAvisosLogin();
     abrirModal('<h2 class="g-h2">Verifique seu e-mail</h2><div class="ok-box">' + esc(msg) + '</div><div class="gap"></div><button class="g-btn g-btn--primary" data-a="fechar">Entendi</button>');
   }).catch(function (e) { toast(e.message, 5000); }).then(function () { carregando(false); });
 }
