@@ -88,6 +88,7 @@
 .lg-aviso--perigo strong, .lg-aviso--perigo svg { color: var(--g-danger-ink); }
 .lg-aviso svg { width: 30px; height: 30px; }
 .lg-pontos { display: flex; gap: 8px; }
+.lg-dica-usu { font-size: 13px; color: var(--g-muted); }
 .lg-pontos i { width: 34px; height: 8px; border-radius: var(--g-r-full); background: var(--g-surface); }
 .lg-pontos i.on { background: var(--g-danger); }
 .lg-tempo { font: 800 44px var(--g-font-display); line-height: 48px; font-variant-numeric: tabular-nums; color: var(--g-danger-ink); }

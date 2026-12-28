@@ -1554,7 +1554,8 @@ function avisoLoginMostrar() {
       box.className = 'lg-aviso' + (a.restam <= 2 ? ' lg-aviso--perigo' : ' lg-aviso--alerta');
       box.innerHTML = '<strong>Senha incorreta</strong><div class="lg-pontos" aria-hidden="true">' + pontos + '</div>' +
         '<span><b>' + (a.restam === 1 ? 'Resta 1 tentativa' : 'Restam ' + a.restam + ' tentativas') + '</b> antes de ' +
-        (a.semVolta ? 'a conta ser bloqueada. Só libera trocando a senha ou pelo Master.' : 'o acesso ser bloqueado por 10 minutos.') + '</span>';
+        (a.semVolta ? 'a conta ser bloqueada. Só libera trocando a senha ou pelo Master.' : 'o acesso ser bloqueado por 10 minutos.') + '</span>' +
+        '<span class="lg-dica-usu">Confira também o usuário ou e-mail digitado. Na dúvida, use o e-mail do seu cadastro.</span>';
     } else {
       box.className = 'lg-aviso lg-aviso--perigo';
       box.innerHTML = cadeado + '<strong>' + (a.tipo === 'total' ? 'Conta bloqueada' : 'Acesso bloqueado') + '</strong>' +
