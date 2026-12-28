@@ -6,6 +6,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
 - `loginerros1` · LOGIN-ERROS-1 (falha do servidor ou sem internet não aparece como senha errada).
+- `finp3b` · FIN-P3B (janela da justificativa mostra a explicação, não o código).
 - `finp3` · FIN-P3 (justificativa para saldo negativo e conciliação com diferença; regras de aprovação).
 - `loginaviso4` · LOGIN-AVISO-4 (pedir ou trocar a senha tira o contador de bloqueio da tela).
 - `gctexto2h1` · GC-TEXTO-2H-1 (chamada até 2h depois; quem reabre registro travado).

@@ -238,7 +238,8 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     PERMISSION_DENIED: 'Você não tem permissão para esta ação.', TREASURY_ONLY: 'Somente a Tesouraria (ou o Master) faz este lançamento.',
     FIN_START_REQUIRED: 'Defina primeiro a data de início do Financeiro (Cadastros).', FIN_START_LOCKED: 'Já existem lançamentos: a data de início não pode mais mudar.',
     FIN_BEFORE_START: 'A data é anterior ao início do Financeiro.', FIN_FUTURE_DATE: 'A data está no futuro.', FIN_DATE_REQUIRED: 'Informe uma data válida.',
-    PERIOD_CLOSED: 'Este mês está fechado. Corrija por estorno em um mês aberto.', PERIOD_NOT_ENDED: 'O mês ainda não terminou.',
+    PERIOD_CLOSED: 'Este mês está fechado. Lance em um mês aberto ou reabra o mês (Tesouraria: atual ou anterior; Master: qualquer um).', PERIOD_NOT_ENDED: 'O mês ainda não começou.',
+    FIN_SOURCE_DIFF: 'O valor contado difere do informado no culto/GC: explique em Observação.', FIN_DONOR_EXCEEDS: 'A soma dos dizimistas passa do dízimo lançado.',
     PERIOD_PREVIOUS_OPEN: 'Feche antes os meses anteriores.', PERIOD_HAS_PENDING: 'Há lançamentos ou lotes pendentes neste mês.',
     PERIOD_NOT_RECONCILED: 'Há lançamentos não conciliados neste mês.', PERIOD_LATER_CLOSED: 'Reabra antes os meses seguintes.',
     PERIOD_NOT_CLOSED: 'Este mês não está fechado.', PERIOD_INVALID: 'Período inválido.', FIN_EVIDENCE_REQUIRED: 'Anexe o comprovante.',
@@ -1101,8 +1102,16 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
       pintarResumo(false);
     } else recarregar();
   }
+  // F25: mês reaberto fica à vista até ser fechado
+  function avisoReaberto() {
+    var L = (S.ov && S.ov.periodo && S.ov.periodo.reabertos) || [];
+    return L.map(function (x) {
+      return '<div class="g-alert g-alert--warning"><b>' + esc(MESES[x.mes - 1] + '/' + x.ano) + ' está reaberto.</b> Depois de lançar o que falta, feche o mês. ' +
+        bt('verReaberto', x.ano + '-' + x.mes, 'Ver mês', 'sec') + '</div>';
+    }).join('');
+  }
   function avisoInicio() {
-    if (S.ctx && S.ctx.inicio) return '';
+    if (S.ctx && S.ctx.inicio) return avisoReaberto();
     return '<div class="g-alert g-alert--warning"><b>Defina a data de início do Financeiro.</b> Ela marca o primeiro dia do Livro; GC e cultos a partir dessa data aparecem em "A conferir". ' +
       (S.ctx && S.ctx.master ? 'Vá em Cadastros › Início do Financeiro.' : 'Peça ao Master.') + '</div>';
   }
@@ -1541,7 +1550,7 @@ function desenharLivro() {
     h += '<div class="g2f-xh">Detalhe de lançamentos <span>de ' + di + ' a ' + df + '</span></div>';
     h += '<div class="g2f-tool g2f-noprint"><div class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input data-c="livroBusca" id="g2f-livro-busca" aria-label="Buscar lançamentos" placeholder="Buscar descrição, pessoa ou conta" value="' + esc(typeof S.livroBusca === 'string' ? S.livroBusca : '') + '" autocomplete="off"></div>' +
       (pode('financial.reports.export') ? bt('csvLivro', '', 'Exportar CSV', 'sec') : '') +
-      (fechado ? (S.ctx.podeReabrir ? bt('reabrir', '', 'Reabrir mês', 'sec') : '<span class="g-badge g-badge--neutral">mês fechado</span>') : (S.ctx.podeFechar ? bt('fecharMes', '', 'Fechar mês', 'sec') : '')) + '</div>';
+      (fechado ? ((per.podeReabrir == null ? S.ctx.podeReabrir : per.podeReabrir) ? bt('reabrir', '', 'Reabrir mês', 'sec') : '<span class="g-badge g-badge--neutral">mês fechado</span>') + (per.formal === false && S.ctx.podeFechar ? bt('fecharMes', '', 'Fechar mês', 'sec') : '') : (S.ctx.podeFechar ? bt('fecharMes', '', 'Fechar mês', 'sec') : '')) + '</div>';
     h += '<div class="chips g2f-noprint" role="radiogroup" aria-label="Exibir">' + chipsDef.map(function (f) {
       return '<button type="button" role="radio" aria-checked="' + (S.livroFiltro === f[0] ? 'true' : 'false') + '" data-a="livroFiltro" data-v="' + f[0] + '" class="' + (S.livroFiltro === f[0] ? 'on' : '') + '">' + f[1] + ' <span>' + cont[f[0]] + '</span></button>'; }).join('') + '</div>';
     h += '<div id="g2f-lista" class="g2f-xl"></div>';
@@ -1612,14 +1621,14 @@ function desenharLivro() {
   }
 
   /* ───────────── A CONFERIR ───────────── */
-  var PEND = [];
+  var PEND = [], CONT = null;   // CONT: exige comprovante da contagem (null = banco sem o pacote 4)
   function tConferir() {
     if (visaoInst()) {
       corpo('<div class="g-card"><div class="g-empty">Encontros de GC e cultos pertencem à <b>Igreja</b>. Troque o seletor para <b>Igreja</b> para conferir e lançar os valores deles.</div></div>');
       return Promise.resolve();
     }
 return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources', C({ p_from: null }))]).then(function (r) {
-      var p = r[0] || {}, lotes = r[1] || []; PEND = p.itens || [];
+      var p = r[0] || {}, lotes = r[1] || []; PEND = p.itens || []; CONT = p.exigeComprovante == null ? null : !!p.exigeComprovante;
       var h = avisoInicio() + '<h2 class="g-section-title">A conferir (' + PEND.length + ')</h2>';
       h += '<div class="g-card lp">' + (PEND.length ? PEND.map(function (x, i) {
         var tot = num(x.dizimo) + num(x.oferta) + num(x.outras);
@@ -1631,6 +1640,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       h += '<h2 class="g-section-title">Lotes lançados</h2><div class="g-card lp">' + (lotes.length ? lotes.slice(0, 200).map(function (b) {
         return '<div class="row g2f-mv"><span class="g2f-ri in">' + ic('check') + '</span><div class="info"><div class="nm">' + esc(b.titulo) + '</div><div class="sb">' + esc(dataBR(b.data) + ' · ' + (b.modulo === 'gc' ? 'GC' : 'Culto/evento')) + '</div></div>' +
           '<div class="g2f-amt"><span>' + brl(b.total) + '</span>' + pill((ROT.lote[b.status] || b.status).toLowerCase(), b.status === 'posted' ? 'verde' : b.status === 'reversed' ? 'vermelho' : 'cinza') + '</div>' +
+          (b.status === 'posted' && tes() && CONT != null ? '<div class="g2f-acts">' + bt('dizimistas', b.id, 'Dizimistas', 'sec') + '</div>' : '') +
           (b.status === 'posted' && tes() && pode('financial.sources.reverse') ? '<div class="g2f-acts">' + bt('estLote', b.id, 'Estornar', 'red') + '</div>' : '') + '</div>';
       }).join('') : '<div class="g-empty">Nenhum lote ainda.</div>') + '</div>';
       corpo(h);
@@ -1645,16 +1655,33 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       { k: 'dizimo', l: 'Dízimos contados', t: 'money', v: x.dizimo }, { k: 'oferta', l: 'Ofertas contadas', t: 'money', v: x.oferta }, { k: 'outras', l: 'Outras entradas', t: 'money', v: x.outras },
       { k: 'contaId', l: 'Conta onde o dinheiro entrou', t: 'select', o: opContas(true), v: caixa, req: true },
       { k: 'formaId', l: 'Forma', t: 'select', o: opFormas(true), v: din, req: true }, { k: 'obs', l: 'Observação', t: 'textarea' }
-    ], 'Lançar no Livro', function (v) {
+    ].concat(CONT == null ? [] : [{ k: 'arq', l: 'Comprovante da contagem' + (CONT ? '' : ' (opcional)'), t: 'file', req: CONT }]), 'Lançar no Livro', function (v) {
       var dif = num(v.dizimo) !== num(x.dizimo) || num(v.oferta) !== num(x.oferta) || num(v.outras) !== num(x.outras);
       if (dif && String(v.obs || '').length < 5) return Promise.reject(new Error('REASON_REQUIRED'));
       var itens = [];
       if (num(v.dizimo) > 0) itens.push({ rotulo: 'dizimo', valor: v.dizimo, informado: x.dizimo });
       if (num(v.oferta) > 0) itens.push({ rotulo: 'oferta', valor: v.oferta, informado: x.oferta });
       if (num(v.outras) > 0) itens.push({ rotulo: 'outras', valor: v.outras, informado: x.outras });
-      return rpc('v39_fin_source_post', C({ p: { tipo: x.tipo, entidadeId: x.entidadeId, data: String(x.data).slice(0, 10), contaId: v.contaId, formaId: v.formaId, titulo: x.titulo, itens: itens, obs: v.obs || null } }))
+      return enviarComprovante(v.arq).then(function (ev) { return rpc('v39_fin_source_post', C({ p: { tipo: x.tipo, entidadeId: x.entidadeId, data: String(x.data).slice(0, 10), contaId: v.contaId, formaId: v.formaId, titulo: x.titulo, itens: itens, obs: v.obs || null, comprovanteId: ev } })); })
         .then(function (r) { return 'Lançado no Livro: ' + brl(r && r.total); });
     });
+  }
+
+  // F34: quem deu o dízimo do culto/GC (só Tesouraria e Master; o Livro continua sem nome)
+  function dizimistas(lote) {
+    rpc('v39_fin_donor_list', C({ p_batch: lote })).then(function (g) {
+      var itens = g.itens || [], soma = itens.reduce(function (t, d) { return t + num(d.valor); }, 0);
+      form('Dizimistas do lançamento', [
+        { t: 'info', l: 'Dízimo lançado: <b>' + brl(g.dizimo) + '</b> · identificado: <b>' + brl(soma) + '</b>. Opcional; só a Tesouraria e o Master veem os nomes.' },
+        { k: 'pessoaId', l: 'Pessoa', t: 'pessoa' }, { k: 'valor', l: 'Valor', t: 'money' }
+      ].concat(itens.length ? [{ k: 'rem', l: 'Marque para remover', t: 'checks', o: itens.map(function (d) { return [d.id, d.nome + ' · ' + brl(d.valor), false]; }) }] : []), 'Salvar', function (v) {
+        var fila = Promise.resolve();
+        if ((v.pessoaId || num(v.valor) > 0) && (!v.pessoaId || !(num(v.valor) > 0))) return Promise.reject(new Error('Escolha a pessoa na lista e informe o valor.'));
+        (v.rem || []).forEach(function (id) { fila = fila.then(function () { return rpc('v39_fin_donor_remove', C({ p_id: id })); }); });
+        if (v.pessoaId) fila = fila.then(function () { return rpc('v39_fin_donor_add', C({ p_batch: lote, p_person: v.pessoaId, p_value: num(v.valor) })); });
+        return fila.then(function () { return 'Dizimistas atualizados.'; });
+      });
+    }, function (e) { toast(traduz(e)); });
   }
 
   /* ───────────── ENTRADA (inclui recebimento de campanha ou voto) ───────────── */
@@ -3241,6 +3268,7 @@ function itensAbertos(f) {
       case 'anoAnt': S.ano--; S.cache = null; pintarBase(); return recarregar();
       case 'anoProx': S.ano++; S.cache = null; pintarBase(); return recarregar();
       case 'cadSec': S.cadSec = v; S.cache = null; return recarregar();
+      case 'verReaberto': S.ano = +v.split('-')[0]; S.mes = +v.split('-')[1]; S.cache = null; pintarBase(); return recarregar();
       case 'mesAnt': return mover(-1);
       case 'mesProx': return mover(1);
       case 'mesHoje': S.ano = new Date().getFullYear(); S.mes = new Date().getMonth() + 1; S.cache = null; pintarBase(); return recarregar();
@@ -3251,7 +3279,7 @@ function itensAbertos(f) {
       case 'csvLivro': return csvLivro();
       case 'imprimir': return window.print();
       case 'fecharMes':
-        return form('Fechar ' + MESES[S.mes - 1] + '/' + S.ano, [{ t: 'info', l: 'Depois de fechado, nada do mês muda; correções só por estorno em mês aberto. Precisa estar sem pendências e com os meses anteriores fechados.' }, { k: 'obs', l: 'Observação', t: 'textarea' }], 'Fechar mês',
+        return form('Fechar ' + MESES[S.mes - 1] + '/' + S.ano, [{ t: 'info', l: 'Depois de fechado, nada do mês muda até ser reaberto. Precisa estar sem pendências. O fechamento guarda o retrato do mês.' }, { k: 'obs', l: 'Observação', t: 'textarea' }], 'Fechar mês',
           function (x) { return rpc('v39_fin_close_period', C({ p_year: S.ano, p_month: S.mes, p_notes: x.obs || null })).then(function () { return 'Mês fechado.'; }); });
       case 'reabrir': return motivo('Reabrir ' + MESES[S.mes - 1] + '/' + S.ano, function (m) { return rpc('v39_fin_reopen_period', C({ p_year: S.ano, p_month: S.mes, p_reason: m })).then(function () { return 'Mês reaberto.'; }); }, 'Reabrir');
       case 'conc': return acao(rpc('v39_fin_reconcile', C({ p_movement_id: v, p_on: true, p_statement_date: null })).then(function () { return 'Conciliado.'; }));
@@ -3259,6 +3287,7 @@ function itensAbertos(f) {
       case 'editMov': return editMov(v);
       case 'estornar': return motivo('Estornar lançamento', function (m) { return rpc('v39_fin_reverse_movement', C({ p_id: v, p_reason: m })).then(function () { return 'Estornado. O original continua no histórico.'; }); }, 'Estornar');
       case 'lancarLote': return lancarLote(+v);
+      case 'dizimistas': return dizimistas(v);
       case 'estLote': return motivo('Estornar lote', function (m) { return rpc('v39_fin_source_reverse', C({ p_batch: v, p_reason: m })).then(function () { return 'Lote estornado. O encontro/culto volta para "A conferir".'; }); }, 'Estornar');
       case 'novaEntrada': return novaEntrada();
       case 'novaDesp': return carregarPlanos().then(function () { formDesp(null); });
@@ -3413,9 +3442,9 @@ function itensAbertos(f) {
       case 'csvConv': return csvConv();
       case 'regras':   // FIN-P3 (F09): alçada da igreja, só Master
         return rpc('v39_fin_rules_get', C()).then(function (g) {
-          form('Regras de aprovação', [{ k: 'lim', l: 'Exigir 2 aprovações acima de (R$)', t: 'money', v: g.segundaAcimaDe, h: 'Deixe em branco para uma aprovação só.' },
-            { k: 'pag', l: 'Quem aprovou não pode pagar', t: 'check', v: !!g.pagadorNaoAprova }], 'Salvar',
-            function (x) { return rpc('v39_fin_rules_save', C({ p: { segundaAcimaDe: x.lim || null, pagadorNaoAprova: !!x.pag } })).then(function () { return 'Regras salvas.'; }); });
+          form('Regras da igreja', [{ k: 'lim', l: 'Exigir 2 aprovações acima de (R$)', t: 'money', v: g.segundaAcimaDe, h: 'Deixe em branco para uma aprovação só.' },
+            { k: 'pag', l: 'Quem aprovou não pode pagar', t: 'check', v: !!g.pagadorNaoAprova }].concat(g.comprovanteContagem == null ? [] : [{ k: 'cmp', l: 'Exigir comprovante da contagem de culto e GC', t: 'check', v: !!g.comprovanteContagem }]), 'Salvar',
+            function (x) { return rpc('v39_fin_rules_save', C({ p: { segundaAcimaDe: x.lim || null, pagadorNaoAprova: !!x.pag, comprovanteContagem: x.cmp } })).then(function () { return 'Regras salvas.'; }); });
         }, function (e) { toast(traduz(e)); });
       case 'novaConta': return formConta(null);
       case 'editConta': return formConta(achar(S.cat.contas, v));
