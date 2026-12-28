@@ -2384,9 +2384,6 @@ function formGC(g, restrito) {
     '<div class="g2"><div>' + campoBairro('g', g.bairro, false, '') + '</div>' +
     '<div><label>Cidade</label><input id="g-cidade" value="' + esc(g.cidade || cidadeIgreja()) + '"></div></div>' +
     '<label>Ponto de referência</label><input id="g-referencia" value="' + esc(g.referencia) + '">' +
-    (cfg.token === 'supabase-v39' && g.id ? '<label>Localização no mapa <span style="font-weight:500;color:var(--g-muted)">(opcional)</span></label>' +
-      '<input id="g-geo" inputmode="text" autocomplete="off" placeholder="Cole o link do Google Maps ou -21.6123, -48.3456" value="' + esc(geoTextoGC(g)) + '">' +
-      '<div class="g-hint">' + esc(geoFonteGC(g)) + ' Usada para sugerir o GC mais perto da casa do visitante. No Google Maps: toque e segure no local do GC e copie as coordenadas.</div>' : '') +
     (restrito ? '<label>Tipo de GC</label><input value="' + esc((g.tipoGC || 'não definido') + (faixaTexto(g) ? ' · ' + faixaTexto(g) : '')) + '" disabled>'
               : '<label>Tipo de GC *</label><select id="g-tipo">' + opts([['', '— selecionar —']].concat(TIPOS_GC.map(function (t) { return [t, t]; })), g.tipoGC) + '</select>' +
                 '<div id="g-pubwrap" class="' + (g.tipoGC === 'Jovens e adolescentes' ? '' : 'hide') + '"><label>Público do GC de jovens</label><select id="g-sexogc">' +
@@ -2414,30 +2411,14 @@ function formGC(g, restrito) {
     '<label>Observações</label><textarea id="g-obs" rows="2">' + esc(g.obs) + '</textarea>' +
     '</section></div>';
 }
-var CAMPOS_LIDER = ['cep', 'nome', 'endereco', 'bairro', 'cidade', 'referencia', 'diaSemana', 'horario', 'frequencia', 'inicio', 'coLider', 'anfitriao', 'fone', 'obs', 'geoLat', 'geoLng'];
-/* GEO-GC-1: "Localização no mapa" do GC. Aceita "-21.6123, -48.3456" ou link do Google Maps (@lat,lng / q=lat,lng / !3dlat!4dlng).
-   Só vai ao banco quando a pessoa muda o campo; apagar o campo não apaga a posição (o endereço continua valendo). */
-function geoTextoGC(g) { return g && g.lat != null && g.lng != null && isFinite(g.lat) && isFinite(g.lng) ? (+g.lat).toFixed(6) + ', ' + (+g.lng).toFixed(6) : ''; }
-function geoFonteGC(g) {
-  var f = g && g.geoFonte;
-  return f === 'manual' ? 'Posição marcada à mão.' : f === 'osm:endereco' ? 'Posição achada pelo endereço.' : f === 'osm:rua' ? 'Posição achada pela rua (aproximada).'
-    : f === 'osm:bairro' ? 'Posição achada só pelo bairro (aproximada): marque o local exato.' : f === 'osm:nao_encontrado' ? 'O endereço não foi achado no mapa: marque o local.' : 'Ainda sem posição.';
-}
-function geoLerCoord(t) {
-  t = String(t || '').trim(); if (!t) return null;
-  var m = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(t) || /[@=](-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/.exec(t) ||
-          /^\s*\(?\s*(-?\d+(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)\s*\)?\s*$/.exec(t);   // também "-21,6123, -48,3456"
-  if (!m) return null;
-  var lat = +String(m[1]).replace(',', '.'), lng = +String(m[2]).replace(',', '.');
-  if (!isFinite(lat) || !isFinite(lng) || lat < -34 || lat > 6 || lng < -74.5 || lng > -28) return null;   // só território brasileiro
-  return [Math.round(lat * 1e7) / 1e7, Math.round(lng * 1e7) / 1e7];
-}
-function geoFormGC(g) {
-  var el = $('g-geo'); if (!el) return;
-  var t = el.value.trim(); delete g.geoLat; delete g.geoLng; g._geoErro = false;
-  if (!t || t === geoTextoGC(gcForm)) return;
-  var c = geoLerCoord(t);
-  if (c) { g.geoLat = c[0]; g.geoLng = c[1]; } else g._geoErro = true;
+var CAMPOS_LIDER = ['cep', 'nome', 'endereco', 'bairro', 'cidade', 'referencia', 'diaSemana', 'horario', 'frequencia', 'inicio', 'coLider', 'anfitriao', 'fone', 'obs'];
+/* GEO-GC-2: a posição do GC é dado interno (sai do endereço, v39GeoCasas). Endereço sem mudança não é reenviado:
+   o banco apaga a coordenada quando o texto gravado muda, mesmo que só na forma (bairro da lista, cidade vazia, UF ausente). */
+function enderecoGCMudou(g, ant) {
+  if (!ant) return true;
+  var t = function (x) { return String(x || '').trim(); };
+  return soDigitos(g.cep) !== soDigitos(ant.cep) || t(g.endereco) !== t(ant.endereco) || normalizar(g.bairro) !== normalizar(ant.bairro) ||
+         t(g.cidade) !== t(ant.cidade || cidadeIgreja());
 }
 function lerFormGC() {
   var v = function (id) { var el = $(id); return el ? el.value.trim() : ''; };
@@ -2448,7 +2429,6 @@ function lerFormGC() {
                  horario: 'g-horario', frequencia: 'g-freq', inicio: 'g-inicio', coLider: 'g-colider', anfitriao: 'g-anfitriao', fone: 'g-fone', obs: 'g-obs' };
     for (var c in mapa) if ($(mapa[c])) g[c] = v(mapa[c]);
     g.cep = mascaraCep(g.cep);
-    geoFormGC(g);
     return g;
   }
   g.cep = mascaraCep(v('g-cep'));
@@ -2464,20 +2444,19 @@ function lerFormGC() {
   var sup = (db.equipe || []).filter(function (u) { return u.id === g.supervisorId; })[0]; g.supervisorNome = sup ? sup.nome : '';
   var l = (db.equipe || []).filter(function (u) { return u.id === g.liderId; })[0];
   g.liderNome = l ? l.nome : (g.liderId ? g.liderNome : '');
-  geoFormGC(g);
   return g;
 }
 function salvarGC(fecharModal) {
   var g = lerFormGC();
   if (!g.nome) { toast('Informe o nome do GC.'); return; }
-  if (g._geoErro) { toast('Localização no mapa: não reconheci as coordenadas. Cole o link do Google Maps ou algo como -21.6123, -48.3456 (precisa ser no Brasil).'); return; }
-  delete g._geoErro;
+  var mudouEndereco = enderecoGCMudou(g, g.id ? gcPor(g.id) : null);
   var envio = {};
   if (g._restrito) { envio.id = g.id; CAMPOS_LIDER.forEach(function (c) { envio[c] = g[c]; }); }
   else for (var k in g) if (k !== 'temFoto' && k !== 'foto' && k !== 'fotoV' && k !== '_restrito') envio[k] = g[k];
   // GC-ESCALA-1: a referência da agenda vigente vai sempre (também para o líder, que só edita CAMPOS_LIDER);
   // sem ela o banco tentava criar uma segunda agenda em vez de atualizar/encerrar a atual
   ['_agendaId', '_agendaDesde', '_agendaOrig'].forEach(function (c) { if (g[c] != null && g[c] !== '') envio[c] = g[c]; });
+  if (!mudouEndereco) envio._semEndereco = true;
   if (fotoNova === '__remover__') envio.foto = '__remover__';
   else if (fotoNova) envio.foto = fotoNova;
   if (iconeGCNovo) envio.icone = iconeGCNovo;
@@ -2520,6 +2499,7 @@ function salvarGC(fecharModal) {
         toast(novo ? 'GC cadastrado ✓' : mudouStatus ? 'GC atualizado e marcado como ' + g.status + ' ✓' : 'GC atualizado ✓');
         if (novo) { cfg.aba = 'gcs'; salvarCfg(); }
         render(); sincronizar(false);
+        if (mudouEndereco && cfg.token === 'supabase-v39' && ehGestor()) v39GeoCasasJa(cfg.usuario.igrejaId);
       }, function (eSt) {
         db.gcs = db.gcs.filter(function (x) { return x.id !== r.gc.id; }).concat([r.gc]); salvarDB();
         if (fecharModal) fechar();
@@ -3887,7 +3867,9 @@ function v39LerRotas(ig, pessoas) {
    O banco lista o que falta (v39_geo_pendentes: GCs, quem está na fila e casas do Lar de Vida) com a chave do endereço;
    o navegador busca rua+número → rua → bairro, só aceita resultado da mesma cidade e, na rua longa, o trecho do bairro/CEP;
    o banco grava (v39_geo_salvar) sem piorar o que já existe (GPS da visita manda) e recalcula o encaminhamento. */
-var geoCasa = { rodando: false, ultima: 0 };
+var geoCasa = { rodando: false, ultima: 0, deNovo: false };
+/* GEO-GC-2: endereço de GC salvo agora: localiza sem esperar o intervalo (e repete se já havia uma busca em andamento) */
+function v39GeoCasasJa(ig) { geoCasa.ultima = 0; if (geoCasa.rodando) geoCasa.deNovo = true; else v39GeoCasas(ig); }
 function v39GeoCasas(ig) {
   if (geoCasa.rodando || !ig || Date.now() - geoCasa.ultima < 10 * 60 * 1000) return;
   geoCasa.rodando = true; geoCasa.ultima = Date.now();
@@ -3903,7 +3885,7 @@ function v39GeoCasas(ig) {
     if (!(s.salvos > 0)) return null;
     return v39LerRotas(ig, db.pessoas || []).then(function () { if (cfg.aba === 'lv') render(); });
   }).catch(function (e) { console.warn('[2Gather][geo] localização das casas falhou', e && e.message); })
-    .then(function () { geoCasa.rodando = false; });
+    .then(function () { geoCasa.rodando = false; if (geoCasa.deNovo) { geoCasa.deNovo = false; v39GeoCasasJa(ig); } });
 }
 function geoSemTipo(t) {   // nome da rua sem o tipo (Rua, Av., Travessa...) para comparar com o OpenStreetMap
   return normalizar(t).replace(/^(rua|r\.?|avenida|av\.?|travessa|tv\.?|alameda|al\.?|estrada|rodovia|praca|pca\.?|largo)\s+/, '').replace(/[^a-z0-9 ]/g, '').trim();
