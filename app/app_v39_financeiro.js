@@ -324,7 +324,8 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   function justificar(e, args, repetir) {
     var t = String((e && ((e.message || '') + ' ' + (e.details || ''))) || ''), neg = /FIN_NEGATIVE_BALANCE|Saldo insuficiente/i.test(t), dif = /FIN_RECON_DIFF|saldo do extrato difere/i.test(t);
     if (!(neg && args && args.p) && !(dif && args)) return Promise.reject(e);
-    return window.gPedirTexto({ titulo: neg ? 'Saldo insuficiente' : 'Extrato diferente do sistema', texto: String(e.message || '').replace(/^[A-Z_]+:\s*/, ''), ok: 'Registrar mesmo assim',
+    var det = ''; try { det = JSON.parse(e.details).message || ''; } catch (_) {}   // o banco manda o código em message e a explicação em details
+    return window.gPedirTexto({ titulo: neg ? 'Saldo insuficiente' : 'Extrato diferente do sistema', texto: det || String(e.message || '').replace(/^[A-Z_]+:\s*/, ''), ok: 'Registrar mesmo assim',
       erro: function (v) { return String(v || '').trim().length < 5 ? 'Escreva a justificativa (pelo menos 5 letras).' : ''; } }).then(function (j) {
       if (j == null) throw e;
       if (neg) args.p.justificativaNegativo = j; else args.p_just = j;
