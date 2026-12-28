@@ -29,7 +29,15 @@
       if (!V.client) throw new Error('Sem conexão com o servidor.');
       var b = V.client.schema('app'); args = args || {}; args.p_church_id = igrejaId();
       return (b.__rpcOriginal || b.rpc).call(b, nome, args);
-    }).then(function (r) { if (r.error) throw r.error; return r.data; });
+    }).then(function (r) { if (r.error) throw r.error; return r.data; }).catch(function (e) {
+      // FIN-P3 (F10): saldo insuficiente no repasse pede justificativa e repete com a mesma chave
+      if (!(args && args.p) || !/FIN_NEGATIVE_BALANCE|Saldo insuficiente/i.test(String(e.message || '') + ' ' + String(e.details || ''))) throw e;
+      return window.gPedirTexto({ titulo: 'Saldo insuficiente', texto: String(e.message || ''), ok: 'Registrar mesmo assim',
+        erro: function (v) { return String(v || '').trim().length < 5 ? 'Escreva a justificativa (pelo menos 5 letras).' : ''; } }).then(function (j) {
+        if (j == null) throw e;
+        args.p.justificativaNegativo = j; return rpc(nome, args);
+      });
+    });
   }
   var MSG = { PERMISSION_DENIED: 'Sem permissão nesta igreja (é preciso Financeiro nas duas igrejas).', TREASURY_ONLY: 'Somente a Tesouraria ou o Master (nas duas igrejas).',
     FIN_REPASSE_DESTINO: 'Escolha outra igreja do mesmo grupo (ativa).', FIN_REPASSE_CONTA: 'Use contas da igreja (não do Instituto).', FIN_ACCOUNT_INVALID: 'Conta inválida ou inativa.',
