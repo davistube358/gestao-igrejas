@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="../design/tema.css?v=TEMA-2.INICIO-A-1.CAD-MSG-1.RELAT-ABAS-1.CULTOS-TELA-1.MSG-TELAS-1.MSG-TELAS-3.TELAS-AJUSTES-1.INST-TELA-1.GAB-TELA-1.VARREDURA-GAB-1.BADGE-ESCURO-1">
 <link rel="stylesheet" href="../design/nav.css?v=NAV-1.BUSCA-1">
 <link rel="stylesheet" href="../design/inicio.css?v=GAB-5B.VARREDURA-GAB-1">
-<link rel="stylesheet" href="./login_ios.css?v=LOGIN-FOTOS-1">
+<link rel="stylesheet" href="./login_ios.css?v=LOGIN-AVISO-2">
 <style>/* APP-TRAVA-1: o app fica enquadrado como aplicativo — sem zoom de pinça, sem toque duplo para ampliar e sem arrastar a tela para os lados.
    Mapa (Leaflet) e o enquadramento da foto têm regras próprias (classe) e continuam com seus gestos. */
 /* APP-TRAVA-2 (iPhone com iOS mais antigo: toques que não pegavam dentro do GC):
@@ -93,11 +93,18 @@ body { max-width: 100%; }
       <button type="button" class="lg-volta" id="b-lg-volta" aria-label="Voltar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h1 class="lg-h">Entrar com e-mail</h1>
-      <label class="lg-sr" for="l-usuario">Usuário ou e-mail</label>
-      <input class="lg-campo" id="l-usuario" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Usuário ou e-mail">
-      <label class="lg-sr" for="l-senha">Senha</label>
-      <input class="lg-campo" id="l-senha" type="password" autocomplete="current-password" placeholder="Senha">
-      <button type="button" class="lg-bt lg-bt--coral" id="b-entrar">Entrar</button>
+      <form id="lg-form" action="#" method="post" novalidate>
+        <label class="lg-sr" for="l-usuario">Usuário ou e-mail</label>
+        <input class="lg-campo" id="l-usuario" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Usuário ou e-mail">
+        <label class="lg-sr" for="l-senha">Senha</label>
+        <div class="lg-senha">
+          <input class="lg-campo" id="l-senha" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Senha">
+          <button type="button" class="lg-ver" id="b-ver-senha" aria-pressed="false" aria-label="Mostrar senha"><svg class="lg-ver__ver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><svg class="lg-ver__ocultar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg></button>
+        </div>
+        <div id="l-aviso" class="lg-aviso hide" role="alert"></div>
+        <label class="lg-manter"><input type="checkbox" id="l-manter"> <span>Manter conectado neste aparelho</span></label>
+        <button type="submit" class="lg-bt lg-bt--coral" id="b-entrar">Entrar</button>
+      </form>
       <div id="l-erro" class="lg-erro hide" role="alert"></div>
       <a id="b-esqueci" class="lg-esq" role="button" tabindex="0">Esqueci a senha ou o usuário</a>
       <div class="lg-face hide" id="lg-face">
@@ -268,7 +275,7 @@ body { max-width: 100%; }
 <script src="./app_v39_p1.js?v=P1.2"></script>
 <script src="./app_v39_p1_contracts_gc_culto_evento.js?v=P1.4.12-AGENDA-PERIODO-1.AGENDA-ACOES-1.AGENDA-DATAS-1.MSG-TELAS-2"></script>
 <script src="./app_v39_p1_qa.js?v=P1.2"></script>
-<script src="./app.js?v=CONTRASTE-1.JA-MEMBRO-1.DELEG-3-gab5d.CAD-MSG-1.CALMIN-1.RELAT-ABAS-1.PRES-2.CULTOS-TELA-1.PALAVRA-FAIXA-1.FAIXA-IMG-1.TREIN-TELA-1.MSG-TELAS-1.MSG-TELAS-2.MSG-TELAS-3.TELAS-AJUSTES-1.INST-TELA-1.BI-1.REABRIR-1.FIN-P2A.PALAVRA-GAB-1.AUTO-TRAVA-1.AUTO-TRAVA-2.JANELAS-1.GC-TEXTO-2H-1"></script>
+<script src="./app.js?v=CONTRASTE-1.JA-MEMBRO-1.DELEG-3-gab5d.CAD-MSG-1.CALMIN-1.RELAT-ABAS-1.PRES-2.CULTOS-TELA-1.PALAVRA-FAIXA-1.FAIXA-IMG-1.TREIN-TELA-1.MSG-TELAS-1.MSG-TELAS-2.MSG-TELAS-3.TELAS-AJUSTES-1.INST-TELA-1.BI-1.REABRIR-1.FIN-P2A.PALAVRA-GAB-1.AUTO-TRAVA-1.AUTO-TRAVA-2.JANELAS-1.LOGIN-AVISO-2.GC-TEXTO-2H-1"></script>
 <script src="./app_v39_feriados.js?v=FERIADOS-1"></script>
 <script src="./app_v39_bloqueios.js?v=BLOQUEIO-1.BLOQUEIO-2.BLOQUEIO-3"></script>
 <script src="./app_v39_calendario.js?v=CAL-PREF-1"></script>

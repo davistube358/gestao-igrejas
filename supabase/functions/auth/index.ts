@@ -181,6 +181,36 @@ function tempPassword(): string {
   }
 }
 
+// ---------- LOGIN_AVISO_1: aviso de quantas tentativas faltam e ate quando fica bloqueado ----------
+const horaBR = (iso: unknown) => new Date(String(iso)).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+function msgBloqueado(ate: unknown): string {
+  return "Acesso bloqueado por 10 minutos após 5 senhas erradas." + (ate ? " Tente de novo depois das " + horaBR(ate) + "." : "")
+    + " Se não lembra a senha, toque em “Esqueci a senha ou o usuário”.";
+}
+function msgRestam(restam: number, semVolta: boolean): string {
+  const fim = semVolta ? "a conta ser bloqueada (só libera trocando a senha ou pelo Master)" : "o acesso ser bloqueado por 10 minutos";
+  return M.invalido + (restam === 1 ? " Atenção: você tem só mais 1 tentativa antes de " : " Você tem mais " + restam + " tentativas antes de ") + fim + ".";
+}
+// o codigo e os numeros vao junto para a tela montar o painel (tentativas e contador)
+function recusaBloqueio(ate: unknown, origin: string | null) {
+  const segundos = ate ? Math.max(1, Math.ceil((new Date(String(ate)).getTime() - Date.now()) / 1000)) : 600;
+  return fail(429, ate ? msgBloqueado(ate) : M.bloqueio, origin, { codigo: "BLOQUEIO_TEMPO", segundos });
+}
+function recusaTentativa(restam: number, semVolta: boolean, origin: string | null) {
+  return fail(401, msgRestam(restam, semVolta), origin, { codigo: "TENTATIVAS", restam, semVolta });
+}
+const recusaTotal = (origin: string | null) => fail(429, M.bloqueioTotal, origin, { codigo: "BLOQUEIO_TOTAL" });
+// sem a funcao no banco (LOGIN_AVISO_1 nao aplicado) devolve null e a mensagem fica como antes
+async function tentativasDaConta(c: Clients, id: unknown): Promise<Json | null> {
+  const r = await rpc(c.admin, "edge_login_attempts", { p_user_account_id: id });
+  return r.code || !r.data ? null : r.data as Json;
+}
+// usuario sem conta: mesma contagem (5 em 10 min), para a mensagem nao revelar quem existe
+async function restamSemConta(c: Clients, k: [string, string]): Promise<number> {
+  for (let feitas = 1; feitas <= 5; feitas++) if (await dentroDoLimite(c, k[1], feitas + 1, 600, false)) return 5 - feitas;
+  return 0;
+}
+
 // ---------- clientes ----------
 function makeClients() {
   const url = first("SUPABASE_URL");
@@ -245,12 +275,18 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
   const st = pre.data?.state as string;
   const fp = await fingerprint(req);
 
-  if (st === "locked") { await logRecusa(c, usuario, "conta_travada"); return fail(429, pre.data?.permanent ? M.bloqueioTotal : M.bloqueio, origin); }
-  if (!pre.data?.user_account_id && !await semContaPermitido(c, lim)) return fail(429, M.muitas, origin);
+  if (st === "locked") {
+    await logRecusa(c, usuario, "conta_travada");
+    if (pre.data?.permanent) return recusaTotal(origin);
+    const t = await tentativasDaConta(c, pre.data?.user_account_id);
+    return recusaBloqueio(t?.locked_until, origin);
+  }
+  if (!pre.data?.user_account_id && !await semContaPermitido(c, lim)) return recusaBloqueio(null, origin);
   if (st === "unknown" || !pre.data?.login_email) {
     await loginErrou(c, lim);
     if (st === "unknown") await logRecusa(c, usuario, "usuario_inexistente");
-    return fail(401, M.invalido, origin);
+    const restam = await restamSemConta(c, lim);
+    return restam > 0 ? recusaTentativa(restam, false, origin) : recusaBloqueio(null, origin);
   }
 
   const { data, error } = await c.anon().auth.signInWithPassword({ email: pre.data.login_email, password: senha });
@@ -263,6 +299,15 @@ async function aLogin(c: Clients, b: Json, req: Request, origin: string | null) 
     await loginErrou(c, lim);
     if (pre.data.user_account_id) {
       await rpc(c.admin, "edge_login_register_failure", { p_user_account_id: pre.data.user_account_id, p_request_fingerprint: fp });
+      if (st === "active") {
+        const t = await tentativasDaConta(c, pre.data.user_account_id);
+        if (t?.permanent) return recusaTotal(origin);
+        if (t?.locked_until) return recusaBloqueio(t.locked_until, origin);
+        if (t) return recusaTentativa(Math.max(1, 5 - Number(t.failed || 0)), Number(t.lock_count || 0) >= 1, origin);
+      }
+    } else {
+      const restam = await restamSemConta(c, lim);
+      return restam > 0 ? recusaTentativa(restam, false, origin) : recusaBloqueio(null, origin);
     }
     return fail(401, M.invalido, origin);
   }
