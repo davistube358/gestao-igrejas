@@ -262,6 +262,16 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     FIN_STATEMENT_PAID: 'A fatura de uma das parcelas já foi paga: estorne o pagamento da fatura antes de corrigir o valor.',
       FIN_NEXT_STATEMENT_CLOSED: 'A fatura seguinte já foi fechada ou paga: não dá para passar o saldo para ela. Pague o valor total.',
       FIN_NEXT_STATEMENT_PAID: 'A fatura que recebeu o saldo já foi paga: estorne antes o pagamento dela.',
+      FIN_INTEREST_LIMIT: 'Juros acima de 20% do saldo que passa para a próxima fatura. Confira o valor.',
+      FIN_PAYEE_PAID: 'Despesa já paga ou no cartão: estorne antes de trocar o favorecido.',
+      FIN_EDITOR_APPROVAL: 'Você alterou esta despesa, então outra pessoa precisa aprovar.',
+      FIN_SECOND_APPROVER: 'Você já fez a 1ª aprovação: a 2ª precisa ser de outra pessoa.',
+      FIN_PAYER_IS_APPROVER: 'Quem aprovou não pode pagar esta despesa (regra da igreja).',
+      FIN_NEGATIVE_BALANCE: 'Saldo insuficiente na conta. Nada foi lançado.',
+      FIN_RECON_DIFF: 'O saldo do extrato difere do sistema. Nada foi registrado.',
+      FIN_RECONCILED: 'Lançamento conciliado: desfaça a conciliação antes de estornar.',
+      FIN_ITEMS_SUM: 'A soma dos itens não bate com o valor da despesa.',
+      FIN_OPENING_USE_CHANGE: 'Saldo inicial se corrige pelo botão "Alterar saldo inicial".',
       FIN_INTEREST_CATEGORY: 'Cadastre a categoria de despesa "Juros e encargos do cartão" em Cadastros.',
       FIN_ITEMS_LOCKED: 'Esta despesa já recebeu entradas no estoque: os itens comprados não podem mais mudar.',
       FIN_ITEMS_INVALID: 'Confira os itens comprados: produto, quantidade e valor unitário.',
@@ -288,6 +298,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     if (/PGRST202|find the function|does not exist/i.test(t) && /plano_modelo|cat_arvore|cat_code|grant_ramo|grant_diverg/i.test(t)) return 'Falta rodar o SQL PC_1_plano_contas_aplicar.sql no Supabase.';
     if (/PGRST202|find the function|does not exist/i.test(t) && /grants?_(list|save|report)/i.test(t)) return 'Faltam no Supabase as funções de convênio (INST_S7). Avise o administrador.';
     for (var k in MSG) if (t.indexOf(k) >= 0 || d === k) return MSG[k];
+    if (/PGRST202|find the function/i.test(t) && /fin_rules_/i.test(t)) return 'As regras de aprovação ainda não estão no servidor (falta o FIN_P3).';
     if (/PGRST202|find the function|does not exist/i.test(t) && /view_set|expense_items|campaign_entities|campaign_adopt|campaign_move|campaign_account/i.test(t)) return 'Falta rodar o SQL FIN_S15_visao_cnpj_itens.sql (ou FIN_S17_conta_contabil.sql) no Supabase.';
       if (/PGRST202|find the function|does not exist/i.test(t) && /opening_balance_change/i.test(t)) return 'Falta rodar o SQL FIN_S16_saldo_inicial.sql no Supabase.';
       if (/PGRST202|find the function|does not exist/i.test(t)) return /statement_payments/i.test(t) ? 'Falta rodar o SQL FIN_P6_lista_pagamentos_fatura.sql no Supabase.' : /payables|installments|correct|corrections/i.test(t) ? 'Falta rodar os SQL FIN_P2_parcelas.sql e FIN_P3_correcoes.sql no Supabase.' : 'Falta rodar o SQL novo no Supabase (v39_cartoes_c3.sql).';
@@ -309,9 +320,21 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     var pr = (!V.client && typeof V.init === 'function') ? Promise.resolve(V.init()) : Promise.resolve();
     return pr.then(function () { if (!V.client) throw new Error('Sem conexão com o servidor.'); return V.client; });
   }
+  /* FIN-P3: o banco pede justificativa (saldo negativo, extrato diferente do sistema) */
+  function justificar(e, args, repetir) {
+    var t = String((e && ((e.message || '') + ' ' + (e.details || ''))) || ''), neg = /FIN_NEGATIVE_BALANCE|Saldo insuficiente/i.test(t), dif = /FIN_RECON_DIFF|saldo do extrato difere/i.test(t);
+    if (!(neg && args && args.p) && !(dif && args)) return Promise.reject(e);
+    return window.gPedirTexto({ titulo: neg ? 'Saldo insuficiente' : 'Extrato diferente do sistema', texto: String(e.message || '').replace(/^[A-Z_]+:\s*/, ''), ok: 'Registrar mesmo assim',
+      erro: function (v) { return String(v || '').trim().length < 5 ? 'Escreva a justificativa (pelo menos 5 letras).' : ''; } }).then(function (j) {
+      if (j == null) throw e;
+      if (neg) args.p.justificativaNegativo = j; else args.p_just = j;
+      return repetir();
+    });
+  }
   function rpc(nome, args) {
     return cliente().then(function (c) { var b = c.schema('app'); return (b.__rpcOriginal || b.rpc).call(b, nome, args || {}); })
-      .then(function (r) { if (r.error) throw r.error; return r.data; });
+      .then(function (r) { if (r.error) throw r.error; return r.data; })
+      .catch(function (e) { return justificar(e, args, function () { return rpc(nome, args); }); });
   }
   function C(extra) { var a = { p_church_id: igrejaId() }; for (var k in extra) a[k] = extra[k]; return a; }
 
@@ -2171,7 +2194,7 @@ function itensAbertos(f) {
         }
         return out.join('<br>');
       } },
-      { k: 'juros', l: 'Juros e encargos para a próxima fatura (valor total)', t: 'money', vis: parcial, h: 'Opcional. Informe só se o banco vai cobrar juros sobre o saldo que passa para a próxima fatura.' },
+      { k: 'juros', l: 'Juros e encargos para a próxima fatura (valor total)', t: 'money', vis: parcial, h: 'Opcional, até 20% do saldo que passa para a próxima fatura. Os juros viram uma despesa que outra pessoa precisa aprovar.' },
       { k: 'contaId', l: 'Conta', t: 'select', o: opContas(true), v: ct, req: true }, { k: 'formaId', l: 'Forma', t: 'select', o: opFormas(true), req: true },
       { k: 'arq', l: 'Comprovante', t: 'file', req: true }, { k: 'obs', l: 'Observação', t: 'textarea' }
     ];
@@ -2190,7 +2213,7 @@ function itensAbertos(f) {
         return rpc('v39_fin_card_statement_pay', C({ p_statement_id: f.id, p: p }));
       }).then(function (r) {
         var tr = num(r && r.transferido);
-        if (tr > 0) return 'Fatura paga em parte. ' + brl(tr) + ' passou para a fatura de ' + pr.rot + ' como saldo anterior.' + (jr > 0 ? ' Juros de ' + brl(jr) + ' lançados nela.' : '');
+        if (tr > 0) return 'Fatura paga em parte. ' + brl(tr) + ' passou para a fatura de ' + pr.rot + ' como saldo anterior.' + (jr > 0 ? ' Juros de ' + brl(jr) + ': despesa criada aguardando aprovação.' : '');
         return 'Fatura paga.';
       });
     });
@@ -2682,7 +2705,7 @@ function itensAbertos(f) {
     if ((S.ctx.master || !S.ctx.inicio) && ve('contas')) {
       h += '<div class="g-card"><div class="row g2f-mv" style="border:none;padding:0"><span class="g2f-ri pri">' + ic('cal') + '</span><div class="info"><div class="nm">Início do Financeiro</div><div class="sb">' + (S.ctx.inicio ? 'Começou em ' + esc(dataBR(S.ctx.inicio)) + '.' : 'Não definido.') +
         ' É o primeiro dia do Livro. GC e cultos com valores a partir desta data aparecem em "A conferir". Só muda enquanto não houver lançamentos.</div></div>' +
-        (S.ctx.master ? '<div class="g2f-acts">' + btn('inicio', 'Definir data', 'cal', 'g2f-soft g2f-sm') + '</div>' : '') + '</div></div>';
+        (S.ctx.master ? '<div class="g2f-acts">' + btn('inicio', 'Definir data', 'cal', 'g2f-soft g2f-sm') + btn('regras', 'Regras de aprovação', 'sliders', 'g2f-soft g2f-sm') + '</div>' : '') + '</div></div>';
     }
     if (pode('financial.accounts.manage') && ve('contas')) {
       h += '<h2 class="g-section-title">Contas bancárias e caixas</h2><div class="g2f-tool g2f-noprint">' + btn('novaConta', 'Conta', 'plus', 'g2f-soft') + '</div><div class="g-card lp">' + ((C2.contas || []).map(function (a) {
@@ -3243,7 +3266,7 @@ function itensAbertos(f) {
       case 'aprovarDesp': {
         var e = despesa(v);
         return form('Aprovar · ' + (e ? e.descricao : ''), [{ k: 'valor', l: 'Valor aprovado', t: 'money', v: e && e.valor, req: true, h: (e && (e.cronograma || []).length) ? 'Despesa parcelada: aprove o valor total. Para mudar o valor, peça correção.' : 'Pode ser menor que o pedido. Aprovar não tira dinheiro da conta.' }], 'Aprovar',
-          function (x) { return rpc('v39_fin_expense_decide', C({ p_id: v, p_decision: 'approve', p_amount: x.valor, p_reason: null })).then(function () { return 'Despesa aprovada.'; }); });
+          function (x) { return rpc('v39_fin_expense_decide', C({ p_id: v, p_decision: 'approve', p_amount: x.valor, p_reason: null })).then(function (r) { return r && r.aguardandoSegunda ? '1ª aprovação registrada. Falta a 2ª, de outra pessoa.' : 'Despesa aprovada.'; }); });
       }
       case 'corrigirDesp': return motivo('Pedir correção', function (m) { return rpc('v39_fin_expense_decide', C({ p_id: v, p_decision: 'correct', p_amount: null, p_reason: m })).then(function () { return 'Correção pedida.'; }); });
       case 'recusarDesp': return motivo('Recusar despesa', function (m) { return rpc('v39_fin_expense_decide', C({ p_id: v, p_decision: 'reject', p_amount: null, p_reason: m })).then(function () { return 'Despesa recusada.'; }); }, 'Recusar');
@@ -3387,6 +3410,12 @@ function itensAbertos(f) {
       case 'relConvAtual': return GREP ? formPeriodoConv(GREP.g) : undefined;
       case 'convVoltar': GREP = null; S.cache = null; return recarregar();
       case 'csvConv': return csvConv();
+      case 'regras':   // FIN-P3 (F09): alçada da igreja, só Master
+        return rpc('v39_fin_rules_get', C()).then(function (g) {
+          form('Regras de aprovação', [{ k: 'lim', l: 'Exigir 2 aprovações acima de (R$)', t: 'money', v: g.segundaAcimaDe, h: 'Deixe em branco para uma aprovação só.' },
+            { k: 'pag', l: 'Quem aprovou não pode pagar', t: 'check', v: !!g.pagadorNaoAprova }], 'Salvar',
+            function (x) { return rpc('v39_fin_rules_save', C({ p: { segundaAcimaDe: x.lim || null, pagadorNaoAprova: !!x.pag } })).then(function () { return 'Regras salvas.'; }); });
+        }, function (e) { toast(traduz(e)); });
       case 'novaConta': return formConta(null);
       case 'editConta': return formConta(achar(S.cat.contas, v));
       case 'saldoAlt': {
