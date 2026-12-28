@@ -1368,13 +1368,39 @@ function mostrarTela(id) {
 }
 function erroEm(id, msg) { var el = $(id); el.textContent = msg; el.classList.toggle('hide', !msg); }
 
+/* LOGIN-ERROS-1: falha de rede ou do servidor não vira "senha incorreta" nem texto técnico em inglês. */
+var LOGIN_MSG = {
+  instavel: 'O sistema está instável agora. Sua senha não foi recusada: tente de novo em 1 minuto.',
+  semRede: 'Sem conexão. Verifique a internet e tente de novo.',
+  demorou: 'O servidor demorou demais para responder. Tente de novo em 1 minuto.',
+  dados: 'Sua senha está certa, mas não foi possível carregar seus dados. Tente de novo em 1 minuto.'
+};
+var LOGIN_ESPERA_MS = 20000;
+/* A falha fica no aparelho (sem senha, usuário mascarado) e vai para "Acessos e erros" no próximo login que der certo,
+   porque na hora da falha não há sessão (e pode não haver internet). No máximo 10. */
+var K_LOGIN_FALHAS = 'g2_login_falhas';
+function loginFalhaGuardar(u, msg) {
+  if (!Object.keys(LOGIN_MSG).some(function (k) { return LOGIN_MSG[k] === msg; })) return;
+  var l = []; try { l = JSON.parse(lsGet(K_LOGIN_FALHAS) || '[]') || []; } catch (e) { l = []; }
+  l.push('Login falhou em ' + new Date().toLocaleString('pt-BR') + ' · usuário ' + String(u).slice(0, 2) + '***: ' + msg);
+  lsSet(K_LOGIN_FALHAS, JSON.stringify(l.slice(-10)));
+}
+function loginFalhasEnviar() {
+  var l = []; try { l = JSON.parse(lsGet(K_LOGIN_FALHAS) || '[]') || []; } catch (e) { l = []; }
+  if (!l.length) return;
+  lsDel(K_LOGIN_FALHAS);
+  l.forEach(function (d) { g2LogEvento('erro', d); });
+}
 function v39AuthLogin(usuario, senha) {
   var C = window.V39_CONFIG || window.APP_CONFIG || {};
   var base = String(C.supabaseUrl || '').replace(/\/$/, '');
   var anon = C.supabaseAnonKey || '';
   if (!base || !anon) return Promise.reject(new Error('Configuração do Supabase indisponível.'));
 
+  var corte = window.AbortController ? new AbortController() : null;
+  var relogio = corte ? setTimeout(function () { corte.abort(); }, LOGIN_ESPERA_MS) : null;
   return fetch(base + '/functions/v1/auth', {
+    signal: corte ? corte.signal : undefined,
     method: 'POST',
     mode: 'cors',
     cache: 'no-store',
@@ -1389,13 +1415,20 @@ function v39AuthLogin(usuario, senha) {
     return res.text().then(function (text) {
       var data = {};
       try { data = text ? JSON.parse(text) : {}; }
-      catch (_) { throw new Error('Resposta inválida do serviço de autenticação.'); }
+      catch (_) { throw new Error(LOGIN_MSG.instavel); }
       if (!res.ok || data.ok === false) {
-        var msg = data.erro || data.message || data.mensagem || data.error_description || data.error || 'Usuário ou senha inválidos.';   // EMAIL-1: a Edge responde em "erro" (antes caía sempre na mensagem padrão)
+        // EMAIL-1: a Edge responde em "erro". LOGIN-ERROS-1: 5xx (e erro sem texto que não seja 401) é instabilidade, não senha errada.
+        var msg = res.status >= 500 ? LOGIN_MSG.instavel : (data.erro || data.message || data.mensagem || data.error_description || data.error || (res.status === 401 ? 'Usuário ou senha incorretos.' : LOGIN_MSG.instavel));
         var e = new Error(msg); e.status = res.status; e.code = data.code || data.codigo || 'AUTH_LOGIN_FAILED'; e.dados = data; throw e;
       }
       return data;
     });
+  }).then(function (data) { clearTimeout(relogio); return data; }, function (e) {
+    clearTimeout(relogio);
+    if (e && e.status) throw e;                       // resposta do servidor, já com a mensagem certa
+    if (e && e.name === 'AbortError') throw new Error(LOGIN_MSG.demorou);
+    if (e && e.message === LOGIN_MSG.instavel) throw e;
+    throw new Error(navigator.onLine === false || (e && e.name === 'TypeError') ? LOGIN_MSG.semRede : LOGIN_MSG.instavel);
   }).then(function (data) {
     var session = data.session || data.sessao || (data.data && data.data.session) || null;
     if (!session || !session.access_token || !session.refresh_token) throw new Error('A autenticação não devolveu uma sessão válida.');
@@ -1493,6 +1526,9 @@ function entrar() {
     .then(function (auth) { loginGuardar(u, s, manter); $('l-senha').value = ''; verSenha(false); return v39EntrarComAuth(u, auth); })
     .catch(function (e) {
       var msg = e && e.message ? e.message : 'Não foi possível entrar.';
+      // LOGIN-ERROS-1: erro técnico depois da senha conferida (sessão ou carga dos dados)
+      if (/failed to fetch|load failed|networkerror|statement timeout|timed? ?out|schema cache|fetch failed/i.test(msg)) msg = navigator.onLine === false ? LOGIN_MSG.semRede : LOGIN_MSG.dados;
+      loginFalhaGuardar(u, msg);
       if (!avisoLoginRecebe(u, e)) erroEm('l-erro', msg);
       if (e && e.code === 'EMAIL_NAO_CONFIRMADO') v39BotaoReenviar(u, s);   // EMAIL-1
     })
@@ -1604,7 +1640,7 @@ function v39EntrarComAuth(u, auth, igrejaEscolhida) {
   /* LOGIN-MARCA-1: com uma igreja só, o aparelho lembra a marca dela na tela de entrada; com mais de uma, volta à original */
   if (igrejas.length === 1 && usuario.igrejaId) lsSet(K_MARCA_LEMBRADA, usuario.igrejaId); else lsDel(K_MARCA_LEMBRADA);
   iniciarApp();
-  g2LogEvento('login');   // LOG_1
+  g2LogEvento('login'); loginFalhasEnviar();   // LOG_1
   setTimeout(function () { g2MinChecado = 0; pwaChecarMinima(); }, 1500);   // VERSAO-MIN-1
   if (window.g2PasskeyOferecer) setTimeout(window.g2PasskeyOferecer, 2000);   // PASSKEY-1: pergunta uma vez
   return sincronizar(false);
