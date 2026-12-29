@@ -18,8 +18,33 @@ def atalho():
     os.makedirs(destino, exist_ok=True)
     q.resize((288, 384), Image.LANCZOS).save(os.path.join(destino, 'atalho-kids.webp'), 'WEBP', lossless=True, method=6)
 
+def carregando():
+    """Mascote do carregando do Kids: recorte do "Carregando" de docs/privado/kids/expressoes.jpg, sem os pontos (animados no CSS)."""
+    exp = Image.open(os.path.join(AQUI, '..', 'docs', 'privado', 'kids', 'expressoes.jpg')).convert('RGB')
+    w, h = exp.size
+    rec = exp.crop((round(w * .150), round(h * .595), round(w * .310), round(h * .868)))
+    mask = rec.copy(); chave = (255, 0, 255)  # ds-exception: cor-chave só para recortar o fundo
+    for p in [(0, 0), (rec.width - 1, 0), (0, rec.height - 1), (rec.width - 1, rec.height - 1)]:
+        if mask.getpixel(p) != chave: ImageDraw.floodfill(mask, p, chave, thresh=28)
+    a = Image.new('L', rec.size, 255)
+    a.putdata([0 if mask.getpixel((x, y)) == chave else 255 for y in range(rec.height) for x in range(rec.width)])
+    a = a.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.6))
+    px, resto = a.load(), {(x, y) for x in range(rec.width) for y in range(rec.height) if a.getpixel((x, y))}
+    while resto:   # apaga pedaços soltos pequenos (sobra dos pontos da folha de expressões)
+        ilha, fila = [], [resto.pop()]
+        while fila:
+            x, y = fila.pop(); ilha.append((x, y))
+            for v in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if v in resto: resto.remove(v); fila.append(v)
+        if len(ilha) < 400:
+            for x, y in ilha: px[x, y] = 0
+    out = rec.convert('RGBA'); out.putalpha(a)
+    out = out.crop(a.point(lambda v: 255 if v > 8 else 0).getbbox())
+    out.save(os.path.join(AQUI, '..', 'app', 'kids', 'img', 'carregando.webp'), 'WEBP', quality=92, method=6)
+
 atalho()
-if len(sys.argv) < 2: sys.exit(0)   # sem a pasta das artes: gera só o cartão do atalho
+carregando()
+if len(sys.argv) < 2: sys.exit(0)   # sem a pasta das artes: gera só o atalho e o carregando
 
 ORIG = sys.argv[1]
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'kids')
