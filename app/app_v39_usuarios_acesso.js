@@ -88,7 +88,7 @@
   // USUARIOS-43 (PERFIS_SEG_1): nível Pastor e os acessos sensíveis só o Master dá ou tira; a tela não oferece o que o banco recusa.
   var SENSIVEIS = ['treasury', 'health_professional', 'secretary', 'atend_manager'];
   function soMaster(code) { return !ehMaster() && SENSIVEIS.indexOf(code) >= 0; }
-  var VERSAO = 'USUARIOS-50';   // USUARIOS-50 (PERFIS-SEMEF-1: marca "ainda sem efeito" na tela de Perfis). Antes: USUARIOS-49 (FUNC-AVISO-1: aviso de padrão na aba Funções). Antes: USUARIOS-48 (CAT-FUNC-1: aba Funções lê o cadastro do banco; acesso financeiro do Pastor na ficha). Antes:   // USUARIOS-47 (FUNCOES-ABA-1: regras novas na aba Funções). Antes: USUARIOS-46 (SENHA-BANCO-1: desbloquear conta). Antes: USUARIOS-44 (MODULOS-CLARO-1): aba Funções e textos claros. Antes: USUARIOS-43 (PERFIS_SEG_1). Antes: USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
+  var VERSAO = 'USUARIOS-51';   // USUARIOS-51 (AJUSTES-IGREJA-1: aba Funções mostra o que a igreja ajustou). Antes: USUARIOS-50 (PERFIS-SEMEF-1: marca "ainda sem efeito" na tela de Perfis). Antes: USUARIOS-49 (FUNC-AVISO-1: aviso de padrão na aba Funções). Antes: USUARIOS-48 (CAT-FUNC-1: aba Funções lê o cadastro do banco; acesso financeiro do Pastor na ficha). Antes:   // USUARIOS-47 (FUNCOES-ABA-1: regras novas na aba Funções). Antes: USUARIOS-46 (SENHA-BANCO-1: desbloquear conta). Antes: USUARIOS-44 (MODULOS-CLARO-1): aba Funções e textos claros. Antes: USUARIOS-43 (PERFIS_SEG_1). Antes: USUARIOS-42 (CONTA-EXCLUIR-1): Meus dados ganha Excluir minha conta e, para Master/Pastor, Assinatura do 2Gather. Antes: USUARIOS-41 (LOGIN-GOOGLE-3): Próximos passos conforme o cadastro (Google ou senha) e aviso de cadastro aguardando na tela de login. Antes: USUARIOS-40 · SENHA-TEMP-1: ficha do usuário com Enviar senha temporária (e-mail e WhatsApp). Antes: USUARIOS-39 · USUARIOS-39 (ATEND_PERM_2): Módulos e níveis trava os níveis do Atendimento e aponta para os adicionais. Antes: USUARIOS-38 (ATEND_PERM_1): cartão Atendimento da ficha mostra o adicional Atendente/Gestor. Antes: USUARIOS-37 · CONF-EMAIL-1 (master confirma na mão o e-mail do cadastro aguardando, com motivo; CONF_EMAIL_1). Antes: USUARIOS-36 · CAD-LIDER-1. Antes: USUARIOS-35 · LOG-1C (pergunta a permissão antes de listar os pedidos). Antes: USUARIOS-34 · CONFIG-3 (cartão Perfis e acessos e botão Meus dados desenhados pelo app.js junto com a tela; a tela não pisca mais). Antes: USUARIOS-33 · PROMPT-1 (motivos pela janela própria gPedirTexto). Antes: USUARIOS-32 · USU_GESTAO_1. Antes: USUARIOS-31 (CAD-COMPLETAR-1). Antes: USUARIOS-30 (MURAL-TODOS-1). Antes: USUARIOS-29 (ACESSOS-CONTRASTE-1)
   var ABAS_AVISO = ['avisos', 'alertas', 'mural', 'pessoas', 'membros', 'usuarios', 'equipe', 'inicio', 'painel'];
   var pendentes = [], nomes = {}, perfis = [], podeAprovar = null, carregando = false, ultimaCarga = 0;
   var perfisPedidos = {}, temP2 = false;
@@ -1780,10 +1780,39 @@
     return CAT && (CAT.semEfeito || []).indexOf(code) >= 0 ? ' <span style="font-size:11px;color:var(--g-muted)">· ainda sem efeito</span>' : '';
   }
   function mnSemAcento(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  /* USUARIOS-51 (AJUSTES-IGREJA-1): o que a igreja mudou em relação ao padrão (v39_church_adjustments_get). Só mostra. */
+  function mnAjItem(busca, corpo) {
+    return '<div class="g-card" data-mn-item="' + esc(mnSemAcento(busca)) + '" style="margin-bottom:8px;padding:10px 14px;font-size:13px;line-height:1.45">' + corpo + '</div>';
+  }
+  function mnAjData(d) { return d ? String(d).split('-').reverse().join('/') : ''; }
+  function mnAjustes() {
+    var a = MN.aj; if (!a) return '';
+    var regras = a.regras || [], pessoas = a.pessoas, total = a.totalPessoas || 0;
+    var h = regras.map(function (r) {
+      var agora = r.agora ? 'ligado' : 'desligado', padrao = r.agora ? 'desligado' : 'ligado';
+      return mnAjItem(['ajuste', r.area, r.quem, r.oque].join(' '),
+        '<div style="font-size:11.5px;color:var(--g-muted)">' + esc(r.area) + '</div><b>' + esc(r.quem) + ' · ' + esc(r.oque) + '</b><div style="margin-top:4px"><span class="g-badge g-badge--' + (r.agora ? 'success' : 'warning') + '" style="margin-right:6px">' + agora + '</span>' +
+        '<span style="color:var(--g-muted)">padrão: ' + padrao + (r.em ? ' · mudado em ' + mnAjData(r.em) : '') + '</span></div>');
+    }).join('');
+    h += (pessoas || []).map(function (p) {
+      var lib = p.itens.filter(function (i) { return i.tipo === 'liberado'; }).length, blo = p.itens.length - lib;
+      var resumo = [lib ? lib + (lib === 1 ? ' função liberada' : ' funções liberadas') : '', blo ? blo + (blo === 1 ? ' bloqueada' : ' bloqueadas') : ''].filter(Boolean).join(' · ');
+      return mnAjItem(['ajuste pessoa', p.nome].concat(p.itens.map(function (i) { return i.oque + ' ' + (i.motivo || ''); })).join(' '),
+        '<div style="font-size:11.5px;color:var(--g-muted)">Só para esta pessoa</div><b>' + esc(p.nome) + '</b><div>' + esc(resumo) + '</div>' +
+        '<details style="margin-top:4px"><summary style="cursor:pointer;font-weight:600">Ver funções e motivos</summary>' + p.itens.map(function (i) {
+          return '<div style="margin-top:6px">' + esc(i.oque) + (i.tipo === 'bloqueado' ? ' <b>(bloqueado)</b>' : '') + '<div style="font-size:12px;color:var(--g-muted)">Motivo: ' + esc(i.motivo || 'não informado') +
+            (i.desde ? ' · desde ' + mnAjData(i.desde) : '') + (i.ate ? ' · até ' + mnAjData(i.ate) : '') + '</div></div>';
+        }).join('') + '</details>');
+    }).join('');
+    if (!pessoas && total) h += mnAjItem('ajuste pessoa', total + (total === 1 ? ' pessoa tem' : ' pessoas têm') + ' ajuste na ficha. Só o Master vê os nomes.');
+    if (!h) h = mnAjItem('ajuste', 'Nada foi mudado: vale o padrão do 2Gather.');
+    return '<div data-mn-grupo="1"><div style="font-size:12px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px">O que a sua igreja ajustou</div>' + h + '</div>';
+  }
   function mnListaFuncoes() {
-    return '<div data-mn-padrao="1" style="font-size:12.5px;line-height:1.45;border:1px solid var(--g-line-strong);background:var(--g-cloud);border-radius:var(--g-r-md);padding:8px 10px;margin-bottom:10px">Estes textos mostram o <b>padrão do 2Gather</b>. O que vale na sua igreja é o que está marcado nas abas <b>Módulos</b> e <b>Níveis</b> e na ficha de cada usuário.</div>' +   // USUARIOS-49
+    return '<div data-mn-padrao="1" style="font-size:12.5px;line-height:1.45;border:1px solid var(--g-line-strong);background:var(--g-cloud);border-radius:var(--g-r-md);padding:8px 10px;margin-bottom:10px">Estes textos mostram o <b>padrão do 2Gather</b>. O que vale na sua igreja é o que está marcado nas abas <b>Módulos</b> e <b>Níveis</b> e na ficha de cada usuário.' + (MN.aj ? ' O que a sua igreja mudou está logo abaixo.' : '') + '</div>' +   // USUARIOS-49/51
       '<div style="font-size:12.5px;color:var(--g-muted);line-height:1.45;margin-bottom:8px">Funções que não se ligam por nível nas outras abas: como cada uma é liberada hoje.</div>' +
       '<input class="g-input" type="search" data-mn-busca="1" placeholder="Buscar função ou perfil" aria-label="Buscar função ou perfil" style="width:100%;margin:0 0 10px">' +
+      mnAjustes() +
       catGrupos().map(function (g) {
         return '<div data-mn-grupo="1"><div style="font-size:12px;font-weight:700;color:var(--g-muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px">' + esc(g[0]) + '</div>' +
           g[1].map(function (f) {
@@ -1836,9 +1865,10 @@
   function mnCarregar(o) {
     return Promise.all([rpc('v39_access_modules_get', { p_church_id: igrejaId() }), rpc('v39_gc_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; }),
                         rpc('v39_min_role_defaults_get', { p_church_id: igrejaId() }).catch(function () { return null; }),   // USUARIOS-21
-                        rpc('v39_level_functions_get', { p_church_id: igrejaId() }).catch(function () { return null; }), catCarregar()])   // USUARIOS-22 (ACESSO_MOD_2)
+                        rpc('v39_level_functions_get', { p_church_id: igrejaId() }).catch(function () { return null; }), catCarregar(),
+                        rpc('v39_church_adjustments_get', { p_church_id: igrejaId() }).catch(function () { return null; })])   // USUARIOS-22 (ACESSO_MOD_2)
       .then(function (x) { MN.dados = x[0] || {}; MN.gc = x[1] ? lista(x[1]).sort(ordemGC) : null; MN.min = x[2] && x[2].funcoes ? x[2] : null;
-        MN.fn = x[3] && Array.isArray(x[3].funcoes) ? x[3] : null; mnDesenhar(o); })
+        MN.fn = x[3] && Array.isArray(x[3].funcoes) ? x[3] : null; MN.aj = x[5] && Array.isArray(x[5].regras) ? x[5] : null; mnDesenhar(o); })
       .catch(function (e) {
         var c = o.querySelector('#g2mn-corpo'); if (!c) return;
         c.innerHTML = '<div class="g-empty">' + esc(/PGRST202|find the function|does not exist/i.test(String(e && (e.message || e.details))) ? 'Rode o ACESSO_MOD_1 no Supabase.' : traduz(e)) + '</div>';
@@ -1850,10 +1880,16 @@
     a.innerHTML = mnAbas();
     var d = MN.dados || {}, podeAlt = !!d.podeAlterar;
     var aviso = podeAlt ? '' : '<div style="font-size:12px;color:var(--g-warning-ink);background:var(--g-warning-soft);border-radius:10px;padding:8px 10px;margin-bottom:10px">Só o master altera. Você está vendo.</div>';
-    try { c.innerHTML = aviso + (MN.aba === 'niv' ? mnNiveis(d, podeAlt) : MN.aba === 'fun' ? mnListaFuncoes() : MN.aba === 'del' ? '<div id="g2mn-del"></div>' : mnModulos(d, podeAlt));
+    try { c.innerHTML = aviso + mnDicaAba() + (MN.aba === 'niv' ? mnNiveis(d, podeAlt) : MN.aba === 'fun' ? mnListaFuncoes() : MN.aba === 'del' ? '<div id="g2mn-del"></div>' : mnModulos(d, podeAlt));
       if (MN.aba === 'del') { var dl = c.querySelector('#g2mn-del'); if (window.G2_DELEG && podeAlt) window.G2_DELEG.abaMaster(dl); else dl.innerHTML = '<div class="g-empty">Só o Master define o que os líderes podem liberar.</div>'; } }
     catch (e) { console.warn('[2Gather][módulos e níveis]', e); c.innerHTML = '<div class="g-empty">Não foi possível mostrar esta aba: ' + esc(e && e.message || e) + '</div>'; }
   }
+  /* USUARIOS-51: o que cada aba faz, para a igreja não confundir Módulos com Níveis */
+  var MN_DICA = { mod: 'Escolha um módulo para ver quem o tem e quais funções ele libera. Ligar um módulo aqui ou na aba Níveis é a mesma configuração.',
+    niv: 'Escolha um nível para ver todos os módulos dele. É a mesma configuração da aba Módulos; as funções de cada módulo ficam lá.',
+    fun: 'Só consulta: nada se liga nesta aba.',
+    del: 'O que os líderes podem liberar para a própria equipe.' };
+  function mnDicaAba() { return '<div style="font-size:12.5px;line-height:1.45;color:var(--g-muted);margin-bottom:10px">' + (MN_DICA[MN.aba] || MN_DICA.mod) + '</div>'; }
   var MN_REGRA = { life_home: 'Não se liga por nível: vem do vínculo com o GC e do Lar de Vida (veja a aba Funções).',
     ministries: 'Vem da equipe do ministério.', kids: 'Vem da equipe do Kids.', config: 'Não se liga por nível. Só o Master salva; o Pastor vê.' };
   function mnRegra(code) { return MN_REGRA[code] || 'Não se liga por nível: segue o perfil da pessoa.'; }
