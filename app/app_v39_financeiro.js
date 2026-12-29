@@ -522,7 +522,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     Ignorar: { i: 'x' }, Voltar: { i: 'undo' }, Saldo: { i: 'plus', t: 1, l: 'Saldo inicial' }, Reabrir: { i: 'unlock', t: 1 }, Fechar: { i: 'lock', t: 1 },
     Mover: { i: 'swap' }, Alterar: { i: 'pencil', t: 1, l: 'Alterar saldo' }, Participante: { i: 'userplus', t: 1 }, Dispensar: { i: 'x' }, Detalhar: { i: 'list', t: 1, l: 'Detalhar fatura' }, Corrigir: { i: 'pencil', t: 1, l: 'Corrigir' },
     'Lançar': { i: 'card', t: 1, tone: 'ok', l: 'Lançar na fatura' }, Criar: { i: 'plus', t: 1, tone: 'ok', l: 'Criar despesa' }, 'Prestação': { i: 'file', t: 1, l: 'Prestação de contas' },
-    'Convênio': { i: 'bank', t: 1, l: 'Convênio' }
+    'Convênio': { i: 'bank', t: 1, l: 'Convênio' }, Ver: { i: 'search', t: 1, l: 'Ver mês' }, Dizimistas: { i: 'users', t: 1 }
   };
   function bt(a, v, t, cls) {
     var w = String(t).split(' ')[0], m = BTI[w] || { i: 'dot' };
