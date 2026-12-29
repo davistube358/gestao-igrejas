@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-kidsapp3';   // KIDS-APP-3 (abertura a cada entrada no Kids). Antes: finp4b · FIN-P4B (ícone e texto nos botões Ver mês e Dizimistas).
+var VERSAO = '2gather-v39-kidsapp3';   // KIDS-APP-3 (abertura a cada entrada no Kids). Antes: ajigreja1 · AJUSTES-IGREJA-1 (aba Funções mostra o que a igreja ajustou; dica em cada aba).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './kids/', './kids/index.html', './manifest-kids.webmanifest', './kids/porta.js', './kids/img/carregando.webp', './app_v39_kids_marca.js', '../design/kids.css', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {
