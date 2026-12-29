@@ -376,6 +376,7 @@
     if (S.atual && minAtual()) return telaMinisterio(minAtual());
     return telaLista();
   }
+  function kidsNoInicio() { return window.G2_ATALHOS && G2_ATALHOS.kidsDe ? G2_ATALHOS.kidsDe(S.lista) : null; }
   function telaLista() {
     var h = '<div class="ini-ola" style="font-size:22px">Ministérios</div><div class="ini-sub">Equipes, funções e agenda de cada ministério da igreja.</div>';
     if (S.erro) h += '<div class="g-alert g-alert--danger" style="margin-top:10px">' + esc(S.erro) + '</div>';
@@ -385,6 +386,9 @@
       h += '<div class="g-card" style="margin-top:12px"><div class="g-empty">' + (ehAdmin() ? 'Nenhum ministério cadastrado. Comece pelo Kids.' : 'Você ainda não participa de nenhum ministério. Fale com a liderança.') + '</div></div>';
       return h;
     }
+    var noInicio = kidsNoInicio();   // KIDS-APP-1: o Kids ativo com atalho no Início não se repete aqui (pausado/encerrado continua)
+    if (noInicio) l = l.filter(function (m) { return m.id !== noInicio.id; });
+    if (!l.length && noInicio) h += '<div class="g-card" style="margin-top:12px"><div class="g-empty">O Kids está no atalho da tela Início.</div></div>';
     h += '<div class="mn-lista">' + l.map(function (m) {
       var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'], fx = m.faixa ? urlImg(m.faixa) : '';
       var nome = '<div class="mn-mc__nm"><span>' + esc(m.nome) + '</span>' + pill(st[0], st[1]) + '</div>' +
@@ -430,7 +434,7 @@
     var st = ST_MIN[m.status] || [m.status, 'var(--g-muted)'], lid = ehLider(m);
     if (S.evDet && Array.isArray(S.eventos[m.id])) { var ee = S.eventos[m.id].filter(function (x) { return x.id === S.evDet; })[0]; if (ee) return telaEvento(m, lid, ee); }   // MIN-APP-1: detalhe do evento em abas
     if (S.pessoa && S.aba === 'equipe') { var pp = podeAbrirPessoa(m, lid) && membroDe(S.pessoa); if (pp) { carregarPerfisEq(m.id); return telaPessoa(m, lid, pp); } S.pessoa = null; }
-    var h = '<div class="mn-top"><div class="mn-titulo"><button type="button" class="mn-volta-r" data-m="voltarLista" aria-label="Voltar aos ministérios">‹</button><div class="mn-titulo__n">' + esc(m.nome) + '</div>' + (m.status !== 'active' ? pill((ST_MIN[m.status] || [m.status])[0], (ST_MIN[m.status] || [0, 'var(--g-muted)'])[1]) : '') + '</div></div>';   // TELAS-AJUSTES-1: sem seletor; troca-se pela lista (‹)
+    var h = '<div class="mn-top"><div class="mn-titulo"><button type="button" class="mn-volta-r" data-m="voltarLista" aria-label="' + (S.doAtalho ? 'Voltar ao Início' : 'Voltar aos ministérios') + '">‹</button><div class="mn-titulo__n">' + esc(m.nome) + '</div>' + (m.status !== 'active' ? pill((ST_MIN[m.status] || [m.status])[0], (ST_MIN[m.status] || [0, 'var(--g-muted)'])[1]) : '') + '</div></div>';   // TELAS-AJUSTES-1: sem seletor; troca-se pela lista (‹)
     if (temImagens(m)) {   // MIN-2: faixa no topo com o logo por cima (sem faixa, só o logo ao lado do nome)
       var fx = urlImg(m.faixa);
       if (m.faixa) h += '<div style="position:relative;margin-bottom:34px"><div style="width:100%;aspect-ratio:3/1;max-height:220px;border-radius:16px;background:var(--g-cloud) center/cover no-repeat' + (fx ? " url('" + esc(fx) + "')" : '') + '"></div>' +
@@ -1408,8 +1412,9 @@
     salvarMin: salvarMin,
     escolherImg: function (v) { var a = $('mi-arq'); if (!a) return; a.setAttribute('data-tipo', v); a.click(); },
     removerImg: function (v) { if (!S.imgNova) return; S.imgNova[v] = '__remover__'; pintarPrevImg(v, ''); },
-    abrirMin: function (v) { S.pessoa = null; S.qEq = ''; S.fEq = ''; S.atual = v; S.evDet = null; S.aba = ''; if (window.g2Sub) g2Sub.abrir('min', function () { if (!S.atual) return false; S.pessoa = null; S.atual = null; S.evDet = null; pintar(); carregarLista(true); }); pintar(); window.scrollTo(0, 0); carregarDetalhe(v, false); },
-    voltarLista: function () { if (window.g2Sub && g2Sub.voltar('min')) return; S.pessoa = null; S.atual = null; S.evDet = null; pintar(); window.scrollTo(0, 0); carregarLista(true); },
+    abrirMin: function (v) { S.doAtalho = false; S.pessoa = null; S.qEq = ''; S.fEq = ''; S.atual = v; S.evDet = null; S.aba = ''; if (window.g2Sub) g2Sub.abrir('min', function () { if (!S.atual) return false; S.pessoa = null; S.atual = null; S.evDet = null; pintar(); carregarLista(true); }); pintar(); window.scrollTo(0, 0); carregarDetalhe(v, false); },
+    voltarLista: function () { if (S.doAtalho) { var g = G(), md = cfg().modo; S.doAtalho = false; S.pessoa = null; S.atual = null; S.evDet = null; if (g.irAba) g.irAba(md === 'lv' ? 'inicio' : md === 'ger' ? 'bi' : 'painel'); window.scrollTo(0, 0); return; }   // KIDS-APP-1: veio do atalho, volta ao Início
+      if (window.g2Sub && g2Sub.voltar('min')) return; S.pessoa = null; S.atual = null; S.evDet = null; pintar(); window.scrollTo(0, 0); carregarLista(true); },
     abrirEvM: function (v) { ACOES.abrirEv(v); S.evTab = 'm'; pintar(); },
     abaMin: function (v) { S.aba = v; S.evDet = null; S.pessoa = null; pintar(); },
     agQuem: function (v) { AG.quem = v; pintar(); },
@@ -1507,5 +1512,5 @@
     });
   };
   M.ajustarEvento = function (id) { ACOES.ajustarEv(id); };   // MIN-7: volta da sala/professores para o evento
-  M.abrir = function (id, aba) { var g = G(); if (g.irAba) g.irAba('ministerios'); S.atual = id; S.aba = aba || ''; setTimeout(function () { pintar(); carregarDetalhe(id, true); }, 50); };
+  M.abrir = function (id, aba) { var g = G(); if (g.irAba) g.irAba('ministerios'); S.doAtalho = false; S.atual = id; S.aba = aba || ''; setTimeout(function () { pintar(); carregarDetalhe(id, true); }, 50); };
 })();
