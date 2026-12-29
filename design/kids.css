@@ -104,3 +104,12 @@ html[data-produto="kids"] .lg-inst__ico img { width: 100%; height: 100%; object-
 #modal[data-kids] .sheet { border-top: 6px solid var(--g-kids-coral); }
 /* o título "Ministérios" repete o logo do Kids: some só no ministério Kids (avisos continuam) */
 .g-content:has(#g2min[data-kids]) .g-page-head:not(.tem-aviso) { display: none; }
+
+/* carregando do Kids: o símbolo "Carregando" das expressões, com os três pontos (porta Kids e ministério Kids) */
+html[data-produto="kids"] #carregando .spin, html:has(#g2min[data-kids]) #carregando .spin { position: relative; width: 112px; height: 124px; border: 0; border-radius: 0;
+  background: url('../app/kids/img/carregando.webp') center / contain no-repeat; animation: g-kids-pula 1.2s ease-in-out infinite; }
+html[data-produto="kids"] #carregando .spin::after, html:has(#g2min[data-kids]) #carregando .spin::after { content: ""; position: absolute; top: 4px; right: -34px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--g-kids-lavanda); box-shadow: 13px 0 0 var(--g-kids-lavanda), 26px 0 0 var(--g-kids-lavanda); animation: g-kids-pontos 1.2s steps(1) infinite; }
+@keyframes g-kids-pula { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes g-kids-pontos { 0% { box-shadow: none; } 33% { box-shadow: 13px 0 0 var(--g-kids-lavanda); } 66%, 100% { box-shadow: 13px 0 0 var(--g-kids-lavanda), 26px 0 0 var(--g-kids-lavanda); } }
+@media (prefers-reduced-motion: reduce) { html #carregando .spin, html #carregando .spin::after { animation: none; } }
