@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2Gather Kids: controle de crianças no culto para o ministério infantil · 2Gather</title>
+<meta name="description" content="Chega de ficha de papel: entrada com foto, código de retirada, alergias à vista e escala de voluntários para o ministério infantil da sua igreja.">
+<link rel="canonical" href="https://2gather.app.br/controle-kids-igreja">
+<meta name="theme-color" content="#F7F6F2"><!-- ds-exception: meta theme-color não lê variável CSS (valor = --g-canvas) -->
+<meta property="og:title" content="2Gather Kids: controle de crianças no culto para o ministério infantil · 2Gather">
+<meta property="og:description" content="Chega de ficha de papel: entrada com foto, código de retirada, alergias à vista e escala de voluntários para o ministério infantil da sua igreja.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://2gather.app.br/controle-kids-igreja">
+<meta property="og:image" content="https://2gather.app.br/kids/capa.jpg">
+<link rel="icon" type="image/png" href="kids/icone.png">
+<link rel="apple-touch-icon" href="kids/icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Quicksand:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="design/tokens.css?v=DS-8">
+<style>
+/* DS-8 · site no padrão do Design Kit Ink + Coral (design/reference/site.html). Só tokens --g-*. */
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--g-canvas);color:var(--g-ink);font-family:var(--g-font-ui)}
+a{color:inherit}
+.esconder{display:none!important}
+.s-wrap{max-width:1240px;margin:0 auto;padding:0 40px}
+.s-nav{position:sticky;top:0;z-index:10;background:var(--g-canvas);border-bottom:var(--g-border)}
+.s-nav .s-wrap{display:flex;align-items:center;gap:40px;min-height:76px}
+.s-nav .g-logo{font-size:26px;text-decoration:none}
+.s-links{display:flex;gap:32px;margin-left:auto;font-size:15px}
+.s-links a{color:var(--g-graphite);text-decoration:none}
+.s-links a:hover{color:var(--g-ink)}
+.s-cta{display:flex;gap:10px}
+.s-hero{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;padding-top:48px;padding-bottom:56px}
+.s-hero h1{font:800 60px/62px var(--g-font-display);letter-spacing:-.04em;margin:var(--g-s3) 0 0}
+.s-lead{font-size:21px;line-height:30px;color:var(--g-graphite);margin:24px 0 32px;max-width:500px}
+.s-acoes{display:flex;flex-wrap:wrap;gap:10px}
+.s-foot{font-size:15px;line-height:22px;color:var(--g-muted);margin-top:40px;max-width:500px}
+.s-art{position:relative;height:500px}
+.s-ink{position:absolute;left:10%;top:7%;width:42%;height:86%;background:var(--g-ink);border-radius:var(--g-r-xl)}
+.s-mark{position:absolute;left:10%;top:23%;width:42%;fill:var(--g-coral)}
+.s-lav{position:absolute;right:0;top:4%;width:47%;height:42%;background:var(--g-lavender);border-radius:var(--g-r-xl);padding:36px 34px;font:400 22px/32px var(--g-font-ui);color:var(--g-ink)}
+.s-stat{position:absolute;background:var(--g-surface);border-radius:var(--g-r-lg);box-shadow:var(--g-shadow-lg);padding:20px 22px;color:var(--g-ink)}
+.s-stat svg{width:26px;height:26px;color:var(--g-coral)}
+.s-stat b{display:block;font:800 20px/26px var(--g-font-display);margin-top:8px}
+.s-stat span{font-size:15px;line-height:20px;color:var(--g-graphite)}
+.s-st1{left:22%;top:62%;width:34%}
+.s-st2{right:0;top:52%;width:40%}
+.s-strip{background:var(--g-surface);border-top:var(--g-border);border-bottom:var(--g-border)}
+.s-strip .s-wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding-top:22px;padding-bottom:22px}
+.s-feat{display:flex;align-items:center;gap:16px;font-size:16px;color:var(--g-graphite)}
+.s-dot{width:44px;height:44px;border-radius:50%;background:var(--g-ink);color:var(--g-surface);display:grid;place-items:center;flex-shrink:0}
+.s-dot svg,.s-ic svg{width:20px;height:20px}
+.s-sec{padding:88px 0}
+.s-video{padding-bottom:0}
+.s-video video{display:block;width:100%;max-width:960px;height:auto;aspect-ratio:16/9;margin:0 auto;background:var(--g-cloud);border:var(--g-border);border-radius:var(--g-r-xl);box-shadow:var(--g-shadow-lg)}
+.s-video video.s-em-pe{max-width:360px;aspect-ratio:9/16}
+.s-tit{max-width:680px;margin:0 auto 44px;text-align:center}
+.s-tit h2{font:800 40px/46px var(--g-font-display);letter-spacing:-.03em;margin:0 0 12px}
+.s-tit p{margin:0;font-size:18px;line-height:28px;color:var(--g-graphite)}
+.s-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--g-s4)}
+.s-grade .g-card{margin:0}
+.s-ia{grid-column:1/-1;display:grid;grid-template-columns:1.1fr 1fr;gap:var(--g-s6);align-items:center;padding:var(--g-s6)}
+.s-ia .s-ic{background:var(--g-coral);color:var(--g-on-coral);margin:0}
+.s-ia-top{display:flex;align-items:center;gap:var(--g-s3);margin-bottom:var(--g-s4);flex-wrap:wrap}
+.s-grade .s-ia h3{font:800 24px/30px var(--g-font-display);margin:0 0 8px;color:var(--g-on-ink)}
+.s-grade .s-ia p{margin:0;font-size:16px;line-height:24px;color:var(--g-on-ink);opacity:.86}
+.s-grade .s-ia ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--g-s3)}
+.s-grade .s-ia li{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:22px;color:var(--g-on-ink)}
+.s-ia li svg{width:18px;height:18px;flex-shrink:0;margin-top:2px;color:var(--g-coral)}
+.s-ia .g-badge{background:var(--g-lavender);color:var(--g-ink)}
+.s-ic{width:44px;height:44px;border-radius:var(--g-r-md);background:var(--g-coral-soft);color:var(--g-coral-deep);display:grid;place-items:center;margin-bottom:var(--g-s4)}
+.s-grade h3,.s-pilar h3{font:700 18px/26px var(--g-font-display);margin:0 0 6px}
+.s-grade p,.s-pilar p{margin:0;font-size:15px;line-height:22px;color:var(--g-graphite)}
+.s-grade ul{margin:12px 0 0;padding-left:18px;font-size:14px;line-height:22px;color:var(--g-muted)}
+.s-faixa{background:var(--g-surface);border-top:var(--g-border);border-bottom:var(--g-border)}
+.s-pilares{display:grid;grid-template-columns:repeat(4,1fr);gap:32px}
+.s-pilar .s-dot{margin-bottom:var(--g-s3)}
+.s-pilar a{display:inline-block;margin-top:10px;font-weight:600;color:var(--g-coral-deep);text-decoration:none}
+.s-passos{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--g-s4)}
+.s-passos .g-card{margin:0}
+.s-passos .g-step__n{width:36px;height:36px;font-size:16px;margin-bottom:var(--g-s3)}
+.s-final{background:var(--g-ink);color:var(--g-on-ink);text-align:center}
+.s-final h2{font:800 40px/46px var(--g-font-display);letter-spacing:-.03em;margin:0 0 12px;color:var(--g-on-ink)}
+.s-final p{margin:0 auto 28px;max-width:560px;font-size:18px;line-height:28px;color:var(--g-on-ink);opacity:.85}
+.s-final .s-acoes{justify-content:center}
+.s-final .g-btn--outline{background:transparent;color:var(--g-on-ink);border-color:var(--g-on-ink)}
+.s-rodape{padding:28px 0 calc(28px + env(safe-area-inset-bottom));font-size:14px;color:var(--g-muted)}
+.s-rodape .s-wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.s-rodape a{font-weight:600;color:var(--g-ink);text-decoration:none}
+@media(max-width:960px){
+  .s-wrap{padding:0 20px}
+  .s-links{display:none}
+  .s-nav .s-wrap{gap:16px;min-height:64px;justify-content:space-between}
+  .s-cta .g-btn--outline{display:none}
+  .s-hero{grid-template-columns:1fr;padding-top:24px;padding-bottom:32px}
+  .s-hero h1{font-size:40px;line-height:44px}
+  .s-art{height:380px}
+  .s-strip .s-wrap{grid-template-columns:1fr;gap:16px}
+  .s-grade{grid-template-columns:repeat(2,1fr)}
+  .s-ia{grid-template-columns:1fr;gap:var(--g-s5);padding:var(--g-s5)}
+  .s-pilares{grid-template-columns:repeat(2,1fr)}
+  .s-sec{padding:56px 0}
+  .s-tit h2,.s-final h2{font-size:30px;line-height:36px}
+}
+@media(max-width:767px){body{background:var(--g-surface)}.s-nav{background:var(--g-surface)}}
+@media(max-width:620px){
+  .s-grade,.s-pilares,.s-passos{grid-template-columns:1fr}
+  .s-art{height:330px}
+  .s-lav{padding:22px;font-size:18px;line-height:26px}
+  .s-stat{display:none}.s-art{height:260px}.s-ink{left:0;width:44%}.s-mark{left:0;width:44%}.s-lav{top:16%;width:50%;height:auto}
+  .s-acoes .g-btn{flex:1 1 auto}
+}
+
+/* 2Gather Kids: página de venda */
+.k-progresso{position:fixed;left:0;top:0;height:4px;width:100%;background:var(--g-coral);transform-origin:left;transform:scaleX(0);z-index:30}
+.k-escuro,.k-hero{background:var(--g-ink);color:var(--g-on-ink)}
+.k-hero{overflow:hidden}
+.k-hero .s-wrap{display:grid;grid-template-columns:1.15fr 1fr;gap:40px;align-items:center;padding-top:56px;padding-bottom:64px}
+.k-selo{display:inline-block;background:var(--g-lavender);color:var(--g-ink);font-weight:600;font-size:13px;border-radius:var(--g-r-full);padding:6px 14px}
+.k-hero h1{font:800 41px/49px var(--g-font-display);letter-spacing:-.04em;margin:var(--g-s4) 0 0;color:var(--g-on-ink)}
+.k-hero h1 em{font-style:normal;color:var(--g-coral)}
+.k-hero p{font-size:20px;line-height:30px;opacity:.85;max-width:500px;margin:22px 0 30px}
+.k-hero .k-claro{background:transparent;color:var(--g-on-ink);border-color:var(--g-on-ink)}
+.k-palco{position:relative;height:560px}
+.k-anel{position:absolute;left:50%;top:50%;width:440px;height:440px;margin:-220px;border:1px solid var(--g-lavender);border-radius:50%;opacity:.35;animation:k-pulso 6s ease-in-out infinite}
+.k-anel2{width:580px;height:580px;margin:-290px;opacity:.18;animation-delay:-3s}
+.k-fone img{display:block;width:100%;height:auto;border-radius:var(--g-r-xl);box-shadow:var(--g-shadow-lg)}
+.k-fone-hero{position:absolute;left:50%;top:10px;width:250px;margin-left:-125px;rotate:3deg;animation:k-flutua 7s ease-in-out infinite}
+.k-bolha{position:absolute;background:var(--g-surface);color:var(--g-ink);border-radius:var(--g-r-lg);box-shadow:var(--g-shadow-lg);padding:14px 20px;animation:k-flutua 5s ease-in-out infinite}
+.k-bolha small{display:block;font-size:13px;color:var(--g-muted);margin-bottom:4px}
+.k-bolha b{font:800 30px/34px var(--g-font-display);letter-spacing:.14em}
+.k-b1{left:0;top:56%}.k-b2{right:0;top:16%;animation-delay:-2.5s}
+.k-b3{right:4%;bottom:6%;display:flex;gap:10px;align-items:center;font-weight:600;animation-delay:-1.2s}
+.k-ok{flex-shrink:0;width:28px;height:28px;border-radius:50%;background:var(--g-coral);color:var(--g-on-coral);display:grid;place-items:center}
+.k-ok svg{width:16px;height:16px}
+.k-fita{overflow:hidden;background:var(--g-coral);color:var(--g-on-coral);white-space:nowrap}
+.k-fita div{display:inline-flex;animation:k-corre 30s linear infinite}
+.k-fita span{padding:14px 28px;font:700 17px var(--g-font-display)}
+.k-mostra{display:grid;grid-template-columns:1.2fr 1fr;gap:48px;align-items:center}
+.k-abas{display:grid;gap:var(--g-s3)}
+.k-aba{scroll-margin-top:90px;position:relative;overflow:hidden;text-align:left;cursor:pointer;background:var(--g-surface);color:var(--g-ink);border:var(--g-border);border-radius:var(--g-r-lg);padding:18px 22px;font-family:var(--g-font-ui);transition:translate .25s ease,box-shadow .25s ease}
+.k-aba:hover{translate:6px 0}
+.k-aba.ativa{box-shadow:var(--g-shadow-lg);border-color:var(--g-coral)}
+.k-fala{display:block;font:700 18px/26px var(--g-font-display)}
+.k-resp{display:grid;grid-template-rows:0fr;opacity:0;font-size:15px;line-height:22px;color:var(--g-graphite);transition:grid-template-rows .35s ease,opacity .35s ease}
+.k-aba.ativa .k-resp{grid-template-rows:1fr;opacity:1}
+.k-resp{display:block;max-height:0;overflow:hidden;transition:max-height .4s ease,opacity .3s ease}
+.k-aba.ativa .k-resp{max-height:160px}
+.k-resp b{display:block;margin:10px 0 4px;color:var(--g-coral-deep);font-size:16px}
+.k-tempo{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--g-coral)}
+.k-rodando .k-aba.ativa .k-tempo{animation:k-enche 6s linear forwards}
+.k-tela{background:var(--g-lavender);border-radius:var(--g-r-xl);padding:32px 0}
+.k-pilha{position:relative;width:270px;margin:0 auto;aspect-ratio:520/1125}
+.k-pilha img{position:absolute;inset:0;opacity:0;translate:40px 0;transition:opacity .45s ease,translate .45s ease}
+.k-pilha img.ativa{opacity:1;translate:0}
+.k-mini{display:none}
+.k-antes h3{color:var(--g-on-ink)}
+.k-nota{margin:20px 0 0;text-align:center;font-size:14px;color:var(--g-muted)}
+.k-escuro h2{color:var(--g-on-ink)}
+.k-vs{display:grid;grid-template-columns:1fr 1fr;gap:var(--g-s4);max-width:960px;margin:0 auto}
+.k-lado{border-radius:var(--g-r-xl);padding:32px}
+.k-antes{border:1px solid var(--g-lavender)}
+.k-depois{background:var(--g-surface);color:var(--g-ink)}
+.k-lado h3{font:800 22px/28px var(--g-font-display);margin:0 0 18px}
+.k-lado ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.k-lado li{display:flex;gap:12px;align-items:center;line-height:22px}
+.k-lado li span{flex-shrink:0;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--g-lavender)}
+.k-depois li span{background:var(--g-coral);color:var(--g-on-coral);border:0}
+.k-lado li svg{width:14px;height:14px}
+.k-bento{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--g-s4)}
+.k-bloco{background:var(--g-surface);border:var(--g-border);border-radius:var(--g-r-xl);padding:28px}
+.k-g2{grid-column:span 2}
+.k-lav{background:var(--g-lavender)}.k-coral{background:var(--g-coral-soft)}
+.k-bloco:hover{translate:0 -6px;box-shadow:var(--g-shadow-lg)}
+.k-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:var(--g-r-md);background:var(--g-ink);color:var(--g-on-ink);margin-bottom:18px}
+.k-ic svg{width:22px;height:22px}
+.k-bloco h3,.k-trilha h3{font:800 20px/26px var(--g-font-display);margin:0 0 8px}
+.k-bloco p,.k-trilha p{margin:0;font-size:15px;line-height:22px;color:var(--g-graphite)}
+.k-trilha{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:var(--g-s5);text-align:center}
+.k-trilha .g-step__n{display:inline-grid;place-items:center;width:52px;height:52px;font-size:20px;margin-bottom:14px}
+.k-faq{display:grid;gap:var(--g-s3);max-width:760px;margin:0 auto}
+.k-faq .g-card{margin:0}
+.k-faq summary{cursor:pointer;font:700 18px/26px var(--g-font-display)}
+.k-faq p{margin:10px 0 0;font-size:15px;line-height:22px;color:var(--g-graphite)}
+.k-barra{display:none}
+.k-anima{transition:opacity .7s ease,transform .7s ease,translate .2s ease,box-shadow .2s ease}
+.k-espera{opacity:0;transform:translateY(32px)}
+.k-entra{animation:k-sobe .8s ease both}
+.k-pulsa:hover svg{translate:4px 0}.k-pulsa svg{transition:translate .2s ease}
+@keyframes k-flutua{50%{transform:translateY(-12px)}}
+@keyframes k-sobe{from{opacity:0;transform:translateY(28px)}}
+@keyframes k-pulso{50%{transform:scale(1.06)}}
+@keyframes k-corre{to{transform:translateX(-50%)}}
+@keyframes k-enche{to{width:100%}}
+@media(max-width:960px){
+ .k-hero .s-wrap,.k-mostra{grid-template-columns:1fr}
+ .k-hero .s-wrap{padding-top:28px}
+ .k-hero h1{font-size:36px;line-height:42px}
+ .k-bento{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:640px){
+ .k-vs,.k-trilha,.k-bento{grid-template-columns:1fr}.k-g2{grid-column:auto}
+ .k-palco{height:500px}.k-fone-hero{width:220px;margin-left:-110px}
+ .k-tela{display:none}
+ .k-aba:hover{translate:0}
+ .k-aba.ativa .k-resp{max-height:720px}
+ .k-resp .k-mini{display:block;width:200px;height:auto;margin:14px auto 0;border:var(--g-border);border-radius:var(--g-r-lg)}
+ .k-barra{display:block;position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--g-surface);border-top:var(--g-border);translate:0 110%;transition:translate .3s ease}
+ .k-barra.on{translate:0}.k-barra .g-btn{width:100%;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){.k-bolha,.k-entra,.k-anel,.k-fone-hero,.k-fita div{animation:none}.k-fita{white-space:normal}.k-fita div{flex-wrap:wrap}}
+
+/* tema infantil */
+main{overflow-x:clip}
+:root{
+--k-ceu:#CBC5F2; /* ds-exception: paleta infantil da página 2Gather Kids, a pedido do Diogo */
+--k-sol:#F2C660; /* ds-exception: paleta infantil da página 2Gather Kids, a pedido do Diogo */
+--k-rosa:#FFC9BE; /* ds-exception: paleta infantil da página 2Gather Kids, a pedido do Diogo */
+--k-menta:#BFE5DD; /* ds-exception: paleta infantil da página 2Gather Kids, a pedido do Diogo */
+--k-uva:#5A4DB0; /* ds-exception: paleta infantil da página 2Gather Kids, a pedido do Diogo */
+--k-uva2:#ECE9FB; /* ds-exception: paleta infantil da página 2Gather Kids, a pedido do Diogo */
+}
+.k-hero{background:var(--k-ceu);color:var(--g-ink);position:relative}
+.k-hero .s-wrap{position:relative;z-index:1;padding-bottom:104px}
+.k-hero h1{color:var(--g-ink)}
+.k-hero h1 em{color:var(--k-uva);position:relative;white-space:nowrap}
+.k-hero h1 em::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:10px;border-radius:var(--g-r-full);background:var(--k-sol);z-index:-1}
+.k-hero p{opacity:1}
+.k-hero .k-claro{background:var(--g-surface);color:var(--g-ink);border-color:var(--g-surface)}
+.k-selo{background:var(--g-surface);box-shadow:var(--g-shadow-lg)}
+.k-letras b:nth-child(1){color:var(--g-coral-deep)}.k-letras b:nth-child(2){color:var(--k-uva)}.k-letras b:nth-child(3){color:var(--g-success-ink)}.k-letras b:nth-child(4){color:var(--g-info)}
+.k-hero .s-acoes .g-btn,.s-final .g-btn,.k-barra .g-btn{border-radius:var(--g-r-full)}
+.k-anel{display:none}
+.k-mancha{position:absolute;left:50%;top:50%;width:430px;height:430px;margin:-215px;background:var(--k-sol);border-radius:44% 56% 62% 38%/48% 40% 60% 52%;animation:k-gira 24s linear infinite}
+.k-forma{position:absolute;animation:k-flutua 6s ease-in-out infinite}
+.k-f1{left:4%;top:8%;width:34px;height:34px;color:var(--g-coral)}
+.k-f2{left:46%;bottom:74px;width:26px;height:26px;border-radius:50%;background:var(--k-rosa);animation-delay:-2s}
+.k-f3{right:5%;top:9%;width:44px;height:44px;color:var(--k-uva);animation-delay:-4s}
+.k-f4{left:42%;top:6%;width:22px;height:22px;border-radius:var(--g-r-sm);background:var(--k-menta);rotate:20deg;animation-delay:-1s}
+.k-onda{position:absolute;left:0;bottom:-1px;width:100%;height:64px;fill:var(--g-canvas)}
+.k-b1{background:var(--k-menta)}.k-b2{background:var(--k-rosa)}
+.k-b1 small,.k-b2 small{color:var(--g-ink)}
+.k-fita{background:var(--k-sol);color:var(--g-ink);rotate:-1.2deg;scale:1.03;position:relative;z-index:2}
+.k-fita span::after{content:"★";color:var(--g-coral);margin-left:56px}
+#dores .g-eyebrow{color:var(--k-uva)}
+.k-aba{border:2px solid transparent;box-shadow:var(--g-shadow-lg)}
+.k-aba:nth-child(1){background:var(--k-rosa)}.k-aba:nth-child(2){background:var(--k-sol)}.k-aba:nth-child(3){background:var(--k-ceu)}.k-aba:nth-child(4){background:var(--k-menta)}.k-aba:nth-child(5){background:var(--k-uva2)}
+.k-aba .k-resp,.k-aba .k-resp b{color:var(--g-ink)}
+.k-aba.ativa{border-color:var(--g-ink)}
+.k-tempo{background:var(--g-ink)}
+.k-tela{background:var(--k-uva);border-radius:var(--g-r-xl)}
+.k-escuro{background:var(--k-uva);color:var(--g-surface)}
+.k-escuro h2,.k-antes h3{color:var(--g-surface)}
+.k-antes{border:2px dashed var(--k-uva2)}
+.k-depois{background:var(--k-sol);rotate:1.2deg}
+.k-depois li span{background:var(--g-ink);color:var(--g-surface)}
+.k-bento .k-bloco{border:0;border-radius:var(--g-r-xl)}
+.k-bento .k-bloco:nth-child(1){background:var(--k-ceu)}.k-bento .k-bloco:nth-child(2){background:var(--k-sol)}.k-bento .k-bloco:nth-child(3){background:var(--k-rosa)}.k-bento .k-bloco:nth-child(4){background:var(--k-menta)}.k-bento .k-bloco:nth-child(5){background:var(--k-uva2)}
+.k-bloco p{color:var(--g-ink)}
+.k-bento .k-bloco:hover{rotate:-1deg}
+.k-ic{border-radius:50%;background:var(--g-surface);color:var(--g-ink)}
+.k-trilha li{background:var(--g-surface);border-radius:var(--g-r-xl);padding:28px 20px;box-shadow:var(--g-shadow-lg)}
+.k-trilha li:nth-child(1) .g-step__n{background:var(--g-coral);color:var(--g-on-coral)}.k-trilha li:nth-child(2) .g-step__n{background:var(--k-sol);color:var(--g-ink)}.k-trilha li:nth-child(3) .g-step__n{background:var(--k-uva);color:var(--g-surface)}
+.k-faq .g-card{border-radius:var(--g-r-xl);border-left:8px solid var(--k-sol)}
+.k-faq .g-card:nth-child(2){border-left-color:var(--k-rosa)}.k-faq .g-card:nth-child(3){border-left-color:var(--k-ceu)}.k-faq .g-card:nth-child(4){border-left-color:var(--k-menta)}
+.s-final{background:var(--k-ceu);color:var(--g-ink)}
+.s-final h2,.s-final p{color:var(--g-ink)}
+.s-final .g-btn--outline{background:var(--g-surface);color:var(--g-ink);border-color:var(--g-surface)}
+@keyframes k-gira{to{rotate:360deg}}
+@media(max-width:640px){.k-mancha{width:300px;height:300px;margin:-150px}.k-f4,.k-f2{display:none}}
+@media(prefers-reduced-motion:reduce){.k-mancha,.k-forma{animation:none}}
+.k-logo{display:inline-flex;align-items:center;gap:10px;white-space:nowrap}
+.k-marca .k-m1{fill:var(--g-coral)}.k-marca .k-m2{fill:var(--k-uva)}.k-marca .k-m3{fill:var(--k-sol)}
+.k-kids b{display:inline-block}
+.k-kids b:nth-child(1){color:var(--g-coral-deep);rotate:-8deg}.k-kids b:nth-child(2){color:var(--k-uva);translate:0 -2px}.k-kids b:nth-child(3){color:var(--g-success-ink);rotate:6deg}.k-kids b:nth-child(4){color:var(--g-info);rotate:-4deg}
+@media(max-width:640px){.k-logo{font-size:20px!important}.s-nav .g-btn{padding-left:14px;padding-right:14px}.k-f1,.k-f3{display:none}}
+
+/* artes 2Gather Kids */
+:root{
+--k-coral:#FF8066; /* ds-exception: cores das artes oficiais do 2Gather Kids */
+--k-creme:#FAF8F2; /* ds-exception: cores das artes oficiais do 2Gather Kids */
+}
+.k-logo img{display:block;height:44px;width:auto}
+.s-nav,.s-nav .s-wrap{background:var(--k-creme)}
+.k-mancha{background:var(--k-creme)}
+.k-hero h1 em{color:var(--k-uva)}
+.k-hero h1 em::after{background:var(--k-coral)}
+.k-preco{max-width:440px;margin:0 auto;text-align:center}
+.k-preco p{margin:0}
+.k-preco__de{font-weight:700;color:var(--k-uva)}
+.k-preco__valor{font:800 44px/52px var(--g-font-display);letter-spacing:-.03em;color:var(--g-ink)}
+.k-preco__valor small{font-size:16px;letter-spacing:0}
+.k-preco__obs{color:var(--g-ink)}
+.k-preco ul{list-style:none;padding:0;margin:var(--g-s4) 0}
+.k-preco li{padding:var(--g-s2) 0;border-top:var(--g-border)}
+.k-preco .g-btn{border-radius:var(--g-r-full)}
+@media (max-width:420px){.k-hero h1{font-size:31px;line-height:38px}}
+.k-selo{font-size:15px}
+.k-fita{background:var(--k-coral)}
+.k-fita span::after{color:var(--k-creme)}
+.k-escuro{background:var(--g-ink)}
+.k-tela{background:var(--k-ceu)}
+.k-onda{fill:var(--k-creme)}
+body{background:var(--k-creme)}
+.k-nuvem{position:absolute;width:110px;height:52px;fill:var(--k-creme);opacity:.75;animation:k-flutua 9s ease-in-out infinite}
+.k-n1{left:2%;top:34%}.k-n2{right:2%;bottom:22%;animation-delay:-4s}.k-n3{left:36%;top:3%;width:80px;animation-delay:-2s}
+.k-mascote{display:block;height:auto;margin:0 auto 12px}
+@media(max-width:640px){.k-logo img{height:30px}.k-nuvem{display:none}}
+@media(prefers-reduced-motion:reduce){.k-nuvem{animation:none}}
+/* modelo das artes: splash coral, cartão creme e traço de giz */
+:root{
+--k-fonte:'Quicksand',var(--g-font-display); /* ds-exception: fonte arredondada das artes do 2Gather Kids, a pedido do Diogo */
+--k-coral:#FF8066; /* ds-exception: cores medidas nas artes */
+--k-ceu:#CBC4F0; /* ds-exception: cores medidas nas artes */
+--k-marinho:#24284B; /* ds-exception: cores medidas nas artes */
+--k-creme:#FFFBF4; /* ds-exception: cores medidas nas artes */
+}
+main :is(h1,h2,h3,#_),.k-selo,.k-preco__valor,.k-preco__de{font-family:var(--k-fonte);letter-spacing:-.01em} /* ds-exception: fonte das artes */
+.k-hero h1,.s-tit h2,.s-final h2{font-weight:700}
+.k-hero{background:var(--k-coral);color:var(--k-marinho);overflow:hidden}
+.k-hero h1,.k-hero p{color:var(--k-marinho)}
+.k-hero h1 em{color:var(--k-marinho)}
+.k-hero h1 em::after{background:var(--k-creme)}
+.k-hero p{font-weight:500}
+.k-hero .s-wrap{padding-bottom:88px}
+.k-hero .s-acoes .g-btn--primary{background:var(--k-marinho);border-color:var(--k-marinho);color:var(--k-creme)}
+.k-selo{background:var(--k-creme);color:var(--k-marinho);font-weight:700}
+.k-simbolo{display:block;width:116px;height:auto;margin:0 0 var(--g-s4);animation:k-flutua 6s ease-in-out infinite}
+.k-pontos{display:flex;gap:10px;margin-top:var(--g-s5)}
+.k-pontos i{width:12px;height:12px;border-radius:50%;background:var(--k-creme)}
+.k-pontos i:nth-child(2){background:var(--k-sol)}.k-pontos i:nth-child(3){background:var(--k-menta)}.k-pontos i:nth-child(4){background:var(--k-ceu)}.k-pontos i:nth-child(5){background:var(--k-rosa)}
+.k-giz{position:absolute;height:auto;pointer-events:none;animation:k-flutua 7s ease-in-out infinite}
+.k-giz1{left:3%;top:30px;width:46px}
+.k-giz2{left:44%;top:22px;width:112px;animation-delay:-2s}
+.k-giz3{left:47%;bottom:90px;width:34px;animation-delay:-4s}
+.k-giz4{right:4%;top:36px;width:26px;animation-delay:-1s}
+.k-giz5{right:2%;bottom:76px;width:128px;animation-delay:-3s}
+.k-giz6{left:36%;bottom:48px;width:34px;animation-delay:-5s}
+.k-mancha{background:var(--k-creme)}
+.k-onda{display:none}
+.k-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;border-radius:34px 34px 0 0;background:var(--g-canvas)}
+.k-fita{background:var(--k-ceu);color:var(--k-marinho);font-family:var(--k-fonte)} /* ds-exception: fonte das artes */
+.k-fita span::after{color:var(--k-coral)}
+.s-nav,.s-nav .s-wrap{background:var(--k-creme)}
+.k-escuro{background:var(--k-marinho)}
+.s-final{background:var(--k-ceu)}
+.s-final .g-btn--primary{background:var(--k-marinho);border-color:var(--k-marinho);color:var(--k-creme)}
+.k-preco{background:var(--k-creme);border:3px solid var(--k-ceu);border-radius:32px}
+@media(max-width:640px){.k-simbolo{width:92px}.k-giz2,.k-giz3,.k-giz5,.k-giz6{display:none}.k-giz1{left:auto;right:28px;top:34px}.k-giz4{right:96px;top:96px}}
+@media(prefers-reduced-motion:reduce){.k-giz,.k-simbolo{animation:none}}
+.k-valor{background:var(--k-marinho);color:var(--k-creme);position:relative;overflow:hidden}
+.k-valor .s-tit h2,.k-valor .s-tit p{color:var(--k-creme)}
+.k-v1{left:6%;top:56px;width:54px}.k-v2{right:5%;top:80px;width:130px;animation-delay:-3s}
+.k-planos{display:grid;grid-template-columns:1fr 1.15fr;gap:var(--g-s5);max-width:760px;margin:var(--g-s6) auto 0;align-items:center}
+.k-plano{position:relative;background:var(--k-ceu);color:var(--k-marinho);border-radius:32px;padding:32px 24px;text-align:center}
+.k-plano h3,.k-plano p{margin:0}
+.k-plano h3{font-size:22px}
+.k-plano__valor{font:700 40px/48px var(--k-fonte);margin-top:var(--g-s3)!important} /* ds-exception: fonte das artes */
+.k-plano__valor small{font-size:16px}
+.k-plano__obs{margin:var(--g-s2) 0 var(--g-s4)!important}
+.k-plano__de{font-weight:700;margin-top:var(--g-s3)!important}
+.k-plano__de+.k-plano__valor{margin-top:0!important}
+.k-plano--anual{background:var(--k-coral);padding:44px 24px 36px;box-shadow:0 0 0 6px var(--k-sol)}
+.k-plano__valor{white-space:nowrap}
+.k-plano--anual .k-plano__valor{font-size:clamp(42px,11vw,54px);line-height:60px}
+.k-plano--anual .k-plano__obs{margin-bottom:var(--g-s3)!important}
+.k-plano__ganho{background:var(--k-creme);border-radius:var(--g-r-full);padding:8px 14px;font-weight:700;margin:0 0 var(--g-s4)!important}
+.k-plano--anual .g-btn{background:var(--k-marinho);border-color:var(--k-marinho);color:var(--k-creme)}
+.k-plano .g-btn{width:100%;justify-content:center;border-radius:var(--g-r-full)}
+.k-fitinha{position:absolute;left:50%;top:0;translate:-50% -50%;rotate:-3deg;white-space:nowrap;background:var(--k-sol);color:var(--k-marinho);border-radius:var(--g-r-full);padding:8px 20px;font:700 18px/22px var(--k-fonte)} /* ds-exception: fonte das artes */
+.k-nos{text-align:center;font-weight:700;margin:var(--g-s6) 0 var(--g-s3)}
+.k-inclui{list-style:none;padding:0;margin:0 auto;max-width:760px;display:grid;grid-template-columns:1fr 1fr;gap:var(--g-s3)}
+.k-inclui li{display:flex;gap:10px;align-items:center}
+.k-inclui svg{width:20px;height:20px;flex:none;color:var(--k-menta)}
+.k-form{max-width:460px;margin:var(--g-s6) auto 0;background:var(--k-creme);color:var(--k-marinho);border-radius:32px;padding:28px 24px;text-align:left;scroll-margin-top:88px}
+.k-form h3{margin:0 0 var(--g-s4);font-size:24px;text-align:center}
+.k-form .g-btn{width:100%;justify-content:center;border-radius:var(--g-r-full);margin-top:var(--g-s2)}
+.k-form .g-btn--outline{background:var(--g-surface);color:var(--k-marinho);border-color:var(--k-marinho)}
+.s-final .k-form p{color:var(--k-marinho);opacity:1;font-size:14px;line-height:20px;margin:var(--g-s3) 0 0;text-align:center}
+.s-final .k-form .k-erro{color:var(--g-danger);font-weight:700}
+.k-form a{color:var(--k-marinho);font-weight:700}
+.k-mais{margin:var(--g-s5) 0 0!important;opacity:1!important}
+.k-barra.fora{display:none}
+@media(max-width:640px){.k-planos,.k-inclui{grid-template-columns:1fr}.k-plano--anual{order:-1}.k-planos{margin-top:var(--g-s6)}.k-v2{display:none}.k-v1{left:auto;right:16px;top:20px;width:40px}}
+</style>
+</head>
+<body>
+
+<header class="s-nav">
+  <div class="s-wrap">
+    <a class="k-logo" href="./" aria-label="2Gather Kids, início"><img src="kids/logo.png" alt="2Gather Kids" width="600" height="112"></a>
+    <div class="s-cta" style="margin-left:auto"><a class="g-btn g-btn--primary" href="app/">Entrar no app</a></div>
+  </div>
+</header>
+
+<main>
+  <div class="k-progresso" aria-hidden="true"></div>
+  <section class="k-hero"><img class="k-giz k-giz1" src="kids/estrela-amarela.png" alt="" aria-hidden="true"><img class="k-giz k-giz2" src="kids/nuvem-rosa.png" alt="" aria-hidden="true"><img class="k-giz k-giz3" src="kids/estrela-rosa.png" alt="" aria-hidden="true"><img class="k-giz k-giz4" src="kids/brilho.png" alt="" aria-hidden="true"><img class="k-giz k-giz5" src="kids/nuvem-rosa.png" alt="" aria-hidden="true"><img class="k-giz k-giz6" src="kids/estrela-amarela.png" alt="" aria-hidden="true">
+    <div class="s-wrap">
+      <div class="k-entra">
+        <img class="k-simbolo" src="kids/simbolo.png" alt="" width="560" height="564" aria-hidden="true">
+        <span class="k-selo">Aprender e brincar juntos</span>
+        <h1>Enquanto você adora,<br>seus filhos aprendem <em>em segurança</em>.</h1>
+        <p>Chega de ficha de papel e de dúvida na porta. Entrada com foto, alergias à vista e retirada com código, no celular da sua equipe.</p>
+        <div class="s-acoes"><a class="g-btn g-btn--primary g-btn--lg k-pulsa" href="#contato">Quero saber mais <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="g-btn g-btn--outline g-btn--lg k-claro" href="#dores">Ver o que resolve</a></div>
+        <div class="k-pontos" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="k-palco" aria-hidden="true">
+        <div class="k-mancha"></div>
+        <div class="k-fone k-fone-hero"><img class="" src="app/ajuda/kids/img/p080.jpg" alt="" width="520" height="1125"></div>
+        <div class="k-bolha k-b1"><small>Código de retirada</small><b>4827</b></div>
+        <div class="k-bolha k-b2"><small>Sofia · 5 anos</small><span class="g-badge">alergia na ficha</span></div>
+        <div class="k-bolha k-b3"><span class="k-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Entregue para Carla</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="k-fita" aria-hidden="true"><div><span>Ficha de papel perdida</span><span>Fila na porta da sala</span><span>Alergia esquecida</span><span>Pulseira improvisada</span><span>“Cadê a mãe dele?”</span><span>Professor que não veio</span><span>Autorização vencida</span><span>Ficha de papel perdida</span><span>Fila na porta da sala</span><span>Alergia esquecida</span><span>Pulseira improvisada</span><span>“Cadê a mãe dele?”</span><span>Professor que não veio</span><span>Autorização vencida</span></div></div>
+
+  <section id="dores" class="s-sec">
+    <div class="s-wrap">
+      <div class="s-tit k-anima"><img class="k-mascote" src="kids/curioso.png" alt="" width="96" height="96" loading="lazy"><span class="g-eyebrow">Problema → solução</span><h2>Seu domingo já passou por isso?</h2><p>Toque em uma situação e veja como o app responde.</p></div>
+      <div class="k-mostra">
+        <div class="k-abas"><button type="button" class="k-aba ativa" data-i="0" aria-pressed="true"><span class="k-fala">“Quem é essa moça que veio buscar o Pedro?”</span><span class="k-resp"><b>Só retira quem está autorizado</b>Na saída, a equipe digita o código e vê o rosto de cada pessoa autorizada antes de entregar.<img class="k-mini" src="app/ajuda/kids/img/p086.jpg" alt="Retirada com código e fotos das pessoas autorizadas" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button><button type="button" class="k-aba" data-i="1" aria-pressed="false"><span class="k-fala">“Ninguém me avisou que ela tem alergia.”</span><span class="k-resp"><b>O alerta aparece na porta</b>O aviso de alergia salta na tela já na entrada e acompanha a criança na lista da sala.<img class="k-mini" src="app/ajuda/kids/img/p078.jpg" alt="Entrada com aviso de alergia" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button><button type="button" class="k-aba" data-i="2" aria-pressed="false"><span class="k-fala">“A autorização desse menino está em dia?”</span><span class="k-resp"><b>Pendência trava a entrada</b>Autorização e foto valem 12 meses. Venceu, o app avisa e diz exatamente o que falta.<img class="k-mini" src="app/ajuda/kids/img/p057.jpg" alt="Ficha com entrada travada e o que falta" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button><button type="button" class="k-aba" data-i="3" aria-pressed="false"><span class="k-fala">“Precisamos chamar a mãe no meio do culto.”</span><span class="k-resp"><b>Um toque e a mensagem vai</b>Textos prontos pelo WhatsApp da igreja, quando conectado, sem ninguém sair da sala.<img class="k-mini" src="app/ajuda/kids/img/p083.jpg" alt="Mensagem para o responsável com textos prontos" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button><button type="button" class="k-aba" data-i="4" aria-pressed="false"><span class="k-fala">“Sábado à noite e ainda falta professor.”</span><span class="k-resp"><b>A escala se monta sozinha</b>Ela respeita quem avisou que não pode. O líder revisa, publica e cada um confirma no celular.<img class="k-mini" src="app/ajuda/kids/img/p027.jpg" alt="Rascunho da escala automática" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button></div>
+        <div class="k-tela"><div class="k-fone k-pilha"><img class="ativa" src="app/ajuda/kids/img/p086.jpg" alt="Retirada com código e fotos das pessoas autorizadas" width="520" height="1125" loading="lazy"><img class="" src="app/ajuda/kids/img/p078.jpg" alt="Entrada com aviso de alergia" width="520" height="1125" loading="lazy"><img class="" src="app/ajuda/kids/img/p057.jpg" alt="Ficha com entrada travada e o que falta" width="520" height="1125" loading="lazy"><img class="" src="app/ajuda/kids/img/p083.jpg" alt="Mensagem para o responsável com textos prontos" width="520" height="1125" loading="lazy"><img class="" src="app/ajuda/kids/img/p027.jpg" alt="Rascunho da escala automática" width="520" height="1125" loading="lazy"></div></div>
+      </div>
+      <p class="k-nota">Situações ilustrativas. Telas do aplicativo com pessoas e dados fictícios.</p>
+    </div>
+  </section>
+
+  <section class="s-sec k-escuro">
+    <div class="s-wrap">
+      <div class="s-tit k-anima"><h2>Do improviso à tranquilidade</h2></div>
+      <div class="k-vs">
+        <article class="k-lado k-antes k-anima"><h3>Sem o 2Gather Kids</h3><ul><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></span>Ficha de papel que molha, rasga e some</li><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></span>Entrega “de olho”, confiando na memória</li><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></span>Alergia anotada em algum lugar</li><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></span>Correr pelo templo para achar os pais</li><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></span>Escala em grupo de mensagens</li></ul></article>
+        <article class="k-lado k-depois k-anima"><h3>Com o 2Gather Kids</h3><ul><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Cadastro na base de pessoas da igreja</li><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Código de 4 dígitos e foto conferida</li><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Alerta na entrada e na lista da sala</li><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Mensagem ao responsável pelo app</li><li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Escala automática com confirmação</li></ul></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="s-sec">
+    <div class="s-wrap">
+      <div class="s-tit k-anima"><h2>Tudo o que o ministério precisa, num lugar só</h2></div>
+      <div class="k-bento">
+        <article class="k-bloco k-g2 k-lav k-anima"><span class="k-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.500-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><h3>Retirada segura</h3><p>Código de 4 dígitos, rosto conferido e registro de quem levou, com horário.</p></article>
+        <article class="k-bloco  k-anima"><span class="k-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V5h14v16M9 9h2M13 9h2M9 13h2M13 13h2"/></svg></span><h3>Salas por idade</h3><p>Faixa de idade e capacidade, do berçário aos maiores.</p></article>
+        <article class="k-bloco  k-anima"><span class="k-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span><h3>Saúde protegida</h3><p>Dados cifrados, e cada abertura fica registrada.</p></article>
+        <article class="k-bloco k-coral k-anima"><span class="k-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg></span><h3>Escala automática</h3><p>Respeita indisponibilidade e permite troca autorizada pelo líder.</p></article>
+        <article class="k-bloco k-g2 k-anima"><span class="k-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg></span><h3>Família completa</h3><p>Responsáveis e outros adultos autorizados, na mesma base de pessoas da igreja.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="s-sec s-faixa">
+    <div class="s-wrap">
+      <div class="s-tit k-anima"><h2>Comece em três passos</h2></div>
+      <ol class="k-trilha">
+        <li class="k-anima"><span class="g-step__n">1</span><h3>Monte o Kids</h3><p>Cadastre salas, funções e equipe.</p></li>
+        <li class="k-anima"><span class="g-step__n">2</span><h3>Cadastre as crianças</h3><p>Ficha, autorização, foto e quem pode retirar.</p></li>
+        <li class="k-anima"><span class="g-step__n">3</span><h3>Abra o culto</h3><p>A equipe dá entrada e saída pelo celular.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="valor" class="s-sec k-valor">
+    <img class="k-giz k-v1" src="kids/estrela-amarela.png" alt="" aria-hidden="true"><img class="k-giz k-v2" src="kids/nuvem-rosa.png" alt="" aria-hidden="true">
+    <div class="s-wrap">
+      <div class="s-tit k-anima"><h2>Um preço só. A igreja toda coberta.</h2><p>Sem cobrança por criança e sem cobrança por check-in.</p></div>
+      <div class="k-planos">
+        <div class="k-plano k-anima">
+          <h3>Mensal</h3>
+          <p class="k-plano__valor">R$ 329,90<small>/mês</small></p>
+          <p class="k-plano__obs">Para começar sem compromisso anual.<br>Em 12 meses: R$ 3.958,80.</p>
+          <a class="g-btn g-btn--outline g-btn--lg" href="#contato" data-plano="Mensal">Quero o mensal</a>
+        </div>
+        <div class="k-plano k-plano--anual k-anima">
+          <span class="k-fitinha">2 meses grátis</span>
+          <h3>Anual</h3>
+          <p class="k-plano__de">A partir de</p>
+          <p class="k-plano__valor">R$ 274,92<small>/mês</small></p>
+          <p class="k-plano__obs">R$ 3.299 por ano.</p>
+          <p class="k-plano__ganho">Você economiza R$ 659,80</p>
+          <a class="g-btn g-btn--primary g-btn--lg k-pulsa" href="#contato" data-plano="Anual">Quero o anual</a>
+        </div>
+      </div>
+      <p class="k-nos">Nos dois planos</p>
+      <ul class="k-inclui k-anima"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Check-ins sem limite</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>WhatsApp com um número da sua igreja</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Escala da equipe com confirmação</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>30 minutos de suporte por mês</li></ul>
+    </div>
+  </section>
+
+  <section class="s-sec">
+    <div class="s-wrap">
+      <div class="s-tit k-anima"><h2>Perguntas que os líderes fazem</h2></div>
+      <div class="k-faq">
+        <details class="g-card k-anima"><summary>E se o responsável perder o código?</summary><p>A equipe escolhe a criança, confere o rosto de quem veio buscar pela foto e informa o motivo. A entrega fica marcada como feita sem código.</p></details>
+        <details class="g-card k-anima"><summary>Avó ou tio podem buscar a criança?</summary><p>Sim, se estiverem na ficha como autorizados, com foto e mais de 12 anos.</p></details>
+        <details class="g-card k-anima"><summary>Precisa de computador?</summary><p>Não. A equipe usa o celular. As etiquetas, de 62 × 29 mm, pedem uma impressora.</p></details>
+        <details class="g-card k-anima"><summary>Como ficam os dados de saúde?</summary><p>Alergias, doenças e medicamentos ficam cifrados, e cada abertura é registrada.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="s-sec s-final">
+    <div class="s-wrap k-anima">
+      <img class="k-mascote" src="kids/simbolo-lavanda.png" alt="" width="140" loading="lazy"><h2>No próximo culto, pais tranquilos e equipe segura.</h2>
+      <p>2Gather Kids faz parte do 2Gather: pessoas, células (GCs), cultos, escalas e financeiro no mesmo lugar.</p>
+      <form id="contato" class="k-form" novalidate>
+        <h3>Fale com a gente</h3>
+        <div class="g-field"><label class="g-label" for="f-nome">Seu nome</label><input class="g-input" id="f-nome" name="nome" autocomplete="name" required></div>
+        <div class="g-field"><label class="g-label" for="f-igreja">Igreja e cidade</label><input class="g-input" id="f-igreja" name="igreja" autocomplete="organization" required></div>
+        <div class="g-field"><label class="g-label" for="f-plano">Plano de interesse</label><select class="g-select" id="f-plano" name="plano"><option>Ainda não sei</option><option>Anual</option><option>Mensal</option></select></div>
+        <div class="g-field"><label class="g-label" for="f-msg">Mensagem (opcional)</label><textarea class="g-textarea" id="f-msg" name="msg" placeholder="Quantas crianças por culto? O que mais incomoda hoje?"></textarea></div>
+        <p class="k-erro" role="alert" hidden>Preencha seu nome e a igreja.</p>
+        <button class="g-btn g-btn--primary g-btn--lg" type="submit" value="whatsapp">Enviar pelo WhatsApp</button>
+        <button class="g-btn g-btn--outline g-btn--lg" type="submit" value="email">Enviar por e-mail</button>
+        <p class="k-nota">Abre o seu WhatsApp ou e-mail com a mensagem pronta. O site não guarda o que você escreve.</p>
+        <p class="k-nota">Direto: <a href="https://wa.me/5516997347822?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20o%202Gather%20Kids." target="_blank" rel="noopener">(16) 99734-7822</a> · <a href="mailto:contato@2gather.app.br?subject=Quero%20saber%20mais%20sobre%20o%202Gather%20Kids">contato@2gather.app.br</a></p>
+      </form>
+      <p class="k-mais"><a class="g-btn g-btn--outline g-btn--lg" href="./">Conhecer o 2Gather</a></p>
+    </div>
+  </section>
+  <div class="k-barra"><a class="g-btn g-btn--primary g-btn--lg k-pulsa" href="#contato">Quero saber mais <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+</main>
+
+<footer class="s-rodape">
+  <div class="s-wrap">
+    <span>© <span id="ano">2026</span> 2Gather · Juntos, tudo se conecta.</span>
+    <span><a href="app/">Entrar no app</a> · <a href="app/?instalar=1">Instalar o app</a> · <a href="privacidade">Privacidade</a> · <a href="excluir-conta">Excluir conta</a><span class="js-contato-rodape esconder"> · <a class="js-contato" href="#" data-origem="rodape">Contato: contato@2gather.app.br</a></span></span>
+  </div>
+</footer>
+
+<script src="landing.js?v=SITE-VIDEO-1"></script>
+<script src="kids-pagina.js?v=7"></script>
+</body>
+</html>

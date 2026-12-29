@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-produto="kids">
+<head>
+<!-- GERADO por scripts/gera-kids.mjs a partir de app/index.html. Não edite. -->
+<base href="../">
+<script src="./kids/porta.js?v=KIDS-APP-1"></script>
+<script src="./publico_porta.js?v=PUBLICO-2.KIDS-APP-1"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#FF8168">  <!-- ds-exception: meta theme-color não aceita var(); valor = --g-kids-coral -->
+<meta name="description" content="2Gather — gestão de GCs, cultos, Lar de Vida e pessoas da igreja.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="2Gather Kids">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="2Gather Kids">
+<title>2Gather Kids</title>
+<link rel="manifest" href="manifest-kids.webmanifest">
+<link rel="apple-touch-icon" href="kids/icons/apple-touch-icon.png">
+<link rel="shortcut icon" type="image/png" href="kids/icons/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design/tokens.css?v=DS-10.CADROT3.HERO1.CIDADE-1.KIDS-APP-1">
+<link rel="stylesheet" href="../design/legacy.css?v=DS-14">
+<link rel="stylesheet" href="../design/tema.css?v=TEMA-2.INICIO-A-1.CAD-MSG-1.RELAT-ABAS-1.CULTOS-TELA-1.MSG-TELAS-1.MSG-TELAS-3.TELAS-AJUSTES-1.INST-TELA-1.GAB-TELA-1.VARREDURA-GAB-1.BADGE-ESCURO-1">
+<link rel="stylesheet" href="../design/nav.css?v=NAV-1.BUSCA-1">
+<link rel="stylesheet" href="../design/inicio.css?v=GAB-5B.VARREDURA-GAB-1">
+<link rel="stylesheet" href="./login_ios.css?v=LOGIN-AVISO-3">
+<link rel="stylesheet" href="../design/kids.css?v=KIDS-APP-2">
+<style>/* APP-TRAVA-1: o app fica enquadrado como aplicativo — sem zoom de pinça, sem toque duplo para ampliar e sem arrastar a tela para os lados.
+   Mapa (Leaflet) e o enquadramento da foto têm regras próprias (classe) e continuam com seus gestos. */
+/* APP-TRAVA-2 (iPhone com iOS mais antigo: toques que não pegavam dentro do GC):
+   (1) touch-action "manipulation" no lugar de "pan-x pan-y": é o valor que o Safari do iPhone trata como toque rápido desde o iOS 9.3
+       (rola, sem toque duplo para ampliar); a pinça continua barrada pelo gesturestart no app.js.
+   (2) o corte lateral fica só no <html>: "overflow-x: hidden" no <body> transformava o body numa área de rolagem própria nos iPhones
+       sem "overflow-x: clip" (iOS 15 e anteriores) e o Safari passava a tratar o toque como rolagem. O "clip" só entra onde existe.
+   (3) todo item com ação (data-a) tem cursor de mão: no Safari do iPhone o toque num item que não é botão nem link só vira clique
+       para o app quando o item tem cursor: pointer. */
+html, body, body * { touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior-x: none; }
+html { max-width: 100%; overflow-x: hidden; }
+body { max-width: 100%; }
+@supports (overflow-x: clip) { html, body { overflow-x: clip; } }
+[data-a]:not(:disabled) { cursor: pointer; }
+.g2 > * { min-width: 0; }
+.g2 input, .g2 select, .g2 textarea { min-width: 0; max-width: 100%; }
+</style>
+<style>/* INICIO-LOGO-1: marca da igreja no topo; 2Gather pequeno no rodapé */
+.g-brand{display:none;align-items:center;gap:10px;color:var(--g-ink);text-decoration:none;min-width:0}
+.g-brand:hover{text-decoration:none}
+.g-brand img{width:40px;height:40px;border-radius:10px;object-fit:cover;flex-shrink:0;background:var(--g-surface)}
+.g-brand span{font-family:var(--g-font-display);font-weight:800;font-size:17px;line-height:1.15;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.g-sidebar .g-brand{margin:0 8px 28px}
+.g-app.tem-igr .g-brand{display:inline-flex}
+.g-app.tem-igr #g-side-logo{order:9;margin:auto 8px 0;padding-top:16px;font-size:14px;color:var(--g-muted)}
+.g-app.tem-igr .g-apphead .g-apphead__logo{display:none!important}
+.g-apphead .g-brand img{width:34px;height:34px;border-radius:9px}
+.g-apphead .g-brand span{font-size:16px}
+.g-rodape2g{display:none;justify-content:center;padding:24px 0 8px;font-size:13px;color:var(--g-muted)}
+.g-rodape2g .g-logo{font-size:14px;color:var(--g-muted)}
+@media (min-width:769px){.g-apphead .g-brand{display:none!important}}
+@media (max-width:768px){.g-app.tem-igr .g-rodape2g{display:flex}}
+/* INICIO-LOGO-2: em todas as páginas some a linha com logo/nome da igreja e status de sincronização abaixo do título;
+   fica só com aviso (sem conexão, falha, alteração não enviada) ou com o ícone do GC */
+.g-page-head:not(.tem-aviso):not(.eh-gc) .g-page-head__ctx{display:none}
+.g-page-head.tem-aviso:not(.eh-gc) .g-page-head__img{display:none}
+/* INICIO-LOGO-1: no Início some a linha com logo/nome da igreja acima da saudação (fica só se houver alteração não enviada) */
+.g-content:has(#main .ini-ola) .g-page-head:not(.tem-aviso),.g-content:has(#main > .g-greet) .g-page-head:not(.tem-aviso){display:none}
+</style>
+</head>
+<body>
+<div id="kids-abertura" role="img" aria-label="2Gather Kids — Aprender e brincar juntos"></div>
+<div id="erro"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div class="carregando" id="carregando"><div class="spin"></div><div id="carregando-txt">Carregando...</div></div>
+
+<!-- ═══════════ LOGIN ═══════════ -->
+<section id="s-login" class="g-auth lg-ios hide">
+  <!-- LOGIN-IOS-1: fotos de fundo (a 1ª carrega já; as outras depois), véu para o texto ficar legível -->
+  <div class="lg-fotos" aria-hidden="true"><i class="lg-f on" style="background-image:url(img/login-1.jpg?v=F2)"></i><i class="lg-f"></i><i class="lg-f"></i><i class="lg-f"></i><i class="lg-f"></i></div>
+  <div class="lg-veu" aria-hidden="true"></div>
+  <div class="g-auth__brand lg-marca">
+    <span class="g-logo g-logo--negative" aria-label="2Gather"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></span>
+    <img class="lg-g g-auth__church" src="icons/icon-192.png" alt="">
+    <div class="sub-lg g-sm"></div>
+    <p class="lg-slogan">Sua comunidade mais próxima.<br>Sua gestão mais simples.</p>
+  </div>
+  <div class="g-auth__card lg-acesso" id="lg-acesso">
+    <div id="lg-inicio" class="lg-passo">
+      <h1 class="lg-h">Que bom ver você!</h1>
+      <p class="lg-dica">Entre na sua conta para começar</p>
+      <div id="lg-google-slot"></div>
+      <button type="button" class="lg-bt lg-bt--coral" id="b-lg-email">Continuar com e-mail</button>
+    </div>
+    <div id="lg-email" class="lg-passo hide">
+      <button type="button" class="lg-volta" id="b-lg-volta" aria-label="Voltar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 class="lg-h">Entrar com e-mail</h1>
+      <form id="lg-form" action="#" method="post" novalidate>
+        <label class="lg-sr" for="l-usuario">Usuário ou e-mail</label>
+        <input class="lg-campo" id="l-usuario" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Usuário ou e-mail">
+        <label class="lg-sr" for="l-senha">Senha</label>
+        <div class="lg-senha">
+          <input class="lg-campo" id="l-senha" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Senha">
+          <button type="button" class="lg-ver" id="b-ver-senha" aria-pressed="false" aria-label="Mostrar senha"><svg class="lg-ver__ver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><svg class="lg-ver__ocultar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg></button>
+        </div>
+        <div id="l-aviso" class="lg-aviso hide" role="alert"></div>
+        <label class="lg-manter"><input type="checkbox" id="l-manter"> <span>Manter conectado neste aparelho</span></label>
+        <button type="submit" class="lg-bt lg-bt--coral" id="b-entrar">Entrar</button>
+      </form>
+      <div id="l-erro" class="lg-erro hide" role="alert"></div>
+      <a id="b-esqueci" class="lg-esq" role="button" tabindex="0">Esqueci a senha ou o usuário</a>
+      <div class="lg-face hide" id="lg-face">
+        <button type="button" class="lg-face__bt" id="b-passkey-login"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9v1M15 9v1M12 9v4h-1M9 16c2 1.5 4 1.5 6 0"/></svg><span>Entrar com Face ID neste aparelho</span></button>
+        <button type="button" class="lg-sw" id="lg-face-sw" role="switch" aria-checked="false" aria-label="Pedir o Face ID ao abrir esta etapa"></button>
+      </div>
+    </div>
+    <p class="lg-conta">Não tem uma conta? <a id="b-ir-cadastro" role="button" tabindex="0">Criar conta</a></p>
+    <p class="lg-termos">Ao continuar, você concorda com os <a id="b-termos" href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a id="b-politica" role="button" tabindex="0">Política de Privacidade</a>.</p>
+  </div>
+  <!-- LOGIN-IOS-1: pop-up de instalar o app (montado pelo app.js; aparece uma vez e some por alguns dias depois de "Agora não") -->
+  <div id="lg-inst" class="lg-inst hide" role="dialog" aria-modal="true" aria-labelledby="lg-inst-t"></div>
+</section>
+
+<!-- ═══════════ CADASTRO ═══════════ -->
+<section id="s-cadastro" class="g-auth hide">
+  <div class="g-auth__brand">
+    <span class="g-logo g-logo--lg" aria-label="2Gather"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></span>
+    <img class="lg-g g-auth__church" src="icons/icon-192.png" alt="">
+  </div>
+  <div class="g-card g-auth__card" id="cad-form">
+    <h1 class="g-h2">Solicitar acesso</h1>
+    <p class="g-page-head__sub lema">Seu cadastro será validado pela liderança.</p>
+    <label class="g-label" for="c-nome">Nome completo *</label><input id="c-nome" autocomplete="name">
+    <label class="g-label" for="c-usuario">Usuário de acesso *</label>
+    <input id="c-usuario" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: maria.silva">
+    <div class="g2">
+      <div><label class="g-label" for="c-fone">WhatsApp</label><input id="c-fone" type="tel" inputmode="numeric" placeholder="16991234567"></div>
+      <div><label class="g-label" for="c-email">E-mail *</label><input id="c-email" type="email" autocapitalize="none"></div>
+    </div>
+    <div class="g2">
+      <div><label class="g-label" for="c-senha">Senha *</label><input id="c-senha" type="password" autocomplete="new-password"></div>
+      <div><label class="g-label" for="c-senha2">Confirmar senha *</label><input id="c-senha2" type="password" autocomplete="new-password"></div>
+    </div>
+    <label class="g-label" for="c-gc">De qual GC você participa? <span class="g-muted" style="font-weight:400">(pode deixar em branco se ainda não participa)</span></label>
+    <select id="c-gc"><option value="">Carregando...</option></select>
+    <label class="g-label" for="c-papel">Função</label>
+    <select id="c-papel">
+      <option value="discipulo">Discípulo</option>
+      <option value="lider">Líder</option>
+      <option value="supervisor">Supervisor</option>
+      <option value="pastor">Pastor</option>
+      <option value="secretaria">Secretaria</option>
+      <option value="tesouraria">Tesouraria</option>
+      <option value="voluntario">Voluntário (cadastro de visitantes no culto)</option>
+      <option value="voluntarioLV">Voluntário Lar de Vida (visita casas)</option>
+      <option value="voluntarioInst">Voluntário Instituto (agenda atendimentos)</option>
+      <option value="profissional">Profissional de saúde (Instituto)</option>
+    </select>
+    <label class="g-label" for="c-obs">Observação (opcional)</label>
+    <textarea id="c-obs" rows="2" placeholder="Ex.: sou co-líder do GC Centro"></textarea>
+    <label class="g-check" style="align-items:flex-start;margin:14px 0 0;font-weight:500;line-height:20px">
+      <input type="checkbox" id="c-aceite" style="flex:0 0 20px;margin-top:0">
+      <span>Li e aceito a <a href="#" id="c-vpol">Política de Privacidade</a> e autorizo o uso dos meus dados para as atividades da igreja.</span></label>
+    <button class="g-btn g-btn--primary g-btn--lg" style="width:100%;margin-top:var(--g-s4)" id="b-cadastrar">Enviar cadastro</button>
+    <div id="c-erro" class="g-alert g-alert--danger hide" role="alert"></div>
+  </div>
+  <div class="g-card g-auth__card hide" id="cad-ok">
+    <h1 class="g-h2">Cadastro enviado</h1>
+    <div class="g-alert g-alert--success">Pronto! Sua solicitação foi para a liderança. Assim que for aprovada, você já consegue entrar com o usuário e a senha que criou.</div>
+    <button class="g-btn g-btn--secondary" style="width:100%;margin-top:var(--g-s4)" id="b-cad-voltar">Voltar ao login</button>
+  </div>
+  <div class="g-auth__links">
+    <a id="b-ir-login" role="button" tabindex="0">Já tenho cadastro — entrar</a>
+    <a id="b-politica2" class="g-muted" role="button" tabindex="0">Política de privacidade</a>
+  </div>
+</section>
+
+<!-- ═══════════ APP (shell do DESIGN.md §6) ═══════════ -->
+<section id="s-app" class="hide">
+  <div class="g-app">
+    <aside class="g-sidebar" aria-label="Menu principal">
+      <a class="g-brand" href="#" data-a="nav" data-v="" id="g-side-igr" aria-label="Início"><img alt=""><span></span></a>
+      <a class="g-logo" href="#" data-a="nav" data-v="" id="g-side-logo" aria-label="2Gather — início"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></a>
+      <nav id="nav" class="g-sidebar__nav"></nav>
+    </aside>
+    <div class="g-main">
+      <header class="g-topbar g-apphead">
+        <button type="button" class="g-btn g-btn--ghost g-btn--icon g-apphead__back hide" id="b-voltar" aria-label="Voltar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <a class="g-brand" href="#" data-a="nav" data-v="" id="g-head-igr" aria-label="Início"><img alt=""><span></span></a>
+        <span class="g-logo g-apphead__logo" aria-label="2Gather"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></span>
+        <div class="g-topbar__actions">
+          <button type="button" class="g-btn g-btn--outline g-btn--sm hide" id="b-voltar-ger">‹ Rede</button>
+          <span class="g-badge g-badge--lavender" id="h-papel" style="display:none" aria-hidden="true"></span><!-- TOPO-NIVEL-1: nível sai do topo (fica no menu da foto); elemento mantido como âncora do sino e da foto -->
+        </div>
+      </header>
+      <div class="g-content">
+        <div class="g-page-head">
+          <div class="g-page-head__title">
+            <div class="g-page-head__icon" id="h-ico" aria-hidden="true"></div>
+            <div><h1 class="g-h2" id="h-tit">2Gather</h1>
+              <div class="g-page-head__sub g-page-head__ctx"><img class="g-page-head__img" id="h-img" src="icons/icon-192.png" alt=""><span id="h-sub">—</span></div></div>
+          </div>
+        </div>
+        <main id="main"></main>
+        <div class="g-rodape2g"><span class="g-logo" aria-label="2Gather"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></span></div>
+      </div>
+    </div>
+  </div>
+  <nav class="g-bottomnav" id="g-bnav" aria-label="Menu"></nav>
+</section>
+
+<!-- ═══════════ MODAIS ═══════════ -->
+<div class="modal" id="modal"><div class="sheet" id="modal-sheet" role="dialog" aria-modal="true"></div></div>
+<input type="file" id="foto-input" accept="image/*" class="hide">
+<input type="file" id="logo-input" accept="image/*" class="hide">
+<input type="file" id="icone-input" accept="image/*" class="hide">
+<input type="file" id="iconegc-input" accept="image/*" class="hide">
+<input type="file" id="msg-input" accept="image/*" class="hide">
+<input type="file" id="fp-cam" accept="image/*" capture="environment" class="hide">
+<input type="file" id="fp-gal" accept="image/*" class="hide">
+
+<!-- 2Gather v39 Build 69 - candidate homologation -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<script src="./config.js"></script>
+<script src="./app_v39_campos.js?v=CAMPOS-1.MSG-TELAS-2"></script>
+<script src="./app_v39.js?v=PASSKEY-1"></script>
+<script src="./app_v39_modules.js"></script>
+<script src="./app_v39_bridge.js"></script>
+<script src="./app_v39_runtime.js"></script>
+<script src="./app_v39_repository.js"></script>
+<script src="./app_v39_facade.js"></script>
+<script src="./app_v39_router.js"></script>
+<script src="./app_v39_cutover.js"></script>
+<script src="./app_v39_contracts.js"></script>
+<script src="./app_v39_permissions.js"></script>
+<script src="./app_v39_church_context.js"></script>
+<script src="./app_v39_session_guard.js"></script>
+<script src="./app_v39_resilience.js"></script>
+<script src="./app_v39_cache.js"></script>
+<script src="./app_v39_mutation.js"></script>
+<script src="./app_v39_integration.js"></script>
+<script src="./app_v39_user_view.js"></script>
+<script src="./app_v39_announcements_view.js"></script>
+<script src="./app_v39_prayers_view.js"></script>
+<script src="./app_v39_finance_view.js"></script>
+<script src="./app_v39_finance_reports.js"></script>
+<script src="./app_v39_solidarity_view.js"></script>
+<script src="./app_v39_market.js"></script>
+<script src="./app_v39_market_delivery.js"></script>
+<script src="./app_v39_market_flow.js"></script>
+<script src="./app_v39_market_inventory.js"></script>
+<script src="./app_v39_market_inventory_view.js"></script>
+<script src="./app_v39_market_closure.js"></script>
+<script src="./app_v39_market_summary.js"></script>
+<script src="./app_v39_pharmacy.js"></script>
+<script src="./app_v39_pharmacy_delivery.js"></script>
+<script src="./app_v39_pharmacy_flow.js"></script>
+<script src="./app_v39_pharmacy_summary.js"></script>
+<script src="./app_v39_pharmacy_evidence.js"></script>
+<script src="./app_v39_stock_ui.js"></script>
+<script src="./app_v39_institute.js"></script>
+<script src="./app_v39_ui_actions.js"></script>
+<script src="./app_v39_encounters.js"></script>
+<script src="./app_v39_alerts.js"></script>
+<script src="./app_v39_sync.js"></script>
+<script src="./app_v39_events_meetings.js"></script>
+<script src="./app_v39_events_meetings_ui.js"></script>
+<script src="./app_v39_classes_participants.js"></script>
+<script src="./app_v39_classes_participants_ui.js"></script>
+<script src="./app_v39_training_read.js"></script>
+<script src="./app_v39_institute_closure.js"></script>
+<script src="./app_v39_institute_care.js"></script>
+<script src="./app_v39_institute_care_ui.js"></script>
+<script src="./app_v39_clinical_records.js"></script>
+<script src="./app_v39_health.js"></script>
+<script src="./app_v39_password_recovery.js?v=LOGIN-AVISO-4"></script>
+<script src="./app_v39_p1.js?v=P1.2"></script>
+<script src="./app_v39_p1_contracts_gc_culto_evento.js?v=P1.4.12-AGENDA-PERIODO-1.AGENDA-ACOES-1.AGENDA-DATAS-1.MSG-TELAS-2.GEO-GC-2"></script>
+<script src="./app_v39_p1_qa.js?v=P1.2"></script>
+<script src="./app.js?v=CONTRASTE-1.JA-MEMBRO-1.DELEG-3-gab5d.CAD-MSG-1.CALMIN-1.RELAT-ABAS-1.PRES-2.CULTOS-TELA-1.PALAVRA-FAIXA-1.FAIXA-IMG-1.TREIN-TELA-1.MSG-TELAS-1.MSG-TELAS-2.MSG-TELAS-3.TELAS-AJUSTES-1.INST-TELA-1.BI-1.REABRIR-1.FIN-P2A.PALAVRA-GAB-1.AUTO-TRAVA-1.AUTO-TRAVA-2.JANELAS-1.LOGIN-AVISO-3.GC-TEXTO-2H-1.LOGIN-AVISO-4.GC-TRAVA48-1.LOGIN-ERROS-1.GEO-GC-2.CIDADE-1.KIDS-APP-1"></script>
+<script src="./lib/municipios.js?v=CIDADE-1"></script>
+<script src="./app_v39_feriados.js?v=FERIADOS-1"></script>
+<script src="./app_v39_bloqueios.js?v=BLOQUEIO-1.BLOQUEIO-2.BLOQUEIO-3"></script>
+<script src="./app_v39_calendario.js?v=CAL-PREF-1"></script>
+<script src="./app_v39_locais.js?v=LOCAIS-3.MSG-TELAS-2"></script>
+<script src="./app_v39_planejamento.js?v=GAB-5D"></script>
+<script src="./app_v39_bi.js?v=BI-1"></script>
+<script src="./app_v39_bi_mod.js?v=BI-2"></script>
+<script src="./app_v39_bi_exp.js?v=BI-3"></script>
+<script src="./app_v39_lgpd.js?v=LGPD-4"></script>
+<script src="./app_v39_cadastro_acesso.js?v=ACESSO-14.SENHA-2"></script>
+<script src="./app_v39_google.js?v=LOGIN-IOS-1.SENHA-2.MSG-TELAS-3"></script>
+<script src="./app_v39_passkey.js?v=LOGIN-IOS-1.MSG-TELAS-3"></script>
+<script src="./app_v39_login.js?v=LOGIN-FOTOS-1"></script>
+<script src="./app_v39_convite.js?v=CONVITE-APP-2.SENHA-2"></script>
+<script src="./app_v39_versiculos.js?v=PALAVRA-FAIXA-1"></script>
+<script src="./app_v39_publico.js?v=PALAVRA-FAIXA-1.PALAVRA-X-1.MSG-TELAS-3.PALAVRA-GAB-1.JANELAS-1"></script>
+<script src="./app_v39_atalhos.js?v=ATALHOS-GRADE-1.GAB-2.GAB-4.KIDS-APP-1"></script>
+<script src="./app_v39_usuarios_acesso.js?v=USUARIOS-50.DELEG-1.GAB-2.SENHA-2.MSG-TELAS-1"></script>
+<script src="./app_v39_delegacao.js?v=DELEG-3.MSG-TELAS-2"></script>
+<script src="./app_v39_acesso_gc.js?v=ACESSO-GC-2"></script>
+<script src="./app_v39_cpf_opcional.js?v=CPF-3.DS-9.MSG-TELAS-2"></script>
+<script src="./app_v39_correcoes.js?v=correcao-10.DS-9.ESCURO-1.PALAVRA-FAIXA-1.FAIXA-IMG-1.FAIXA-IMG-2.FAIXA-IMG-3"></script> 
+<script src="./app_v39_setores.js?v=SETOR-3.MSG-TELAS-2.VARREDURA-GAB-1"></script> 
+<script src="./app_v39_financeiro.js?v=FIN-ENCERRAR-1.VALOR-1.VAQ-1.VAQ-3.CSV-1.MSG-TELAS-2.MSG-TELAS-3.FIN-CRIT-1.FIN-P2A.FIN-P2B.AUTO-TRAVA-2.FIN-P3B.FIN-P4.FIN-P4B"></script>
+<script src="./app_v39_fin_entidades.js?v=FIN-ALL-14.2.DS-9.PRES-2"></script>
+<script src="./app_v39_fin_grupo.js?v=FIN-GRP-1.DS-9.VALOR-1.FIN-P2B.FIN-P3B"></script>
+<script src="./app_v39_treinamentos.js?v=TRN-4.DS-9.ATEND-ETQ-1.AUTO-TRAVA-2"></script> 
+<script src="./app_v39_mural.js?v=MURAL-3"></script> 
+<script src="./app_v39_instituto.js?v=INST-12.DS-9.VALOR-1.TELAS-1.MSG-TELAS-3"></script>
+<script src="./app_v39_gabinete.js?v=GAB-7.MSG-TELAS-1.GAB-TELA-1.VARREDURA-GAB-1.PALAVRA-GAB-1.AUTO-TRAVA-1"></script>
+<script src="./app_v39_inst_compra.js?v=COMPRA-1.DS-1.PROMPT-1.VALOR-1.MSG-TELAS-3"></script>
+<script src="./app_v39_inst_prontuario.js?v=PRONT-2"></script>
+<script src="./app_v39_popups.js?v=POPUP-5.DS-2.TELAS-3.MSG-TELAS-1.JANELAS-1"></script>
+<script src="./app_v39_ministerios.js?v=MIN-39.KIDS-24.VAQ-1.BLOQUEIO-2.MIN-VOLTAR-1.DELEG-3.MSG-TELAS-1.TELAS-AJUSTES-1.GAB-TELA-1.MIN-INICIO-1.VARREDURA-GAB-1.GC-TEXTO-2H-1.KIDS-APP-1"></script>
+<script src="./app_v39_vaquinha.js?v=VAQ-3.MSG-TELAS-3"></script>
+<script src="./app_v39_min_escala.js?v=MIN-ESC-10.FERIADOS-1.BLOQUEIO-1.ESC-EVENTO-1.GAB-TELA-1.AUTO-TRAVA-1"></script>
+<script src="./app_v39_repertorio.js?v=REP-8.ESC-EVENTO-1.VARREDURA-GAB-1"></script>
+<script src="./app_v39_min_inicio.js?v=MIN-INICIO-1"></script>
+<script src="./app_v39_evento.js?v=EVT-5.ESCALA-EVENTO-1.MSG-TELAS-3"></script>
+<script src="./app_v39_kids.js?v=KIDS-31.GC-TEXTO-2H-1.KIDS-APP-1"></script>
+<script src="./app_v39_esc_auto.js?v=ESC-AUTO-4.ESC-EVENTO-1.MSG-TELAS-3"></script>
+<script src="./app_v39_escala.js?v=ESCALA-14.MIN-ESC-1.PUSH-3.EMAIL-AVISOS-1.LIMPAR-1.NAV-1.PUBLICO-3.PUBLICO-5.PUBLICO-7.PUBLICO-9.ATALHOS-GRADE-1.GAB-3"></script>
+<script src="./app_v39_tempo_real.js?v=RT-1"></script>
+<script src="./app_v39_lv_visita.js?v=LV-DECISAO-1.DS-9.ATEND-ETQ-1.LV-ALERTA-1.LV-EXCECAO-1.RELAT-ABAS-1.AUTO-TRAVA-2"></script>
+<script src="./app_v39_comresp.js?v=COM-RESP-2.VALOR-1"></script>
+<script src="./app_v39_atend.js?v=ATEND-PODE-1.ATEND-IA-2.ATEND-FILA-1.AGENDA-1.GRUPOS-1.CANAIS-1.PUBLICO-EXTRA-1.ENVIOS-LAYOUT-1.ATEND-LIMPAR-1.ATEND-LIMPAR-2.COM-REC-1.COM-REC-1B.COM-REC-1C.WA-GRUPOS-1.ENVIOS-ABAS-1.COM-REC-1D.ENVIO-VOL-1.ENVIO-24H-1.WA-GRUPOS-2.WA-GRUPOS-3.COM-REC-1E.COM-RESP-1.COM-RESP-2.MSG-UNICO-1.GAB-3.MSG-TELAS-1.AUTO-TRAVA-1.AUTO-TRAVA-2.AUTO-TRAVA-3"></script>
+<script src="./app_v39_push.js?v=PUSH-4.TELAS-AJUSTES-1"></script>
+<script src="./app_v39_tema.js?v=TEMA-1"></script>
+<script src="./ajuda/indice.js?v=AJUDA-1"></script>
+<script src="./app_v39_nav.js?v=NAV-1.INICIO-3.MSG-UNICO-1.BUSCA-1.GAB-2.GAB-4.AJUDA-1"></script>
+<script src="./app_v39_kids_marca.js?v=KIDS-APP-1"></script>
+<script src="./app_v39_qa.js"></script>
+</body>
+
+</html>

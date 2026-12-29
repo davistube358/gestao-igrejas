@@ -26,6 +26,11 @@
   --g-surface: #FFFFFF;
   --g-placeholder: #D9D3C8;      /* somente placeholders de foto nas referências */
 
+  /* ---- 2Gather Kids (arte aprovada; usados só em design/kids.css) ---- */
+  --g-kids-coral: #FF8168; --g-kids-lavanda: #CBC4ED; --g-kids-amarelo: #F2C45A; --g-kids-agua: #7BC4B8;
+  --g-kids-navy: #1B1F3B; --g-kids-creme: #FFFBF5;
+  --g-on-kids-coral: #FFFFFF;   /* ds-exception: arte 2Gather Kids aprovada */
+
   /* ---- Funcionais ---- */
   --g-success: #1F8A5B; --g-success-soft: #E3F4EC; --g-success-ink: #17704A;  /* -ink: texto AA sobre o -soft e o branco */
   --g-warning: #C98A12; --g-warning-soft: #FBF0DA;

@@ -566,7 +566,7 @@
       return '<button class="g-btn g-btn--secondary" data-k="qrGerar" data-v="' + esc(a.pessoaId) + '" style="width:100%;margin-bottom:8px">' + esc(a.nome) + (a.parentesco ? ' (' + esc(a.parentesco) + ')' : '') + '</button>';
     }).join('') + '<button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
   }
-  function urlQr(token) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'confirmar.html#' + token; }
+  function urlQr(token) { return new URL('confirmar.html', document.baseURI).href + '#' + token; }
   function libQr() {
     if (window.qrcode) return Promise.resolve();
     return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
