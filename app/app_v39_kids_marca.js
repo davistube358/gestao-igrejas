@@ -1,11 +1,11 @@
 /* 2Gather Kids · KIDS-APP-1: só aparência e entrada do Kids (design/kids.css). Não muda regra, permissão nem chamada de escrita.
    - Porta própria (/app/kids/): com sessão, abertura e direto no ministério de tipo "kids"; sem ministério Kids, tela "Ops!".
    - Em qualquer porta: marca #g2min e #modal com data-kids quando o ministério aberto é o Kids, e mostra a abertura rápida
-     uma vez por sessão a quem entra no Kids por dentro do 2Gather. O Início não é tocado. */
+     cada vez que a pessoa entra no Kids por dentro do 2Gather. O Início não é tocado. */
 (function () {
   'use strict';
   if (window.G2_KIDS_MARCA) return;
-  window.G2_KIDS_MARCA = { versao: 'KIDS-APP-1' };
+  window.G2_KIDS_MARCA = { versao: 'KIDS-APP-3' };
   var H = document.documentElement, KIDS = H.getAttribute('data-produto') === 'kids';
   var MINIMO_MS = 1200, LIMITE_MS = 9000;
   function $(id) { return document.getElementById(id); }
@@ -49,6 +49,7 @@
     if (!S || !S.atual) return false;
     return (S.lista || []).some(function (m) { return m.id === S.atual && m.tipo === 'kids'; });
   }
+  var dentro = false;
   function marca(el, sim) {
     if (!el || el.hasAttribute('data-kids') === sim) return;
     if (sim) el.setAttribute('data-kids', ''); else el.removeAttribute('data-kids');
@@ -56,14 +57,13 @@
   function marcar() {
     var el = $('g2min'), sim = !!el && String(cfg().aba || '') === 'ministerios' && ministerioKids();
     marca(el, sim); marca($('modal'), sim);
+    var M = window.G2_MIN;   // saiu do Kids (outra aba ou a lista de ministérios): a próxima entrada mostra a abertura de novo
+    if (String(cfg().aba || '') !== 'ministerios' || !(M && M._s && M._s.atual)) dentro = false;
     if (!sim) return;
     if (!el.querySelector('.kids-marca')) el.insertAdjacentHTML('afterbegin', '<div class="kids-marca"><img src="kids/img/logo-horizontal.webp" alt="2Gather Kids"></div>');
     if (KIDS) return;
-    try {   // entrou no Kids por dentro do 2Gather: abertura rápida, uma vez por sessão
-      if (sessionStorage.getItem('g2_kids_abertura')) return;
-      sessionStorage.setItem('g2_kids_abertura', '1');
-    } catch (e) { return; }
-    abrirAbertura(); setTimeout(fecharAbertura, 900);
+    if (dentro) return;   // já está no Kids: redesenho ou troca de aba não repete a abertura
+    dentro = true; abrirAbertura(); setTimeout(fecharAbertura, MINIMO_MS);
   }
   var main = $('main'), modal = $('modal');
   if (main) new MutationObserver(marcar).observe(main, { childList: true, subtree: true });
