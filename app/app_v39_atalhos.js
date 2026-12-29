@@ -85,7 +85,56 @@
     }
   });
 
-  window.G2_ATALHOS = { lista: lista, cabecalho: cabecalho };
+  /* ───── KIDS-APP-1: atalho fixo "Kids" (1º cartão do Início). Não é editável nem conta no limite; não dá permissão nova.
+     Regra: ministério de tipo "kids" ativo em que a pessoa tem papel (meuPapel: admin = ministries.manage, líder ou equipe),
+     a mesma do cartão de escala do Kids. Quem só enxerga a lista (ministries.view) segue entrando por Ministérios. ───── */
+  var kChave = '', kId = null, kBuscando = false, kFeito = false, kFalhas = 0;
+  function kidsDe(l) {
+    return (l || []).filter(function (m) { return m.tipo === 'kids' && m.status === 'active' && m.meuPapel; })[0] || null;
+  }
+  function igreja() {
+    var V = window.G2_V39 || {};
+    try { var c = V.churchContext && V.churchContext.ensure && V.churchContext.ensure(); if (/^[0-9a-f-]{36}$/i.test(c || '')) return c; } catch (e) { /* segue */ }
+    return String((cfg().usuario || {}).igrejaId || '');
+  }
+  function kGuardar(id) { kId = id; try { localStorage.setItem('g2_atl_kids_' + kChave, id || ''); } catch (e) { /* sem armazenamento */ } }
+  function kBuscar() {
+    var chave = kChave, ig = igreja(), V = window.G2_V39 || {};
+    if (kFeito || kBuscando) return;
+    kBuscando = true;
+    Promise.resolve(!V.client && V.init ? V.init() : null).then(function () {
+      if (!V.client) throw new Error('sem conexão');
+      return V.client.schema('app').rpc('v39_min_list', { p_church_id: ig });
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      if (chave !== kChave) return;
+      var k = kidsDe(r.data), novo = k ? k.id : null, mudou = novo !== kId;
+      kFeito = true; kGuardar(novo); if (mudou) redesenhar();
+    }).catch(function () { if (chave === kChave && ++kFalhas < 4) setTimeout(function () { if (chave === kChave) kBuscar(); }, 4000 * kFalhas); else if (chave === kChave) kFeito = true; })
+      .then(function () { if (chave === kChave) kBuscando = false; });
+  }
+  /** HTML do cartão (vazio para quem não tem acesso). Chamado a cada desenho do Início. */
+  function kids() {
+    var c = conta(), ig = c && igreja(); if (!c || !ig) return '';
+    if (kChave !== c + '_' + ig) {
+      kChave = c + '_' + ig; kBuscando = false; kFeito = false; kFalhas = 0;
+      try { kId = localStorage.getItem('g2_atl_kids_' + kChave) || null; } catch (e) { kId = null; }
+    }
+    var M = window.G2_MIN, S = M && M._s;
+    if (S && S.doAtalho) { S.doAtalho = false; S.atual = null; }   // voltou ao Início: Ministérios abre na lista
+    /* a lista que a tela de Ministérios já carregou é mais nova que a guardada (pausou/reativou o Kids) */
+    if (S && S.lista && S.igreja === ig && !S.carregando && !S.erro && !S.semServidor) { var k = kidsDe(S.lista); kGuardar(k ? k.id : null); kFeito = true; }
+    else kBuscar();
+    return kId ? '<button type="button" class="g-tile g2-kids-atl" data-kids-atl="' + esc(kId) + '" aria-label="Kids"></button>' : '';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-kids-atl]'); if (!b) return;
+    var M = window.G2_MIN; if (!M || !M.abrir) return toast('Ministérios ainda está carregando. Tente de novo.');
+    M.abrir(b.getAttribute('data-kids-atl'), 'inicio');   // a abertura rápida e a marca ficam com app_v39_kids_marca.js
+    M._s.doAtalho = true;
+  });
+
+  window.G2_ATALHOS = { lista: lista, cabecalho: cabecalho, kids: kids, kidsDe: kidsDe };
   /* a primeira tela pode ter sido desenhada antes deste modulo carregar */
   if (N() && cfg().token && window.__gc) window.__gc.render();
   console.log('[2Gather] atalhos ATALHOS-GRADE-1');

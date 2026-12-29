@@ -2320,7 +2320,8 @@ function blocoModulos() {
   var mods = modulosDisponiveis(), naBarra = window.G2_NAV && !mods.concat(abasAtuais()).some(function (x) { return x.id === 'pessoas'; });
   var meus = window.G2_ATALHOS && G2_ATALHOS.lista(mods);   // ATALHOS-GRADE-1: quem escolheu atalhos vê só eles (e o que tem pendência)
   if (meus) mods = meus; else if (naBarra) mods = mods.filter(function (x) { return x.id !== 'membros'; });
-  return '<div class="g-tiles g-tiles--auto" style="--g2-col:' + Math.max(meus ? 6 : 4, Math.ceil(mods.length / 2)) + '">' + mods.map(function (x) {
+  var kids = window.G2_ATALHOS && G2_ATALHOS.kids ? G2_ATALHOS.kids() : '';   // KIDS-APP-1: atalho fixo, 1º cartão, só para quem acessa o Kids
+  return '<div class="g-tiles g-tiles--auto" style="--g2-col:' + Math.max(meus ? 6 : 4, Math.ceil((mods.length + (kids ? 1 : 0)) / 2)) + '">' + kids + mods.map(function (x) {
     return '<button type="button" class="g-tile' + (x.breve ? ' is-soon' : '') + '" ' + (x.at || 'data-a="modulo" data-v="' + x.id + '"') + ' data-area="' + areaModulo(x.id) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true">' + (x.svg || (window.G2_NAV && G2_NAV.icone(x.id)) || x.ic) + '</svg><span class="g-tile__label">' + x.nome + '</span>' +
       (x.breve ? '<span class="g-badge g-badge--neutral g-tile__badge">em breve</span>' : x.n ? '<span class="g-count g-tile__badge" aria-label="' + x.n + ' pendente(s)">' + x.n + '</span>' : '') + '</button>';
@@ -10092,7 +10093,7 @@ function v39LinkSenhaPorEmail(email) {
   var pronto = (V.client && V.client.auth) ? Promise.resolve() : Promise.resolve(typeof V.init === 'function' ? V.init() : null);
   return pronto.then(function () {
     if (!V.client || !V.client.auth) return false;
-    return V.client.auth.resetPasswordForEmail(email, { redirectTo: new URL('./', location.href).href }).then(function (r) {
+    return V.client.auth.resetPasswordForEmail(email, { redirectTo: new URL('./', document.baseURI).href }).then(function (r) {
       if (r && r.error) console.warn('[2Gather][senha] link por e-mail', r.error.message || r.error);
       return !(r && r.error);
     });
