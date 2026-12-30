@@ -178,7 +178,10 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   function lerValor(s) {
     s = String(s == null ? '' : s).trim().replace(/[R$\s]/g, '');
     if (!s) return null;
-    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    if (s.indexOf(',') >= 0 && s.lastIndexOf('.') > s.lastIndexOf(',')) {   // FIN-P2D (F43): 1,234.56
+      if (!/^-?\d{1,3}(,\d{3})+\.\d*$/.test(s)) return null;
+      s = s.replace(/,/g, '');
+    } else if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
     else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');   // VALOR-1: 1.000 = mil
     var v = Number(s); return isFinite(v) ? Math.round(v * 100) / 100 : null;
   }
@@ -969,8 +972,8 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     var el = $('g2f-res'); if (!el || !RES.ov) return;
     var ov = RES.ov, contas = ov.contas || [], kD = S.ano + '-' + pad(S.mes), R = modeloPeriodo(kD + '-01', ymFim(kD), ov.livro || [], null);
     var sel = contas.filter(function (a) { return a.id === S.resConta; })[0], saldo = sel ? num(sel.saldoAtual) : contas.reduce(function (s, a) { return s + num(a.saldoAtual); }, 0);
-    var bar = function (rot, real, tot, cor, cls) { var pc = tot > 0 ? Math.min(100, Math.round(real / tot * 100)) : 0;
-      return '<div class="lin"><span>' + rot + '</span><span><b class="' + cls + '">' + brl(real) + '</b> <span class="g2f-mut">de ' + brl(tot) + '</span></span></div><div class="bar" role="img" aria-label="' + rot + ': ' + pc + '% realizado"><i style="width:' + pc + '%;background:' + cor + '"></i></div>'; };
+    var bar = function (rot, real, tot, cor, cls) { var pc = tot > 0 ? Math.round(real / tot * 100) : 0;
+      return '<div class="lin"><span>' + rot + '</span><span><b class="' + cls + '">' + brl(real) + '</b> <span class="g2f-mut">de ' + brl(tot) + '</span></span></div><div class="bar" role="img" aria-label="' + rot + ': ' + pc + '% realizado"><i style="width:' + Math.min(100, pc) + '%;background:' + cor + '"></i></div>'; };
     var falhas = avisoCorte([ov]) + avisoPrevisto();
     el.innerHTML = (falhas ? '<div style="grid-column:1/-1">' + falhas + '</div>' : '') + '<div class="c sal"><select data-c="resConta" aria-label="Conta do saldo"><option value="">Todas as contas</option>' + contas.map(function (a) { return '<option value="' + esc(a.id) + '"' + (sel && sel.id === a.id ? ' selected' : '') + '>' + esc(a.nome) + '</option>'; }).join('') + '</select>' +
       '<b class="' + (saldo < 0 ? 'g2f-neg' : '') + '">' + brl(saldo) + '</b><small>saldo atual</small></div>' +
@@ -1831,15 +1834,29 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
   function fatDoMes(cid, ano, mes) { return FATS.filter(function (s) { return s.cartaoId === cid && +s.ano === +ano && +s.mes === +mes; })[0] || null; }
   function impDoMes(cid, ano, mes) { return FATIMP.filter(function (i) { return i.cartaoId === cid && +i.ano === +ano && +i.mes === +mes; })[0] || null; }
 
+  /* FIN-P2D (F42): quanto do sistema se compara com o total do banco. Total igual à soma do arquivo não traz saldo anterior;
+     total digitado (ou só PDF) traz. Créditos do arquivo abatem: o sistema não lança crédito. */
+  function ladoSistema(s, imp) {
+    var comp = s ? num(s.compras) : 0, ant = s ? num(s.saldoAnterior) : 0, L = (imp && imp.linhas) || [], soma = 0, cred = 0, antNoArq = false;
+    L.forEach(function (l) {
+      if (l.tipo === 'credit') { cred += num(l.valor); soma -= num(l.valor); }
+      else { soma += num(l.valor); if (/saldo anterior|fatura anterior/i.test(l.descricao || '')) antNoArq = true; }
+    });
+    if (L.length && Math.abs(arr2(num(imp.total) - soma)) < 0.01 && !antNoArq) ant = 0;
+    var sist = arr2(comp + ant - cred);
+    return { sist: sist, ant: arr2(ant), cred: arr2(cred), antNoArq: antNoArq && ant > 0, dif: imp ? arr2(num(imp.total) - sist) : 0 };
+  }
+  function partesSistema(x) { return (x.ant > 0 || x.cred > 0) ? 'compras' + (x.ant > 0 ? ' + saldo anterior ' + brl(x.ant) : '') + (x.cred > 0 ? ' − créditos ' + brl(x.cred) : '') : 'compras desta fatura'; }
   /* compara as linhas da fatura do banco com as compras que o sistema já tem naquela fatura */
   function conferirFatura(inv) {
-    var s = fatDoMes(inv.cartaoId, inv.ano, inv.mes), sist = s ? arr2(s.compras) : 0;
-    var itens = ((s && s.itens) || []).map(function (i) { return { d: String(i.data).slice(0, 10), v: arr2(i.valor), u: false }; });
+    var s = fatDoMes(inv.cartaoId, inv.ano, inv.mes), ls = ladoSistema(s, inv);
+    var itens = ((s && s.itens) || []).filter(function (i) { return i.tipo !== 'saldo_anterior'; }).map(function (i) { return { d: String(i.data).slice(0, 10), v: arr2(i.valor), u: false }; });
     var linhas = (inv.linhas || []).map(function (l) {
       var sit;
       if (l.status === 'expense') sit = 'despesa';
       else if (l.status === 'ignored') sit = 'ignorada';
       else if (l.tipo === 'credit') sit = 'credito';
+      else if (ls.antNoArq && /saldo anterior|fatura anterior/i.test(l.descricao || '')) sit = 'sistema';
       else {
         var ix = -1, bd = 999;
         itens.forEach(function (it, k) {
@@ -1851,7 +1868,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       }
       return { l: l, sit: sit };
     });
-    return { s: s, sist: sist, dif: arr2(num(inv.total) - sist), linhas: linhas, sobra: itens.filter(function (i) { return !i.u; }).length,
+    return { s: s, sist: ls.sist, dif: ls.dif, ls: ls, linhas: linhas, sobra: itens.filter(function (i) { return !i.u; }).length,
       falta: linhas.filter(function (x) { return x.sit === 'falta'; }).length, ok: linhas.filter(function (x) { return x.sit === 'sistema'; }).length };
   }
   function cardFaturaImp(inv, ii) {
@@ -1859,8 +1876,9 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
     var h = '<div class="g-card"><div class="row g2f-mv" style="border:none;padding:0 0 8px"><span class="g2f-ri pri">' + ic('file') + '</span><div class="info"><div class="nm">' + esc(cartaoNome(inv.cartaoId)) + ' · fatura ' + pad(inv.mes) + '/' + inv.ano + '</div>' +
       '<div class="sb">' + esc((inv.vencimento ? 'vence ' + dataBR(inv.vencimento) + ' · ' : '') + 'origem: ' + ({ ofx: 'arquivo OFX', csv: 'arquivo CSV', pdf: 'PDF/foto', manual: 'informada à mão' }[inv.fonte] || inv.fonte)) + '</div></div>' +
       '<div class="g2f-acts g2f-noprint">' + (inv.arquivoPath ? bt('verComp', inv.arquivoPath, 'Comprovante', 'sec') : '') + (pode('financial.cards.manage') ? bt('cancFatura', inv.id, 'Cancelar', 'red') : '') + '</div></div>' +
-      '<div class="stats">' + stat('Fatura do banco', brl(inv.total), 'pri', 'file') + stat('Lançado no sistema', brl(c.sist), 'pri', 'card', '', c.s ? 'compras desta fatura' : 'ainda sem compras') +
+      '<div class="stats">' + stat('Fatura do banco', brl(inv.total), 'pri', 'file') + stat('Lançado no sistema', brl(c.sist), 'pri', 'card', '', c.s ? partesSistema(c.ls) : 'ainda sem compras') +
       stat('Diferença', batendo ? 'Confere ✓' : brl(c.dif), batendo ? 'in' : 'out', 'scale', batendo ? 'g2f-pos' : 'g2f-neg', batendo ? '' : (c.dif > 0 ? 'falta lançar no sistema' : 'sistema tem a mais')) + '</div>';
+    if (c.ls.cred > 0) h += '<div class="g2f-note" style="margin:6px 2px">O banco abateu ' + esc(brl(c.ls.cred)) + ' em créditos ou estornos. O sistema não lança crédito, então o valor em aberto nele fica maior nessa diferença.</div>';
     if (!(inv.linhas || []).length) {
       h += '<div class="g2f-note" style="margin:6px 2px">Esta fatura foi registrada só com o total (sem a lista de compras). A comparação é pelo valor. Para conferir compra por compra, importe o arquivo OFX ou CSV do banco.</div>';
     } else {
@@ -2224,7 +2242,7 @@ function itensAbertos(f) {
     var parcial = function (v) { return num(v.valor) > 0 && arr2(aberto - num(v.valor)) > 0.004; };
     var campos = [
       { t: 'info', l: 'Em aberto: ' + brl(aberto) + ' · vence ' + dataBR(venc) + '. Marque os itens que está pagando. Pagar a fatura não cria despesa nova (as compras já são as despesas).' +
-        (imp ? ' <b>Fatura do banco: ' + esc(brl(imp.total)) + '.</b>' + (Math.abs(arr2(num(imp.total) - num(f.compras))) >= 0.01 ? ' Há diferença de ' + esc(brl(arr2(num(imp.total) - num(f.compras)))) + ' entre o banco e o sistema: confira antes de pagar.' : ' Confere com o sistema.') : '') },
+        (imp ? ' <b>Fatura do banco: ' + esc(brl(imp.total)) + '.</b>' + (Math.abs(ladoSistema(f, imp).dif) >= 0.01 ? ' Há diferença de ' + esc(brl(ladoSistema(f, imp).dif)) + ' entre o banco e o sistema: confira antes de pagar.' : ' Confere com o sistema.') : '') },
       { k: 'itens', l: 'Itens a pagar', t: 'checks', o: itens.map(function (i) { return [i.id, (i.tipo === 'saldo_anterior' ? i.desc : dataBR(i.data) + ' · ' + i.desc + (i.parc ? ' · parcela ' + i.parc : '')) + ' · ' + brl(i.resta) + (i.pago > 0 ? ' (de ' + brl(i.valor) + ')' : '')]; }) },
       { k: 'data', l: 'Data do pagamento', t: 'date', v: hoje(), req: true },
       { k: 'valor', l: 'Valor pago', t: 'money', v: aberto, req: true, fill: { dep: 'itens', sempre: true, fn: function (v) { return Math.min(somaSel(v), aberto); } },
@@ -2381,7 +2399,7 @@ function itensAbertos(f) {
           }).join('') + '</div><div class="g2f-note">Despesas marcadas como cartão de crédito em Despesas. Depois de aprovadas, a Tesouraria lança na fatura e a compra passa a valer como despesa. Aprovar não paga nada.</div>';
         }
         h += '<h2 class="g-section-title">Faturas</h2><div class="g-card lp">' + (FATS.length ? FATS.map(function (s, i) {
-          var imp = impDoMes(s.cartaoId, s.ano, s.mes), dif = imp ? arr2(num(imp.total) - num(s.compras)) : 0;
+          var imp = impDoMes(s.cartaoId, s.ano, s.mes), dif = ladoSistema(s, imp).dif;
           return '<div class="row g2f-mv"><span class="g2f-ri amb">' + ic('receipt') + '</span><div class="info"><div class="nm">' + esc(s.cartao) + ' · ' + pad(s.mes) + '/' + s.ano + '</div><div class="sb">' + esc('vence ' + dataBR(s.vencimento) + ' · compras ' + brl(s.compras) + ' · pago ' + brl(s.pago)) + '</div>' +
             (imp ? '<div class="sb ' + (Math.abs(dif) < 0.01 ? 'g2f-pos' : 'g2f-neg') + '">Fatura do banco ' + esc(brl(imp.total)) + (Math.abs(dif) < 0.01 ? ' · confere ✓' : ' · diferença ' + esc(brl(dif))) + '</div>' : '') + '</div>' +
             '<div class="g2f-amt"><span>' + brl(s.aberto) + '</span>' + pill((ROT.fat[s.status] || s.status).toLowerCase(), s.status === 'paid' ? 'verde' : 'amarelo') + '</div>' +
@@ -2590,13 +2608,13 @@ function itensAbertos(f) {
       return '<div class="stats">' + stat('Acordado', brl(ac), 'pri', 'flag', '', 'soma dos compromissos') + stat('Já recebido', brl(rc), 'in', 'down', 'g2f-pos') + stat('A receber dos acordos', brl(aRec), 'amb', 'clock', '', 'combinado, ainda não pago') + '</div>' +
         '<div class="g-alert g-alert--warning">Esta campanha ainda não tem <b>meta</b>. Toque no lápis para informar o valor total que a campanha quer arrecadar; assim a tela mostra quanto já foi recebido e quanto ainda falta.</div>';
     }
-    var falta = arr2(Math.max(0, meta - rc)), semComp = arr2(Math.max(0, meta - ac)), pr = Math.min(100, Math.round(rc / meta * 100)), pa = Math.min(100, Math.round(ac / meta * 100));
+    var falta = arr2(Math.max(0, meta - rc)), semComp = arr2(Math.max(0, meta - ac)), pr = Math.round(rc / meta * 100), pa = Math.round(ac / meta * 100);   // FIN-P2D (F44): texto mostra o que passou; a barra para em 100%
     return '<div class="stats">' +
       stat('Meta da campanha', brl(meta), 'pri', 'target', '', 'valor total a arrecadar') +
       stat('Já recebido', brl(rc), 'in', 'down', 'g2f-pos', pr + '% da meta') +
       stat('Falta para a meta', brl(falta), falta > 0 ? 'amb' : 'in', 'flag', falta > 0 ? 'g2f-neg' : 'g2f-pos', falta > 0 ? 'ainda a arrecadar' : 'meta atingida 🎉') +
       stat('A receber dos acordos', brl(aRec), 'pri', 'clock', '', 'combinado, ainda não pago') + '</div>' +
-      '<div class="g2f-pl" role="img" aria-label="' + pr + '% da meta recebido e ' + pa + '% acordado"><i class="ac" style="width:' + pa + '%"></i><i class="rc" style="width:' + pr + '%"></i></div>' +
+      '<div class="g2f-pl" role="img" aria-label="' + pr + '% da meta recebido e ' + pa + '% acordado"><i class="ac" style="width:' + Math.min(100, pa) + '%"></i><i class="rc" style="width:' + Math.min(100, pr) + '%"></i></div>' +
       '<div class="g2f-note" style="margin:6px 2px 8px">Verde = já recebido (' + pr + '%) · azul claro = acordado (' + pa + '%). ' +
       (semComp > 0 ? 'Ainda faltam ' + esc(brl(semComp)) + ' em compromissos para cobrir a meta.' : 'Os compromissos já cobrem toda a meta.') + '</div>';
   }
@@ -3085,7 +3103,7 @@ function itensAbertos(f) {
     return out.join(' ');
   }
   function cardConv(g, i) {
-    var val = num(g.valor), gasto = num(g.gasto), rec = num(g.recebido), pc = val > 0 ? Math.min(100, Math.round(gasto / val * 100)) : 0, acts = [];
+    var val = num(g.valor), gasto = num(g.gasto), rec = num(g.recebido), pc = val > 0 ? Math.round(gasto / val * 100) : 0, acts = [];
     if (pode('financial.reports.view')) acts.push(bt('relConv', i, 'Prestação de contas'));
     if (pode('financial.accounts.manage')) acts.push(bt('editConv', i, 'Editar', 'sec'));
     if (pode('financial.accounts.manage') && ['closed', 'cancelled'].indexOf(g.status || 'active') < 0) acts.push(bt('fimConv', i, 'Finalizar', 'sec'), bt('excConv', i, 'Excluir', 'sec'));
@@ -3099,7 +3117,7 @@ function itensAbertos(f) {
       '<div class="stats">' + stat('Valor do convênio', val > 0 ? brl(val) : '—', 'pri', 'bank', '', num(g.contrapartida) > 0 ? 'contrapartida ' + brl(g.contrapartida) : '') +
         stat('Recebido', brl(rec), 'in', 'down', 'g2f-pos') + stat('Gasto', brl(gasto), 'out', 'up', 'g2f-neg', val > 0 ? pc + '% do valor' : '') +
         stat('Saldo na conta', brl(g.saldo), 'pri', 'wallet', num(g.saldo) < 0 ? 'g2f-neg' : '') + '</div>' +
-      (val > 0 ? '<div class="g2f-prog" role="img" aria-label="' + pc + '% do valor gasto"><i style="width:' + pc + '%"></i></div>' : '') +
+      (val > 0 ? '<div class="g2f-prog" role="img" aria-label="' + pc + '% do valor gasto"><i style="width:' + Math.min(100, pc) + '%"></i></div>' : '') +
       (g.comprometido != null && (num(g.despesasVinculadas) > 0 || num(g.comprometido) > 0) ? '<div class="g2f-note" style="margin-top:6px">Despesas vinculadas: <b>' + num(g.despesasVinculadas) + '</b> · comprometido <b>' + brl(g.comprometido) + '</b>' + (g.disponivel != null ? ' · disponível <b class="' + (num(g.disponivel) < 0 ? 'g2f-neg' : '') + '">' + brl(g.disponivel) + '</b>' : '') + '</div>' : '') +
       (al ? '<div style="margin-top:8px">' + al + '</div>' : '') + '</div>';
   }
@@ -3264,6 +3282,7 @@ function itensAbertos(f) {
   /* ───────────── eventos do Livro ───────────── */
   function achar(lista, id) { return (lista || []).filter(function (x) { return x.id === id; })[0] || null; }
   function acao(p) { return p.then(function (m) { if (m) toast(m); S.cache = null; recarregar(); dashCarregar(true); }).catch(function (e) { console.warn('[2Gather][fin]', e); toast(traduz(e)); }); }
+  function umaVez(b, fn) { if (b.disabled) return; b.disabled = true; return fn().then(function () { b.disabled = false; }); }   // FIN-P2D (F45): duplo clique
   function clique(ev) {
     var b = ev.target.closest && ev.target.closest('[data-a]');
     // atalhos do painel (Visão geral) dentro do Financeiro aberto
@@ -3302,7 +3321,7 @@ function itensAbertos(f) {
         return form('Fechar ' + MESES[S.mes - 1] + '/' + S.ano, [{ t: 'info', l: 'Depois de fechado, nada do mês muda até ser reaberto. Precisa estar sem pendências. O fechamento guarda o retrato do mês.' }, { k: 'obs', l: 'Observação', t: 'textarea' }], 'Fechar mês',
           function (x) { return rpc('v39_fin_close_period', C({ p_year: S.ano, p_month: S.mes, p_notes: x.obs || null })).then(function () { return 'Mês fechado.'; }); });
       case 'reabrir': return motivo('Reabrir ' + MESES[S.mes - 1] + '/' + S.ano, function (m) { return rpc('v39_fin_reopen_period', C({ p_year: S.ano, p_month: S.mes, p_reason: m })).then(function () { return 'Mês reaberto.'; }); }, 'Reabrir');
-      case 'conc': return acao(rpc('v39_fin_reconcile', C({ p_movement_id: v, p_on: true, p_statement_date: null })).then(function () { return 'Conciliado.'; }));
+      case 'conc': return umaVez(b, function () { return acao(rpc('v39_fin_reconcile', C({ p_movement_id: v, p_on: true, p_statement_date: null })).then(function () { return 'Conciliado.'; })); });
       case 'desconc': return acao(rpc('v39_fin_reconcile', C({ p_movement_id: v, p_on: false, p_statement_date: null })).then(function () { return 'Conciliação desfeita.'; }));
       case 'editMov': return editMov(v);
       case 'estornar': return motivo('Estornar lançamento', function (m) { return rpc('v39_fin_reverse_movement', C({ p_id: v, p_reason: m })).then(function () { return 'Estornado. O original continua no histórico.'; }); }, 'Estornar');
@@ -3334,7 +3353,7 @@ function itensAbertos(f) {
       case 'estPag': return motivo('Estornar pagamento', function (m) { return rpc('v39_fin_payment_reverse', C({ p_payment_id: v, p_reason: m })).then(function () { return 'Pagamento estornado.'; }); }, 'Estornar');
       case 'novaRec': return formRec(null);
       case 'editRec': return formRec(achar(RECS, v));
-      case 'gerarRec': return acao(rpc('v39_fin_recurrence_generate', C({ p_id: v })).then(function () { return 'Despesa gerada (rascunho). Envie para aprovação.'; }));
+      case 'gerarRec': return umaVez(b, function () { return acao(rpc('v39_fin_recurrence_generate', C({ p_id: v })).then(function () { return 'Despesa gerada (rascunho). Envie para aprovação.'; })); });
       case 'novaTransf':
         return form('Transferir entre contas', [
           { k: 'origemId', l: 'De (sai)', t: 'select', o: opContas(true), req: true }, { k: 'destinoId', l: 'Para (entra)', t: 'select', o: opContas(true), req: true },
@@ -3382,7 +3401,7 @@ function itensAbertos(f) {
         if (itensComId(f)) return formPagarFatura(f);
         var ct = (achar(S.cat.cartoes, f.cartaoId) || {}).contaId || '', imp = impDoMes(f.cartaoId, f.ano, f.mes);
         return form('Pagar fatura ' + f.cartao + ' · vence ' + dataBR(f.vencimento), [
-          { t: 'info', l: 'Em aberto no sistema: ' + brl(f.aberto) + '. Pagar a fatura não cria despesa nova (as compras já são as despesas).' + (imp ? ' <b>Fatura do banco: ' + esc(brl(imp.total)) + '.</b>' + (Math.abs(arr2(num(imp.total) - num(f.compras))) >= 0.01 ? ' Há diferença de ' + esc(brl(arr2(num(imp.total) - num(f.compras)))) + ' entre o banco e o sistema: confira antes de pagar.' : ' Confere com o sistema.') : '') },
+          { t: 'info', l: 'Em aberto no sistema: ' + brl(f.aberto) + '. Pagar a fatura não cria despesa nova (as compras já são as despesas).' + (imp ? ' <b>Fatura do banco: ' + esc(brl(imp.total)) + '.</b>' + (Math.abs(ladoSistema(f, imp).dif) >= 0.01 ? ' Há diferença de ' + esc(brl(ladoSistema(f, imp).dif)) + ' entre o banco e o sistema: confira antes de pagar.' : ' Confere com o sistema.') : '') },
           { k: 'data', l: 'Data', t: 'date', v: hoje(), req: true }, { k: 'valor', l: 'Valor pago', t: 'money', v: f.aberto, req: true },
           { k: 'contaId', l: 'Conta', t: 'select', o: opContas(true), v: ct, req: true }, { k: 'formaId', l: 'Forma', t: 'select', o: opFormas(true), req: true },
           { k: 'arq', l: 'Comprovante', t: 'file', req: true }, { k: 'obs', l: 'Observação', t: 'textarea' }
@@ -3390,7 +3409,7 @@ function itensAbertos(f) {
           return enviarComprovante(x.arq).then(function (ev2) { return rpc('v39_fin_card_statement_pay', C({ p_statement_id: f.id, p: { data: x.data, valor: x.valor, contaId: x.contaId, formaId: x.formaId, comprovanteId: ev2, obs: x.obs || null, chave: x._chave || uuid() } })); }).then(function () { return 'Fatura paga.'; });
         });
       }
-      case 'casar': { var pp = String(v).split('|'); return acao(rpc('v39_fin_statement_match', C({ p_line: pp[0], p_movement: pp[1] })).then(function () { return 'Linha conciliada.'; })); }
+      case 'casar': { var pp = String(v).split('|'); return umaVez(b, function () { return acao(rpc('v39_fin_statement_match', C({ p_line: pp[0], p_movement: pp[1] })).then(function () { return 'Linha conciliada.'; })); }); }
       case 'ignLinha': {
         var ln2 = achar(CONC && CONC.linhas, v);
         if (ln2 && ln2.status === 'ignored') return acao(rpc('v39_fin_statement_ignore', C({ p_line: v, p_reason: null })).then(function () { return 'Linha reativada.'; }));
