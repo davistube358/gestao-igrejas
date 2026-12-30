@@ -142,3 +142,7 @@ html[data-produto="kids"][data-kids-nav][data-kids-tela] #b-voltar { display: no
 html[data-produto="kids"][data-kids-nav].g2-gav-on #kids-nav { display: none; }
 html[data-produto="kids"][data-kids-nav] .g-apphead__logo { display: block; width: 156px; height: 40px; border-radius: var(--g-r-md); background: var(--g-kids-creme) url("../app/kids/img/logo-horizontal.webp") center / 140px auto no-repeat; }
 html[data-produto="kids"][data-kids-nav] .g-apphead__logo > * { display: none; }
+/* KIDS-APP-5: nada do menu do 2Gather na porta Kids (no computador, sem a barra lateral nem a busca de módulos) */
+html[data-produto="kids"][data-kids-nav] .g-app { grid-template-columns: minmax(0, 1fr) !important; }
+html[data-produto="kids"][data-kids-nav] .g-sidebar, html[data-produto="kids"][data-kids-nav] #g2-topbusca,
+html[data-produto="kids"][data-kids-nav] #g2-umenu [data-a="nav"] { display: none !important; }
