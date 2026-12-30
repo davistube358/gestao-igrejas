@@ -1958,7 +1958,9 @@ var IC_AVISOS = '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 
 var IC_PERFIL = '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>';
 var IC_LISTA = '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>';
 /** Barra inferior: no máximo 5 itens fixos (Início, Agenda, Pessoas, Avisos, Perfil). Os demais módulos ficam em blocos no Início. */
-function abasAtuais() {
+function licQuadro(x) { return !window.G2_LIC || G2_LIC.quadro(x.id); }
+function abasAtuais() { return abasDoModo().filter(licQuadro); }
+function abasDoModo() {
   if (cfg.modo === 'lv') {
     var A = [{ id: 'inicio', nome: 'Início', ic: IC_INICIO }];   // INICIO-1: tela de módulos (o cadastro de visitante abre pelo botão do topo e pelo cartão)
     if (temInst()) A.push({ id: 'instituto', nome: 'Instituto', ic: IC_INST });
@@ -2301,7 +2303,7 @@ function modulosDisponiveis() {
     if (x.id === 'lv') x.n = lvFila().length;
     if (x.id === 'lar') x.n = lvBadgeGC();
   });
-  return m;
+  return m.filter(licQuadro);   // LIC-MENU-1: só o que a igreja comprou
 }
 var IC_PLAN = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>';   // PLAN-1
 var IC_GAB = '<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5M9 10h.01M15 10h.01"/>';   // GAB-2
