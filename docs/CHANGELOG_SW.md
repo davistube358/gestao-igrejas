@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `finp2c` · FIN-P2C (números do Financeiro: consolidado, percentuais, avisos de falha e corte, botão Corrigir).
 - `licmenu1` · LIC-MENU-1 (menus e tela inicial seguem os módulos comprados; igreja só Kids abre o app Kids).
 - `kidsapp5` · KIDS-APP-5 (app Kids sem o menu do 2Gather: Minha conta própria, computador sem barra lateral).
 - `kidsapp4` · KIDS-APP-4 (tela inicial, menu e marca próprios no app Kids).

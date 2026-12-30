@@ -3,8 +3,8 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-finp2d';   // FIN-P2D (diferença da fatura com saldo anterior e créditos, valor 1,234.56, percentual acima de 100%, duplo clique). Antes: finp2c · FIN-P2C (números do Financeiro: consolidado, percentuais, avisos de falha e corte, botão Corrigir).
-var PRECACHE = ['./', './index.html', './manifest.webmanifest', './kids/', './kids/index.html', './manifest-kids.webmanifest', './kids/porta.js', './kids/img/carregando.webp', './app_v39_kids_marca.js', './app_v39_licenca.js', '../design/kids.css', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
+var VERSAO = '2gather-v39-finp2d';   // FIN-P2D (diferença da fatura com saldo anterior e créditos, valor 1,234.56, percentual acima de 100%, duplo clique). Antes: kidsprim1 · KIDS-PRIM-1 (primeiro acesso no app Kids).
+var PRECACHE = ['./', './index.html', './manifest.webmanifest', './kids/', './kids/index.html', './manifest-kids.webmanifest', './kids/porta.js', './kids/img/carregando.webp', './app_v39_kids_marca.js', './app_v39_kids_primeiro.js', './app_v39_licenca.js', '../design/kids.css', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSAO).then(function (c) {
