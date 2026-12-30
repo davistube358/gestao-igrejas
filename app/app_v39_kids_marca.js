@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.G2_KIDS_MARCA) return;
-  window.G2_KIDS_MARCA = { versao: 'KIDS-APP-4' };
+  window.G2_KIDS_MARCA = { versao: 'KIDS-APP-5' };
   var H = document.documentElement, KIDS = H.getAttribute('data-produto') === 'kids';
   var MINIMO_MS = 1200, LIMITE_MS = 9000;
   function $(id) { return document.getElementById(id); }
@@ -159,14 +159,13 @@
       linha('inicio', 'inicio', 'Início') + linha('agenda', 'agenda', 'Agenda e escalas') + linha('sala', 'sala', 'Check-in') +
       linha('criancas', 'criancas', 'Crianças e responsáveis') + linha('com', 'com', 'Comunicação') + linha('equipe', 'equipe', 'Equipe') +
       linha('salas', 'salas', 'Salas') + linha('mais', 'mais', 'Mais do Kids', 'Funções, indisponibilidade, vaquinha e ajustes') +
-      linha('busca', 'buscar', 'Buscar') + linha('conta', 'menu2g', 'Conta, sair e menu completo'));
+      linha('conta', 'conta', 'Minha conta', 'Meus dados, senha, sincronizar e sair'));
   }
   function ir(v) {
     if (v === 'com') return comunicacao();
     if (v === 'menu') return menuKids();
     G().fechar && G().fechar();
-    if (v === 'buscar') { var l = $('g2-lupa'); if (l) l.click(); return; }
-    if (v === 'menu2g') { var b = document.querySelector('[data-g2n="menu"]'); if (b) b.click(); return; }
+    if (v === 'conta') { var u = $('g2-ubtn'); if (u) u.click(); return; }   // o menu das iniciais (sem "Configurações" do 2Gather)
     if (v.indexOf('app:') === 0) { var id = v.slice(4); if (G().irAba) G().irAba(id === 'avisos' ? abaDoApp(['avisos', 'alertas']) : id); return; }
     irMin(v);
   }
@@ -178,7 +177,11 @@
   nav.innerHTML = [['inicio', 'Início'], ['agenda', 'Agenda'], ['sala', 'Check-in'], ['com', 'Mensagens'], ['menu', 'Menu']].map(function (a) {
     return '<button type="button" data-kn="' + a[0] + '">' + ico(a[0]) + '<span>' + a[1] + '</span></button>'; }).join('');
   var app = $('s-app'); if (app) app.appendChild(nav);
+  var foiKids = false;
   aposMarcar = function (el, sim) {
+    if (sim) foiKids = true;
+    // "Início" (voltar, logo) nesta porta é o Início do Kids, não o do 2Gather
+    else if (foiKids && idKids() && G().inicio && String(cfg().aba || '') === G().inicio()) setTimeout(function () { if (String(cfg().aba || '') === G().inicio()) irMin('inicio'); }, 0);
     if (idKids()) H.setAttribute('data-kids-nav', ''); else H.removeAttribute('data-kids-nav');   // sem Kids, fica o menu do 2Gather
     if (sim) H.setAttribute('data-kids-tela', ''); else H.removeAttribute('data-kids-tela');
     var S = window.G2_MIN && G2_MIN._s, aba = sim && S ? S.aba : '';
