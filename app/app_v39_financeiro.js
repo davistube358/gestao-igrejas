@@ -960,9 +960,10 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     var k = S.ano + '-' + pad(S.mes) + '|' + (S.visao || 'ig');
     if (!forcar && RES.k === k && RES.ov) return desenharResumo();
     RES.k = k; RES.ov = null; el.innerHTML = '<div class="c"><span class="g2f-mut">Carregando o resumo do mês…</span></div>';
-    Promise.all([rpc('v39_fin_overview', C({ p_year: S.ano, p_month: S.mes })), carregarAPagar().catch(function () {})]).then(function (r) {
+    Promise.all([rpc('v39_fin_overview', C({ p_year: S.ano, p_month: S.mes })), carregarAPagar().catch(function () {}),
+      pode('financial.campaigns.view') ? rpcCamps().then(function (c) { CAMPS = c; }).catch(function () {}) : null]).then(function (r) {
       if (RES.k !== k) return; RES.ov = r[0] || {}; desenharResumo();
-    }).catch(function () { var x = $('g2f-res'); if (x) x.innerHTML = ''; });
+    }).catch(function () { var x = $('g2f-res'); if (x) x.innerHTML = '<div style="grid-column:1/-1">' + aviso('<b>Não foi possível carregar o resumo do mês.</b> Atualize a tela.') + '</div>'; });
   }
   function desenharResumo() {
     var el = $('g2f-res'); if (!el || !RES.ov) return;
@@ -970,7 +971,8 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     var sel = contas.filter(function (a) { return a.id === S.resConta; })[0], saldo = sel ? num(sel.saldoAtual) : contas.reduce(function (s, a) { return s + num(a.saldoAtual); }, 0);
     var bar = function (rot, real, tot, cor, cls) { var pc = tot > 0 ? Math.min(100, Math.round(real / tot * 100)) : 0;
       return '<div class="lin"><span>' + rot + '</span><span><b class="' + cls + '">' + brl(real) + '</b> <span class="g2f-mut">de ' + brl(tot) + '</span></span></div><div class="bar" role="img" aria-label="' + rot + ': ' + pc + '% realizado"><i style="width:' + pc + '%;background:' + cor + '"></i></div>'; };
-    el.innerHTML = '<div class="c sal"><select data-c="resConta" aria-label="Conta do saldo"><option value="">Todas as contas</option>' + contas.map(function (a) { return '<option value="' + esc(a.id) + '"' + (sel && sel.id === a.id ? ' selected' : '') + '>' + esc(a.nome) + '</option>'; }).join('') + '</select>' +
+    var falhas = avisoCorte([ov]) + avisoPrevisto();
+    el.innerHTML = (falhas ? '<div style="grid-column:1/-1">' + falhas + '</div>' : '') + '<div class="c sal"><select data-c="resConta" aria-label="Conta do saldo"><option value="">Todas as contas</option>' + contas.map(function (a) { return '<option value="' + esc(a.id) + '"' + (sel && sel.id === a.id ? ' selected' : '') + '>' + esc(a.nome) + '</option>'; }).join('') + '</select>' +
       '<b class="' + (saldo < 0 ? 'g2f-neg' : '') + '">' + brl(saldo) + '</b><small>saldo atual</small></div>' +
       '<div class="c">' + bar('Receitas', R.recPago, R.recPago + R.recAb, 'var(--g-success)', 'g2f-pos') + bar('Despesas', R.despPago, R.despPago + R.despAb, 'var(--g-danger)', 'g2f-neg') +
       '<div class="g2f-mut" style="font-size:11px;margin-top:-4px">Realizado (recebido/pago) de previsto no mês · ' + MESES[S.mes - 1] + '</div></div>';
@@ -1044,7 +1046,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     if ((S.visao || null) === id) return Promise.resolve();
     return rpc('v39_fin_view_set', C({ p_entity: id })).then(function () {
       S.visao = id; S.cat = null; S.cache = null; S.cartDet = null; S.ov = null; S.rep = null; S.entEm = 0; D.dados = null; ANO = null;
-      GRANTS = []; GREP = null; CAMPS = []; CAMPMAP = {}; CAMPCONTA = {}; APAGAR = []; PREV = []; DESP = []; ITENS = {}; PLANOS = {}; FATS = []; FATIMP = []; SENT = null; CORR = [];
+      GRANTS = []; GREP = null; CAMPS = []; CAMPMAP = {}; CAMPCONTA = {}; APAGAR = []; PREV = []; DESP = []; DESP_AB = []; ITENS = {}; PLANOS = {}; FATS = []; FATIMP = []; SENT = null; CORR = [];
       if (S.aberto) { pintarBase(); recarregar(); }
       else { var dd = $('g2f-dash'); if (dd) dd.remove(); dashCarregar(true); }
     }).catch(function (e) { console.warn('[2Gather][fin]', e); toast(traduz(e)); });
@@ -1075,14 +1077,16 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     }
     return Promise.all([um('mercado', 'Mercado'), um('farmacia', 'Farmácia')]).then(function (r) { var l = r[0].concat(r[1]); PRODS = { em: Date.now(), l: l }; return l; });
   }
+  var CAMPS_ERRO = '';   // FIN-P2C (F38)
   function rpcCamps() {
     return Promise.all([rpc('v39_fin_campaigns', C({})), rpc('v39_fin_campaign_entities', C({})).catch(function () { return null; }), rpc('v39_fin_campaign_accounts', C({})).catch(function () { return null; })]).then(function (r) {
       CAMPCONTA = (r[2] && r[2].mapa) || {};
+      CAMPS_ERRO = '';
       var lista = r[0] || [], mapa = r[1] && r[1].mapa;
       if (!mapa) { CAMPMAP = {}; return lista; }   // sem o SQL novo: mantém tudo junto, como antes
       CAMPMAP = mapa;
       return lista.filter(function (g) { return (mapa[g.id] || null) === (S.visao || null); });
-    });
+    }, function (e) { CAMPS_ERRO = traduz(e); throw e; });
   }
   function carregarCat() { return rpc('v39_fin_catalogs', C({})).then(function (x) { S.cat = x || {}; }); }
   function recarregar() {
@@ -1109,6 +1113,17 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
       return '<div class="g-alert g-alert--warning"><b>' + esc(MESES[x.mes - 1] + '/' + x.ano) + ' está reaberto.</b> Depois de lançar o que falta, feche o mês. ' +
         bt('verReaberto', x.ano + '-' + x.mes, 'Ver mês', 'sec') + '</div>';
     }).join('');
+  }
+  function aviso(txt) { return '<div class="g-alert g-alert--warning">' + txt + '</div>'; }
+  // FIN-P2C (F38): previsto com pedaço faltando não passa por completo
+  function avisoPrevisto() {
+    var f = []; if (APAGAR_ERRO) f.push('as contas a pagar'); if (CAMPS_ERRO) f.push('as campanhas');
+    return f.length ? aviso('<b>Não foi possível carregar ' + f.join(' e ') + '.</b> Os lançamentos futuros e o saldo previsto podem estar incompletos. Atualize a tela.') : '';
+  }
+  // FIN-P2C (F35): o banco entrega no máximo 1.000 lançamentos por mês
+  function avisoCorte(lista) {
+    return (lista || []).some(function (o) { return o && o.livro && o.livro.length >= 1000; })
+      ? aviso('<b>Este mês chegou a 1.000 lançamentos.</b> Só os 1.000 mais recentes entram aqui: a lista, os totais e o CSV podem estar incompletos.') : '';
   }
   function avisoInicio() {
     if (S.ctx && S.ctx.inicio) return avisoReaberto();
@@ -1370,7 +1385,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
   /* compras no cartão de despesas aprovadas que ainda não foram lançadas na fatura: uma linha por parcela, no vencimento da fatura em que vão cair */
   function parcelasPrevistas() {
     var out = [], pend = 0, hj = hoje();
-    (DESP || []).forEach(function (e) {
+    (DESP_AB || []).forEach(function (e) {
       var pl = PLANOS[e.id]; if (!pl || pl.lancada || e.noCartao) return;
       if (['cancelled', 'rejected', 'reversed', 'paid'].indexOf(e.status) >= 0) return;
       if (['approved', 'partially_paid'].indexOf(e.status) < 0) { pend++; return; }
@@ -1400,10 +1415,10 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     var verFat = pode('financial.book.view') || pode('financial.cards.manage');
     return Promise.all([
       rpc('v39_fin_payables', C({})).catch(function (e) { APAGAR_ERRO = traduz(e); console.warn('[2Gather][fin] a pagar: ' + traduz(e)); return []; }),
-      rpc('v39_fin_expenses', C({ p_filter: 'abertas' })).catch(function () { return []; }),
+      rpc('v39_fin_expenses', C({ p_filter: 'abertas' })).catch(function (e) { APAGAR_ERRO = traduz(e); return []; }),
       carregarPlanos(),
-      verFat ? rpc('v39_fin_card_statements', C({})).catch(function () { return []; }) : Promise.resolve([])
-    ]).then(function (r) { DESP = r[1] || []; FATS = r[3] || []; APAGAR = listaAPagar(r[0] || [], DESP); PREV = parcelasPrevistas(); return APAGAR; });
+      verFat ? rpc('v39_fin_card_statements', C({})).catch(function (e) { APAGAR_ERRO = traduz(e); return []; }) : Promise.resolve([])
+    ]).then(function (r) { DESP_AB = r[1] || []; FATS = r[3] || []; APAGAR = listaAPagar(r[0] || [], DESP_AB); PREV = parcelasPrevistas(); return APAGAR; });
   }
   function somaPag(l) { return arr2((l || []).reduce(function (t, x) { return t + num(x.valor); }, 0)); }
   function linhaPagar(x) {
@@ -1464,7 +1479,7 @@ Substitui o app_v39_financeiro.js (FIN-ALL-1 a 6): no index.html deixe só este 
     return '<div class="g2f-ext ' + (c.length === 4 ? 'c4' : 'c3') + '" role="group" aria-label="Resumo do período">' + c.join('') + '</div>';
   }
   function cardsFuturo(fu, comSaldo) {
-    return '<div class="g2f-ext fut ' + (comSaldo ? 'c3' : 'c3') + '" role="group" aria-label="Lançamentos futuros">' +
+    return avisoPrevisto() + '<div class="g2f-ext fut ' + (comSaldo ? 'c3' : 'c3') + '" role="group" aria-label="Lançamentos futuros">' +
       '<div class="c"><small>A receber</small><b class="g2f-pos">' + brl(fu.rec) + '</b><div class="d">' + fu.nrec + ' lançamento(s) · campanhas e votos</div></div>' +
       '<div class="c"><small>A pagar</small><b class="g2f-neg">' + brl(fu.pag) + '</b><div class="d">' + fu.npag + ' lançamento(s) · faturas, parcelas e despesas</div></div>' +
       '<div class="c big"><small>Saldo previsto</small><b class="' + (fu.saldoPrev < 0 ? 'g2f-neg' : '') + '">' + brl(fu.saldoPrev) + '</b><div class="d">saldo hoje ' + brl(fu.saldo) + ' + tudo a receber − tudo a pagar</div></div></div>';
@@ -1541,7 +1556,7 @@ function desenharLivro() {
       if (ehEntrada(m)) cont['in']++; else if (ehSaida(m)) cont.out++; else if (ehNoCartao(m)) cont.cartao++; else if (m.tipo === 'transfer_in' || m.tipo === 'transfer_out') cont.tr++;
       if (m.status === 'posted' && m.efeitoCaixa !== 0) cont.conc++;
     });
-    var h = avisoInicio();
+    var h = avisoInicio() + avisoCorte([S.ov]);
     h += resumoModelo(R, 'Resumo de ' + MESES[S.mes - 1] + ' de ' + S.ano, 'Saldo final do mês') + notaModelo();
     h += '<div class="g2f-xh">Lançamentos futuros <span>todos os meses, a partir de hoje</span></div>' + cardsFuturo(fu, true);
     h += graficoDia(L);
@@ -1903,7 +1918,7 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
   }
 
   /* ───────────── DESPESAS ───────────── */
-  var DESP = [], RECS = [];
+  var DESP = [], DESP_AB = [], RECS = [];   // FIN-P2C (F39): DESP = lista da tela; DESP_AB = em aberto (a pagar)
   function linhaDesp(e) {
     var a = [], st = e.status, pl = PLANOS[e.id], noCartao = !!(pl && !pl.lancada) && !e.noCartao, naFatura = !!(e.noCartao || (pl && pl.lancada));
     var cron = (e.cronograma || []).filter(function (x) { return x.status !== 'cancelled'; });
@@ -1963,7 +1978,10 @@ return Promise.all([rpc('v39_fin_source_pending', C({})), rpc('v39_fin_sources',
       corpo(h);
     });
   }
-  function despesa(id) { return DESP.filter(function (x) { return x.id === id; })[0] || null; }
+  function despesa(id) {
+    var f = function (x) { return x.id === id; }, tela = S.aba === 'despesas';
+    return (tela ? DESP : DESP_AB).filter(f)[0] || (tela ? DESP_AB : DESP).filter(f)[0] || null;
+  }
   function formDesp(e, opts) {
     return Promise.all([visaoInst() ? carregarProdutosEst() : [], convPrep().catch(function () {})]).then(function (r) { return formDespBase(e, opts, r[0]); });
   }
@@ -2331,11 +2349,12 @@ function itensAbertos(f) {
     return h;
   }
   function tTransf() {
+    var errDesp = false;
     var vb = pode('financial.book.view'), verDesp = vb || pode('financial.expenses.view');
     var ps = [vb ? rpc('v39_fin_transfers', C({ p_year: S.ano, p_month: S.mes })) : Promise.resolve([]), vb ? rpc('v39_fin_card_statements', C({})) : Promise.resolve([]),
-      carregarPlanos(), carregarFaturasImp(), verDesp ? rpc('v39_fin_expenses', C({ p_filter: 'abertas' })).catch(function () { return []; }) : Promise.resolve([])];
+      carregarPlanos(), carregarFaturasImp(), verDesp ? rpc('v39_fin_expenses', C({ p_filter: 'abertas' })).catch(function () { errDesp = true; return []; }) : Promise.resolve([])];
     return Promise.all(ps).then(function (r) {
-      var T = r[0] || []; FATS = r[1] || []; DESP = r[4] || []; PREV = parcelasPrevistas(); var h = '';
+      var T = r[0] || []; FATS = r[1] || []; DESP_AB = r[4] || []; PREV = parcelasPrevistas(); var h = errDesp ? aviso('<b>Não foi possível carregar as despesas em aberto.</b> As parcelas previstas no cartão podem estar faltando. Atualize a tela.') : '';
       if (S.cartDet) { var kd0 = cartao(S.cartDet.id); if (kd0) return corpo(htmlDetCartao(kd0)); S.cartDet = null; }
       if (pode('financial.transfers.manage')) {
         h += '<div class="g2f-tool g2f-noprint">' + (tes() ? btn('novaTransf', 'Transferir', 'swap') : '') + '</div><h2 class="g-section-title">Transferências</h2><div class="g-card lp">' + (T.length ? T.map(function (t) {
@@ -2351,7 +2370,7 @@ function itensAbertos(f) {
           return linhaCartao(k);
         }).join('') : '<div class="g-empty">Nenhum cartão.</div>') + '</div>';
         if (CARTSQL === false && pode('financial.expenses.create')) h += '<div class="g-alert g-alert--warning">Para ligar despesas ao cartão e importar faturas, rode o <b>v39_cartoes_c3.sql</b> no Supabase.</div>';
-        var pv = previstasCartao(DESP);
+        var pv = previstasCartao(DESP_AB);
         if (pv.length) {
           h += '<h2 class="g-section-title" style="display:flex;justify-content:space-between;align-items:center"><span>Despesas no cartão · previstas na fatura</span><span class="g2f-mut">' + brl(arr2(pv.reduce(function (s, x) { return s + num(x.e.aprovado || x.e.valor); }, 0))) + '</span></h2><div class="g-card lp">' + pv.map(function (x) {
             var e = x.e, pl = x.pl, a = [];
@@ -2939,21 +2958,22 @@ function itensAbertos(f) {
   }
   function tRel() {
     var hj0 = new Date();
+    S.relSeq = (S.relSeq || 0) + 1;   // FIN-P2C (F36): o consolidado de filiais acompanha o relatório
     return Promise.all([rpc('v39_fin_report', C({ p_year: S.ano, p_month: S.relMes ? S.mes : null })),
       rpc('v39_fin_overview', C({ p_year: hj0.getFullYear(), p_month: hj0.getMonth() + 1 })).catch(function () { return null; }),
       carregarAPagar().catch(function () { APAGAR = []; PREV = []; return []; }),
       pode('financial.campaigns.view') ? rpcCamps().catch(function () { return CAMPS || []; }) : Promise.resolve([]),
       Promise.all((S.relMes ? [S.mes] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).map(function (m) { return rpc('v39_fin_overview', C({ p_year: S.ano, p_month: m })).catch(function () { return null; }); }))]).then(function (rr) {
-      var x = rr[0], saldoHoje = saldoDe(rr[1]), ovs = rr[4] || []; CAMPS = rr[3] || [];
+      var x = rr[0], saldoHoje = rr[1] ? saldoDe(rr[1]) : null, ovs = rr[4] || []; CAMPS = rr[3] || [];
       var p = x.periodo || {}, r = x.resultado || {}, f = x.fluxo || {}, tit = (S.relMes ? MESES[S.mes - 1] + '/' : 'Ano ') + S.ano;
       var h = '<div class="g2f-tool g2f-noprint"><select data-c="relMes" style="flex:1 1 180px"><option value="1"' + (S.relMes ? ' selected' : '') + '>Mês selecionado</option><option value="0"' + (!S.relMes ? ' selected' : '') + '>Ano inteiro</option></select>' + btn('imprimir', 'Imprimir / PDF', 'file', 'g2f-soft') + '</div>';
       h += '<div class="g-card"><h3>' + esc(x.entidade || 'Igreja') + ' — Relatório financeiro ' + esc(tit) + '</h3><div class="g2f-mut">' + (x.documento ? 'CNPJ ' + esc(x.documento) + ' · ' : '') + 'Período ' + dataBR(p.inicio) + ' a ' + dataBR(p.fim) + ' · ' + (p.definitivo ? 'meses fechados (definitivo)' : 'PRÉVIA: há mês aberto no período') + ' · gerado em ' + esc(new Date(p.geradoEm || Date.now()).toLocaleString('pt-BR')) + '</div></div>';
       var kP = S.ano + '-' + pad(S.mes), d1 = S.relMes ? kP + '-01' : S.ano + '-01-01', d2 = S.relMes ? ymFim(kP) : S.ano + '-12-31', livroP = [];
       ovs.forEach(function (o) { if (o && o.livro) livroP = livroP.concat(o.livro); });
       var R = modeloPeriodo(d1, d2, livroP, f.caixaInicial != null && String(f.caixaInicial) !== '' ? num(f.caixaInicial) : null);
-      h += resumoModelo(R, null, S.relMes ? 'Saldo final do mês' : 'Saldo final do ano');
+      h += avisoCorte(ovs) + resumoModelo(R, null, S.relMes ? 'Saldo final do mês' : 'Saldo final do ano');
       if (ovs.some(function (o) { return !o; })) h += '<div class="g-alert g-alert--warning">Não foi possível carregar todos os meses: os totais podem estar incompletos. Atualize a tela.</div>';
-      h += blocoFuturo(futuroCalc(saldoHoje));
+      h += saldoHoje == null ? aviso('<b>Não foi possível calcular o saldo previsto</b> (o saldo de hoje não carregou). Atualize a tela.') : blocoFuturo(futuroCalc(saldoHoje));
       h += htmlCatsModelo(R);
       h += '<div class="g-card"><h3>Fluxo de caixa (método direto)</h3><div class="g2f-tw"><table class="g2f-tbl"><tbody><tr><td>Caixa inicial (todas as contas)</td><td class="r">' + brl(f.caixaInicial) + '</td></tr>' +
         (f.recebimentos || []).map(function (y) { return '<tr><td>+ ' + esc(y.nome) + '</td><td class="r g2f-pos">' + brl(y.valor) + '</td></tr>'; }).join('') +
@@ -3517,8 +3537,8 @@ function itensAbertos(f) {
         (pode('financial.expenses.approve') || pode('financial.expenses.pay')) && !vaiAPagar ? rpc('v39_fin_expenses', C({ p_filter: 'abertas' })).catch(function () { return null; }) : Promise.resolve(null),
         pode('financial.campaigns.view') ? rpcCamps().catch(function () { return null; }) : Promise.resolve(null),
         pode('financial.reports.view') ? rpc('v39_fin_report', C({ p_year: S.ano, p_month: S.mes })).catch(function () { return null; }) : Promise.resolve(null), carregarSent(),
-        vaiAPagar ? carregarAPagar().catch(function () { APAGAR = []; PREV = []; DESP = []; return []; }) : Promise.resolve([])];
-      return Promise.all(ps.concat([S.cat ? null : carregarCat().catch(function () { return null; })])).then(function (r) { if (r[3]) CAMPS = r[3]; D.dados = { ov: r[0], pend: r[1], desp: vaiAPagar ? DESP : r[2], camps: r[3], rep: r[4] }; });
+        vaiAPagar ? carregarAPagar().catch(function () { APAGAR = []; PREV = []; DESP_AB = []; return []; }) : Promise.resolve([])];
+      return Promise.all(ps.concat([S.cat ? null : carregarCat().catch(function () { return null; })])).then(function (r) { if (r[3]) CAMPS = r[3]; D.dados = { ov: r[0], pend: r[1], desp: vaiAPagar ? DESP_AB : r[2], camps: r[3], rep: r[4] }; });
     });
   }
   function dashCarregar(forcar) {
@@ -3537,7 +3557,9 @@ function itensAbertos(f) {
   }
   function barrasH(itens, cor) {
     if (!itens.length) return '<div class="g-empty">Sem lançamentos neste mês.</div>';
-    var mx = itens[0].v || 1, tot = itens.reduce(function (s, x) { return s + x.v; }, 0) || 1;
+    var tot = itens.reduce(function (s, x) { return s + x.v; }, 0) || 1;
+    if (itens.length > 6) itens = itens.slice(0, 6).concat({ n: 'Outras (' + (itens.length - 6) + ')', v: arr2(itens.slice(6).reduce(function (s, x) { return s + x.v; }, 0)) });
+    var mx = itens.reduce(function (m, x) { return Math.max(m, x.v); }, 0) || 1;
     return itens.map(function (x) {
       return '<div class="g2f-hb"><div class="t"><span>' + esc(x.n) + '</span><b>' + brl(x.v) + ' <span class="g2f-mut">' + Math.round(x.v / tot * 100) + '%</span></b></div><div class="b"><i style="width:' + Math.max(3, Math.round(x.v / mx * 100)) + '%;background:' + cor + '"></i></div></div>'; }).join('');
   }
@@ -3565,7 +3587,7 @@ function itensAbertos(f) {
       var kD = S.ano + '-' + pad(S.mes);
       var iniRep = d.rep && d.rep.fluxo && d.rep.fluxo.caixaInicial != null && String(d.rep.fluxo.caixaInicial) !== '' ? num(d.rep.fluxo.caixaInicial) : null;
       var R = modeloPeriodo(kD + '-01', ymFim(kD), L, iniRep != null ? iniRep : saldoIniMes(ov));
-      h += resumoModelo(R, null, 'Saldo final do mês');
+      h += avisoCorte([d.ov]) + resumoModelo(R, null, 'Saldo final do mês');
     }
     if (!dentro) h += '<div class="big-cta" data-d="abrir" data-v="livro" role="button" tabindex="0"><div class="bi">' + ic('book', 26) + '</div><div><b>Abrir Livro financeiro</b><span>Lançamentos, despesas, campanhas e relatórios</span></div></div>';
     var pend = [];
@@ -3576,10 +3598,12 @@ function itensAbertos(f) {
     if (pend.length) h += '<div class="g-card lp">' + pend.map(function (p) {
       return '<div class="row g2f-mv g2f-click" data-d="abrir" data-v="' + p.aba + '"><span class="g2f-ri amb">' + ic(p.i) + '</span><div class="info"><div class="nm"><b>' + p.n + '</b> ' + p.txt + '</div></div>' + ic('chevr') + '</div>'; }).join('') + '</div>';
     if (d.ov) h += blocoFuturo(futuroCalc(saldoDe(ov)), true);
+    else if (pode('financial.book.view') || pode('financial.reports.view')) h += aviso('<b>Não foi possível carregar o mês.</b> Os valores não são zero: atualize a tela.');
     var an = modelosAno();
     if (an) {
       var cols = an.map(function (m, i) { var rr = m || { rec: 0, desp: 0 }; return { rot: MES3[i], a: rr.rec, b: rr.desp, on: i + 1 === S.mes, tit: MESES[i] + ': receitas ' + brl(rr.rec) + ' · despesas ' + brl(rr.desp) }; });
       var tr = an.reduce(function (s0, m) { return s0 + (m ? m.rec : 0); }, 0), td = an.reduce(function (s0, m) { return s0 + (m ? m.desp : 0); }, 0);
+      if (an.some(function (m) { return !m; })) h += aviso('<b>Não foi possível carregar todos os meses de ' + S.ano + '.</b> Os meses sem barra não são zero: atualize a tela.');
       h += '<div class="g-card"><div class="g2f-dh"><h3>Receitas × despesas · ' + S.ano + '</h3><span class="g2f-mut">' + brlK(tr) + ' · ' + brlK(td) + '</span></div>' + grafico(cols) + '<div class="g2f-note" style="margin:6px 0 0">Recebido e pago em cada mês, igual ao painel acima.</div></div>';
     } else if (podeAno() && d.ov) h += '<div class="g-card"><div class="g2f-dh"><h3>Receitas × despesas · ' + S.ano + '</h3></div><div class="g-empty">Carregando o ano…</div></div>';
     if (d.ov) {
@@ -3594,8 +3618,8 @@ function itensAbertos(f) {
         listaOut = listaCats(R, 'out').filter(function (c) { return c.pago > 0.004; }).map(function (c) { return { n: c.nome, v: c.pago }; }).sort(porValor);
       var colsD = porDia.map(function (x, k) { var dia = k + 1; return { rot: (dia === 1 || dia % 5 === 0) ? String(dia) : '', a: x.a, b: x.b, on: false, tit: 'Dia ' + dia + ': entradas ' + brl(x.a) + ' · saídas ' + brl(x.b) }; });
       h += '<div class="g-card"><div class="g2f-dh"><h3>Fluxo do mês, dia a dia</h3><span class="g2f-mut">' + MESES[S.mes - 1] + '</span></div>' + grafico(colsD, 'dia') + '</div>';
-      h += '<div class="g2f-two"><div class="g-card"><div class="g2f-dh"><h3>De onde vem</h3><span class="g2f-mut">receitas</span></div>' + barrasH(listaIn.slice(0, 6), 'var(--g-success)') + '</div>' +
-        '<div class="g-card"><div class="g2f-dh"><h3>Para onde vai</h3><span class="g2f-mut">despesas pagas</span></div>' + barrasH(listaOut.slice(0, 6), 'var(--g-danger)') + '</div></div>';
+      h += '<div class="g2f-two"><div class="g-card"><div class="g2f-dh"><h3>De onde vem</h3><span class="g2f-mut">receitas</span></div>' + barrasH(listaIn, 'var(--g-success)') + '</div>' +
+        '<div class="g-card"><div class="g2f-dh"><h3>Para onde vai</h3><span class="g2f-mut">despesas pagas</span></div>' + barrasH(listaOut, 'var(--g-danger)') + '</div></div>';
     }
     if (contas.length) {
       var pos = contas.reduce(function (s, a) { return s + Math.max(0, num(a.saldoAtual)); }, 0) || 1;
@@ -3701,7 +3725,7 @@ function itensAbertos(f) {
     setCamps: function (c) { CAMPS = c; }, setSent: function (s) { SENT = s; }, filaMsgs: filaMsgs, previstos: previstos, novaEntrada: novaEntrada, novoComp: novoComp, editParc: editParc, zap: zap, receber: receber,
     msgTexto: msgTexto, genParcelas: genParcelas, addMeses: addMeses, bt: bt, carregarCtx: function () { return carregarCtx(true); }, carregarCat: carregarCat, pintarBase: pintarBase, restaurar: restaurar, manter: manter, corpo: corpo,
     formDesp: formDesp, pagarDesp: pagarDesp, tPagar: tPagar, previaFatura: previaFatura, linhaDesp: linhaDesp, formCorrDesp: formCorrDesp, editMov: editMov, interceptForm: null, formPagarFatura: formPagarFatura, estornarFatura: estornarFatura, itensAbertos: itensAbertos, proximaFatura: proximaFatura, resolverFone: resolverFone, foneDe: foneDe, htmlCamp: htmlCamp, zap: zap, ofertarRecibo: ofertarRecibo, resolverFonesCamp: resolverFonesCamp, totaisCaixa: totaisCaixa, despesasPrevistas: despesasPrevistas, carregarAPagar: carregarAPagar, desenharLivro: desenharLivro, htmlDetCartao: htmlDetCartao, linhaCartao: linhaCartao, parcelasPrevistas: parcelasPrevistas, formImportarFatura: formImportarFatura, parseFatura: parseFatura, conferirFatura: conferirFatura, mesFechamento: mesFechamento, vencFatura: vencFatura,
-    previstasCartao: previstasCartao, setPlanos: function (p) { PLANOS = p; }, setFatimp: function (f) { FATIMP = f; }, setFats: function (f) { FATS = f; }, setDesp: function (d) { DESP = d; }, clique: clique, tConv: tConv, formConv: formConv, setGrants: function (g) { GRANTS = g; }, getGrep: function () { return GREP; },
+    previstasCartao: previstasCartao, setPlanos: function (p) { PLANOS = p; }, setFatimp: function (f) { FATIMP = f; }, setFats: function (f) { FATS = f; }, setDesp: function (d) { DESP = d; DESP_AB = d; }, clique: clique, tConv: tConv, formConv: formConv, setGrants: function (g) { GRANTS = g; }, getGrep: function () { return GREP; },
     navApp: navApp, navAppDevolver: navAppDevolver, irSecao: irSecao, fecharFin: fechar,
     pintarBase: pintarBase, SECOES: SECOES, abasDaSecao: abasDaSecao, htmlMeses: htmlMeses, desenharResumo: desenharResumo, setRes: function (o) { RES.ov = o; }, tEntrada: tEntrada, linhaMov: linhaMov, linhaPagar: linhaPagar,
     arvoreCats: arvoreCats, opCats: opCats, opGrupos: opGrupos, ancestrais: ancestrais, formCat: formCat, htmlCatsModelo: htmlCatsModelo, htmlConv: htmlConv,

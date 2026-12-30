@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- `kidsapp4` · KIDS-APP-4 (tela inicial, menu e marca próprios no app Kids).
 - `kidsapp3` · KIDS-APP-3 (abertura a cada entrada no Kids).
 - `ajigreja1` · AJUSTES-IGREJA-1 (aba Funções mostra o que a igreja ajustou; dica em cada aba).
 - `finp4b` · FIN-P4B (ícone e texto nos botões Ver mês e Dizimistas).
