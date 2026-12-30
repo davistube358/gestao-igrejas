@@ -42,9 +42,61 @@ def carregando():
     out = out.crop(a.point(lambda v: 255 if v > 8 else 0).getbbox())
     out.save(os.path.join(AQUI, '..', 'app', 'kids', 'img', 'carregando.webp'), 'WEBP', quality=92, method=6)
 
+def enfeites(arte):
+    """Cada nuvem, estrela e ponto da arte, inteiro (componente solto), sem a marca nem os pontos do meio: [(imagem, cx, cy)]."""
+    a = arte.getchannel('A'); w, h = a.size; px = a.load()
+    visto, fora = bytearray(w * h), []
+    for y0 in range(h):
+        for x0 in range(w):
+            if visto[y0 * w + x0] or px[x0, y0] < 40: continue
+            fila, ilha = [(x0, y0)], []; visto[y0 * w + x0] = 1
+            while fila:
+                x, y = fila.pop(); ilha.append((x, y))
+                for i, j in ((x + 3, y), (x - 3, y), (x, y + 3), (x, y - 3), (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= i < w and 0 <= j < h and not visto[j * w + i] and px[i, j] >= 40: visto[j * w + i] = 1; fila.append((i, j))
+            xs, ys = [p[0] for p in ilha], [p[1] for p in ilha]
+            cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+            if len(ilha) < 12 or (440 < cx < 905 and 190 < cy < 700): continue
+            mask = Image.new('L', (w, h), 0); m = mask.load()
+            for x, y in ilha: m[x, y] = 255
+            caixa = (max(0, min(xs) - 2), max(0, min(ys) - 2), min(w, max(xs) + 3), min(h, max(ys) + 3))
+            p = arte.crop(caixa); p.putalpha(ImageChops.multiply(p.getchannel('A'), mask.filter(ImageFilter.MaxFilter(3)).crop(caixa)))
+            fora.append((p, cx, cy))
+    return fora
+
+def aberturas():
+    """Splash e fundo do login (deitado e em pé), marca solta e topo do cadastro, das artes
+    docs/privado/kids/splash-{coral,lavanda}.jpg (1344x756). O fundo da arte é trocado pela cor do token, para não aparecer emenda."""
+    pasta = os.path.join(AQUI, '..', 'app', 'kids', 'img')
+    for cor, tok in [('coral', (255, 129, 104)), ('lavanda', (203, 196, 235))]:   # ds-exception: valores de --g-kids-coral e --g-kids-lavanda dentro da imagem
+        s = Image.open(os.path.join(AQUI, '..', 'docs', 'privado', 'kids', 'splash-%s.jpg' % cor)).convert('RGB')
+        dif = ImageChops.difference(s, Image.new('RGB', s.size, s.getpixel((5, 5)))).convert('L')
+        arte = s.convert('RGBA'); arte.putalpha(dif.point(lambda v: 0 if v < 7 else min(255, v * 9)))
+        soltos = enfeites(arte)
+        meio, pontos = arte.crop((495, 200, 850, 545)), arte.crop((615, 660, 730, 688))
+        def por(base, p, escala, cx, cy):
+            p = p.resize((round(p.width * escala), round(p.height * escala)), Image.LANCZOS)
+            base.paste(p, (round(cx - p.width / 2), round(cy - p.height / 2)), p)
+        def tela(w, h): return Image.new('RGB', (w, h), tok)
+        def lados(base, escala, faixa, ky, recuo=0):   # os enfeites de cada lado, apertados numa faixa junto da borda
+            for p, cx, cy in soltos:
+                x = recuo + cx / 360 * faixa if cx < 672 else base.width - recuo - (1344 - cx) / 360 * faixa
+                por(base, p, escala, x, cy * ky)
+        def salvar(im, n): im.save(os.path.join(pasta, n), 'WEBP', quality=88, method=6)
+        inteira = tela(1344, 756); inteira.paste(arte, (0, 0), arte); salvar(inteira, 'abertura-%s-largo.webp' % cor)
+        fundo = tela(1344, 756)
+        for p, cx, cy in soltos: por(fundo, p, 1, cx, cy)
+        salvar(fundo, 'fundo-%s-largo.webp' % cor)
+        emPe = tela(864, 1536); lados(emPe, 1.05, 270, 1536 / 756); # no login em pé a marca ocupa o meio e o 'cover' corta as bordas: os enfeites ficam numa faixa estreita, um pouco para dentro
+        estreito = tela(864, 1536); lados(estreito, .9, 85, 1536 / 756, 75); salvar(estreito, 'fundo-%s.webp' % cor)
+        por(emPe, meio, 1.75, 432, 720); por(emPe, pontos, 1.75, 432, 1385); salvar(emPe, 'abertura-%s.webp' % cor)
+        salvar(meio, 'marca-%s.webp' % cor)
+        topo = tela(864, 520); lados(topo, .6, 215, 520 / 756); por(topo, meio, 1.4, 432, 262); salvar(topo, 'topo-%s.webp' % cor)
+
 atalho()
 carregando()
-if len(sys.argv) < 2: sys.exit(0)   # sem a pasta das artes: gera só o atalho e o carregando
+aberturas()
+if len(sys.argv) < 2: sys.exit(0)   # sem a pasta das artes: gera só o atalho, o carregando e a abertura
 
 ORIG = sys.argv[1]
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'kids')
@@ -78,43 +130,6 @@ def sem_fundo(im):
 # logos oficiais, sem o fundo branco
 hor = sem_fundo(abrir('logo-horizontal.jpg')); hor.thumbnail((900, 300)); webp(hor, 'logo-horizontal.webp', 90)
 ver = sem_fundo(abrir('logo-vertical.jpg')); ver.thumbnail((500, 640)); webp(ver, 'logo-vertical.webp', 90)
-
-# abertura e topo do login, montados com as peças da própria arte: na abertura "kids" fica embaixo de "2Gather";
-# no topo do login o símbolo fica à esquerda e o nome à direita (como nas telas de referência)
-def peca(s, caixa, fundo):
-    """Recorte com o fundo liso transparente."""
-    r = s.crop(caixa)
-    a = ImageChops.difference(r, Image.new('RGB', r.size, fundo)).convert('L').point(lambda v: 0 if v < 7 else min(255, v * 9))
-    out = r.convert('RGBA'); out.putalpha(a); return out
-def por(base, p, x, y): base.paste(p, (round(x), round(y)), p)
-def larg(p, w): return p.resize((round(w), round(p.height * w / p.width)), Image.LANCZOS)
-
-for cor, arq, simb, nome, kids, frase, cantos in [
-    ('coral', 'splash-coral.jpg', (260, 307, 602, 650), (184, 696, 510, 774), (515, 696, 680, 774), (248, 788, 616, 826),
-     [(0, 0, 200, 270), (660, 0, 864, 250)]),
-    ('lavanda', 'splash-lavanda.jpg', (181, 359, 575, 755), (92, 812, 466, 901), (474, 812, 664, 901), (164, 917, 592, 964),
-     [(0, 0, 180, 300), (540, 0, 756, 300)]),
-]:
-    s = abrir(arq); fundo = s.getpixel((5, 5))
-    pn, pk, pf, ps = (peca(s, c, fundo) for c in (nome, kids, frase, simb))
-
-    ab = s.copy(); meio = ab.width / 2
-    ab.paste(fundo, (min(nome[0], frase[0]), nome[1], max(kids[2], frase[2]), frase[3]))
-    por(ab, pn, meio - pn.width / 2, nome[1])
-    por(ab, pk, meio - pk.width / 2, nome[1] + pn.height - 6)
-    por(ab, pf, meio - pf.width / 2, nome[1] + pn.height + pk.height + 4)
-    webp(ab, 'abertura-%s.webp' % cor, 84)
-
-    topo = Image.new('RGB', (864, 520), fundo)
-    e, d = s.crop(cantos[0]), s.crop(cantos[1])
-    topo.paste(e, (0, 0)); topo.paste(d, (864 - d.width, 0))
-    sim, n = larg(ps, 190), larg(pn, 340); k = larg(pk, pk.width * 340 / pn.width)
-    x = (864 - (sim.width + 16 + n.width)) / 2; alto = n.height + k.height - 8
-    por(topo, sim, x, 260 - sim.height / 2)
-    por(topo, n, x + sim.width + 16, 260 - alto / 2)
-    por(topo, k, x + sim.width + 16 + (n.width - k.width) / 2, 260 - alto / 2 + n.height - 8)
-    webp(topo, 'topo-%s.webp' % cor, 84)
-    print(cor, '#%02X%02X%02X' % fundo)
 
 # ícones: a versão CORAL de icones-app.jpg (e a lavanda como alternativa), fundo sólido sem cantos brancos
 folha = abrir('icones-app.jpg')
