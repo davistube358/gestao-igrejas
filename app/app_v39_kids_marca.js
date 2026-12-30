@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.G2_KIDS_MARCA) return;
-  window.G2_KIDS_MARCA = { versao: 'KIDS-APP-3' };
+  window.G2_KIDS_MARCA = { versao: 'KIDS-APP-4' };
   var H = document.documentElement, KIDS = H.getAttribute('data-produto') === 'kids';
   var MINIMO_MS = 1200, LIMITE_MS = 9000;
   function $(id) { return document.getElementById(id); }
@@ -49,7 +49,7 @@
     if (!S || !S.atual) return false;
     return (S.lista || []).some(function (m) { return m.id === S.atual && m.tipo === 'kids'; });
   }
-  var dentro = false;
+  var dentro = false, aposMarcar = function () {};   // porta Kids: barra e tela inicial próprias (abaixo)
   function marca(el, sim) {
     if (!el || el.hasAttribute('data-kids') === sim) return;
     if (sim) el.setAttribute('data-kids', ''); else el.removeAttribute('data-kids');
@@ -59,6 +59,7 @@
     marca(el, sim); marca($('modal'), sim);
     var M = window.G2_MIN;   // saiu do Kids (outra aba ou a lista de ministérios): a próxima entrada mostra a abertura de novo
     if (String(cfg().aba || '') !== 'ministerios' || !(M && M._s && M._s.atual)) dentro = false;
+    aposMarcar(el, sim);
     if (!sim) return;
     if (!el.querySelector('.kids-marca')) el.insertAdjacentHTML('afterbegin', '<div class="kids-marca"><img src="kids/img/logo-horizontal.webp" alt="2Gather Kids"></div>');
     if (KIDS) return;
@@ -102,6 +103,96 @@
       location.href = new URL('./', document.baseURI).href;
     });
   }
+
+  /* ───────── KIDS-APP-4 · tela inicial e menu próprios (só nesta porta). Os botões levam às telas que já existem. ───────── */
+  var P = {
+    inicio: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+    agenda: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+    sala: '<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4h6M9 13l2 2 4-4"/>',
+    com: '<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    criancas: '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0"/>',
+    equipe: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5"/>',
+    salas: '<path d="M4 21V5l9-2v18M13 6h7v15M3 21h18M10 12h.01"/>',
+    avisos: '<path d="M6 16V10a6 6 0 0 1 12 0v6l2 2H4l2-2ZM10 21h4"/>',
+    mais: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+    busca: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+    conta: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+  };
+  function ico(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + P[k] + '</svg>'; }
+  function idKids() {
+    var S = window.G2_MIN && G2_MIN._s;
+    var l = ((S && S.lista) || []).filter(function (m) { return m.tipo === 'kids' && m.status !== 'closed'; });
+    l.sort(function (a, b) { return ((b.status === 'active') * 2 + !!b.meuPapel) - ((a.status === 'active') * 2 + !!a.meuPapel); });
+    return l.length ? l[0].id : null;
+  }
+  function irMin(aba) {   // usa a própria troca de aba da tela de Ministérios
+    var M = window.G2_MIN, id = idKids(); if (!M || !id) return;
+    var el = $('g2min');
+    if (el && String(cfg().aba || '') === 'ministerios' && M._s.atual === id) {
+      var b = document.createElement('button'); b.hidden = true; b.setAttribute('data-m', 'abaMin'); b.setAttribute('data-v', aba);
+      el.appendChild(b); b.click(); if (b.parentNode) b.parentNode.removeChild(b);
+    } else M.abrir(id, aba);
+    window.scrollTo(0, 0);
+  }
+  function abaDoApp(ids) {
+    var a = (G().abas ? G().abas() : []).filter(function (x) { return ids.indexOf(x.id) >= 0; })[0];
+    return a ? a.id : ids[0];
+  }
+  function linha(k, ir, titulo, desc) {
+    return '<button type="button" class="kids-lin" data-kn="' + ir + '">' + ico(k) + '<span><b>' + titulo + '</b>' + (desc ? '<small>' + desc + '</small>' : '') + '</span></button>';
+  }
+  function folha(titulo, corpo) {
+    G().abrirModal('<h2 class="g-h2">' + titulo + '</h2><div class="kids-lista">' + corpo + '</div><button class="g-btn g-btn--outline" data-a="fechar">Fechar</button>');
+    var m = $('modal'); if (m) m.setAttribute('data-kids', '');
+  }
+  function comunicacao() {
+    var zap = (window.G2_ATEND && G2_ATEND.pode()) ? 'atendimento' : (window.G2_MSGS && G2_MSGS.pode()) ? 'mensagens' : '';
+    folha('Comunicação',
+      linha('com', 'sala', 'Mensagem aos pais', 'Em Check-in, na criança presente') +
+      linha('avisos', 'inicio', 'Avisos do Kids', 'Recados e escalas do ministério') +
+      linha('avisos', 'app:avisos', 'Minhas notificações', 'O que chegou para você') +
+      (zap ? linha('com', 'app:' + zap, 'WhatsApp da igreja', 'Conversas e envios') : ''));
+  }
+  function menuKids() {
+    folha('Menu',
+      linha('inicio', 'inicio', 'Início') + linha('agenda', 'agenda', 'Agenda e escalas') + linha('sala', 'sala', 'Check-in') +
+      linha('criancas', 'criancas', 'Crianças e responsáveis') + linha('com', 'com', 'Comunicação') + linha('equipe', 'equipe', 'Equipe') +
+      linha('salas', 'salas', 'Salas') + linha('mais', 'mais', 'Mais do Kids', 'Funções, indisponibilidade, vaquinha e ajustes') +
+      linha('busca', 'buscar', 'Buscar') + linha('conta', 'menu2g', 'Conta, sair e menu completo'));
+  }
+  function ir(v) {
+    if (v === 'com') return comunicacao();
+    if (v === 'menu') return menuKids();
+    G().fechar && G().fechar();
+    if (v === 'buscar') { var l = $('g2-lupa'); if (l) l.click(); return; }
+    if (v === 'menu2g') { var b = document.querySelector('[data-g2n="menu"]'); if (b) b.click(); return; }
+    if (v.indexOf('app:') === 0) { var id = v.slice(4); if (G().irAba) G().irAba(id === 'avisos' ? abaDoApp(['avisos', 'alertas']) : id); return; }
+    irMin(v);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-kn]'); if (!b) return;
+    e.preventDefault(); ir(b.getAttribute('data-kn'));
+  });
+  var nav = document.createElement('nav'); nav.id = 'kids-nav'; nav.setAttribute('aria-label', 'Menu do Kids');
+  nav.innerHTML = [['inicio', 'Início'], ['agenda', 'Agenda'], ['sala', 'Check-in'], ['com', 'Mensagens'], ['menu', 'Menu']].map(function (a) {
+    return '<button type="button" data-kn="' + a[0] + '">' + ico(a[0]) + '<span>' + a[1] + '</span></button>'; }).join('');
+  var app = $('s-app'); if (app) app.appendChild(nav);
+  aposMarcar = function (el, sim) {
+    if (idKids()) H.setAttribute('data-kids-nav', ''); else H.removeAttribute('data-kids-nav');   // sem Kids, fica o menu do 2Gather
+    if (sim) H.setAttribute('data-kids-tela', ''); else H.removeAttribute('data-kids-tela');
+    var S = window.G2_MIN && G2_MIN._s, aba = sim && S ? S.aba : '';
+    Array.prototype.forEach.call(nav.children, function (b) {
+      var sel = b.getAttribute('data-kn') === aba; if (sel !== b.classList.contains('on')) b.classList.toggle('on', sel);
+    });
+    if (!sim || aba !== 'inicio' || el.querySelector('#kids-home')) return;
+    var tabs = el.querySelector('.mn-tabs'); if (!tabs) return;
+    tabs.insertAdjacentHTML('afterend', '<div id="kids-home">' +
+      '<div class="kids-hero"><b>Check-in de hoje</b><span>Receber as crianças e entregar aos responsáveis</span><button type="button" class="g-btn" data-kn="sala">Fazer check-in</button></div>' +
+      '<div class="kids-atalhos">' + [['agenda', 'Agenda'], ['com', 'Comunicação'], ['criancas', 'Crianças'], ['equipe', 'Equipe']].map(function (a) {
+        return '<button type="button" data-kn="' + a[0] + '">' + ico(a[0]) + a[1] + '</button>'; }).join('') + '</div></div>');
+  };
+  marcar();
 
   var feito = false, desde = 0, navegou = false, ultimo = 0;
   function concluir(depois) {

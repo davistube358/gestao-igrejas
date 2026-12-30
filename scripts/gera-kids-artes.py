@@ -79,18 +79,40 @@ def sem_fundo(im):
 hor = sem_fundo(abrir('logo-horizontal.jpg')); hor.thumbnail((900, 300)); webp(hor, 'logo-horizontal.webp', 90)
 ver = sem_fundo(abrir('logo-vertical.jpg')); ver.thumbnail((500, 640)); webp(ver, 'logo-vertical.webp', 90)
 
-# abertura (a própria arte) e topo do login (recortes da arte sobre a mesma cor)
-for cor, arq, marca, cantos in [
-    ('coral', 'splash-coral.jpg', (170, 290, 694, 782), [(0, 0, 200, 270), (660, 0, 864, 250)]),
-    ('lavanda', 'splash-lavanda.jpg', (80, 345, 676, 920), [(0, 0, 180, 300), (540, 0, 756, 300)]),
+# abertura e topo do login, montados com as peças da própria arte: na abertura "kids" fica embaixo de "2Gather";
+# no topo do login o símbolo fica à esquerda e o nome à direita (como nas telas de referência)
+def peca(s, caixa, fundo):
+    """Recorte com o fundo liso transparente."""
+    r = s.crop(caixa)
+    a = ImageChops.difference(r, Image.new('RGB', r.size, fundo)).convert('L').point(lambda v: 0 if v < 7 else min(255, v * 9))
+    out = r.convert('RGBA'); out.putalpha(a); return out
+def por(base, p, x, y): base.paste(p, (round(x), round(y)), p)
+def larg(p, w): return p.resize((round(w), round(p.height * w / p.width)), Image.LANCZOS)
+
+for cor, arq, simb, nome, kids, frase, cantos in [
+    ('coral', 'splash-coral.jpg', (260, 307, 602, 650), (184, 696, 510, 774), (515, 696, 680, 774), (248, 788, 616, 826),
+     [(0, 0, 200, 270), (660, 0, 864, 250)]),
+    ('lavanda', 'splash-lavanda.jpg', (181, 359, 575, 755), (92, 812, 466, 901), (474, 812, 664, 901), (164, 917, 592, 964),
+     [(0, 0, 180, 300), (540, 0, 756, 300)]),
 ]:
-    s = abrir(arq); webp(s, 'abertura-%s.webp' % cor, 84)
-    fundo = s.getpixel((5, 5))
+    s = abrir(arq); fundo = s.getpixel((5, 5))
+    pn, pk, pf, ps = (peca(s, c, fundo) for c in (nome, kids, frase, simb))
+
+    ab = s.copy(); meio = ab.width / 2
+    ab.paste(fundo, (min(nome[0], frase[0]), nome[1], max(kids[2], frase[2]), frase[3]))
+    por(ab, pn, meio - pn.width / 2, nome[1])
+    por(ab, pk, meio - pk.width / 2, nome[1] + pn.height - 6)
+    por(ab, pf, meio - pf.width / 2, nome[1] + pn.height + pk.height + 4)
+    webp(ab, 'abertura-%s.webp' % cor, 84)
+
     topo = Image.new('RGB', (864, 520), fundo)
-    m = s.crop(marca); m.thumbnail((420, 440), Image.LANCZOS)
-    topo.paste(m, ((864 - m.width) // 2, (520 - m.height) // 2))
     e, d = s.crop(cantos[0]), s.crop(cantos[1])
     topo.paste(e, (0, 0)); topo.paste(d, (864 - d.width, 0))
+    sim, n = larg(ps, 190), larg(pn, 340); k = larg(pk, pk.width * 340 / pn.width)
+    x = (864 - (sim.width + 16 + n.width)) / 2; alto = n.height + k.height - 8
+    por(topo, sim, x, 260 - sim.height / 2)
+    por(topo, n, x + sim.width + 16, 260 - alto / 2)
+    por(topo, k, x + sim.width + 16 + (n.width - k.width) / 2, 260 - alto / 2 + n.height - 8)
     webp(topo, 'topo-%s.webp' % cor, 84)
     print(cor, '#%02X%02X%02X' % fundo)
 

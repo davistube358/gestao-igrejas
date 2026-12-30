@@ -4,10 +4,10 @@
 
 /* ───────── abertura (variante: data-kids-cor="lavanda" no <html>) ───────── */
 #kids-abertura { position: fixed; inset: 0; z-index: 300; visibility: hidden; opacity: 0; transition: opacity 220ms ease, visibility 220ms;
-  background: var(--g-kids-coral) url('../app/kids/img/abertura-coral.webp') center / contain no-repeat; }
+  background: var(--g-kids-coral) url('../app/kids/img/abertura-coral.webp?v=KIDS-APP-4') center / contain no-repeat; }
 #kids-abertura.on, html[data-kids-sessao] #kids-abertura, html[data-kids-entrada] #kids-abertura { visibility: visible; opacity: 1; transition: none; }
 html[data-kids-entrada] #kids-abertura { cursor: pointer; }
-html[data-kids-cor="lavanda"] #kids-abertura { background: var(--g-kids-lavanda) url('../app/kids/img/abertura-lavanda.webp') center / contain no-repeat; }
+html[data-kids-cor="lavanda"] #kids-abertura { background: var(--g-kids-lavanda) url('../app/kids/img/abertura-lavanda.webp?v=KIDS-APP-4') center / contain no-repeat; }
 @media (prefers-reduced-motion: reduce) { #kids-abertura { transition: none; } }
 
 /* ───────── atalho "Kids" do Início: o cartão é a própria arte (contain + fundo coral = nunca corta o nome) ───────── */
@@ -29,7 +29,7 @@ html[data-produto="kids"] #s-login { background: var(--g-kids-coral); justify-co
 html[data-produto="kids"] #s-login .lg-fotos, html[data-produto="kids"] #s-login .lg-veu { display: none; }
 html[data-produto="kids"] #s-login .lg-marca { position: static; width: 100%; margin: 0; padding: env(safe-area-inset-top) 0 12px; text-align: center; align-items: center; text-shadow: none; }
 html[data-produto="kids"] #s-login .lg-marca::before { content: ""; display: block; width: min(100%, 440px, 52vh); aspect-ratio: 864 / 520; margin: 0 auto;
-  background: url('../app/kids/img/topo-coral.webp') center / contain no-repeat; }
+  background: url('../app/kids/img/topo-coral.webp?v=KIDS-APP-4') center / contain no-repeat; }
 html[data-produto="kids"] #s-login .lg-marca .g-logo, html[data-produto="kids"] #s-login .lg-slogan,
 html[data-produto="kids"] #s-login .lg-marca img.lg-g:not(.lg-custom) { display: none; }
 html[data-produto="kids"] #s-login .lg-marca .g-auth__church { width: 52px; max-height: 52px; margin: 0; border-radius: var(--g-r-md); }
@@ -60,7 +60,7 @@ html[data-produto="kids"] #s-cadastro { background: var(--g-kids-coral); }
 html[data-produto="kids"] #s-cadastro .g-auth__brand { display: block; width: 100%; padding: 0; margin: 0; background: none; }
 html[data-produto="kids"] #s-cadastro .g-auth__brand > * { display: none; }
 html[data-produto="kids"] #s-cadastro .g-auth__brand::before { content: ""; display: block; width: min(100%, 360px); aspect-ratio: 864 / 520; margin: 0 auto;
-  background: url('../app/kids/img/topo-coral.webp') center / contain no-repeat; }
+  background: url('../app/kids/img/topo-coral.webp?v=KIDS-APP-4') center / contain no-repeat; }
 html[data-produto="kids"] #s-cadastro .g-auth__links a { color: var(--g-kids-navy); font-weight: 600; }
 html[data-produto="kids"] #s-cadastro .g-btn--primary { background: var(--g-kids-coral); color: var(--g-on-kids-coral); }   /* ds-exception: arte 2Gather Kids aprovada */
 
@@ -68,14 +68,14 @@ html[data-produto="kids"] #s-cadastro .g-btn--primary { background: var(--g-kids
 html[data-produto="kids"] #s-login { transition: background-color 900ms ease; }
 html[data-produto="kids"] #s-login .lg-marca { position: relative; inset: auto; }
 html[data-produto="kids"] #s-login .lg-marca::after { content: ""; position: absolute; top: env(safe-area-inset-top); left: 0; right: 0; width: min(100%, 440px, 52vh); aspect-ratio: 864 / 520; margin: 0 auto;
-  background: url('../app/kids/img/topo-lavanda.webp') center / contain no-repeat; opacity: 0; pointer-events: none; }
+  background: url('../app/kids/img/topo-lavanda.webp?v=KIDS-APP-4') center / contain no-repeat; opacity: 0; pointer-events: none; }
 html[data-produto="kids"] #s-login .lg-marca::before, html[data-produto="kids"] #s-login .lg-marca::after { transition: opacity 900ms ease; }
 html[data-produto="kids"][data-kids-cor="lavanda"] #s-login .lg-marca::before { opacity: 0; }
 html[data-produto="kids"][data-kids-cor="lavanda"] #s-login .lg-marca::after { opacity: 1; }
 @media (min-width: 900px) { html[data-produto="kids"] #s-login .lg-marca::after { top: 16px; } }
 @media (prefers-reduced-motion: reduce) { html[data-produto="kids"] #s-login, html[data-produto="kids"] #s-login .lg-marca::before, html[data-produto="kids"] #s-login .lg-marca::after { transition: none; } }
 html[data-produto="kids"][data-kids-cor="lavanda"] #s-login, html[data-produto="kids"][data-kids-cor="lavanda"] #s-cadastro { background: var(--g-kids-lavanda); }
-html[data-produto="kids"][data-kids-cor="lavanda"] #s-cadastro .g-auth__brand::before { background-image: url('../app/kids/img/topo-lavanda.webp'); }
+html[data-produto="kids"][data-kids-cor="lavanda"] #s-cadastro .g-auth__brand::before { background-image: url('../app/kids/img/topo-lavanda.webp?v=KIDS-APP-4'); }
 html[data-produto="kids"][data-kids-cor="lavanda"] #s-login .lg-bt--coral { background: var(--g-kids-navy); }
 
 html[data-produto="kids"] .lg-inst__ico { overflow: hidden; }
@@ -113,3 +113,32 @@ html[data-produto="kids"] #carregando .spin::after, html:has(#g2min[data-kids]) 
 @keyframes g-kids-pula { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @keyframes g-kids-pontos { 0% { box-shadow: none; } 33% { box-shadow: 13px 0 0 var(--g-kids-lavanda); } 66%, 100% { box-shadow: 13px 0 0 var(--g-kids-lavanda), 26px 0 0 var(--g-kids-lavanda); } }
 @media (prefers-reduced-motion: reduce) { html #carregando .spin, html #carregando .spin::after { animation: none; } }
+
+/* ───────── KIDS-APP-4: barra e tela inicial próprias da porta Kids ───────── */
+#kids-nav { display: none; }
+html[data-produto="kids"][data-kids-nav] #g2-dock { display: none; }
+html[data-produto="kids"][data-kids-nav] #kids-nav { display: flex; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom));
+  width: calc(100% - 16px); max-width: 520px; box-sizing: border-box; z-index: 60; padding: 6px; border-radius: var(--g-r-xl); background: var(--g-surface); box-shadow: var(--g-shadow); }
+#kids-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; padding: 6px 0; border: 0; border-radius: var(--g-r-lg); background: none;
+  color: var(--g-muted); font: 600 11px/14px var(--g-font-ui); cursor: pointer; }
+#kids-nav button.on { color: var(--g-ink); background: var(--g-kids-lavanda); }
+#kids-nav svg, #kids-home svg, .kids-lin svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html[data-produto="kids"][data-kids-nav] #g2min[data-kids] .mn-tabs, html[data-produto="kids"][data-kids-nav] #g2min[data-kids] .mn-top { display: none; }
+html[data-produto="kids"][data-kids-nav] #main { padding-bottom: 96px; }
+#kids-home { margin: 0 0 16px; }
+.kids-hero { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--g-r-xl); background: var(--g-kids-coral); color: var(--g-kids-navy); }
+.kids-hero b { font: 800 18px/24px var(--g-font-display); }
+.kids-hero span { font: 13px/18px var(--g-font-ui); }
+.kids-hero .g-btn { margin-top: 8px; border: 0; border-radius: var(--g-r-full); background: var(--g-kids-creme); color: var(--g-kids-navy); }
+.kids-atalhos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.kids-atalhos button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px; border: 0; border-radius: var(--g-r-lg); background: var(--g-kids-lavanda);
+  color: var(--g-kids-navy); font: 600 14px/18px var(--g-font-ui); cursor: pointer; }
+.kids-lista { margin: 8px 0 16px; }
+.kids-lin { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--g-border); background: none; text-align: left; color: var(--g-ink); cursor: pointer; font: 14px/18px var(--g-font-ui); }
+.kids-lin small { display: block; color: var(--g-muted); font-size: 12px; }
+/* cabeçalho próprio: marca do Kids; dentro do Kids, sem "‹ Início" (a barra de baixo já leva lá) */
+html[data-produto="kids"][data-kids-nav] #g-head-igr, html[data-produto="kids"][data-kids-nav] #g2min[data-kids] .kids-marca { display: none; }
+html[data-produto="kids"][data-kids-nav][data-kids-tela] #b-voltar { display: none !important; }
+html[data-produto="kids"][data-kids-nav].g2-gav-on #kids-nav { display: none; }
+html[data-produto="kids"][data-kids-nav] .g-apphead__logo { display: block; width: 156px; height: 40px; border-radius: var(--g-r-md); background: var(--g-kids-creme) url("../app/kids/img/logo-horizontal.webp") center / 140px auto no-repeat; }
+html[data-produto="kids"][data-kids-nav] .g-apphead__logo > * { display: none; }
