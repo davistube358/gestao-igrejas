@@ -146,3 +146,58 @@ html[data-produto="kids"][data-kids-nav] .g-apphead__logo > * { display: none; }
 html[data-produto="kids"][data-kids-nav] .g-app { grid-template-columns: minmax(0, 1fr) !important; }
 html[data-produto="kids"][data-kids-nav] .g-sidebar, html[data-produto="kids"][data-kids-nav] #g2-topbusca,
 html[data-produto="kids"][data-kids-nav] #g2-umenu [data-a="nav"] { display: none !important; }
+
+/* ───────── KIDS-PRIM-1: primeiro acesso (só na porta /app/kids/) ───────── */
+#kp { --g-kids-capa: #25294c; }   /* ds-exception: fundo da arte da capa 2Gather Kids aprovada */
+#kp { position: fixed; inset: 0; z-index: 200; overflow-y: auto; display: flex; background: var(--g-canvas); color: var(--g-ink); }
+#kp.kp-capa { background: var(--g-kids-capa); }
+#kp .kp-tela { width: 100%; max-width: 440px; margin: auto; box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; padding: 0 22px calc(20px + env(safe-area-inset-bottom)); }
+#kp header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 62px; }
+#kp header img { height: 28px; }
+#kp header span, #kp .kp-prog { font-size: 12px; font-weight: 600; color: var(--g-muted); }
+#kp h1 { font-size: 27px; line-height: 1.18; text-align: center; margin: 0 0 10px; }
+#kp h2 { font-size: 22px; margin: 14px 0 4px; }
+#kp p { text-align: center; color: var(--g-muted); line-height: 1.5; margin: 0 0 12px; }
+#kp p.kp-sub { text-align: left; }
+#kp svg { width: 22px; height: 22px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#kp .kp-arte { position: relative; flex: 0 0 auto; height: 220px; margin: 8px 0 18px; border-radius: 50% 46% 52% 48%; display: flex; align-items: center; justify-content: center; background: var(--g-kids-coral); }
+#kp .kp-arte.kp-lav { background: var(--g-kids-lavanda); }
+#kp .kp-arte img { height: 150px; max-width: 70%; object-fit: contain; }
+#kp .kp-arte b { position: absolute; right: 26px; bottom: 16px; width: 64px; height: 64px; border-radius: var(--g-r-xl); background: var(--g-surface); display: flex; align-items: center; justify-content: center; }
+#kp .kp-arte b svg { width: 34px; height: 34px; }
+#kp .kp-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+#kp .kp-chips span { display: flex; align-items: center; gap: 4px; padding: 6px 11px; border-radius: var(--g-r-full); background: var(--g-cloud); font-size: 12px; font-weight: 600; }
+#kp .kp-chips svg { width: 14px; height: 14px; }
+#kp footer { margin-top: auto; padding-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#kp.kp-form footer .g-btn:last-child { flex: 1; }
+#kp .g-btn--primary, #kp .g-btn--primary:hover { background: var(--g-kids-coral); color: var(--g-on-kids-coral); }   /* ds-exception: arte 2Gather Kids aprovada */
+#kp .g-btn:disabled { opacity: .55; }
+#kp .kp-dots { display: flex; gap: 6px; }
+#kp .kp-dots i { width: 7px; height: 7px; border-radius: var(--g-r-full); background: var(--g-line); }
+#kp .kp-dots i.on { width: 20px; background: var(--g-kids-coral); }
+#kp .kp-foto { flex: 1; display: flex; align-items: center; justify-content: center; }
+#kp .kp-foto img { width: 100%; max-width: 420px; }
+#kp.kp-capa .kp-base { display: flex; flex-direction: column; gap: 8px; text-align: center; padding-top: 8px; }
+#kp.kp-capa h1 { color: var(--g-kids-coral); margin: 0; }
+#kp.kp-capa p { color: var(--g-kids-lavanda); }
+#kp.kp-capa .g-btn--ghost { color: var(--g-kids-lavanda); }
+#kp .kp-prog { display: flex; justify-content: space-between; }
+#kp .kp-barra { display: flex; gap: 5px; margin-top: 6px; }
+#kp .kp-barra i { flex: 1; height: 5px; border-radius: var(--g-r-full); background: var(--g-line); }
+#kp .kp-barra i.on { background: var(--g-kids-coral); }
+#kp .kp-card { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px; border: var(--g-border); border-radius: var(--g-r-lg); background: var(--g-surface); color: inherit; font: inherit; text-align: left; }
+#kp button.kp-card { cursor: pointer; }
+#kp .kp-card > div { flex: 1; }
+#kp .kp-card small { display: block; color: var(--g-muted); margin-top: 2px; }
+#kp .kp-card.on { border-color: var(--g-success); background: var(--g-success-soft); }
+#kp .kp-nota { margin-top: 12px; padding: 10px 12px; border-radius: var(--g-r-lg); background: var(--g-cloud); font-size: 13px; line-height: 1.45; }
+#kp details { margin-top: 10px; }
+#kp summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+#kp pre { max-height: 220px; overflow: auto; white-space: pre-wrap; font: inherit; font-size: 13px; line-height: 1.5; margin: 0; padding: 12px; border: var(--g-border); border-radius: var(--g-r-lg); background: var(--g-surface); }
+#kp .kp-aceite { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; font-weight: 600; line-height: 1.4; }
+#kp .kp-aceite input { width: 20px; height: 20px; flex: 0 0 auto; }
+#kp .kp-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#kp .kp-2 ~ .g-btn { margin-top: 10px; }
+#kp .g-input, #kp .g-select { width: 100%; box-sizing: border-box; }
+#kp .kp-erro { color: var(--g-danger); font-size: 13px; font-weight: 600; margin-top: 8px; }
+#kp.kp-form .kp-arte { margin-top: 4px; height: 190px; }
