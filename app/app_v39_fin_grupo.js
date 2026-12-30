@@ -73,7 +73,7 @@
   function temGrupo() { return !!(G.info && (G.info.grupo || []).length > 1); }
 
   /* ── aba Relatórios: consolidado ── */
-  function chaveRel(S) { return igrejaId() + '|' + S.ano + '|' + (S.relMes ? S.mes : '') ; }
+  function chaveRel(S) { return igrejaId() + '|' + S.ano + '|' + (S.relMes ? S.mes : '') + '|' + (S.relSeq || 0); }
   function carregarRel(S) {
     var k = chaveRel(S); if (G.carregandoRel || G.relChave === k) return;
     G.carregandoRel = true; G.relChave = k; G.rel = null;
