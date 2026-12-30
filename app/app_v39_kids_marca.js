@@ -219,7 +219,8 @@
     if (S.erro || S.semServidor) return concluir();   // sem conexão ou falha: a tela de Ministérios mostra o aviso
     var kids = S.lista.filter(function (m) { return m.tipo === 'kids' && m.status !== 'closed'; });
     kids.sort(function (a, b) { return ((b.status === 'active') * 2 + !!b.meuPapel) - ((a.status === 'active') * 2 + !!a.meuPapel); });
-    if (!kids.length) return concluir(ops);
+    if (!kids.length) { try { sessionStorage.setItem('g2SemKids', '1'); } catch (e) { /* ok */ } return concluir(ops); }   // LIC-MENU-1: sem volta automática para cá
+    try { sessionStorage.removeItem('g2SemKids'); } catch (e) { /* ok */ }
     concluir(function () { M.abrir(kids[0].id, 'inicio'); });
   }
   if (H.hasAttribute('data-kids-sessao')) setTimeout(function () { if (!feito && !desde) fecharAbertura(); }, LIMITE_MS);
