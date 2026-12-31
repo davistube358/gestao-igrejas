@@ -6357,7 +6357,7 @@ function cardEventoCulto(e, ab, agoraMs) {
       (e.tituloPalavra ? '<b>Palavra:</b> ' + esc(e.tituloPalavra) + '<br>' : '') +
       (e.tema ? '<b>Tema da ministração:</b> ' + esc(e.tema) + '<br>' : '') +
       linhaContagemCulto(e) +
-      (verValor && totalEvento(e) ? ' · <b>Arrecadado:</b> ' + moeda(totalEvento(e)) : '') +
+      (verValor && totalEvento(e) ? ' · <b>Arrecadado (informado):</b> ' + moeda(totalEvento(e)) : '') +
       (e.liberado ? '<br><span class="g-muted">' + textoJanela(e) + '</span>' : '') + linhaMensagem(e) + linhaRsvp(e) + (acao && e.obs ? '<br><span style="white-space:pre-line">' + esc(e.obs) + '</span>' : '') + agLinhaExtra(e, acao) + '</div>' +
       (e.recados ? '<div class="g-note">' + esc(e.recados) + '</div>' : '') +
       blocoTrava('evento', e.id, !eventoTerminou(e, agoraMs) && (e.data > hoje() || (e.data === hoje() && minStr(e.inicio) !== null && minStr(e.inicio) > agoraMin()))) +
@@ -7735,7 +7735,8 @@ function blocoVisaoIgreja(gcs, enxuto) {
     var ateAno = P.ate < hoje() ? P.ate : hoje(), ano = ateAno.slice(0, 4), anoTot = 0;
     EVS().forEach(function (e) { if (String(e.data).slice(0, 4) === ano && e.data <= ateAno) anoTot += totalEvento(e); });
     ENCV().forEach(function (e) { if (String(e.data).slice(0, 4) === ano && e.data <= ateAno && ids.indexOf(e.gcId) >= 0) anoTot += valor(e.dizimo) + valor(e.oferta); });
-    h += '<h2 class="g-section-title">Arrecadação — cultos e GCs</h2><div class="g-card"><div class="kpis" style="margin-bottom:6px">' +
+    h += '<h2 class="g-section-title">Arrecadação informada — cultos e GCs</h2><div class="g-card">' +
+      '<p class="g-sm g-muted">Valores digitados no culto e no GC, sem conferência da Tesouraria. O que entrou de fato está no Financeiro.</p><div class="kpis" style="margin-bottom:6px">' +
       kpi(moeda(atual.t), 'Total — ' + esc(P.rot), 'dk') + kpi(moeda(anoTot), 'Acumulado ' + ano + ' até ' + br(ateAno)) +
       kpi(moeda(atual.c), 'Cultos e eventos') + kpi(moeda(atual.g), 'GCs') + '</div>' +
       '<div class="spark" style="margin-top:24px">' + por.map(function (x, i) {
