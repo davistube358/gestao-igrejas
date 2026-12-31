@@ -4,17 +4,21 @@
 
 /* ───────── abertura (variante: data-kids-cor="lavanda" no <html>) ───────── */
 #kids-abertura { position: fixed; inset: 0; z-index: 300; visibility: hidden; opacity: 0; transition: opacity 220ms ease, visibility 220ms;
-  background: var(--g-kids-coral) url('../app/kids/img/abertura-coral.webp?v=KIDS-APP-4') center / contain no-repeat; }
+  background: var(--g-kids-coral) url('../app/kids/img/abertura-coral.webp?v=KIDS-APP-6') center / contain no-repeat; }
 #kids-abertura.on, html[data-kids-sessao] #kids-abertura, html[data-kids-entrada] #kids-abertura { visibility: visible; opacity: 1; transition: none; }
 html[data-kids-entrada] #kids-abertura { cursor: pointer; }
-html[data-kids-cor="lavanda"] #kids-abertura { background: var(--g-kids-lavanda) url('../app/kids/img/abertura-lavanda.webp?v=KIDS-APP-4') center / contain no-repeat; }
+html[data-kids-cor="lavanda"] #kids-abertura { background: var(--g-kids-lavanda) url('../app/kids/img/abertura-lavanda.webp?v=KIDS-APP-6') center / contain no-repeat; }
 @media (prefers-reduced-motion: reduce) { #kids-abertura { transition: none; } }
+@media (orientation: landscape) {
+  #kids-abertura { background-image: url('../app/kids/img/abertura-coral-largo.webp?v=KIDS-APP-6'); background-size: cover; }
+  html[data-kids-cor="lavanda"] #kids-abertura { background-image: url('../app/kids/img/abertura-lavanda-largo.webp?v=KIDS-APP-6'); background-size: cover; }
+}
 
-/* ───────── atalho "Kids" do Início: o cartão é a própria arte (contain + fundo coral = nunca corta o nome) ───────── */
-#main .g2-atalhos .g-tile.g2-kids-atl, #main .g2-atalhos .g-tile.g2-kids-atl:hover {
-  background: var(--g-kids-coral) url('../app/kids/img/atalho-kids.webp') center / contain no-repeat; box-shadow: var(--g-shadow); }
-#main .g2-atalhos .g-tile.g2-kids-atl:hover { filter: brightness(0.96); }
-#main .g2-atalhos .g-tile.g2-kids-atl:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 2px; }
+/* ───────── atalho "Kids" do Início (KIDS-ICONE-1): mesmo cartão dos outros atalhos (design/inicio.css e tema.css);
+   no lugar do ícone de traço, o símbolo do logo; no lugar do texto, a palavra "kids" do próprio logo. ───────── */
+#main .g2-atalhos .g-tile.g2-kids-atl .g2-kids-atl__ic { box-sizing: border-box; width: 64px; height: 64px; padding: 4px; object-fit: contain;
+  border-radius: 14px; background: color-mix(in srgb, var(--g-kids-lavanda) 16%, var(--g-surface)); }
+#main .g2-atalhos .g-tile.g2-kids-atl .g2-kids-atl__nome { height: 17px; width: auto; }
 
 /* ───────── "Ops!" ───────── */
 #kids-ops { position: fixed; inset: 0; z-index: 250; display: flex; overflow-y: auto; padding: 24px; box-sizing: border-box; background: var(--g-canvas); }
@@ -28,8 +32,6 @@ html[data-kids-cor="lavanda"] #kids-abertura { background: var(--g-kids-lavanda)
 html[data-produto="kids"] #s-login { background: var(--g-kids-coral); justify-content: flex-start; overflow-x: hidden; overflow-y: auto; }
 html[data-produto="kids"] #s-login .lg-fotos, html[data-produto="kids"] #s-login .lg-veu { display: none; }
 html[data-produto="kids"] #s-login .lg-marca { position: static; width: 100%; margin: 0; padding: env(safe-area-inset-top) 0 12px; text-align: center; align-items: center; text-shadow: none; }
-html[data-produto="kids"] #s-login .lg-marca::before { content: ""; display: block; width: min(100%, 440px, 52vh); aspect-ratio: 864 / 520; margin: 0 auto;
-  background: url('../app/kids/img/topo-coral.webp?v=KIDS-APP-4') center / contain no-repeat; }
 html[data-produto="kids"] #s-login .lg-marca .g-logo, html[data-produto="kids"] #s-login .lg-slogan,
 html[data-produto="kids"] #s-login .lg-marca img.lg-g:not(.lg-custom) { display: none; }
 html[data-produto="kids"] #s-login .lg-marca .g-auth__church { width: 52px; max-height: 52px; margin: 0; border-radius: var(--g-r-md); }
@@ -60,22 +62,34 @@ html[data-produto="kids"] #s-cadastro { background: var(--g-kids-coral); }
 html[data-produto="kids"] #s-cadastro .g-auth__brand { display: block; width: 100%; padding: 0; margin: 0; background: none; }
 html[data-produto="kids"] #s-cadastro .g-auth__brand > * { display: none; }
 html[data-produto="kids"] #s-cadastro .g-auth__brand::before { content: ""; display: block; width: min(100%, 360px); aspect-ratio: 864 / 520; margin: 0 auto;
-  background: url('../app/kids/img/topo-coral.webp?v=KIDS-APP-4') center / contain no-repeat; }
+  background: url('../app/kids/img/topo-coral.webp?v=KIDS-APP-6') center / contain no-repeat; }
 html[data-produto="kids"] #s-cadastro .g-auth__links a { color: var(--g-kids-navy); font-weight: 600; }
 html[data-produto="kids"] #s-cadastro .g-btn--primary { background: var(--g-kids-coral); color: var(--g-on-kids-coral); }   /* ds-exception: arte 2Gather Kids aprovada */
+
+/* KIDS-APP-6: a arte cobre a tela toda do login; marca e cartão de acesso ficam centralizados, soltos sobre ela */
+html[data-produto="kids"] #s-login { isolation: isolate; }
+html[data-produto="kids"] #s-login .lg-marca { margin-top: auto; }
+html[data-produto="kids"] #s-login .lg-acesso { flex: 0 0 auto; width: calc(100% - 24px); margin: 0 auto auto; border-radius: 28px; padding-bottom: 20px; }
+html[data-produto="kids"] #s-login { padding-bottom: calc(env(safe-area-inset-bottom) + 12px); }
+html[data-produto="kids"] #s-login::before, html[data-produto="kids"] #s-login::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; transition: opacity 900ms ease;
+  background: url('../app/kids/img/fundo-coral.webp?v=KIDS-APP-6') center / cover no-repeat; }
+html[data-produto="kids"] #s-login::after { background-image: url('../app/kids/img/fundo-lavanda.webp?v=KIDS-APP-6'); opacity: 0; }
+html[data-produto="kids"][data-kids-cor="lavanda"] #s-login::before { opacity: 0; }
+html[data-produto="kids"][data-kids-cor="lavanda"] #s-login::after { opacity: 1; }
+@media (orientation: landscape) {
+  html[data-produto="kids"] #s-login::before { background-image: url('../app/kids/img/fundo-coral-largo.webp?v=KIDS-APP-6'); }
+  html[data-produto="kids"] #s-login::after { background-image: url('../app/kids/img/fundo-lavanda-largo.webp?v=KIDS-APP-6'); }
+}
+html[data-produto="kids"] #s-login .lg-marca::before { content: ""; display: block; flex: none; width: clamp(170px, 32vh, 300px); aspect-ratio: 355 / 345; margin: 8px auto 0;
+  background: url('../app/kids/img/marca-coral.webp?v=KIDS-APP-6') center / contain no-repeat; }
+html[data-produto="kids"][data-kids-cor="lavanda"] #s-login .lg-marca::before { background-image: url('../app/kids/img/marca-lavanda.webp?v=KIDS-APP-6'); }
 
 /* variante lavanda (no login alterna sozinha; as duas imagens ficam sobrepostas para trocar com fusão) */
 html[data-produto="kids"] #s-login { transition: background-color 900ms ease; }
 html[data-produto="kids"] #s-login .lg-marca { position: relative; inset: auto; }
-html[data-produto="kids"] #s-login .lg-marca::after { content: ""; position: absolute; top: env(safe-area-inset-top); left: 0; right: 0; width: min(100%, 440px, 52vh); aspect-ratio: 864 / 520; margin: 0 auto;
-  background: url('../app/kids/img/topo-lavanda.webp?v=KIDS-APP-4') center / contain no-repeat; opacity: 0; pointer-events: none; }
-html[data-produto="kids"] #s-login .lg-marca::before, html[data-produto="kids"] #s-login .lg-marca::after { transition: opacity 900ms ease; }
-html[data-produto="kids"][data-kids-cor="lavanda"] #s-login .lg-marca::before { opacity: 0; }
-html[data-produto="kids"][data-kids-cor="lavanda"] #s-login .lg-marca::after { opacity: 1; }
-@media (min-width: 900px) { html[data-produto="kids"] #s-login .lg-marca::after { top: 16px; } }
-@media (prefers-reduced-motion: reduce) { html[data-produto="kids"] #s-login, html[data-produto="kids"] #s-login .lg-marca::before, html[data-produto="kids"] #s-login .lg-marca::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html[data-produto="kids"] #s-login, html[data-produto="kids"] #s-login::before, html[data-produto="kids"] #s-login::after { transition: none; } }
 html[data-produto="kids"][data-kids-cor="lavanda"] #s-login, html[data-produto="kids"][data-kids-cor="lavanda"] #s-cadastro { background: var(--g-kids-lavanda); }
-html[data-produto="kids"][data-kids-cor="lavanda"] #s-cadastro .g-auth__brand::before { background-image: url('../app/kids/img/topo-lavanda.webp?v=KIDS-APP-4'); }
+html[data-produto="kids"][data-kids-cor="lavanda"] #s-cadastro .g-auth__brand::before { background-image: url('../app/kids/img/topo-lavanda.webp?v=KIDS-APP-6'); }
 html[data-produto="kids"][data-kids-cor="lavanda"] #s-login .lg-bt--coral { background: var(--g-kids-navy); }
 
 html[data-produto="kids"] .lg-inst__ico { overflow: hidden; }

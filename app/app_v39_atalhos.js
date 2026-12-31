@@ -125,7 +125,9 @@
     /* a lista que a tela de Ministérios já carregou é mais nova que a guardada (pausou/reativou o Kids) */
     if (S && S.lista && S.igreja === ig && !S.carregando && !S.erro && !S.semServidor) { var k = kidsDe(S.lista); kGuardar(k ? k.id : null); kFeito = true; }
     else kBuscar();
-    return kId && !(window.G2_LIC && !G2_LIC.tem('kids')) ? '<button type="button" class="g-tile g2-kids-atl" data-kids-atl="' + esc(kId) + '" aria-label="Kids"></button>' : '';
+    return kId && !(window.G2_LIC && !G2_LIC.tem('kids')) ? '<button type="button" class="g-tile g2-kids-atl" data-area="igreja" data-kids-atl="' + esc(kId) + '" aria-label="Kids">' +
+      '<img class="g2-kids-atl__ic" src="./kids/img/atalho-simbolo.webp?v=KIDS-ICONE-1" alt="">' +
+      '<img class="g2-kids-atl__nome" src="./kids/img/atalho-nome.webp?v=KIDS-ICONE-1" alt=""></button>' : '';
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-kids-atl]'); if (!b) return;

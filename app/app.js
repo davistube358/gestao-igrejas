@@ -6357,7 +6357,7 @@ function cardEventoCulto(e, ab, agoraMs) {
       (e.tituloPalavra ? '<b>Palavra:</b> ' + esc(e.tituloPalavra) + '<br>' : '') +
       (e.tema ? '<b>Tema da ministração:</b> ' + esc(e.tema) + '<br>' : '') +
       linhaContagemCulto(e) +
-      (verValor && totalEvento(e) ? ' · <b>Arrecadado:</b> ' + moeda(totalEvento(e)) : '') +
+      (verValor && totalEvento(e) ? ' · <b>Arrecadado (informado):</b> ' + moeda(totalEvento(e)) : '') +
       (e.liberado ? '<br><span class="g-muted">' + textoJanela(e) + '</span>' : '') + linhaMensagem(e) + linhaRsvp(e) + (acao && e.obs ? '<br><span style="white-space:pre-line">' + esc(e.obs) + '</span>' : '') + agLinhaExtra(e, acao) + '</div>' +
       (e.recados ? '<div class="g-note">' + esc(e.recados) + '</div>' : '') +
       blocoTrava('evento', e.id, !eventoTerminou(e, agoraMs) && (e.data > hoje() || (e.data === hoje() && minStr(e.inicio) !== null && minStr(e.inicio) > agoraMin()))) +
@@ -6368,7 +6368,7 @@ function cardEventoCulto(e, ab, agoraMs) {
         '<button type="button" class="g-btn ' + (e.liberado ? 'g-btn--danger' : 'g-btn--secondary') + ' g-btn--sm" data-a="evLiberar" data-v="' + esc(e.id) + '">' + (e.liberado ? 'Fechar cadastro' : 'Liberar cadastro') + '</button>' : '') +
       ((podeLancarValCulto() || pode('eventos')) && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evValores" data-v="' + esc(e.id) + '">' + rotuloValCulto() + '</button>' : '') +   // CULTO-FIN-1: valores (Tesouraria/Secretaria) separados da presença (quem cuida do culto)
       (pode('recados') && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evRecados" data-v="' + esc(e.id) + '">Recados e tema</button>' : '') +
-      (pode('eventos') && (e.msgTexto || e.temImg) ? '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evMensagem" data-v="' + esc(e.id) + '">Mensagem WhatsApp</button>' : '') +
+      (pode('eventos') && (e.msgTexto || e.temImg) ? '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evMensagem" data-v="' + esc(e.id) + '">Enviar mensagem</button>' : '') +
       '</div></div>';
 }
 /* GC-CULTOS-1 (13/12/2026, pedido do Diogo): discípulo e líder ficam no modo GC e, desde o CAD-UNICO-3b, não tinham caminho para o
@@ -7680,13 +7680,13 @@ function blocoVisaoIgreja(gcs, enxuto) {
     kpi(membrosAtivos, 'Membros ativos cadastrados' + (novosMem ? '<br><span style="font-size:12px;color:var(--g-lavender)">' + novosMem + ' com 1ª participação no período</span>' : ''), 'dk') +
     kpi(vMes, 'Visitantes da igreja — ' + esc(P.rot) + comp(vMes, vAnt, false)) +
     kpi(nosGC.length, 'Pessoas em GCs') +
-    kpi(verFin ? moedaCurta(eMes) : '—', (verFin ? 'Total de entradas — ' + esc(P.rot) + ' (cultos + GCs)' + comp(eMes, eAnt, true) : 'Total de entradas (sem acesso ao financeiro)')) + '</div>' +
+    kpi(verFin ? moedaCurta(eMes) : '—', (verFin ? 'Total informado — ' + esc(P.rot) + ' (cultos + GCs)' + comp(eMes, eAnt, true) : 'Total informado (sem acesso ao financeiro)')) + '</div>' +
     '<details style="font-size:11.5px;color:var(--g-muted);line-height:1.55;margin:6px 4px 0"><summary style="cursor:pointer;font-weight:700;color:var(--g-muted)">ⓘ Como é calculado</summary><div style="margin-top:6px">' +
     '• <b>Período:</b> os números com período usam o filtro do topo; a comparação é com o período anterior de mesma duração.<br>' +
     '• <b>Membros ativos e Pessoas em GCs:</b> retrato de hoje (não mudam com o período).<br>' +
     (vr ? '• <b>Visitantes da igreja:</b> pessoas presentes como visitante em culto ou evento da igreja no período (estreia e volta, cada pessoa uma vez), a mesma regra do Planejamento e do Gabinete. Visitantes de GC não entram.<br>'
         : '• <b>Visitantes da igreja:</b> origem “visita igreja” com 1ª participação no período. Visitantes de GC não entram.<br>') +
-    '• <b>Total de entradas:</b> dízimos, ofertas e outras entradas dos cultos/eventos + valores lançados nos encontros dos GCs, no período.' +
+    '• <b>Total informado:</b> dízimos, ofertas e outras entradas digitados nos cultos/eventos e nos encontros dos GCs, no período, sem conferência da Tesouraria.' +
     (semGC.length ? '<br>• Há <b>' + semGC.length + '</b> pessoa(s) ativa(s) ainda sem GC.' : '') + '</div></details>';
   // presença separada: GCs e cultos/eventos
   h += '<div class="g-duo">' + '<div>' + graficoGCSemanas(ids, 'Presença nos GCs — ' + P.rot, P) + '</div>' +   // DS-4: lado a lado no computador
@@ -7735,7 +7735,8 @@ function blocoVisaoIgreja(gcs, enxuto) {
     var ateAno = P.ate < hoje() ? P.ate : hoje(), ano = ateAno.slice(0, 4), anoTot = 0;
     EVS().forEach(function (e) { if (String(e.data).slice(0, 4) === ano && e.data <= ateAno) anoTot += totalEvento(e); });
     ENCV().forEach(function (e) { if (String(e.data).slice(0, 4) === ano && e.data <= ateAno && ids.indexOf(e.gcId) >= 0) anoTot += valor(e.dizimo) + valor(e.oferta); });
-    h += '<h2 class="g-section-title">Arrecadação — cultos e GCs</h2><div class="g-card"><div class="kpis" style="margin-bottom:6px">' +
+    h += '<h2 class="g-section-title">Arrecadação informada — cultos e GCs</h2><div class="g-card">' +
+      '<p class="g-sm g-muted">Valores digitados no culto e no GC, sem conferência da Tesouraria. O que entrou de fato está no Financeiro.</p><div class="kpis" style="margin-bottom:6px">' +
       kpi(moeda(atual.t), 'Total — ' + esc(P.rot), 'dk') + kpi(moeda(anoTot), 'Acumulado ' + ano + ' até ' + br(ateAno)) +
       kpi(moeda(atual.c), 'Cultos e eventos') + kpi(moeda(atual.g), 'GCs') + '</div>' +
       '<div class="spark" style="margin-top:24px">' + por.map(function (x, i) {
@@ -9407,7 +9408,20 @@ function processarImgMsg(file) {
 }
 function textoPessoal(e, nome) { return 'Olá, ' + (nome || '') + '! 👋\n\n' + (e.msgTexto || ''); }
 /* ── tela de envio ── */
+/* COM-UX-1: o botão do culto/evento abre a Comunicação já preenchida. Quem não gerencia os envios continua na janela abaixo,
+   que também segue disponível em "Outras formas de enviar". */
 function evMensagem(id) {
+  var e = eventoPor(id); if (!e) return;
+  var m = evMsgDe(e);
+  if (!evMsgV39() || !m || !window.G2_MSGS || !G2_MSGS.compor || !G2_MSGS.pode()) return evMensagemJanela(id);
+  var pg = m.programado, ativo = pg && pg.status === 'scheduled';
+  G2_MSGS.compor({
+    evento: { origem: evMsgOrigem(e), id: id, temImg: !!m.imagem, programado: ativo ? pg.id : null },
+    dados: { titulo: e.titulo, mensagem: m.texto || '', publico: m.publico || 'members', publicoRef: m.publicoRef || null, pessoas: m.pessoas || [],
+      canais: m.canais, quando: ativo ? pg.quando : '' }
+  });
+}
+function evMensagemJanela(id) {
   var e = eventoPor(id); if (!e) return;
   msgLista = null;
   abrirModal('<h2 class="g-h2">Mensagem WhatsApp</h2><div class="g-sm g-muted">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
@@ -13787,7 +13801,7 @@ if (cfg.token && cfg.usuario) {
 }
 else mostrarTela('s-login');
 
-window.__gc = { periodo: function () { return periodoBI(); }, abrirPessoa: function (id) { abrirPessoa(id); }, abrirGC: function (id) { abrirGC(id); }, igreja: igrNome,fotoCulto: fotoCulto, toast: toast, gMsg: gMsg, gConfirmar: gConfirmar, gPerguntar: gPerguntar, gPergunta: gPergunta, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
+window.__gc = { formasEnvio: function (id) { evMensagemJanela(id); }, evMsgAtualizar: function (origem, id, m) { EVMSG.mapa[origem + '|' + id] = m; render(); }, periodo: function () { return periodoBI(); }, abrirPessoa: function (id) { abrirPessoa(id); }, abrirGC: function (id) { abrirGC(id); }, igreja: igrNome,fotoCulto: fotoCulto, toast: toast, gMsg: gMsg, gConfirmar: gConfirmar, gPerguntar: gPerguntar, gPergunta: gPergunta, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
   estRecarregar: function () { estD = { mercado: estNovo(), farmacia: estNovo() }; if (cfg.token && /^inst(mercado|farmacia)$/.test(cfg.aba || '')) render(); },
   instRecarregar: function () { instD.t = 0; instD.carregando = false; if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '')) render(); },
     instFoto: function (pid, url) { if (instD.pac && instD.pac[pid]) instD.pac[pid].foto = url; },
