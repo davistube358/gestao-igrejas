@@ -7680,13 +7680,13 @@ function blocoVisaoIgreja(gcs, enxuto) {
     kpi(membrosAtivos, 'Membros ativos cadastrados' + (novosMem ? '<br><span style="font-size:12px;color:var(--g-lavender)">' + novosMem + ' com 1ª participação no período</span>' : ''), 'dk') +
     kpi(vMes, 'Visitantes da igreja — ' + esc(P.rot) + comp(vMes, vAnt, false)) +
     kpi(nosGC.length, 'Pessoas em GCs') +
-    kpi(verFin ? moedaCurta(eMes) : '—', (verFin ? 'Total de entradas — ' + esc(P.rot) + ' (cultos + GCs)' + comp(eMes, eAnt, true) : 'Total de entradas (sem acesso ao financeiro)')) + '</div>' +
+    kpi(verFin ? moedaCurta(eMes) : '—', (verFin ? 'Total informado — ' + esc(P.rot) + ' (cultos + GCs)' + comp(eMes, eAnt, true) : 'Total informado (sem acesso ao financeiro)')) + '</div>' +
     '<details style="font-size:11.5px;color:var(--g-muted);line-height:1.55;margin:6px 4px 0"><summary style="cursor:pointer;font-weight:700;color:var(--g-muted)">ⓘ Como é calculado</summary><div style="margin-top:6px">' +
     '• <b>Período:</b> os números com período usam o filtro do topo; a comparação é com o período anterior de mesma duração.<br>' +
     '• <b>Membros ativos e Pessoas em GCs:</b> retrato de hoje (não mudam com o período).<br>' +
     (vr ? '• <b>Visitantes da igreja:</b> pessoas presentes como visitante em culto ou evento da igreja no período (estreia e volta, cada pessoa uma vez), a mesma regra do Planejamento e do Gabinete. Visitantes de GC não entram.<br>'
         : '• <b>Visitantes da igreja:</b> origem “visita igreja” com 1ª participação no período. Visitantes de GC não entram.<br>') +
-    '• <b>Total de entradas:</b> dízimos, ofertas e outras entradas dos cultos/eventos + valores lançados nos encontros dos GCs, no período.' +
+    '• <b>Total informado:</b> dízimos, ofertas e outras entradas digitados nos cultos/eventos e nos encontros dos GCs, no período, sem conferência da Tesouraria.' +
     (semGC.length ? '<br>• Há <b>' + semGC.length + '</b> pessoa(s) ativa(s) ainda sem GC.' : '') + '</div></details>';
   // presença separada: GCs e cultos/eventos
   h += '<div class="g-duo">' + '<div>' + graficoGCSemanas(ids, 'Presença nos GCs — ' + P.rot, P) + '</div>' +   // DS-4: lado a lado no computador
