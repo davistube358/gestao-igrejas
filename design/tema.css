@@ -422,3 +422,12 @@ button.rel-gc { display: flex; flex-direction: column; width: 100%; text-align: 
 @media (max-width: 420px) { .cm-vista button span { display: none; } .cm-data { flex-basis: 50px; } .cm-card__h { flex-direction: column-reverse; gap: 4px; } }
 .cm-bloco .g-label { display: block; margin-top: 10px; }
 .cm-bloco h3 + .g-label, .cm-2 .g-label { margin-top: 0; }
+/* COM-MULTI-1: outras formas no mesmo envio */
+.cm-add { display: block; width: 100%; min-height: 56px; margin-top: var(--g-s3); padding: 10px 14px; border: 2px dashed var(--g-line); border-radius: var(--g-r-xl); background: none; color: var(--g-ink); font: 700 14px var(--g-font-ui); cursor: pointer; }
+.cm-add small { display: block; margin-top: 2px; font: 400 12.5px var(--g-font-ui); color: var(--g-muted); }
+.cm-add[hidden], .cm-forma [hidden] { display: none; }
+.cm-forma__h { display: flex; justify-content: space-between; align-items: center; }
+.cm-forma__h h3 { margin: 0; }
+.cm-forma .g-label > .g-select, .cm-forma .g-label > .g-input { display: block; width: 100%; margin-top: 4px; }
+.cm-f-txtw { margin-top: 10px; font-size: 13px; color: var(--g-muted); }
+.cm-f-txtw summary { cursor: pointer; font-weight: 600; min-height: 32px; }
