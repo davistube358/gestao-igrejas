@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- cultofecha1 · CULTO-FECHA-1 (fechamento do culto no cartão e no Início).
 - kidsicone1 · KIDS-ICONE-1 (atalho Kids do Início com o logo).
 - finp7b · FIN-P7B (rótulo "Total informado" no Resumo dos Relatórios).
 - comux1 · COM-UX-1 (envios: Visualizar, Editar e Replanejar no visual novo; o botão do culto abre a Comunicação).
