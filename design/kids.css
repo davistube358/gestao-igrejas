@@ -14,11 +14,11 @@ html[data-kids-cor="lavanda"] #kids-abertura { background: var(--g-kids-lavanda)
   html[data-kids-cor="lavanda"] #kids-abertura { background-image: url('../app/kids/img/abertura-lavanda-largo.webp?v=KIDS-APP-6'); background-size: cover; }
 }
 
-/* ───────── atalho "Kids" do Início: o cartão é a própria arte (contain + fundo coral = nunca corta o nome) ───────── */
-#main .g2-atalhos .g-tile.g2-kids-atl, #main .g2-atalhos .g-tile.g2-kids-atl:hover {
-  background: var(--g-kids-coral) url('../app/kids/img/atalho-kids.webp') center / contain no-repeat; box-shadow: var(--g-shadow); }
-#main .g2-atalhos .g-tile.g2-kids-atl:hover { filter: brightness(0.96); }
-#main .g2-atalhos .g-tile.g2-kids-atl:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 2px; }
+/* ───────── atalho "Kids" do Início (KIDS-ICONE-1): mesmo cartão dos outros atalhos (design/inicio.css e tema.css);
+   no lugar do ícone de traço, o símbolo do logo; no lugar do texto, a palavra "kids" do próprio logo. ───────── */
+#main .g2-atalhos .g-tile.g2-kids-atl .g2-kids-atl__ic { box-sizing: border-box; width: 64px; height: 64px; padding: 4px; object-fit: contain;
+  border-radius: 14px; background: color-mix(in srgb, var(--g-kids-lavanda) 16%, var(--g-surface)); }
+#main .g2-atalhos .g-tile.g2-kids-atl .g2-kids-atl__nome { height: 17px; width: auto; }
 
 /* ───────── "Ops!" ───────── */
 #kids-ops { position: fixed; inset: 0; z-index: 250; display: flex; overflow-y: auto; padding: 24px; box-sizing: border-box; background: var(--g-canvas); }

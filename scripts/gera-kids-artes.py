@@ -6,17 +6,16 @@ from PIL import Image, ImageDraw, ImageChops, ImageFilter
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
 def atalho():
-    """Cartão "Kids" do Início, a partir de docs/privado/kids/icone-kids-nome.jpg; fundo igualado a --g-kids-coral."""
-    im = Image.open(os.path.join(AQUI, '..', 'docs', 'privado', 'kids', 'icone-kids-nome.jpg')).convert('RGB')
-    coral = (255, 129, 104)  # ds-exception: valor de --g-kids-coral dentro da imagem
-    dif = ImageChops.difference(im, Image.new('RGB', im.size, im.getpixel((5, 5)))).convert('L')
-    im.paste(coral, (0, 0), dif.point(lambda v: 255 if v <= 12 else 0))
-    e, t, d, b = dif.point(lambda v: 255 if v > 30 else 0).getbbox()
-    h = round((b - t) * 1.12); w = round(h * 0.75); cx, cy = (e + d) // 2, (t + b) // 2
-    q = Image.new('RGB', (w, h), coral); q.paste(im, (w // 2 - cx, h // 2 - cy))
+    """Atalho "Kids" do Início: símbolo e nome recortados de docs/privado/kids/logo-atalho.webp (fundo transparente)."""
+    im = Image.open(os.path.join(AQUI, '..', 'docs', 'privado', 'kids', 'logo-atalho.webp')).convert('RGBA')
+    opaco = lambda i: i.getchannel('A').point(lambda v: 255 if v > 16 else 0)
+    corte = 634  # linha vazia entre o símbolo e a palavra "kids"
     destino = os.path.join(AQUI, '..', 'app', 'kids', 'img')
     os.makedirs(destino, exist_ok=True)
-    q.resize((288, 384), Image.LANCZOS).save(os.path.join(destino, 'atalho-kids.webp'), 'WEBP', lossless=True, method=6)
+    for parte, alt, nome in ((im.crop((0, 0, im.width, corte)), 168, 'atalho-simbolo.webp'),
+                             (im.crop((0, corte, im.width, im.height)), 72, 'atalho-nome.webp')):
+        parte = parte.crop(opaco(parte).getbbox())
+        parte.resize((round(parte.width * alt / parte.height), alt), Image.LANCZOS).save(os.path.join(destino, nome), 'WEBP', quality=92, method=6)
 
 def carregando():
     """Mascote do carregando do Kids: recorte do "Carregando" de docs/privado/kids/expressoes.jpg, sem os pontos (animados no CSS)."""
