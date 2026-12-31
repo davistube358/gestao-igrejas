@@ -12,6 +12,7 @@ Até 17/12/2026 este histórico ficava num comentário de uma única linha no `s
 - kidsart6 · KIDS-APP-6 (splash e topo do login do Kids com as artes novas).
 - finp2d · FIN-P2D (diferença da fatura com saldo anterior e créditos, valor 1,234.56, percentual acima de 100%, duplo clique).
 - kidsprim1 · KIDS-PRIM-1 (primeiro acesso no app Kids).
+- `kidsicone1` · KIDS-ICONE-1 (atalho Kids do Início com o logo, no formato dos outros ícones).
 - `kidsart6` · KIDS-APP-6 (splash e topo do login do Kids com as artes novas).
 - `finp2c` · FIN-P2C (números do Financeiro: consolidado, percentuais, avisos de falha e corte, botão Corrigir).
 - `licmenu1` · LIC-MENU-1 (menus e tela inicial seguem os módulos comprados; igreja só Kids abre o app Kids).

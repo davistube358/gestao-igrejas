@@ -6702,6 +6702,7 @@ function evFormSec(titulo, resumo, aberta, corpo) {
 function evFormBotoes(id) {
   return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:20px;padding-top:14px;border-top:1px solid var(--g-line)">' +
     '<button class="g-btn g-btn--primary" style="flex:1 1 160px" data-a="evSalvar"' + (id ? ' data-v="' + esc(id) + '"' : '') + '>' + (id ? 'Salvar' : '+ Adicionar evento') + '</button>' +
+    (evMsgV39() && window.G2_MSGS && G2_MSGS.compor && G2_MSGS.pode() ? '<button class="g-btn g-btn--secondary" style="flex:1 1 220px" data-a="evSalvarEnvios"' + (id ? ' data-v="' + esc(id) + '"' : '') + '>Salvar e programar envios</button>' : '') +   // COM-MULTI-1
     '<button class="g-btn g-btn--outline" style="flex:1 1 120px" data-a="fechar">Cancelar</button>' +
     (id ? '<button class="g-btn g-btn--danger" style="flex:1 1 120px" data-a="evExcluir" data-v="' + esc(id) + '">Excluir</button>' : '') + '</div>';
 }
@@ -6849,7 +6850,25 @@ function evEditar(id) { msgImgNova = null; EVGRP.lista = null;
   abrirModal(evFormCab('Editar culto/evento') + evForm(e) + evFormBotoes(id));   // CAL-1A2: Salvar, Cancelar e Excluir na mesma linha
   if (window.G2_LOC) G2_LOC.vigiar({ sel: 'ev-local', data: 'ev-data', dataFim: 'ev-datafim', ini: 'ev-ini', fim: 'ev-fim', evento: id });   // CAL-1B
 }
+/* COM-MULTI-1: salva o culto/evento e abre a Comunicação já com título, texto, imagem, público e data da seção Mensagem */
+var evAbrirEnvios = false;
+function evSalvarEnvios(id) { evAbrirEnvios = true; try { evSalvar(id); } finally { evAbrirEnvios = false; } }
+function evTextoPadrao(e) {
+  var d = String(e.data || '').split('-'), dia = d.length === 3 ? d[2] + '/' + d[1] : '';
+  return 'Olá, {nome}! ' + e.titulo + (dia ? ', dia ' + dia : '') + (e.inicio ? ' às ' + e.inicio : '') + (e.local ? ', em ' + e.local : '') + '. Esperamos você!';
+}
+function evAbrirComunicacao(salvo, md, img, jaProg) {
+  var m = evMsgDe(salvo) || {}, url = img && img !== '__remover__' ? img : (img === '__remover__' ? '' : msgImgCache[salvo.id] || '');
+  G2_MSGS.compor({
+    imagem: url || null, imagemPath: url || img === '__remover__' ? null : m.imagem || null,
+    dados: { titulo: salvo.titulo, mensagem: md.texto || evTextoPadrao(salvo), publico: PUB_V39[md.publico] || 'members',
+      publicoRef: md.publico === 'gc' ? md.gc : md.publico === 'ministerio' ? md.min : md.publico === 'grupo' ? md.grp : null, pessoas: md.pessoas || [],
+      canais: md.canais && md.canais.length ? md.canais : ['whatsapp'], quando: md.quando || '' },
+    aviso: jaProg ? 'Este evento já tem um envio programado. O que você agendar aqui sai a mais.' : ''
+  });
+}
 function evSalvar(id) {
+  var abrirEnvios = evAbrirEnvios;
   var f = lerEvForm();
   if (!f.titulo) return toast('Informe o título.');
   if (!f.data) return toast('Informe a data.');
@@ -6885,7 +6904,9 @@ function evSalvar(id) {
       .catch(function (x) { return 'Evento salvo, mas cor, lembrete e "Quem vê" não: ' + agErro(x); });
   };
   if (evMsgV39()) {   // EVENTO-MSG-1: a mensagem vai para o banco depois do evento (o salvar do evento não grava estes campos)
-    var md = { texto: f.msgTexto, publico: f.msgPublico, gc: f.msgGcId, min: f.msgMinId, grp: f.msgGrpId, canais: f.msgCanais, pessoas: f.msgPessoas || [], prog: f.msgStatus === 'agendada', quando: f.msgAgendada }, img = msgImgNova;
+    var md = { texto: f.msgTexto, publico: f.msgPublico, gc: f.msgGcId, min: f.msgMinId, grp: f.msgGrpId, canais: f.msgCanais, pessoas: f.msgPessoas || [], prog: f.msgStatus === 'agendada', quando: f.msgAgendada }, img = msgImgNova, gravado = null;
+    var pgAtual = ant && evMsgDe(ant) && evMsgDe(ant).programado, jaProg = !!(pgAtual && pgAtual.status === 'scheduled');
+    if (abrirEnvios && !jaProg) md.prog = false;   // o envio é programado na Comunicação, para não sair duas vezes (um já programado não é desligado)
     if (md.publico === 'gc' && !md.gc) return toast('Escolha o GC da mensagem.');
     if (md.publico === 'ministerio' && !md.min) return toast('Escolha o ministério da mensagem.');
     if (md.publico === 'pessoas' && !md.pessoas.length) return toast('Escolha pelo menos uma pessoa para a mensagem.');
@@ -6909,11 +6930,12 @@ function evSalvar(id) {
         erro: function (v) { return String(v || '').trim().length < 3 ? 'Informe o motivo com pelo menos 3 caracteres.' : ''; } }) : Promise.resolve('')).then(function (motivo) {
       if (motivo === null) return toast('Nada foi salvo: informe o motivo para retirar o convidado.');
       salvarEventoSrv(f, id ? 'Evento atualizado ✓' : 'Evento criado ✓', function (salvo) {
+        gravado = salvo;
         return Promise.resolve(extra(salvo)).then(function (ax) {
           return evMsgSalvar(salvo, md, img).then(function (a) { return rsvpSalvar(salvo, rs, md).then(function (b) { return b || a; }); })
             .then(function (a) { return convSalvar(salvo, cm, motivo).then(function (c) { return c || a || ax || (muitos ? 'Salvo ✓ Mais de 500 pessoas: a confirmação foi ligada, mas sem lista de convidados no Início.' : null); }); });
         });
-      }).then(function () { msgImgNova = null; });
+      }).then(function () { msgImgNova = null; if (abrirEnvios && gravado) evAbrirComunicacao(gravado, md, img, jaProg); });
     });
     }).catch(function (x) { toast(/INVITE_TOO_MANY/.test(x.message) ? 'Até 500 convidados por evento.' : x.message); });
     return;
@@ -12902,7 +12924,7 @@ var ACOES = {
       el.setAttribute('aria-expanded', ab ? 'true' : 'false'); var s = el.querySelector('[data-seta]'); if (s) s.textContent = ab ? '▴' : '▾'; },
     calEv: calEv, calMinEv: calMinEv, calAbrirMin: function (v) { fechar(); if (window.G2_MIN && G2_MIN.abrir) G2_MIN.abrir(v, 'agenda'); },   // CAL-1A
     agConcluir: agConcluir,   // AGENDA-ACOES-1
-    evNovo: evNovo, evEditar: evEditar, evSalvar: evSalvar, evLiberar: evLiberar,
+    evNovo: evNovo, evEditar: evEditar, evSalvar: evSalvar, evSalvarEnvios: evSalvarEnvios, evLiberar: evLiberar,
     evExcluir: evExcluir, evSemOferta: evSemOferta, evValores: evValores, evSalvarValores: evSalvarValores, evRecados: evRecados, evSalvarRecados: evSalvarRecados,
     evFicha: evFicha, evSemana: evSemana, escolherLogo: function () { $('logo-input').click(); },
     removerLogo: function () { cfgDraft = lerCfgForm(); logoNovo = '__remover__'; render(); },
