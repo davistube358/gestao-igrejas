@@ -2313,7 +2313,7 @@ var IC_VIS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9
 function rInicio() {
   /* DS-1 · Início no padrão do kit (mobile.html): saudação + grade de tiles com os módulos que o perfil pode abrir */
   var h = pode('visitantes') ? inicioVoluntario()
-    : '<h2 class="g-greet">' + esc(saudacao()) + '</h2><p class="g-muted">' + dataLonga() + '</p>';
+    : '<h2 class="g-greet">' + esc(saudacao()) + '</h2><p class="g-muted">' + dataLonga() + '</p>' + cartaoFechamento();   // CULTO-FECHA-1
   return h + blocoPedidosGC() + blocoConvites() + (window.__gComResp ? window.__gComResp.bloco() : '') + atalhosIni() + listaIni('Próximos', temCultos() ? proximosEventos(null) : []); void blocoModulos();   // CONVITE-1: Seus convites
 }
 function blocoModulos() {
@@ -3164,8 +3164,8 @@ function rPainel() {
   if (!g) return '<div class="g-empty">GC não encontrado.</div>';
   var lidera = pode('gcEvento') || pode('lvLiberar');
   // GC_PERM_1: o participante do GC vê o mesmo painel do líder (o início dele continua o do discípulo: escalas e casas do Lar de Vida)
-  if (!lidera && !podeGC(id, 'encontros')) return avisoCultoGC() + inicioDiscipulo(g) + blocoCursosHoje();     // sem vínculo com o GC: início enxuto
-  h += avisoCultoGC() + (lidera ? inicioLider(g) : inicioDiscipulo(g)) + blocoCursosHoje();   // GC-CULTOS-1: culto aberto agora → atalho ao cadastro
+  if (!lidera && !podeGC(id, 'encontros')) return cartaoFechamento() + avisoCultoGC() + inicioDiscipulo(g) + blocoCursosHoje();     // sem vínculo com o GC: início enxuto
+  h += cartaoFechamento() + avisoCultoGC() + (lidera ? inicioLider(g) : inicioDiscipulo(g)) + blocoCursosHoje();   // GC-CULTOS-1: culto aberto agora → atalho ao cadastro
   h += blocoGCInformados(id);   // CAD-UNICO-2: quem disseram no cadastro que participa deste GC (o líder confirma)
   if (podeGC(id, 'dadosGC')) h += '<button class="g-btn g-btn--outline" data-a="editarGC" data-v="' + esc(id) + '" style="margin-bottom:12px">Editar dados do GC</button>';
   h += '<button class="g-btn g-btn--outline" data-a="aba" data-v="gcind">Ver indicadores do GC</button>';
@@ -6342,6 +6342,7 @@ function eventoTerminou(e, agoraMs) {
 function cardEventoCulto(e, ab, agoraMs) {
   var verValor = podeVerValCulto();   // CULTO-FIN-1
   var d = parseData(e.data), aberto = ab && ab.id === e.id, trv = travado('evento', e.id);
+  var fech = blocoFechamento(e, trv);   // CULTO-FECHA-1
   var st = aberto ? ['g-badge--success', 'cadastro aberto agora'] : e.liberado ? ['g-badge--coral', 'liberado'] : ['g-badge--neutral', 'cadastro fechado'];
   var acao = e.tipo === 'Outro' && cfg.token === 'supabase-v39' && e._source !== 'worship_services';   // AGENDA-ACOES-1
   if (acao && e.feitoEm) st = ['g-badge--success', 'concluído']; else if (acao && !e.liberado) st = ['g-badge--neutral', 'pendente'];
@@ -6360,13 +6361,14 @@ function cardEventoCulto(e, ab, agoraMs) {
       (verValor && totalEvento(e) ? ' · <b>Arrecadado:</b> ' + moeda(totalEvento(e)) : '') +
       (e.liberado ? '<br><span class="g-muted">' + textoJanela(e) + '</span>' : '') + linhaMensagem(e) + linhaRsvp(e) + (acao && e.obs ? '<br><span style="white-space:pre-line">' + esc(e.obs) + '</span>' : '') + agLinhaExtra(e, acao) + '</div>' +
       (e.recados ? '<div class="g-note">' + esc(e.recados) + '</div>' : '') +
+      fech +
       blocoTrava('evento', e.id, !eventoTerminou(e, agoraMs) && (e.data > hoje() || (e.data === hoje() && minStr(e.inicio) !== null && minStr(e.inicio) > agoraMin()))) +
       '<div class="g-actions">' +
       (acao && pode('eventos') ? '<button type="button" class="g-btn g-btn--' + (e.feitoEm ? 'outline' : 'primary') + ' g-btn--sm" data-a="agConcluir" data-v="church|' + esc(e.id) + '|' + (e.feitoEm ? '0' : '1') + '">' + (e.feitoEm ? 'Reabrir' : 'Concluir') + '</button>' : '') +
       (verValor ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evFicha" data-v="' + esc(e.id) + '">Ficha</button>' : '') +   // CULTO-FIN-1: Ficha só para quem vê os valores
       (pode('eventos') && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evEditar" data-v="' + esc(e.id) + '">Editar</button>' +
         '<button type="button" class="g-btn ' + (e.liberado ? 'g-btn--danger' : 'g-btn--secondary') + ' g-btn--sm" data-a="evLiberar" data-v="' + esc(e.id) + '">' + (e.liberado ? 'Fechar cadastro' : 'Liberar cadastro') + '</button>' : '') +
-      ((podeLancarValCulto() || pode('eventos')) && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evValores" data-v="' + esc(e.id) + '">' + rotuloValCulto() + '</button>' : '') +   // CULTO-FIN-1: valores (Tesouraria/Secretaria) separados da presença (quem cuida do culto)
+      ((podeLancarValCulto() || pode('eventos')) && !trv && !fech ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evValores" data-v="' + esc(e.id) + '">' + rotuloValCulto() + '</button>' : '') +   // CULTO-FIN-1: valores (Tesouraria/Secretaria) separados da presença (quem cuida do culto)
       (pode('recados') && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evRecados" data-v="' + esc(e.id) + '">Recados e tema</button>' : '') +
       (pode('eventos') && (e.msgTexto || e.temImg) ? '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evMensagem" data-v="' + esc(e.id) + '">Mensagem WhatsApp</button>' : '') +
       '</div></div>';
@@ -6942,23 +6944,77 @@ function evExcluirEnviar(id, atual, motivo) {   // PROMPT-1: resto do evExcluir(
   envio.cancellation_reason = motivo; envio.exclusion_reason = motivo;
   salvarEventoSrv(envio, 'Evento excluído');
 }
+/* CULTO-FECHA-1 (31/12/2026, pedido do Diogo): fechamento do culto/evento. Depois que começa, a presença e os valores
+   ficam cobrados no cartão do culto e no Início de quem pode preencher. Ações da agenda (tipo "Outro") ficam fora.
+   Mesmas permissões e a mesma gravação de "Valores e presença"; "não houve oferta" grava zero (vazio = ninguém informou). */
+function fechaVazio(v) { return v === undefined || v === null || v === ''; }
+function fechaPronto() { return cfg.token !== 'supabase-v39' || !!(cfg.usuario && window.__gcResumosOk === cfg.usuario.igrejaId); }   // antes da leitura dos resumos, tudo pareceria pendente
+function fechaAplica(e) {
+  if (!e || !e.data || e.deleted || e.status === 'cancelled' || e.tipo === 'Outro' || e._source === 'ministry') return false;
+  var p = e.data.split('-');
+  return new Date(+p[0], +p[1] - 1, +p[2], 0, minStr(e.inicio) || 0).getTime() <= Date.now();
+}
+function fechaSituacao(e) {
+  var pres = pode('eventos'), val = podeLancarValCulto();
+  return { pres: pres, val: val, faltaPres: pres && fechaVazio(e.presentes), faltaVal: val && fechaVazio(e.dizimo) && fechaVazio(e.oferta) && fechaVazio(e.outras) };
+}
+function fechaNome(e) { return !e.tipo || e.tipo === 'Culto' ? 'culto' : 'evento'; }
+function blocoFechamento(e, trv) {
+  if (trv || !fechaPronto() || !fechaAplica(e)) return '';
+  var s = fechaSituacao(e); if (!s.pres && !s.val) return '';
+  var n = (s.faltaPres ? 1 : 0) + (s.faltaVal ? 1 : 0);
+  var linha = function (rot, det, falta) {
+    return '<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><div style="flex:1;min-width:0"><b>' + rot + '</b><div class="g-sm g-muted">' + det + '</div></div>' +
+      '<button type="button" class="g-btn ' + (falta ? 'g-btn--primary' : 'g-btn--outline') + ' g-btn--sm" data-a="evValores" data-v="' + esc(e.id) + '">' + (falta ? 'Informar' : 'Corrigir') + '</button></div>';
+  };
+  return '<div class="g-note">' + '<div style="display:flex;justify-content:space-between;gap:8px"><b>Fechamento do ' + fechaNome(e) + '</b>' +
+    '<span class="g-badge ' + (n ? 'g-badge--coral">' + (n > 1 ? 'faltam ' + n : 'falta 1') : 'g-badge--success">completo') + '</span></div>' +
+    (s.pres ? linha('Pessoas presentes', s.faltaPres ? 'Ainda não informado' : esc(e.presentes), s.faltaPres) : '') +
+    (s.val ? linha('Dízimos e ofertas', s.faltaVal ? 'Ainda não informado' : totalEvento(e) ? moeda(totalEvento(e)) : 'Não houve oferta', s.faltaVal) : '') + '</div>';
+}
+/* Início: o mais recente que falta preencher e ainda dá para editar (até 24 h depois do fim) */
+function cartaoFechamento() {
+  if (!fechaPronto() || (!pode('eventos') && !podeLancarValCulto())) return '';
+  var limite = Date.now() - 864e5;
+  var l = EVS().filter(function (e) { return fechaAplica(e) && !eventoTerminou(e, limite); });
+  if (!l.length) return '';
+  carregarTravas('evento', l.map(function (e) { return e.id; }));
+  l = l.filter(function (e) { var s = fechaSituacao(e); return (s.faltaPres || s.faltaVal) && !travado('evento', e.id); })
+    .sort(function (a, b) { return (b.data + (b.inicio || '')).localeCompare(a.data + (a.inicio || '')); });
+  if (!l.length) return '';
+  var e = l[0], s = fechaSituacao(e), fim = eventoTerminou(e);
+  var falta = [s.faltaPres ? 'presença' : '', s.faltaVal ? 'valores' : ''].filter(Boolean).join(' e ');
+  return '<div class="g-card g-hero-culto is-aberto" style="margin-bottom:14px"><div class="g-hero-culto__topo">' +
+    '<div class="g-hero-culto__data" aria-hidden="true"><b>' + esc(e.data.slice(8, 10)) + '</b><span>' + ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(e.data.slice(5, 7)) - 1] + '</span></div>' +
+    '<div class="g-hero-culto__info"><div class="g-eyebrow">' + (fim ? 'Fechamento pendente' : 'Acontecendo agora') + '</div><h3 class="g-h3">' + esc(e.titulo) + '</h3>' +
+    '<div class="g-sm g-muted">Falta informar ' + falta + (l.length > 1 ? ' · mais ' + (l.length - 1) + ' pendente(s)' : '') + '</div></div>' +
+    '<button type="button" class="g-btn g-btn--primary g-btn--lg g-hero-culto__btn" data-a="evValores" data-v="' + esc(e.id) + '">Preencher</button></div></div>';
+}
+function evSemOferta(id) {
+  ['ev-diz', 'ev-ofe', 'ev-out'].forEach(function (x) { if ($(x)) $(x).value = '0,00'; });
+  evSalvarValores(id);
+}
+
 /* CULTO-FIN-1: o mesmo botão e o mesmo modal; cada parte aparece só para quem pode gravá-la (o banco confere de novo). */
 function rotuloValCulto() { var v = podeLancarValCulto(), p = pode('eventos'); return v && p ? 'Valores e presença' : v ? 'Valores' : 'Presença'; }
 function evValores(id) {
   var e = eventoPor(id); if (!e) return;
   var val = podeLancarValCulto(), pres = pode('eventos');
   if (!val && !pres) return toast('Sem permissão para lançar valores ou presença.');
+  var moe = function (v) { return fechaVazio(v) ? '' : campoMoeda(v) || '0,00'; };   // CULTO-FECHA-1
   abrirModal('<h2 class="g-h2">' + rotuloValCulto() + '</h2><div class="g-sm g-muted">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
-    (val ? '<div class="g2"><div><label>Dízimos (R$)</label><input id="ev-diz" inputmode="decimal" value="' + esc(campoMoeda(e.dizimo)) + '" placeholder="0,00"></div>' +
-    '<div><label>Ofertas (R$)</label><input id="ev-ofe" inputmode="decimal" value="' + esc(campoMoeda(e.oferta)) + '" placeholder="0,00"></div></div>' +
-    '<label>Outras entradas (R$)</label><input id="ev-out" inputmode="decimal" value="' + esc(campoMoeda(e.outras)) + '" placeholder="0,00">' : '') +
+    (val ? '<div class="g2"><div><label>Dízimos (R$)</label><input id="ev-diz" inputmode="decimal" value="' + esc(moe(e.dizimo)) + '" placeholder="0,00"></div>' +
+    '<div><label>Ofertas (R$)</label><input id="ev-ofe" inputmode="decimal" value="' + esc(moe(e.oferta)) + '" placeholder="0,00"></div></div>' +
+    '<label>Outras entradas (R$)</label><input id="ev-out" inputmode="decimal" value="' + esc(moe(e.outras)) + '" placeholder="0,00">' : '') +
     (pres ? '<label>Pessoas presentes no culto</label><input id="ev-pres" type="number" min="0" inputmode="numeric" value="' + esc(e.presentes) + '" placeholder="contagem do culto">' : '') +
-    '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="evSalvarValores" data-v="' + esc(id) + '">Salvar</button><div class="gap"></div><button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
+    '<div style="height:16px"></div><button class="g-btn g-btn--primary" data-a="evSalvarValores" data-v="' + esc(id) + '">Salvar</button><div class="gap"></div>' +
+    (val && fechaAplica(e) && !totalEvento(e) ? '<button class="g-btn g-btn--outline" data-a="evSemOferta" data-v="' + esc(id) + '">Não houve oferta</button><div class="gap"></div>' : '') +
+    '<button class="g-btn g-btn--outline" data-a="fechar">Cancelar</button>');
 }
 function evSalvarValores(id) {
   var atual = eventoPor(id);
   if (!atual) return toast('Evento não encontrado. Atualize a agenda e tente novamente.');
-  var n = function (x) { var t = valor($(x).value); return t ? String(t) : ''; };
+  var n = function (x) { var t = $(x).value.trim(); return t ? String(valor(t)) : ''; };   // CULTO-FECHA-1: zero digitado é informação
   var envio = {};
   for (var k in atual) envio[k] = atual[k];
   envio.id = id;
@@ -9598,7 +9654,7 @@ function blocoTrava(tipo, id, futuro) {   // futuro: ainda não aconteceu (sem b
   if (t.travado) return '<div class="trv trv-on">🔒 <b>Encerrado</b> · edição travada desde ' + dataHoraTrv(t.travaEm) + '.' +
     ((t.podeReabrir === undefined ? pode('presidente') : t.podeReabrir) ? ' <button class="g-btn g-btn--outline g-btn--sm" data-a="trvReabrir" data-v="' + tipo + '|' + esc(id) + '">Reabrir</button>' : ' Para corrigir, peça ao ' + (tipo === 'gc' ? 'pastor ou ao supervisor do setor' : 'Pastor Presidente ou ao Master') + ' para reabrir.') + '</div>';
   if (t.status === 'completed') return '<div class="trv">✓ Encerrado em ' + dataHoraTrv(t.encerradoEm) + ' · ajustes até ' + dataHoraTrv(t.travaEm) + '</div>';
-  return '<div class="trv">' + (podeEncerrar(tipo) && !futuro ? '<button class="g-btn g-btn--secondary g-btn--sm" data-a="trvEncerrar" data-v="' + tipo + '|' + esc(id) + '">Encerrar ' + esc(nome) + '</button> ' : '') +
+  return '<div class="trv">' + (podeEncerrar(tipo) && !futuro ? '<button class="g-btn g-btn--secondary g-btn--sm" data-a="trvEncerrar" data-v="' + tipo + '|' + esc(id) + '">Encerrar ' + esc(nome) + (faltaPresenca(tipo, id) ? ' (falta a presença)' : '') + '</button> ' : '') +
     '<span>' + (t.reabertoEm ? 'Reaberto · ' : '') + 'trava automática em ' + dataHoraTrv(t.travaEm) + '</span></div>';
 }
 /* KIDS-3: Kids no culto — "Kids: N" separado e somado no total exibido (o número digitado não muda); criança visitante conta nos visitantes */
@@ -9614,8 +9670,16 @@ function linhasKidsCulto(e, linha) {
   return linha('Crianças no Kids', k.kids + (k.visitantes ? ' (' + k.visitantes + ' visitante' + (k.visitantes > 1 ? 's' : '') + ')' : '') + (k.faltamRetirar ? ' · <b style="color:var(--g-danger)">' + k.faltamRetirar + ' ainda sem retirada</b>' : '')) +
     (isNaN(p) ? '' : linha('Total com o Kids', '<b>' + (p + (+k.kids)) + '</b>'));
 }
+function faltaPresenca(tipo, id) {   // CULTO-FECHA-1
+  var e = tipo === 'gc' ? null : eventoPor(id);
+  return !!e && e.tipo !== 'Outro' && fechaPronto() && fechaVazio(e.presentes);
+}
 function trvEncerrar(v) {
   var p = String(v).split('|'), tipo = p[0], id = p[1];
+  if (faltaPresenca(tipo, id)) {
+    if (!pode('eventos')) return toast('Falta a presença: peça a quem cuida do culto para informar antes de encerrar.', 5000);
+    evValores(id); return toast('Informe a presença antes de encerrar.', 4000);
+  }
   // KIDS-3: avisa (não bloqueia) se há criança no Kids sem retirada neste culto
   if (tipo !== 'gc' && window.G2_KIDS && typeof G2_KIDS.pendentesCulto === 'function') {
     carregando(true, 'Conferindo o Kids...');
@@ -10300,6 +10364,7 @@ function blocoAniversarios() {
 function inicioGestor() {
   var gcs = GCSativos(), ids = gcs.map(function (g) { return g.id; }), cu = proximoCulto(), h = '';
   h += topoInicio(dataLonga() + (cu && cu.data === hoje() ? ' · ' + esc(cu.titulo) + (cu.inicio ? ' às ' + esc(cu.inicio) : '') : ''));
+  h += cartaoFechamento();   // CULTO-FECHA-1
   if (cu) {
     var aberto = eventoAbertoAgora();
     h += heroCard(cu.data === hoje() ? 'HOJE' : 'PRÓXIMO CULTO', esc(cu.titulo), quandoTxt(cu.data, cu.inicio) +
@@ -10499,6 +10564,7 @@ function inicioVoluntario(naTelaCadastro) {
   var doCulto = ev ? PES().filter(function (p) { return p.eventoId === ev.id || (Array.isArray(p.visitasIgrejaDatas) && p.visitasIgrejaDatas.some(function (v) { return v.ev === ev.id; })); }) : meusHoje;
   if (!naTelaCadastro) h += '<div class="ini-ola">' + esc(saudacao()) + '</div>';
   h += '<div class="ini-sub">' + dataLonga() + ' · ' + (ev ? esc(ev.titulo) + ' · ' + (ev.inicio ? 'hoje ' + esc(ev.inicio) + ' · ' : '') + textoJanela(ev) : st.s === 'aberto' ? 'Cadastro aberto' : 'Nenhum culto com cadastro aberto agora') + '</div>';
+  if (!naTelaCadastro) h += cartaoFechamento();   // CULTO-FECHA-1
   if (!naTelaCadastro && ev) h += botaoCadastroAoVivo();
   else if (st.s === 'aberto' || cadastroForaDaJanela()) {
     h += '<div class="big-cta" data-a="lvIrForm"><div class="bi"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div>' +
@@ -12823,7 +12889,7 @@ var ACOES = {
     calEv: calEv, calMinEv: calMinEv, calAbrirMin: function (v) { fechar(); if (window.G2_MIN && G2_MIN.abrir) G2_MIN.abrir(v, 'agenda'); },   // CAL-1A
     agConcluir: agConcluir,   // AGENDA-ACOES-1
     evNovo: evNovo, evEditar: evEditar, evSalvar: evSalvar, evLiberar: evLiberar,
-    evExcluir: evExcluir, evValores: evValores, evSalvarValores: evSalvarValores, evRecados: evRecados, evSalvarRecados: evSalvarRecados,
+    evExcluir: evExcluir, evSemOferta: evSemOferta, evValores: evValores, evSalvarValores: evSalvarValores, evRecados: evRecados, evSalvarRecados: evSalvarRecados,
     evFicha: evFicha, evSemana: evSemana, escolherLogo: function () { $('logo-input').click(); },
     removerLogo: function () { cfgDraft = lerCfgForm(); logoNovo = '__remover__'; render(); },
     escolherIcone: function () { $('icone-input').click(); },
@@ -13900,7 +13966,7 @@ window.__gcConvite = {
   function carregarResumosEventos() {
     return Promise.all([rpc('v39_list_event_summaries', { p_church_id: igrejaId() }).then(function (l) {
       var n = {}; lista(l).forEach(function (s) { var o = {}; CAMPOS_EV.forEach(function (k) { if (s[k] != null) o[k] = s[k]; }); n[chaveEv(s.source, s.id)] = o; });
-      cacheEv = n;
+      cacheEv = n; window.__gcResumosOk = igrejaId();   // CULTO-FECHA-1
     }).catch(function (e) { console.warn('[2Gather][ficha] leitura falhou', e); }), carregarVisitantes()]);
   }
   /* VISITANTES-CULTO-1: "Visitantes cadastrados" vem dos cadastros feitos no culto (app.v39_event_visitors, VISITANTES_CULTO_1).
