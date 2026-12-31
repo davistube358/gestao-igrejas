@@ -28,7 +28,7 @@ a{color:inherit}
 .s-nav{position:sticky;top:0;z-index:10;background:var(--g-canvas);border-bottom:var(--g-border)}
 .s-nav .s-wrap{display:flex;align-items:center;gap:40px;min-height:76px}
 .s-nav .g-logo{font-size:26px;text-decoration:none}
-.s-links{display:flex;gap:32px;margin-left:auto;font-size:15px}
+.s-links{display:flex;white-space:nowrap;gap:22px;margin-left:auto;font-size:15px}
 .s-links a{color:var(--g-graphite);text-decoration:none}
 .s-links a:hover{color:var(--g-ink)}
 .s-cta{display:flex;gap:10px}
@@ -37,19 +37,6 @@ a{color:inherit}
 .s-lead{font-size:21px;line-height:30px;color:var(--g-graphite);margin:24px 0 32px;max-width:500px}
 .s-acoes{display:flex;flex-wrap:wrap;gap:10px}
 .s-foot{font-size:15px;line-height:22px;color:var(--g-muted);margin-top:40px;max-width:500px}
-.s-art{position:relative;height:500px}
-.s-ink{position:absolute;left:10%;top:7%;width:42%;height:86%;background:var(--g-ink);border-radius:var(--g-r-xl)}
-.s-mark{position:absolute;left:10%;top:23%;width:42%;fill:var(--g-coral)}
-.s-lav{position:absolute;right:0;top:4%;width:47%;height:42%;background:var(--g-lavender);border-radius:var(--g-r-xl);padding:36px 34px;font:400 22px/32px var(--g-font-ui);color:var(--g-ink)}
-.s-stat{position:absolute;background:var(--g-surface);border-radius:var(--g-r-lg);box-shadow:var(--g-shadow-lg);padding:20px 22px;color:var(--g-ink)}
-.s-stat svg{width:26px;height:26px;color:var(--g-coral)}
-.s-stat b{display:block;font:800 20px/26px var(--g-font-display);margin-top:8px}
-.s-stat span{font-size:15px;line-height:20px;color:var(--g-graphite)}
-.s-st1{left:22%;top:62%;width:34%}
-.s-st2{right:0;top:52%;width:40%}
-.s-strip{background:var(--g-surface);border-top:var(--g-border);border-bottom:var(--g-border)}
-.s-strip .s-wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding-top:22px;padding-bottom:22px}
-.s-feat{display:flex;align-items:center;gap:16px;font-size:16px;color:var(--g-graphite)}
 .s-dot{width:44px;height:44px;border-radius:50%;background:var(--g-ink);color:var(--g-surface);display:grid;place-items:center;flex-shrink:0}
 .s-dot svg,.s-ic svg{width:20px;height:20px}
 .s-sec{padding:88px 0}
@@ -59,21 +46,9 @@ a{color:inherit}
 .s-tit{max-width:680px;margin:0 auto 44px;text-align:center}
 .s-tit h2{font:800 40px/46px var(--g-font-display);letter-spacing:-.03em;margin:0 0 12px}
 .s-tit p{margin:0;font-size:18px;line-height:28px;color:var(--g-graphite)}
-.s-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--g-s4)}
-.s-grade .g-card{margin:0}
-.s-ia{grid-column:1/-1;display:grid;grid-template-columns:1.1fr 1fr;gap:var(--g-s6);align-items:center;padding:var(--g-s6)}
-.s-ia .s-ic{background:var(--g-coral);color:var(--g-on-coral);margin:0}
-.s-ia-top{display:flex;align-items:center;gap:var(--g-s3);margin-bottom:var(--g-s4);flex-wrap:wrap}
-.s-grade .s-ia h3{font:800 24px/30px var(--g-font-display);margin:0 0 8px;color:var(--g-on-ink)}
-.s-grade .s-ia p{margin:0;font-size:16px;line-height:24px;color:var(--g-on-ink);opacity:.86}
-.s-grade .s-ia ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--g-s3)}
-.s-grade .s-ia li{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:22px;color:var(--g-on-ink)}
-.s-ia li svg{width:18px;height:18px;flex-shrink:0;margin-top:2px;color:var(--g-coral)}
-.s-ia .g-badge{background:var(--g-lavender);color:var(--g-ink)}
 .s-ic{width:44px;height:44px;border-radius:var(--g-r-md);background:var(--g-coral-soft);color:var(--g-coral-deep);display:grid;place-items:center;margin-bottom:var(--g-s4)}
-.s-grade h3,.s-pilar h3{font:700 18px/26px var(--g-font-display);margin:0 0 6px}
-.s-grade p,.s-pilar p{margin:0;font-size:15px;line-height:22px;color:var(--g-graphite)}
-.s-grade ul{margin:12px 0 0;padding-left:18px;font-size:14px;line-height:22px;color:var(--g-muted)}
+.s-pilar h3{font:700 18px/26px var(--g-font-display);margin:0 0 6px}
+.s-pilar p{margin:0;font-size:15px;line-height:22px;color:var(--g-graphite)}
 .s-faixa{background:var(--g-surface);border-top:var(--g-border);border-bottom:var(--g-border)}
 .s-pilares{display:grid;grid-template-columns:repeat(4,1fr);gap:32px}
 .s-pilar .s-dot{margin-bottom:var(--g-s3)}
@@ -96,22 +71,166 @@ a{color:inherit}
   .s-cta .g-btn--outline{display:none}
   .s-hero{grid-template-columns:1fr;padding-top:24px;padding-bottom:32px}
   .s-hero h1{font-size:40px;line-height:44px}
-  .s-art{height:380px}
-  .s-strip .s-wrap{grid-template-columns:1fr;gap:16px}
-  .s-grade{grid-template-columns:repeat(2,1fr)}
-  .s-ia{grid-template-columns:1fr;gap:var(--g-s5);padding:var(--g-s5)}
   .s-pilares{grid-template-columns:repeat(2,1fr)}
   .s-sec{padding:56px 0}
   .s-tit h2,.s-final h2{font-size:30px;line-height:36px}
 }
 @media(max-width:767px){body{background:var(--g-surface)}.s-nav{background:var(--g-surface)}}
 @media(max-width:620px){
-  .s-grade,.s-pilares,.s-passos{grid-template-columns:1fr}
-  .s-art{height:330px}
+  .s-pilares,.s-passos{grid-template-columns:1fr}
   .s-lav{padding:22px;font-size:18px;line-height:26px}
-  .s-stat{display:none}.s-art{height:260px}.s-ink{left:0;width:44%}.s-mark{left:0;width:44%}.s-lav{top:16%;width:50%;height:auto}
-  .s-acoes .g-btn{flex:1 1 auto}
+    .s-acoes .g-btn{flex:1 1 auto}
 }
+/* SITE-VENDAS-1 · destaque de venda, telas reais (dados fictícios) */
+.s-hero h1 em{font-style:normal;color:var(--g-coral-deep)}
+.s-hero .s-foot{margin-top:24px}
+.s-provas{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0 0;padding:0;list-style:none;font-size:14px;color:var(--g-graphite)}
+.s-provas li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g-coral);margin-right:8px}
+.s-dores{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--g-s4)}
+.s-dores .g-card{margin:0}
+.s-dores q{display:block;font:700 20px/28px var(--g-font-display);margin-bottom:12px}
+.s-dores p{margin:0;font-size:15px;line-height:22px;color:var(--g-graphite)}
+.s-dores strong{display:block;color:var(--g-coral-deep);margin-bottom:2px}
+.s-kids{background:var(--g-coral-soft)}
+.s-kids-logo{display:block;width:220px;max-width:70%;height:auto;margin:0 auto 16px}
+.s-kids-telas{display:grid;grid-template-columns:repeat(3,minmax(0,260px));justify-content:center;gap:var(--g-s6)}
+.s-kids-telas figure{margin:0;text-align:center}
+.s-kids-telas .s-fone{position:static;margin:0 0 16px}
+.s-kids-telas b{display:block;font:800 18px/24px var(--g-font-display);margin-bottom:4px}
+.s-kids-telas span{font-size:15px;line-height:22px;color:var(--g-graphite)}
+.s-kids .s-acoes{justify-content:center;margin-top:40px}
+.s-faq{max-width:760px;margin:0 auto}
+.s-faq details{background:var(--g-surface);border:var(--g-border);border-radius:var(--g-r-md);margin-bottom:12px;padding:0 20px}
+.s-faq summary{cursor:pointer;font-weight:600;padding:18px 0;min-height:24px}
+.s-faq p{margin:0 0 18px;font-size:15px;line-height:24px;color:var(--g-graphite)}
+.s-barra{display:none}
+.s-dores .g-card{transition:transform .2s,box-shadow .2s}
+.s-dores .g-card:hover{transform:translateY(-4px);box-shadow:var(--g-shadow-lg)}
+.s-anima{opacity:0;transform:translateY(24px);transition:opacity .5s ease,transform .5s ease}
+.s-anima.s-visto{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.s-anima{opacity:1;transform:none;transition:none}}
+@media(max-width:1100px){.s-links{gap:18px;font-size:14px}.s-nav .s-wrap{gap:20px}.s-nav .s-cta .g-btn--outline{display:none}}
+@media(max-width:1199px) and (min-width:961px){.s-hero h1{font-size:48px;line-height:52px}}
+@media(max-width:960px){.s-hero h1{font-size:40px;line-height:44px}.s-dores{grid-template-columns:1fr}
+  .s-barra{display:flex;gap:10px;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--g-surface);border-top:var(--g-border);padding:10px 16px calc(10px + env(safe-area-inset-bottom));transform:translateY(110%);visibility:hidden;transition:transform .25s,visibility .25s}
+  .s-barra.s-visto{transform:none;visibility:visible}
+  .s-barra .g-btn{flex:1}
+  .s-rodape{padding-bottom:100px}}
+@media(max-width:620px){.s-kids-telas{grid-template-columns:minmax(0,260px)}}
+/* SITE-VENDAS-5 · topo centrado, vitrine em leque e ecossistema em abas */
+.s-hero{display:block;position:relative;text-align:center;padding-top:72px;padding-bottom:40px}
+.s-hero h1{font-size:60px;line-height:66px;max-width:800px;margin:16px auto 0}
+.s-hero h1 em{background:var(--g-coral-soft);border-radius:var(--g-r-md);padding:0 10px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.s-hero .s-lead{max-width:640px;margin-left:auto;margin-right:auto}
+.s-hero .s-acoes,.s-provas{justify-content:center}
+.s-vitrine{overflow:hidden;padding-bottom:48px}
+.s-palco{position:relative;height:600px;touch-action:pan-y}
+.s-card{position:absolute;left:50%;top:8px;width:264px;aspect-ratio:520/1125;margin:0 0 0 -140px;border:8px solid var(--g-surface);border-radius:var(--g-r-xl);overflow:hidden;background:var(--g-surface);box-shadow:var(--g-shadow-lg);opacity:0;pointer-events:none;transform:translateX(calc(var(--p,0) * 196px)) scale(calc(1 - var(--a,3) * .12));filter:brightness(calc(1 - var(--a,3) * .14));transition:transform .8s cubic-bezier(.45,0,.2,1),filter .8s ease,opacity .5s ease,z-index 0s linear .25s;cursor:pointer}
+.s-card img{display:block;width:100%;height:100%;object-fit:cover}
+.s-card.s-ativo,.s-card.s-perto{opacity:1;pointer-events:auto}
+.s-card.s-ativo{--a:0;z-index:4;cursor:default}
+.s-legenda{display:flex;align-items:center;justify-content:center;gap:12px}
+.s-legenda p{margin:0;width:420px;max-width:100%;text-align:center}
+.s-legenda b{display:block;font:800 22px/28px var(--g-font-display)}
+.s-legenda span{display:block;font-size:15px;line-height:22px;color:var(--g-graphite);min-height:44px}
+.s-seta{flex-shrink:0;width:44px;height:44px;border-radius:50%;border:var(--g-border);background:var(--g-surface);color:var(--g-ink);display:grid;place-items:center;cursor:pointer}
+.s-seta[hidden]{display:none}
+.s-seta svg{width:18px;height:18px}
+.s-vitrine .s-foot{text-align:center;margin:28px auto 0;max-width:640px}
+.s-fone{margin:0;border:8px solid var(--g-surface);border-radius:var(--g-r-xl);overflow:hidden;box-shadow:var(--g-shadow-lg);background:var(--g-surface)}
+.s-fone img{display:block;width:100%;height:auto}
+.s-escuro{background:var(--g-ink);color:var(--g-on-ink)}
+.s-escuro .s-tit h2,.s-escuro .s-tit p{color:var(--g-on-ink)}
+.s-eco{display:grid;grid-template-columns:300px minmax(0,1fr);gap:var(--g-s5);align-items:start}
+.s-abas{display:grid;gap:6px}
+.s-aba{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;text-align:left;min-height:52px;padding:10px 14px;border:0;border-radius:var(--g-r-md);background:transparent;color:var(--g-on-ink);font:600 15px/20px var(--g-font-ui);cursor:pointer}
+.s-aba-ic{display:grid;place-items:center;flex-shrink:0}
+.s-aba svg{width:20px;height:20px;color:var(--g-coral)}
+.s-aba[aria-selected="true"]{background:var(--g-surface);color:var(--g-ink)}
+.s-aba[aria-selected="true"] svg{color:var(--g-coral-deep)}
+.s-prog{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--g-coral);transform:scaleX(0);transform-origin:left}
+.s-eco.s-auto .s-aba[aria-selected="true"] .s-prog{animation:s-prog 6s linear forwards}
+.s-eco.s-auto.s-espera .s-prog{animation-play-state:paused!important}
+@keyframes s-prog{to{transform:scaleX(1)}}
+.s-paineis{background:var(--g-surface);color:var(--g-ink);border-radius:var(--g-r-xl);padding:var(--g-s6);display:grid}
+.s-painel{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--g-s6);align-items:center;visibility:hidden;opacity:0;transform:translateY(12px);transition:opacity .4s ease,transform .4s ease,visibility .4s}
+.s-painel.s-ativo{visibility:visible;opacity:1;transform:none}
+.s-texto h3{font:800 28px/34px var(--g-font-display);margin:0 0 12px}
+.s-texto p{margin:0 0 16px;font-size:16px;line-height:25px;color:var(--g-graphite)}
+.s-texto ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.s-texto li{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:22px}
+.s-texto li svg{width:18px;height:18px;flex-shrink:0;margin-top:2px;color:var(--g-coral-deep)}
+.s-visual{justify-self:center;width:100%;max-width:300px}
+.s-visual .s-fone{width:250px;height:500px;margin:0 auto;border-color:var(--g-ink)}
+.s-visual .s-fone img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.s-mock{background:var(--g-canvas);border:var(--g-border);border-radius:var(--g-r-lg);padding:var(--g-s4);box-shadow:var(--g-shadow-lg)}
+.s-mock-t{display:block;font:800 16px/22px var(--g-font-display);margin-bottom:12px}
+.s-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.s-cal i{font-style:normal;font-size:12px;text-align:center;padding:8px 0;border-radius:var(--g-r-md);background:var(--g-surface)}
+.s-cal i.c,.s-leg-cal .c::before,.s-barras i.c{background:var(--g-coral)}
+.s-cal i.r,.s-leg-cal .r::before{background:var(--g-lavender)}
+.s-cal i.e,.s-leg-cal .e::before,.s-barras i.e{background:var(--g-ink)}
+.s-cal i.e{color:var(--g-on-ink)}
+.s-leg-cal{display:flex;gap:14px;margin-top:12px;font-size:13px;color:var(--g-graphite)}
+.s-leg-cal span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.s-chat p{margin:0 0 8px;padding:10px 12px;border-radius:var(--g-r-md);background:var(--g-surface);font-size:13px;line-height:19px;max-width:85%}
+.s-chat p.ia{background:var(--g-coral-soft);margin-left:auto}
+.s-barras{display:flex;align-items:flex-end;justify-content:space-between;height:120px}
+.s-barras span{display:flex;align-items:flex-end;gap:3px;height:100%}
+.s-barras i{width:11px;border-radius:var(--g-r-md) var(--g-r-md) 0 0;transform-origin:bottom}
+.s-painel.s-ativo .s-barras i{animation:s-sobe .9s ease both}
+@keyframes s-sobe{from{transform:scaleY(0)}}
+.h3{height:30%}.h4{height:40%}.h5{height:52%}.h6{height:64%}.h7{height:76%}.h9{height:96%}
+.s-linhas{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.s-linhas li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--g-surface);border-radius:var(--g-r-md);padding:10px 12px;font-size:13px;line-height:18px}
+.s-linhas em{font-style:normal;font-weight:600;font-size:12px;color:var(--g-muted);text-align:right}
+.s-linhas em.p{color:var(--g-coral-deep)}
+.s-portas{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--g-s4)}
+.s-porta{display:flex;flex-direction:column;background:var(--g-surface);border:var(--g-border);border-radius:var(--g-r-lg);padding:var(--g-s5);text-decoration:none;transition:transform .2s,box-shadow .2s}
+.s-porta:hover{transform:translateY(-4px);box-shadow:var(--g-shadow-lg)}
+.s-porta .s-dot{margin-bottom:var(--g-s4)}
+.s-porta h3{font:800 18px/24px var(--g-font-display);margin:0 0 8px}
+.s-porta p{margin:0 0 16px;font-size:15px;line-height:22px;color:var(--g-graphite)}
+.s-porta b{margin-top:auto;font-size:14px;color:var(--g-coral-deep)}
+.s-fluxo{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 34px;margin:var(--g-s6) 0 12px}
+.s-fluxo span{position:relative;background:var(--g-coral-soft);border-radius:var(--g-r-lg);padding:10px 18px;font-weight:600}
+.s-fluxo span+span::before{content:"";position:absolute;left:-26px;top:50%;width:18px;height:2px;background:var(--g-coral)}
+.s-fluxo-d{text-align:center;margin:0;color:var(--g-graphite);font-size:15px}
+@media(prefers-reduced-motion:reduce){.s-card,.s-painel{transition:none}.s-barras i{animation:none!important}}
+@media(max-width:1199px){.s-links a[href="#como"],.s-links a[href="#video"]{display:none}}
+.s-vant{background:var(--g-surface);border-top:var(--g-border);border-bottom:var(--g-border)}
+.s-difs{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--g-s4)}
+.s-dif{background:var(--g-canvas);border:var(--g-border);border-radius:var(--g-r-lg);padding:var(--g-s5)}
+.s-dif .s-dot{background:var(--g-coral);color:var(--g-on-coral);margin-bottom:var(--g-s4)}
+.s-dif h3{font:800 21px/28px var(--g-font-display);margin:0 0 8px}
+.s-dif p{margin:0;font-size:16px;line-height:24px;color:var(--g-graphite)}
+.s-comp{list-style:none;margin:var(--g-s6) auto 0;padding:0;max-width:900px;border:var(--g-border);border-radius:var(--g-r-lg);overflow:hidden}
+.s-comp li{display:grid;grid-template-columns:1fr 1fr;font-size:15px;line-height:22px}
+.s-comp li+li{border-top:var(--g-border)}
+.s-comp span,.s-comp b{padding:16px 20px}
+.s-comp span{color:var(--g-muted)}
+.s-comp b{background:var(--g-coral-soft);font-weight:600}
+.s-comp-t span,.s-comp-t b{font:800 16px/22px var(--g-font-display);color:var(--g-ink)}
+.s-centro{justify-content:center;margin-top:var(--g-s6)}
+@media(max-width:960px){.s-difs{grid-template-columns:repeat(2,1fr)}.s-hero{padding-top:32px;padding-bottom:24px}.s-hero h1{font-size:40px;line-height:46px}
+  .s-eco{grid-template-columns:minmax(0,1fr)}.s-abas{display:flex;overflow-x:auto;padding-bottom:6px}.s-aba{flex-shrink:0;white-space:nowrap}.s-portas{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:767px){.s-palco{height:470px}.s-card{width:210px;margin-left:-113px;transform:translateX(calc(var(--p,0) * 108px)) scale(calc(1 - var(--a,3) * .12))}
+  .s-paineis{padding:var(--g-s4)}.s-painel{grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--g-s5)}.s-texto h3{font-size:22px;line-height:28px}.s-legenda{gap:6px;padding:0 10px}}
+@media(max-width:620px){.s-difs,.s-portas{grid-template-columns:1fr}.s-comp span,.s-comp b{padding:12px}.s-fluxo{gap:10px 28px}.s-fluxo span{padding:8px 12px;font-size:14px}.s-fluxo span+span::before{left:-22px;width:14px}}
+/* SITE-VENDAS-6 · carrossel ao lado da frase */
+.s-herotxt,.s-vitrine{min-width:0}
+.s-vitrine{padding-bottom:0}
+.s-herotxt .s-foot{margin:20px 0 0;font-size:15px}
+@media(max-width:960px){.s-vitrine{margin:32px -20px 0}}
+@media(min-width:961px){
+  .s-hero{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:24px;align-items:center;text-align:left;padding-top:40px;padding-bottom:48px}
+  .s-hero h1{font-size:54px;line-height:62px;margin:16px 0 0}
+  .s-hero .s-lead{margin-left:0;margin-right:0;max-width:540px}
+  .s-hero .s-acoes,.s-hero .s-provas{justify-content:flex-start}
+  .s-palco{height:540px}
+  .s-card{width:236px;margin-left:-126px;transform:translateX(calc(var(--p,0) * 86px)) scale(calc(1 - var(--a,3) * .12))}}
+@media(min-width:961px) and (max-width:1199px){.s-hero h1{font-size:42px;line-height:50px}.s-palco{height:480px}
+  .s-card{width:206px;margin-left:-111px;transform:translateX(calc(var(--p,0) * 68px)) scale(calc(1 - var(--a,3) * .12))}}
 </style>
 </head>
 <body>
@@ -120,10 +239,14 @@ a{color:inherit}
   <div class="s-wrap">
     <a class="g-logo" href="./" aria-label="2Gather, início"><svg class="g-logo__mark" viewBox="0 0 92 104" aria-hidden="true"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg><span class="g-logo__word">2Gather</span></a>
     <nav class="s-links" aria-label="Principal">
+      <a href="#vantagens">Vantagens</a>
+      <a href="#kids">Kids</a>
       <a href="#video">Vídeo</a>
-      <a href="#modulos">Módulos</a>
+      <a href="#modulos">Sistema</a>
+      <a href="#ecossistema">Ecossistema</a>
       <a href="#seguranca">Segurança</a>
       <a href="#como">Como funciona</a>
+      <a href="#duvidas">Dúvidas</a>
     </nav>
     <div class="s-cta"><a class="g-btn g-btn--outline" href="app/?instalar=1">Instalar o app</a><a class="g-btn g-btn--primary" href="app/">Entrar no app</a></div>
   </div>
@@ -131,32 +254,68 @@ a{color:inherit}
 
 <main>
   <section class="s-hero s-wrap">
-    <div>
-      <span class="g-eyebrow">Gestão para igrejas e GCs</span>
-      <h1>Sua igreja reunida em um app só.</h1>
-      <p class="s-lead">Pessoas, GCs, cultos, Kids, ministérios, escalas, financeiro e ação social no mesmo lugar, direto no celular da liderança e dos voluntários.</p>
-      <div class="s-acoes">
-        <a class="g-btn g-btn--primary g-btn--lg" href="app/">Entrar no app <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a class="g-btn g-btn--secondary g-btn--lg js-contato esconder" href="#" data-origem="topo">Quero conhecer</a>
-        <a class="g-btn g-btn--outline g-btn--lg" href="app/?instalar=1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>Instalar o app</a>
-        <a class="g-btn g-btn--ghost g-btn--lg js-sem-contato" href="#modulos">Ver os módulos</a>
-      </div>
-      <p class="s-foot">Já faz parte de uma igreja que usa o 2Gather? Toque em <b>Entrar no app</b> e use seu usuário, ou peça acesso pela tela de login.</p>
+    <div class="s-herotxt">
+    <span class="g-eyebrow">Gestão para igrejas, GCs e ministério infantil</span>
+    <h1>Cuide de cada pessoa da igreja, <em>sem perder ninguém</em> pelo caminho.</h1>
+    <p class="s-lead">Do visitante ao voluntário, da sala das crianças ao caixa: pessoas, GCs, cultos, Kids, escalas, financeiro e ação social em um app só, no celular.</p>
+    <div class="s-acoes">
+      <a class="g-btn g-btn--primary g-btn--lg js-contato esconder" href="#" data-origem="topo">Quero para a minha igreja <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="g-btn g-btn--outline g-btn--lg" href="#video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Ver em 2 minutos</a>
+      <a class="g-btn g-btn--ghost g-btn--lg js-sem-contato" href="#modulos">Ver os módulos</a>
     </div>
-    <div class="s-art" aria-hidden="true">
-      <div class="s-ink"></div>
-      <svg class="s-mark" viewBox="0 0 92 104"><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z"/><path d="M8 48 L8 22 Q8 6 24 6 L62 6 C76 6 86 16 86 30 C86 46 72 54 52 58 L52 30 L32 30 C22 30 15 39 8 48 Z" transform="rotate(180 46 52)"/></svg>
-      <div class="s-lav">Organizar<br>Conectar<br>Fazer acontecer</div>
-      <div class="s-stat s-st2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg><b>Base única</b><span>visitante, membro e voluntário na mesma ficha</span></div>
-      <div class="s-stat s-st1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 10h18M8 14l2.5 2.5L16 13"/></svg><b>Escalas</b><span>com confirmação no celular</span></div>
+    <ul class="s-provas"><li>Sem baixar nada da loja</li><li>Cada um vê só o que pode</li><li>Dados de cada igreja separados</li></ul>
+  <p class="s-foot">Já faz parte de uma igreja que usa o 2Gather? Toque em <a href="app/"><b>Entrar no app</b></a> e use seu usuário, peça acesso pela tela de login ou <a href="app/?instalar=1"><b>instale o app</b></a>.</p>
+    </div>
+    <div class="s-vitrine" id="s-vitrine" aria-roledescription="carrossel" aria-label="Telas do sistema">
+    <div class="s-palco"><figure class="s-card s-ativo" data-t="Início" data-d="O que precisa de atenção aparece primeiro, para cada função."><img src="telas/inicio.jpg" alt="Tela de início, com a fila de atenção e os módulos" width="520" height="1125"></figure><figure class="s-card" data-t="Pessoas" data-d="Uma ficha por pessoa, do visitante ao voluntário."><img src="telas/pessoas.jpg" alt="Tela do cadastro de pessoas" width="520" height="1125" loading="lazy"></figure><figure class="s-card" data-t="GCs" data-d="Presença, média e alertas de cada grupo."><img src="telas/gcs.jpg" alt="Tela dos GCs, com presença e alertas" width="520" height="1125" loading="lazy"></figure><figure class="s-card" data-t="Escalas" data-d="O voluntário confirma com um toque."><img src="telas/escala.jpg" alt="Tela Minhas escalas, com os botões Confirmo e Não posso" width="520" height="1125" loading="lazy"></figure><figure class="s-card" data-t="Kids" data-d="Entrada e saída das crianças com segurança."><img src="telas/kids.jpg" alt="Tela do Kids no culto, com entrada e saída" width="520" height="1125" loading="lazy"></figure><figure class="s-card" data-t="Mural e avisos" data-d="Recados e pedidos de oração chegam a todos."><img src="telas/avisos.jpg" alt="Tela de avisos com o mural da igreja" width="520" height="1125" loading="lazy"></figure><figure class="s-card" data-t="Relatórios" data-d="Indicadores da igreja com Excel e PDF."><img src="telas/relatorios.jpg" alt="Tela de relatórios com os indicadores" width="520" height="1125" loading="lazy"></figure></div>
+    <div class="s-legenda">
+      <button type="button" class="s-seta" id="s-ant" aria-label="Tela anterior" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <p aria-live="off"><b id="s-leg-t">Início</b><span id="s-leg-d">O que precisa de atenção aparece primeiro, para cada função.</span></p>
+      <button type="button" class="s-seta" id="s-prox" aria-label="Próxima tela" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button type="button" class="s-seta" id="s-pausa" aria-label="Pausar as telas" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
+    </div>
     </div>
   </section>
 
-  <section class="s-strip" aria-label="Destaques">
+  <section id="vantagens" class="s-sec s-vant" aria-labelledby="s-vant-t">
     <div class="s-wrap">
-      <div class="s-feat"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>Uma base única de pessoas</div>
-      <div class="s-feat"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>Permissão conferida no servidor</div>
-      <div class="s-feat"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>Instala como app no celular</div>
+      <div class="s-tit">
+        <h2 id="s-vant-t">Por que a sua igreja vai preferir o 2Gather</h2>
+        <p>Feito para a rotina de igreja com GCs, e não um sistema de empresa adaptado.</p>
+      </div>
+      <div class="s-difs">
+        <article class="s-dif"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 11l2 2 4-4"/></svg></span><h3>Do visitante ao voluntário</h3><p>Uma ficha só acompanha a pessoa por toda a caminhada, com aviso de cadastro repetido.</p></article>
+        <article class="s-dif"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><h3>GC perto de casa</h3><p>O visitante é encaminhado pela distância ao GC, e quem começa a faltar aparece para o líder.</p></article>
+        <article class="s-dif"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span><h3>Kids com retirada segura</h3><p>Código de 4 dígitos, foto de quem pode buscar e alergia na tela da entrada.</p></article>
+        <article class="s-dif"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 20l1.1-4.4A8.4 8.4 0 1 1 21 11.5z"/></svg></span><h3>WhatsApp com IA</h3><p>A IA responde as mensagens da igreja e a equipe assume quando precisa de uma pessoa.</p></article>
+        <article class="s-dif"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/></svg></span><h3>Financeiro de verdade</h3><p>Contas, cartões, aprovação, pagamento e comprovante, sem planilha à parte.</p></article>
+        <article class="s-dif"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7.2 4.5 4.5 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/></svg></span><h3>Ação social junto</h3><p>Atendimentos, Mercado Solidário e Farmácia Solidária, com estoque e entregas.</p></article>
+      </div>
+      <ul class="s-comp">
+        <li class="s-comp-t" aria-hidden="true"><span>Hoje, sem sistema</span><b>Com o 2Gather</b></li>
+        <li><span>Visitante anotado em papel ou planilha</span><b>Cadastro no culto, já encaminhado a um GC</b></li>
+        <li><span>Escala combinada em grupo de mensagens</span><b>Escala com confirmação e lembrete no celular</b></li>
+        <li><span>Criança entregue confiando na memória</span><b>Retirada com código e foto conferida</b></li>
+        <li><span>Vários arquivos, cada um com uma versão</span><b>Um lugar só, cada um vendo o que pode</b></li>
+      </ul>
+      <div class="s-acoes s-centro"><a class="g-btn g-btn--primary g-btn--lg js-contato esconder" href="#" data-origem="vantagens">Quero para a minha igreja</a></div>
+    </div>
+  </section>
+
+  <section class="s-sec" aria-labelledby="s-dores-t">
+    <div class="s-wrap">
+      <div class="s-tit">
+        <h2 id="s-dores-t">Sua semana já passou por isso?</h2>
+        <p>Planilha, caderno e grupo de mensagens não dão conta. Veja o que muda.</p>
+      </div>
+      <div class="s-dores">
+        <div class="g-card"><q>Veio um visitante no domingo e ninguém procurou.</q><p><strong>Ele entra no acompanhamento</strong>Cadastro na hora e encaminhamento ao GC mais próximo.</p></div>
+        <div class="g-card"><q>Sábado à noite e ainda não sei quem vai servir.</q><p><strong>A escala se confirma no celular</strong>Cada voluntário responde e recebe lembrete antes.</p></div>
+        <div class="g-card"><q>Quem é essa pessoa que veio buscar a criança?</q><p><strong>Só retira quem está autorizado</strong>Código de 4 dígitos e foto conferida na saída.</p></div>
+        <div class="g-card"><q>Não sei quanto ainda temos para pagar este mês.</q><p><strong>O financeiro mostra com clareza</strong>Compromisso, aprovação e pagamento separados, com comprovante.</p></div>
+        <div class="g-card"><q>A mesma pessoa está em três listas diferentes.</q><p><strong>Uma ficha por pessoa</strong>Visitante, membro e voluntário, com histórico e aviso de duplicidade.</p></div>
+        <div class="g-card"><q>Chegam mensagens no WhatsApp da igreja o dia todo.</q><p><strong>A IA responde primeiro</strong>E a equipe assume a conversa quando precisa de uma pessoa.</p></div>
+      </div>
     </div>
   </section>
 
@@ -173,37 +332,59 @@ a{color:inherit}
     </div>
   </section>
 
-  <section id="modulos" class="s-sec">
+  <section id="kids" class="s-sec s-kids" aria-labelledby="s-kids-t">
     <div class="s-wrap">
       <div class="s-tit">
-        <h2>Tudo o que a igreja acompanha, organizado</h2>
-        <p>Cada pessoa vê só os módulos e os dados que a função dela permite.</p>
+        <img class="s-kids-logo" src="kids/logo.png" alt="2Gather Kids">
+        <h2 id="s-kids-t">Enquanto os pais adoram, as crianças ficam em segurança</h2>
+        <p>Entrada com foto, alergia à vista e retirada com código, no celular da equipe.</p>
       </div>
-      <div class="s-grade">
-        <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg></div><h3>Pessoas e visitantes</h3><p>Uma base única de pessoas: visitante, membro, líder e voluntário são a mesma ficha, com histórico.</p><ul><li>Cadastro com aviso de duplicidade</li><li>Família e vínculos</li><li>Jornada e funções</li></ul></article>
-        <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21V13h6v8"/></svg></div><h3>GCs e Lar de Vida</h3><p>Encontros, chamada e acompanhamento dos grupos, por setor e supervisão.</p><ul><li>Mapa dos GCs</li><li>Visitante encaminhado ao GC mais próximo</li><li>Encerramento e trava de edição</li></ul></article>
-        <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v5M9.5 5h5M5 21V12l7-4.5 7 4.5v9"/><path d="M10 21v-4.5a2 2 0 0 1 4 0V21M3 21h18"/></svg></div><h3>Cultos e eventos</h3><p>Registro de cultos, presença, visitantes e eventos da igreja e dos ministérios.</p><ul><li>Contagem do Kids no culto</li><li>Treinamentos e reuniões</li></ul></article>
-        <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M8 21v-5l-2-3.5a2 2 0 0 1 .7-2.7L9 9h6l2.3.8a2 2 0 0 1 .7 2.7L16 16v5M12 15v6"/></svg></div><h3>Kids</h3><p>Crianças, salas e responsáveis, com aviso de quem ainda falta retirar ao encerrar.</p><ul><li>Salas e equipe</li><li>Ligado à família da ficha</li><li><a href="controle-kids-igreja">Controle de crianças no culto</a></li></ul></article>
-        <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 10h18M8 14l2.5 2.5L16 13"/></svg></div><h3>Ministérios e escalas</h3><p>Equipes por ministério, escalas, confirmação pelo voluntário e lembretes.</p><ul><li>"Minhas escalas" no celular</li><li>Perfis por ministério e função</li></ul></article>
-        <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4a1 1 0 0 0 1 1h3l6 4.5V4.5L7 9H4a1 1 0 0 0-1 1zM17 8.5a4.5 4.5 0 0 1 0 7"/></svg></div><h3>Comunicação</h3><p>Mural, avisos e pedidos de oração, com notificação no celular.</p><ul><li>Avisos por perfil</li><li>Notificações do app instalado</li></ul></article>
-        <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg></div><h3>Financeiro</h3><p>Entradas, despesas, contas, cartões e transferências, com plano de contas e relatórios.</p><ul><li>Compromisso, aprovação e pagamento separados</li><li>Convênios por conta bancária</li><li>Comprovantes anexados</li></ul></article>
-        <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7.2 4.5 4.5 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/></svg></div><h3>Ação social (Instituto)</h3><p>Atendimentos, Mercado Solidário e Farmácia Solidária, com estoque e entregas.</p><ul><li>Prontuário com acesso restrito</li><li>Fechamento e compras</li></ul></article>
-        <article class="g-card"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V8l5-3v16M14 21V3l5 3v15M8 10h.01M8 14h.01M17 9h.01M17 13h.01M17 17h.01"/></svg></div><h3>Várias igrejas e filiais</h3><p>Cada igreja com seus dados separados; filiais ligadas à igreja principal.</p><ul><li>Troca de igreja para quem tem acesso</li><li>Marca e cores de cada igreja</li></ul></article>
-        <article class="g-card g-card--ink s-ia" aria-labelledby="s-ia-t">
-          <div>
-            <div class="s-ia-top"><div class="s-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 20l1.1-4.4A8.4 8.4 0 1 1 21 11.5z"/><path d="M12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg></div><span class="g-badge">Já disponível</span></div>
-            <h3 id="s-ia-t">Atendimento automático com IA no WhatsApp</h3>
-            <p>A IA atende as mensagens que chegam ao WhatsApp da igreja, e a equipe assume a conversa quando precisa de uma pessoa.</p>
-          </div>
-          <ul>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Respostas com IA às dúvidas de quem escreve para a igreja</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Mensagens automáticas por ação, como boas-vindas ao visitante e lembretes</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Pastor e secretaria veem e respondem as conversas pelo app</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Contato só vira visitante quando a equipe confirma, na mesma base de pessoas</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Mensagens automáticas com limites: só das 8h às 21h, sem excesso de envios e com opção de sair</span></li>
-          </ul>
-        </article>
+      <div class="s-kids-telas">
+        <figure><div class="s-fone"><img src="app/ajuda/kids/img/p078.jpg" alt="Entrada da criança com aviso de alergia e escolha de quem trouxe" width="520" height="1125" loading="lazy"></div><figcaption><b>O alerta aparece na porta</b><span>A alergia salta na tela já na entrada.</span></figcaption></figure>
+        <figure><div class="s-fone"><img src="app/ajuda/kids/img/p086.jpg" alt="Retirada com código da etiqueta e fotos das pessoas autorizadas" width="520" height="1125" loading="lazy"></div><figcaption><b>Só leva quem pode</b><span>Código conferido e rosto de quem retira.</span></figcaption></figure>
+        <figure><div class="s-fone"><img src="app/ajuda/kids/img/p030.jpg" alt="Escala do Kids com próximo culto e botão de gerar escala automática" width="520" height="1125" loading="lazy"></div><figcaption><b>A equipe se organiza</b><span>Escala automática, com confirmação.</span></figcaption></figure>
       </div>
+      <div class="s-acoes"><a class="g-btn g-btn--secondary g-btn--lg" href="controle-kids-igreja">Conhecer o 2Gather Kids <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+    </div>
+  </section>
+
+  <section id="modulos" class="s-sec s-escuro">
+    <div class="s-wrap">
+      <div class="s-tit">
+        <h2>Tudo o que a igreja acompanha, em um só sistema</h2>
+        <p>Toque em uma área para ver o que ela faz. Cada pessoa vê só os módulos e os dados que a função dela permite.</p>
+      </div>
+      <div class="s-eco" id="s-eco">
+        <div class="s-abas" role="tablist" aria-label="Áreas do sistema"><button type="button" role="tab" class="s-aba" id="aba0" aria-controls="pnl0" aria-selected="true"><span class="s-aba-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg></span>Pessoas e visitantes<i class="s-prog" aria-hidden="true"></i></button><button type="button" role="tab" class="s-aba" id="aba1" aria-controls="pnl1" aria-selected="false"><span class="s-aba-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21V13h6v8"/></svg></span>GCs e Lar de Vida<i class="s-prog" aria-hidden="true"></i></button><button type="button" role="tab" class="s-aba" id="aba2" aria-controls="pnl2" aria-selected="false"><span class="s-aba-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v5M9.5 5h5M5 21V12l7-4.5 7 4.5v9"/><path d="M10 21v-4.5a2 2 0 0 1 4 0V21M3 21h18"/></svg></span>Cultos, eventos e agenda<i class="s-prog" aria-hidden="true"></i></button><button type="button" role="tab" class="s-aba" id="aba3" aria-controls="pnl3" aria-selected="false"><span class="s-aba-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M8 21v-5l-2-3.5a2 2 0 0 1 .7-2.7L9 9h6l2.3.8a2 2 0 0 1 .7 2.7L16 16v5M12 15v6"/></svg></span>Kids<i class="s-prog" aria-hidden="true"></i></button><button type="button" role="tab" class="s-aba" id="aba4" aria-controls="pnl4" aria-selected="false"><span class="s-aba-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 10h18M8 14l2.5 2.5L16 13"/></svg></span>Ministérios e escalas<i class="s-prog" aria-hidden="true"></i></button><button type="button" role="tab" class="s-aba" id="aba5" aria-controls="pnl5" aria-selected="false"><span class="s-aba-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 20l1.1-4.4A8.4 8.4 0 1 1 21 11.5z"/></svg></span>Comunicação e WhatsApp com IA<i class="s-prog" aria-hidden="true"></i></button><button type="button" role="tab" class="s-aba" id="aba6" aria-controls="pnl6" aria-selected="false"><span class="s-aba-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg></span>Financeiro<i class="s-prog" aria-hidden="true"></i></button><button type="button" role="tab" class="s-aba" id="aba7" aria-controls="pnl7" aria-selected="false"><span class="s-aba-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7.2 4.5 4.5 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/></svg></span>Ação social (Instituto)<i class="s-prog" aria-hidden="true"></i></button><button type="button" role="tab" class="s-aba" id="aba8" aria-controls="pnl8" aria-selected="false"><span class="s-aba-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Relatórios e várias igrejas<i class="s-prog" aria-hidden="true"></i></button></div>
+        <div class="s-paineis">
+<div class="s-painel s-ativo" role="tabpanel" id="pnl0" aria-labelledby="aba0"><div class="s-texto"><h3>Pessoas e visitantes</h3><p>Uma base única de pessoas: visitante, membro, líder e voluntário são a mesma ficha, com histórico.</p><ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Cadastro com aviso de duplicidade</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Família e vínculos</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Jornada e funções</span></li></ul></div><div class="s-visual"><div class="s-fone"><img src="telas/pessoas.jpg" alt="Cadastro de pessoas no celular" width="520" height="1125" loading="lazy"></div></div></div>
+<div class="s-painel" role="tabpanel" id="pnl1" aria-labelledby="aba1"><div class="s-texto"><h3>GCs e Lar de Vida</h3><p>Encontros, chamada e acompanhamento dos grupos, por setor e supervisão.</p><ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Mapa dos GCs</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Visitante encaminhado ao GC mais próximo</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Encerramento e trava de edição</span></li></ul></div><div class="s-visual"><div class="s-fone"><img src="telas/gcs.jpg" alt="Lista de GCs com presença no celular" width="520" height="1125" loading="lazy"></div></div></div>
+<div class="s-painel" role="tabpanel" id="pnl2" aria-labelledby="aba2"><div class="s-texto"><h3>Cultos, eventos e agenda</h3><p>Registro de cultos, presença, visitantes e eventos da igreja e dos ministérios.</p><ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Contagem do Kids no culto</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Treinamentos e reuniões</span></li></ul></div><div class="s-visual"><div class="s-mock" role="img" aria-label="Ilustração de uma agenda com cultos, reuniões e eventos marcados"><b class="s-mock-t">Agenda da igreja</b><div class="s-cal"><i>1</i><i>2</i><i class="c">3</i><i>4</i><i>5</i><i>6</i><i class="r">7</i><i>8</i><i>9</i><i class="c">10</i><i>11</i><i class="e">12</i><i>13</i><i>14</i><i>15</i><i>16</i><i class="c">17</i><i>18</i><i>19</i><i class="r">20</i><i>21</i><i>22</i><i>23</i><i class="c">24</i><i>25</i><i class="e">26</i><i>27</i><i>28</i></div><div class="s-leg-cal"><span class="c">Culto</span><span class="r">Reunião</span><span class="e">Evento</span></div></div></div></div>
+<div class="s-painel" role="tabpanel" id="pnl3" aria-labelledby="aba3"><div class="s-texto"><h3>Kids</h3><p>Crianças, salas e responsáveis, com aviso de quem ainda falta retirar ao encerrar.</p><ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Salas e equipe</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Ligado à família da ficha</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><a href="controle-kids-igreja">Controle de crianças no culto</a></span></li></ul></div><div class="s-visual"><div class="s-fone"><img src="telas/kids.jpg" alt="Kids no culto no celular" width="520" height="1125" loading="lazy"></div></div></div>
+<div class="s-painel" role="tabpanel" id="pnl4" aria-labelledby="aba4"><div class="s-texto"><h3>Ministérios e escalas</h3><p>Equipes por ministério, escalas, confirmação pelo voluntário e lembretes.</p><ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>"Minhas escalas" no celular</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Perfis por ministério e função</span></li></ul></div><div class="s-visual"><div class="s-fone"><img src="telas/escala.jpg" alt="Minhas escalas no celular" width="520" height="1125" loading="lazy"></div></div></div>
+<div class="s-painel" role="tabpanel" id="pnl5" aria-labelledby="aba5"><div class="s-texto"><h3>Comunicação e WhatsApp com IA</h3><p>Mural, avisos e pedidos de oração, com notificação no celular. A IA atende as mensagens que chegam ao WhatsApp da igreja, e a equipe assume a conversa quando precisa de uma pessoa.</p><ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Avisos por perfil</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Notificações do app instalado</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Respostas com IA às dúvidas de quem escreve para a igreja</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Mensagens automáticas por ação, como boas-vindas ao visitante e lembretes</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Pastor e secretaria veem e respondem as conversas pelo app</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Contato só vira visitante quando a equipe confirma, na mesma base de pessoas</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Mensagens automáticas com limites: só das 8h às 21h, sem excesso de envios e com opção de sair</span></li></ul></div><div class="s-visual"><div class="s-mock s-chat" role="img" aria-label="Ilustração de uma conversa no WhatsApp da igreja respondida pela IA"><b class="s-mock-t">WhatsApp da igreja</b><p>Oi! Que horas é o culto?</p><p class="ia">Olá! Os cultos são domingo, às 10h e às 18h. Quer o endereço?</p><p>Quero falar com alguém da equipe.</p><p class="ia">Claro! Já chamei a equipe para continuar com você.</p></div></div></div>
+<div class="s-painel" role="tabpanel" id="pnl6" aria-labelledby="aba6"><div class="s-texto"><h3>Financeiro</h3><p>Entradas, despesas, contas, cartões e transferências, com plano de contas e relatórios.</p><ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Compromisso, aprovação e pagamento separados</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Convênios por conta bancária</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Comprovantes anexados</span></li></ul></div><div class="s-visual"><div class="s-mock" role="img" aria-label="Ilustração do financeiro, com entradas, despesas e aprovação"><b class="s-mock-t">Financeiro</b><div class="s-barras"><span><i class="e h4"></i><i class="c h3"></i></span><span><i class="e h6"></i><i class="c h4"></i></span><span><i class="e h5"></i><i class="c h4"></i></span><span><i class="e h7"></i><i class="c h5"></i></span><span><i class="e h6"></i><i class="c h5"></i></span><span><i class="e h9"></i><i class="c h6"></i></span></div><div class="s-leg-cal"><span class="e">Entradas</span><span class="c">Despesas</span></div><ul class="s-linhas"><li>Conta de energia<em>Aprovado</em></li><li>Material do Kids<em class="p">Aguarda aprovação</em></li></ul></div></div></div>
+<div class="s-painel" role="tabpanel" id="pnl7" aria-labelledby="aba7"><div class="s-texto"><h3>Ação social (Instituto)</h3><p>Atendimentos, Mercado Solidário e Farmácia Solidária, com estoque e entregas.</p><ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Prontuário com acesso restrito</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Fechamento e compras</span></li></ul></div><div class="s-visual"><div class="s-mock" role="img" aria-label="Ilustração da ação social, com atendimentos, mercado e farmácia"><b class="s-mock-t">Instituto</b><ul class="s-linhas"><li>Atendimentos<em>Agenda do dia</em></li><li>Mercado Solidário<em>Estoque e entregas</em></li><li>Farmácia Solidária<em>Estoque e entregas</em></li><li>Cursos<em>Turmas e inscrições</em></li></ul></div></div></div>
+<div class="s-painel" role="tabpanel" id="pnl8" aria-labelledby="aba8"><div class="s-texto"><h3>Relatórios e várias igrejas</h3><p>Indicadores, análises e exportação. Cada igreja com seus dados separados; filiais ligadas à igreja principal.</p><ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Excel e impressão em PDF</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Troca de igreja para quem tem acesso</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Marca e cores de cada igreja</span></li></ul></div><div class="s-visual"><div class="s-fone"><img src="telas/relatorios.jpg" alt="Relatórios no celular" width="520" height="1125" loading="lazy"></div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="ecossistema" class="s-sec" aria-labelledby="s-eco-t">
+    <div class="s-wrap">
+      <div class="s-tit">
+        <h2 id="s-eco-t">Um ecossistema, várias portas de entrada</h2>
+        <p>Cada público entra pelo seu caminho, e tudo cai na mesma base de pessoas.</p>
+      </div>
+      <div class="s-portas">
+        <a class="s-porta" href="app/"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><h3>App da equipe</h3><p>Pastor, líderes, secretaria, tesouraria e voluntários, cada um no seu módulo.</p><b>Entrar no app</b></a>
+        <a class="s-porta" href="controle-kids-igreja"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M8 21v-5l-2-3.5a2 2 0 0 1 .7-2.7L9 9h6l2.3.8a2 2 0 0 1 .7 2.7L16 16v5M12 15v6"/></svg></span><h3>2Gather Kids</h3><p>Entrada própria para a equipe das crianças, no culto.</p><b>Conhecer o Kids</b></a>
+        <div class="s-porta"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM20 14v.01M18 18h2v2h-2zM14 20v.01"/></svg></span><h3>Página da igreja por QR Code</h3><p>Sem login: eventos, GCs próximos, Palavra do pastor, pedido de oração e “Quero ser membro”.</p><b>Para o visitante</b></div>
+        <div class="s-porta"><span class="s-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 20l1.1-4.4A8.4 8.4 0 1 1 21 11.5z"/></svg></span><h3>WhatsApp da igreja</h3><p>A IA responde quem escreve, e a equipe assume quando precisa de uma pessoa.</p><b>Para quem pergunta</b></div>
+      </div>
+      <p class="s-fluxo" aria-label="Caminho da pessoa"><span>Visitante</span><span>GC</span><span>Membro</span><span>Voluntário</span><span>Líder</span></p>
+      <p class="s-fluxo-d">É sempre a mesma ficha, do primeiro culto em diante.</p>
     </div>
   </section>
 
@@ -236,14 +417,27 @@ a{color:inherit}
     </div>
   </section>
 
+  <section id="duvidas" class="s-sec" aria-labelledby="s-faq-t">
+    <div class="s-wrap">
+      <div class="s-tit"><h2 id="s-faq-t">Perguntas frequentes</h2></div>
+      <div class="s-faq">
+        <details><summary>Precisa baixar na loja de aplicativos?</summary><p>Não. O 2Gather abre no navegador e pode ser instalado como app no Android, no iPhone e no computador.</p></details>
+        <details><summary>Todo mundo vê tudo?</summary><p>Não. Cada pessoa vê só os módulos e os dados que a função dela permite, e o acesso é conferido no servidor.</p></details>
+        <details><summary>Serve para igreja com filiais?</summary><p>Sim. Cada igreja tem seus dados separados, e as filiais ficam ligadas à igreja principal.</p></details>
+        <details><summary>Dá para usar só o Kids?</summary><p>O Kids tem página própria, com planos e o que está incluído. <a href="controle-kids-igreja"><b>Ver o 2Gather Kids</b></a>.</p></details>
+        <details><summary>Como peço acesso se minha igreja já usa?</summary><p>Toque em Entrar no app e peça acesso pela tela de login. A liderança aprova com o perfil certo.</p></details>
+      </div>
+    </div>
+  </section>
+
   <section class="s-sec s-final">
     <div class="s-wrap">
-      <h2>Pronto para reunir sua igreja?</h2>
-      <p>Entre no app se a sua igreja já usa o 2Gather, ou fale com a gente para conhecer.</p>
+      <h2>Comece a cuidar melhor da sua igreja</h2>
+      <p>Fale com a gente para conhecer, ou entre no app se a sua igreja já usa o 2Gather.</p>
       <div class="s-acoes">
-        <a class="g-btn g-btn--primary g-btn--lg" href="app/">Entrar no app</a>
+        <a class="g-btn g-btn--primary g-btn--lg js-contato esconder" href="#" data-origem="final">Quero para a minha igreja</a>
+        <a class="g-btn g-btn--outline g-btn--lg" href="app/">Entrar no app</a>
         <a class="g-btn g-btn--outline g-btn--lg" href="app/?instalar=1">Instalar o app</a>
-        <a class="g-btn g-btn--outline g-btn--lg js-contato esconder" href="#" data-origem="final">Quero conhecer</a>
       </div>
     </div>
   </section>
@@ -252,10 +446,15 @@ a{color:inherit}
 <footer class="s-rodape">
   <div class="s-wrap">
     <span>© <span id="ano">2026</span> 2Gather · Juntos, tudo se conecta.</span>
-    <span><a href="app/">Entrar no app</a> · <a href="app/?instalar=1">Instalar o app</a> · <a href="privacidade">Privacidade</a> · <a href="excluir-conta">Excluir conta</a><span class="js-contato-rodape esconder"> · <a class="js-contato" href="#" data-origem="rodape">Contato: contato@2gather.app.br</a></span></span>
+    <span><a href="app/">Entrar no app</a> · <a href="app/?instalar=1">Instalar o app</a> · <a href="privacidade">Privacidade</a> · <a href="excluir-conta">Excluir conta</a></span>
   </div>
 </footer>
 
-<script src="landing.js?v=SITE-VIDEO-1"></script>
+<div class="s-barra" id="s-barra">
+  <a class="g-btn g-btn--primary js-contato esconder" href="#" data-origem="barra">Quero conhecer</a>
+  <a class="g-btn g-btn--outline" href="app/">Entrar no app</a>
+</div>
+
+<script src="landing.js?v=SITE-VENDAS-6"></script>
 </body>
 </html>

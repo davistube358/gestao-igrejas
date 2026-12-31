@@ -2536,14 +2536,18 @@ function itensAbertos(f) {
     return erro ? { fonte: 'csv', linhas: [], erro: erro } : { fonte: 'csv', linhas: linhas, ignoradas: ignoradas };
   }
   function lerExtrato(nome, txt) {
-    var linhas = [];
+    var linhas = [], vistos = {}, ignoradas = 0;
     if (/<STMTTRN>/i.test(txt)) {
       txt.split(/<STMTTRN>/i).slice(1).forEach(function (b) {
         function tag(t) { var m = b.match(new RegExp('<' + t + '>([^<\\r\\n]*)', 'i')); return m ? m[1].trim() : ''; }
         var dt = tag('DTPOSTED'), v = lerOfx(tag('TRNAMT')), id = tag('FITID');
-        if (dt.length >= 8 && v != null) linhas.push({ fitid: id || (dt + '|' + v + '|' + tag('MEMO')), data: dt.slice(0, 4) + '-' + dt.slice(4, 6) + '-' + dt.slice(6, 8), valor: v, descricao: (tag('MEMO') || tag('NAME')).slice(0, 300) });
+        if (v === 0) return;
+        if (!/^\d{8}/.test(dt) || v == null) { ignoradas++; return; }
+        // FIN-P7 (A03): sem FITID, duas transações iguais no mesmo dia continuam duas (a 1ª mantém a chave antiga)
+        if (!id) { var base = dt + '|' + v + '|' + tag('MEMO'); vistos[base] = (vistos[base] || 0) + 1; id = vistos[base] > 1 ? base + '|' + vistos[base] : base; }
+        linhas.push({ fitid: id, data: dt.slice(0, 4) + '-' + dt.slice(4, 6) + '-' + dt.slice(6, 8), valor: v, descricao: (tag('MEMO') || tag('NAME')).slice(0, 300) });
       });
-      return { fonte: 'ofx', linhas: linhas };
+      return { fonte: 'ofx', linhas: linhas, ignoradas: ignoradas };
     }
     return lerCsv(txt);
   }
@@ -2562,7 +2566,7 @@ function itensAbertos(f) {
           r.linhas.slice(0, 5).map(function (l) { return dataBR(l.data) + '  ' + brl(l.valor) + '  ' + l.descricao.slice(0, 30); }).join('\n'), 'Importar'))) return;
       }
       rpc('v39_fin_statement_import', C({ p_account: S.concConta, p_lines: r.linhas, p_source: r.fonte, p_file: arq.name }))
-        .then(function (x) { toast('Extrato: ' + x.novas + ' linha(s) nova(s), ' + x.repetidas + ' repetida(s).'); S.cache = null; recarregar(); })
+        .then(function (x) { toast('Extrato: ' + x.novas + ' linha(s) nova(s), ' + x.repetidas + ' repetida(s)' + (r.ignoradas ? ', ' + r.ignoradas + ' não lida(s): confira no arquivo do banco' : '') + '.'); S.cache = null; recarregar(); })
         .catch(function (e) { toast(traduz(e)); });
     };
     fr.onerror = function () { toast('Não foi possível ler o arquivo.'); };
