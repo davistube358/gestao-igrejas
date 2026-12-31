@@ -6544,7 +6544,10 @@ function calMinExtra() {
   CALMIN.carregandoExtra = true;
   if (!G2_LOC.onMudou) G2_LOC.onMudou = function () { CALMIN.extra = null; CALMIN.ev = {}; };
   var de = new Date(), ate = new Date(); de.setDate(de.getDate() - 60); ate.setDate(ate.getDate() + 140);
-  v39RpcApp('v39_cal_eventos_ministerios', { p_church_id: CALMIN.igreja, p_de: isoData(de), p_ate: isoData(ate) }).then(function (r) { CALMIN.extra = Array.isArray(r) ? r : []; })
+  // AGENDA-GERAL-1: o banco aceita até 200 dias por chamada; a 2ª cobre o que foi marcado para a igreja mais à frente
+  var meio = new Date(ate), longe = new Date(ate); meio.setDate(meio.getDate() + 1); longe.setDate(longe.getDate() + 200);
+  var busca = function (a, b) { return v39RpcApp('v39_cal_eventos_ministerios', { p_church_id: CALMIN.igreja, p_de: isoData(a), p_ate: isoData(b) }).then(function (r) { return Array.isArray(r) ? r : []; }); };
+  Promise.all([busca(de, ate), busca(meio, longe)]).then(function (r) { CALMIN.extra = r[0].concat(r[1]); })
     .catch(function () { CALMIN.extra = []; })   // banco sem CAL_1B: fica como antes
     .then(function () { CALMIN.carregandoExtra = false; calRepintar(); });
 }
@@ -6600,30 +6603,31 @@ function calFonteIgreja(ctx) {
     var ab = eventoAbertoAgora();
     var itens = EVS().filter(function (e) { return !!e.data; }).map(function (e) { return calItemCulto(e, ab); });
     var camadas = [{ id: 'igreja', nome: 'Igreja · cultos e eventos', cor: 'var(--g-ink)', grupo: 'Igreja', rotulo: pode('eventos') ? 'edita' : 'vê' }];
-    (CALMIN.lista || []).forEach(function (m, i) {
-      var cor = CAL_COR_MIN[i % CAL_COR_MIN.length], cam = 'min:' + m.id;
-      camadas.push({ id: cam, nome: m.nome, cor: cor, grupo: 'Ministérios', ligada: !!m.meuPapel, rotulo: m.meuPapel === 'admin' || m.meuPapel === 'leader' ? 'líder' : m.meuPapel ? 'equipe' : 'vê' });
-      var st = G2_CAL._ctx[ctx] && G2_CAL._ctx[ctx].st, ligada = st && st.vistas[cam] ? !st.ocultos[cam] : !!m.meuPapel;
-      if (ligada) calMinEventos(m.id);
-      (CALMIN.ev[m.id] || []).forEach(function (e) { itens.push(calItemMin(m, e, cor)); });
+    /* AGENDA-GERAL-1 (31/12/2026): a agenda da igreja não mostra mais os eventos internos dos ministérios (Quem vê = Só o
+       ministério; é o caso dos derivados do culto). Entram só os marcados "Igreja toda" e já aprovados; os de "Liderança" ficam
+       numa camada desligada. O dia a dia de cada ministério está na Agenda do próprio ministério. */
+    var ordem = {};
+    (CALMIN.lista || []).forEach(function (m, i) { ordem[m.id] = i; if (m.meuPapel) calMinEventos(m.id); });   // usado no detalhe do culto
+    var temGeral = false, temLider = false;
+    (CALMIN.extra || []).forEach(function (e) {
+      var geral = e.visibilidade === 'church' && e.aprovacao === 'approved', lider = e.visibilidade === 'leadership';
+      if (!geral && !lider) return;
+      var i = ordem[e.ministerioId], it = calItemMin({ id: e.ministerioId, nome: e.ministerio }, e, i === undefined ? 'var(--g-coral)' : CAL_COR_MIN[i % CAL_COR_MIN.length]);
+      it.camada = geral ? 'min-geral' : 'min-lider'; itens.push(it);
+      if (geral) temGeral = true; else temLider = true;
     });
-    var pub = (CALMIN.extra || []).filter(function (e) { return !e.daEquipe; });   // CAL-1B: de ministérios que a pessoa não vê (os outros já estão na camada do ministério)
-    if (pub.length) {
-      camadas.push({ id: 'pub', nome: 'Outros ministérios · liderança e igreja toda', cor: 'var(--g-coral)', grupo: 'Ministérios', rotulo: 'vê' });
-      pub.forEach(function (e) { var it = calItemMin({ id: e.ministerioId, nome: e.ministerio }, e, 'var(--g-coral)'); it.camada = 'pub'; itens.push(it); });
-    }
+    if (temGeral) camadas.push({ id: 'min-geral', nome: 'Ministérios · para a igreja toda', cor: 'var(--g-coral)', grupo: 'Ministérios', rotulo: 'vê' });
+    if (temLider) camadas.push({ id: 'min-lider', nome: 'Ministérios · para a liderança', cor: 'var(--g-lavender)', grupo: 'Ministérios', ligada: false, rotulo: 'vê' });
     return { itens: itens, camadas: camadas };
 }
-function calCamadaIgreja(id, ligada) { if (ligada && id.indexOf('min:') === 0) calMinEventos(id.slice(4)); }
-window.G2_CAL_IGREJA = { preparar: calPrepararIgreja, fonte: calFonteIgreja, onCamada: calCamadaIgreja };
+window.G2_CAL_IGREJA = { preparar: calPrepararIgreja, fonte: calFonteIgreja };
 function calCultos() {
   if (!window.G2_CAL) return '';
   calPrepararIgreja();
   return G2_CAL.html('cultos', function () { return calFonteIgreja('cultos'); }, {
     nomeArquivo: 'cultos-e-eventos', novoAttrs: pode('eventos') ? 'data-a="evNovo"' : '', novoRotulo: 'Novo culto ou evento',
-    onCamada: calCamadaIgreja,
     onMover: calMoverEvento,   // CAL-1C
-    notaCamadas: 'Ministérios: os que você já vê hoje. Listrado = evento do ministério (edita-se na Agenda do ministério).',
+    notaCamadas: 'Eventos de ministério só aparecem aqui quando marcados em "Quem vê" (Igreja toda, com aprovação, ou Liderança). Os demais ficam na Agenda do ministério.',
     legenda: '<span>● cadastro de visitantes aberto agora</span><span>⏰ mensagem programada</span><span>✓ encerrado (ajustes em até 24 h)</span><span>🔒 travado (só o Pastor Presidente ou o Master reabre)</span><span>listrado = ministério</span><span>suavizado = ação concluída</span>'
   });
 }
@@ -6632,7 +6636,9 @@ function calEv(id) {   // CAL-1A: clique no calendário = a tela de hoje, só co
   carregarTravas('evento', [id]);
   var d = parseData(e.data), outros = EVS().filter(function (x) { return x.data === e.data && x.id !== id; }).sort(function (a, b) { return (a.inicio || '') < (b.inicio || '') ? -1 : 1; });
   var filhos = [];
-  (CALMIN.lista || []).forEach(function (m) { (CALMIN.ev[m.id] || []).forEach(function (x) { if (x.cultoId === id && x.status !== 'cancelled') filhos.push({ m: m, e: x }); }); });
+  var vistos = {};   // AGENDA-GERAL-1: os da equipe (dados completos) + os demais que o banco deixa ver
+  (CALMIN.lista || []).forEach(function (m) { (CALMIN.ev[m.id] || []).forEach(function (x) { if (x.cultoId !== id) return; vistos[x.id] = 1; if (x.status !== 'cancelled') filhos.push({ m: m, e: x }); }); });
+  (CALMIN.extra || []).forEach(function (x) { if (x.cultoId === id && x.status !== 'cancelled' && !vistos[x.id]) filhos.push({ m: { id: x.ministerioId, nome: x.ministerio }, e: x }); });
   var it = calItemCulto(e, null);
   abrirModal('<div class="g-sm g-muted" style="margin-bottom:8px">' + DIAS[d.getDay()] + ', ' + brCompleto(e.data) + '</div>' + cardEventoCulto(e, eventoAbertoAgora(), Date.now()) +
     (filhos.length ? '<div class="g-card" style="box-shadow:none;border:1px dashed var(--g-line-strong);margin-top:10px"><b>Ministérios neste culto</b><br>' + filhos.map(function (f) {
