@@ -5,6 +5,8 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- finp7b · FIN-P7B (rótulo "Total informado" no Resumo dos Relatórios).
+- comux1 · COM-UX-1 (envios: Visualizar, Editar e Replanejar no visual novo; o botão do culto abre a Comunicação).
 - finp7 · FIN-P7 (arrecadação informada com aviso; extrato OFX sem identificador e linhas não lidas).
 - kidsart6 · KIDS-APP-6 (splash e topo do login do Kids com as artes novas).
 - finp2d · FIN-P2D (diferença da fatura com saldo anterior e créditos, valor 1,234.56, percentual acima de 100%, duplo clique).
