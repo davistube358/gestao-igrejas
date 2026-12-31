@@ -7,6 +7,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
 - finp2d · FIN-P2D (diferença da fatura com saldo anterior e créditos, valor 1,234.56, percentual acima de 100%, duplo clique).
 - kidsprim1 · KIDS-PRIM-1 (primeiro acesso no app Kids).
+- `kidsart6` · KIDS-APP-6 (splash e topo do login do Kids com as artes novas).
 - `finp2c` · FIN-P2C (números do Financeiro: consolidado, percentuais, avisos de falha e corte, botão Corrigir).
 - `licmenu1` · LIC-MENU-1 (menus e tela inicial seguem os módulos comprados; igreja só Kids abre o app Kids).
 - `kidsapp5` · KIDS-APP-5 (app Kids sem o menu do 2Gather: Minha conta própria, computador sem barra lateral).

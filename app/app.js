@@ -6368,7 +6368,7 @@ function cardEventoCulto(e, ab, agoraMs) {
         '<button type="button" class="g-btn ' + (e.liberado ? 'g-btn--danger' : 'g-btn--secondary') + ' g-btn--sm" data-a="evLiberar" data-v="' + esc(e.id) + '">' + (e.liberado ? 'Fechar cadastro' : 'Liberar cadastro') + '</button>' : '') +
       ((podeLancarValCulto() || pode('eventos')) && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evValores" data-v="' + esc(e.id) + '">' + rotuloValCulto() + '</button>' : '') +   // CULTO-FIN-1: valores (Tesouraria/Secretaria) separados da presença (quem cuida do culto)
       (pode('recados') && !trv ? '<button type="button" class="g-btn g-btn--outline g-btn--sm" data-a="evRecados" data-v="' + esc(e.id) + '">Recados e tema</button>' : '') +
-      (pode('eventos') && (e.msgTexto || e.temImg) ? '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evMensagem" data-v="' + esc(e.id) + '">Mensagem WhatsApp</button>' : '') +
+      (pode('eventos') && (e.msgTexto || e.temImg) ? '<button type="button" class="g-btn g-btn--primary g-btn--sm" data-a="evMensagem" data-v="' + esc(e.id) + '">Enviar mensagem</button>' : '') +
       '</div></div>';
 }
 /* GC-CULTOS-1 (13/12/2026, pedido do Diogo): discípulo e líder ficam no modo GC e, desde o CAD-UNICO-3b, não tinham caminho para o
@@ -9408,7 +9408,20 @@ function processarImgMsg(file) {
 }
 function textoPessoal(e, nome) { return 'Olá, ' + (nome || '') + '! 👋\n\n' + (e.msgTexto || ''); }
 /* ── tela de envio ── */
+/* COM-UX-1: o botão do culto/evento abre a Comunicação já preenchida. Quem não gerencia os envios continua na janela abaixo,
+   que também segue disponível em "Outras formas de enviar". */
 function evMensagem(id) {
+  var e = eventoPor(id); if (!e) return;
+  var m = evMsgDe(e);
+  if (!evMsgV39() || !m || !window.G2_MSGS || !G2_MSGS.compor || !G2_MSGS.pode()) return evMensagemJanela(id);
+  var pg = m.programado, ativo = pg && pg.status === 'scheduled';
+  G2_MSGS.compor({
+    evento: { origem: evMsgOrigem(e), id: id, temImg: !!m.imagem, programado: ativo ? pg.id : null },
+    dados: { titulo: e.titulo, mensagem: m.texto || '', publico: m.publico || 'members', publicoRef: m.publicoRef || null, pessoas: m.pessoas || [],
+      canais: m.canais, quando: ativo ? pg.quando : '' }
+  });
+}
+function evMensagemJanela(id) {
   var e = eventoPor(id); if (!e) return;
   msgLista = null;
   abrirModal('<h2 class="g-h2">Mensagem WhatsApp</h2><div class="g-sm g-muted">' + esc(e.titulo) + ' · ' + brCompleto(e.data) + '</div>' +
@@ -13788,7 +13801,7 @@ if (cfg.token && cfg.usuario) {
 }
 else mostrarTela('s-login');
 
-window.__gc = { periodo: function () { return periodoBI(); }, abrirPessoa: function (id) { abrirPessoa(id); }, abrirGC: function (id) { abrirGC(id); }, igreja: igrNome,fotoCulto: fotoCulto, toast: toast, gMsg: gMsg, gConfirmar: gConfirmar, gPerguntar: gPerguntar, gPergunta: gPergunta, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
+window.__gc = { formasEnvio: function (id) { evMensagemJanela(id); }, evMsgAtualizar: function (origem, id, m) { EVMSG.mapa[origem + '|' + id] = m; render(); }, periodo: function () { return periodoBI(); }, abrirPessoa: function (id) { abrirPessoa(id); }, abrirGC: function (id) { abrirGC(id); }, igreja: igrNome,fotoCulto: fotoCulto, toast: toast, gMsg: gMsg, gConfirmar: gConfirmar, gPerguntar: gPerguntar, gPergunta: gPergunta, db: function () { return db; }, cfg: function () { return cfg; }, render: function () { render(); }, sincronizar: sincronizar, metricas: metricas, pendentes: pendentesLocais, abrirModal: abrirModal, fechar: fechar, irAba: irAba, pode: pode, pessoas: function () { return PES(); }, cidade: function () { return enderecoIgreja().cidade || ''; }, bairros: listaBairros,   // MIN-1: modal e navegação para módulos
   estRecarregar: function () { estD = { mercado: estNovo(), farmacia: estNovo() }; if (cfg.token && /^inst(mercado|farmacia)$/.test(cfg.aba || '')) render(); },
   instRecarregar: function () { instD.t = 0; instD.carregando = false; if (cfg.token && /^(instituto|instagenda)$/.test(cfg.aba || '')) render(); },
     instFoto: function (pid, url) { if (instD.pac && instD.pac[pid]) instD.pac[pid].foto = url; },
