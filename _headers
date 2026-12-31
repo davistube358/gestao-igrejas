@@ -7,6 +7,20 @@
   Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org https://viacep.com.br https://kybrwsxvdbwjtwakczyj.supabase.co wss://kybrwsxvdbwjtwakczyj.supabase.co; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
   Cache-Control: no-cache
 
+# Estatísticas da Cloudflare: liberadas só nas páginas públicas (o app segue com a regra estrita)
+/
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://nominatim.openstreetmap.org https://viacep.com.br https://kybrwsxvdbwjtwakczyj.supabase.co wss://kybrwsxvdbwjtwakczyj.supabase.co; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+/controle-kids-igreja
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://nominatim.openstreetmap.org https://viacep.com.br https://kybrwsxvdbwjtwakczyj.supabase.co wss://kybrwsxvdbwjtwakczyj.supabase.co; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+/privacidade
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://nominatim.openstreetmap.org https://viacep.com.br https://kybrwsxvdbwjtwakczyj.supabase.co wss://kybrwsxvdbwjtwakczyj.supabase.co; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+/excluir-conta
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://nominatim.openstreetmap.org https://viacep.com.br https://kybrwsxvdbwjtwakczyj.supabase.co wss://kybrwsxvdbwjtwakczyj.supabase.co; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+
 # SEO-1: arquivos internos fora dos buscadores
 /sql/*
   X-Robots-Tag: noindex
