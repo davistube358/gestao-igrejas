@@ -44,30 +44,18 @@
   });
 })();
 
-// contato: o formulário abre o WhatsApp ou o e-mail de quem escreve; nada é guardado no site
+// contato: um botão só, que abre o WhatsApp; se a pessoa veio de um plano, ele vai na mensagem
 (function () {
   'use strict';
-  var form = document.getElementById('contato');
-  if (!form) return;
-  var erro = form.querySelector('.k-erro');
+  var caixa = document.getElementById('contato'), falar = document.getElementById('k-falar');
+  if (!caixa || !falar) return;
   Array.prototype.forEach.call(document.querySelectorAll('[data-plano]'), function (a) {
-    a.addEventListener('click', function () { form.plano.value = a.getAttribute('data-plano'); });
-  });
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var nome = form.elements.nome.value.trim(), igreja = form.elements.igreja.value.trim(), msg = form.elements.msg.value.trim();
-    erro.hidden = !!(nome && igreja);
-    if (!nome || !igreja) { form.elements[nome ? 'igreja' : 'nome'].focus(); return; }
-    var texto = 'Olá! Quero saber mais sobre o 2Gather Kids.\nNome: ' + nome + '\nIgreja e cidade: ' + igreja +
-      '\nPlano: ' + form.elements.plano.value + (msg ? '\nMensagem: ' + msg : '');
-    if (e.submitter && e.submitter.value === 'email') {
-      location.href = 'mailto:contato@2gather.app.br?subject=' + encodeURIComponent('Quero saber mais sobre o 2Gather Kids') + '&body=' + encodeURIComponent(texto);
-    } else {
-      window.open('https://wa.me/5516997347822?text=' + encodeURIComponent(texto), '_blank', 'noopener');
-    }
+    a.addEventListener('click', function () {
+      falar.href = 'https://wa.me/5516997347822?text=' + encodeURIComponent('Olá! Quero saber mais sobre o 2Gather Kids.\nPlano: ' + a.getAttribute('data-plano'));
+    });
   });
   var barra = document.querySelector('.k-barra');
   if (barra && window.IntersectionObserver) {
-    new IntersectionObserver(function (v) { barra.classList.toggle('fora', v[0].isIntersecting); }).observe(form);
+    new IntersectionObserver(function (v) { barra.classList.toggle('fora', v[0].isIntersecting); }).observe(caixa);
   }
 }());
