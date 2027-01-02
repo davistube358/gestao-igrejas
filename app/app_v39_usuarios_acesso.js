@@ -771,13 +771,27 @@
           .catch(function (e) { toast(traduz(e), 5000, true); });
       });
     });
+    /* BLOQ-FUNCOES-1: antes de suspender ou bloquear, mostra o que a pessoa vai deixar de fazer. Sem a função no banco, segue direto. */
+    function confirmarPerdas(modulo, sim, nao) {
+      rpc('v39_block_preview', { p_church_id: igrejaId(), p_user_account_id: id, p_module_code: modulo }).then(function (r) {
+        var f = (r && r.funcoes) || []; if (!f.length) return sim();
+        var sai = f.filter(function (z) { return z.acao !== 'trocar'; }).map(function (z) { return z.texto; });
+        var troca = f.filter(function (z) { return z.acao === 'trocar'; }).map(function (z) { return z.texto; });
+        var txt = (sai.length ? 'Deixa de ter: ' + sai.join(' • ') + '. ' : '') + (troca.length ? 'Precisa de outro responsável: ' + troca.join(' • ') + '. ' : '') +
+          'Desfazer o bloqueio não devolve essas funções. A participação no GC continua.';
+        gConfirmar('O que muda para a pessoa', txt, 'Continuar', sim, nao);
+      }, function () { sim(); });
+    }
     o.querySelector('#g2u-susp').addEventListener('click', function () {
       gPedirTexto({ texto: susp ? 'Motivo da reativação:' : 'Motivo da suspensão (a pessoa perde o acesso):', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) return; m = m.trim();   // PROMPT-1
-        var feito = !susp ? rpc('suspend_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m })
-          : (sp.conta ? rpc('reactivate_user_account_global', { p_user_account_id: id, p_reason: m }) : Promise.resolve())   // USUARIOS-32
-              .then(function () { if (sp.igreja) return rpc('reactivate_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m }); });
-        feito.then(function () { toast(susp ? 'Acesso reativado ✓' : 'Acesso suspenso.'); abrirUsuarios(); })
-          .catch(function (e) { toast(traduz(e), 5000, true); if (susp && sp.conta) abrirUsuarios(); });
+        var seguir = function () {
+          var feito = !susp ? rpc('suspend_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m })
+            : (sp.conta ? rpc('reactivate_user_account_global', { p_user_account_id: id, p_reason: m }) : Promise.resolve())   // USUARIOS-32
+                .then(function () { if (sp.igreja) return rpc('reactivate_user_account', { p_user_account_id: id, p_church_id: igrejaId(), p_reason: m }); });
+          feito.then(function () { toast(susp ? 'Acesso reativado ✓' : 'Acesso suspenso.'); abrirUsuarios(); })
+            .catch(function (e) { toast(traduz(e), 5000, true); if (susp && sp.conta) abrirUsuarios(); });
+        };
+        if (susp) seguir(); else confirmarPerdas(null, seguir);
       });
     });
     o.querySelector('#g2u-senha').addEventListener('click', function () { abrirSenhaTemp(x); });   // SENHA-TEMP-1
@@ -916,10 +930,13 @@
       var sel = ev.target; if (!sel.getAttribute('data-mod')) return;
       var mod = sel.getAttribute('data-mod'), atual = sel.getAttribute('data-atual');
       gPedirTexto({ texto: 'Motivo da alteração em "' + nomeModulo(mod) + '":', valor: '', erro: MOTIVO3 }).then(function (m) { if (m === null) { sel.value = atual; return; }   // PROMPT-1
-        sel.disabled = true;
-        rpc('v39_set_user_module_access', { p_church_id: igrejaId(), p_user_account_id: id, p_module_code: mod, p_mode: sel.value, p_reason: m.trim() })
-          .then(function () { toast('Acesso a ' + nomeModulo(mod) + ' atualizado ✓'); carregarMods(); })
-          .catch(function (e) { sel.value = atual; sel.disabled = false; toast(traduz(e), 5000, true); });
+        var seguir = function () {
+          sel.disabled = true;
+          rpc('v39_set_user_module_access', { p_church_id: igrejaId(), p_user_account_id: id, p_module_code: mod, p_mode: sel.value, p_reason: m.trim() })
+            .then(function () { toast('Acesso a ' + nomeModulo(mod) + ' atualizado ✓'); carregarMods(); })
+            .catch(function (e) { sel.value = atual; sel.disabled = false; toast(traduz(e), 5000, true); });
+        };
+        if (sel.value === 'bloquear') confirmarPerdas(mod, seguir, function () { sel.value = atual; }); else seguir();
       });
     });
     /* USUARIOS-7 (JORNADA_1): a jornada (perfil principal) diz o nível e o alcance; as funções e ministérios dizem os módulos.
