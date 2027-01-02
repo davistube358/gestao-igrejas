@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'no
 import path from 'node:path';
 import { RAIZ } from './cdp.mjs';
 import { PARTES, PROBLEMAS } from './roteiro.mjs';
+import { publicar } from '../indice_ajuda.mjs';
 
 const PRIV = process.argv[2];
 const passos = JSON.parse(readFileSync(path.join(PRIV, 'telas', 'passos.json'), 'utf8'));
@@ -62,11 +63,6 @@ writeFileSync(path.join(AJ, 'ajuda.css'), `body{background:var(--g-canvas);color
 .aj-passos figcaption{font-size:14px;line-height:1.45;margin-top:8px}
 `);
 
-writeFileSync(path.join(AJ, 'index.html'), pagina('Ajuda', '../../', '../', `<h1 class="g-h1">Ajuda</h1>
-<p class="aj-sub">Treinamento do 2Gather, módulo por módulo.</p>
-<div class="g-card"><h2 class="g-h3">Kids</h2><p class="aj-sub">Configuração, equipe, escala, cadastro das crianças, entrada, retirada e atualização de dados.</p>
-<a class="g-btn g-btn--primary" href="kids/index.html">Abrir o tutorial</a></div>`));
-
 writeFileSync(path.join(K, 'index.html'), pagina('Tutorial do Kids', '../../../', '../../', `<h1 class="g-h1">Módulo Kids</h1>
 <p class="aj-sub">Do ministério configurado à entrega das crianças. As telas mostram pessoas e dados fictícios; o círculo destacado mostra onde tocar.</p>
 <div class="aj-acoes"><a class="g-btn g-btn--primary" href="tutorial-kids.pdf" download>Baixar o PDF</a><a class="g-btn g-btn--outline" href="#problemas">Problemas comuns</a><a class="g-btn g-btn--outline" href="../index.html">Outros tutoriais</a></div>
@@ -76,32 +72,10 @@ ${videos.length ? `<div class="aj-acoes">${videos.map(v => `<a class="g-btn g-bt
 ${caps.map(c => `<section id="c${c.n}"><h2 class="g-h2">${c.n}. ${esc(c.t)}</h2><p class="aj-sub">${esc(PARTES[c.parte].t)} · Quem faz: ${esc(c.quem)}</p><p><b>Objetivo:</b> ${esc(c.obj)}</p><div class="aj-passos">${c.passos.map(p => `<figure><img loading="lazy" width="520" height="1126" alt="Tela do passo ${p.n}" src="img/${p.arq.replace('.png', '.jpg')}"><figcaption><b>${p.n}.</b> ${esc(p.txt)}</figcaption></figure>`).join('')}</div><p><b>Resultado:</b> ${esc(c.fim)}</p></section>`).join('\n')}`));
 /* índice que a barra de busca do app consulta (ajuda/indice.js) */
 const CHAVES = { 1: 'kids ministerio inicio abas', 2: 'criar novo ministerio', 3: 'configurar sala idade capacidade funcao', 4: 'equipe time voluntario incluir adicionar', 5: 'restricao junto limite', 6: 'escala gerar publicar automatica', 7: 'ajustar trocar professor avisar confirmacao', 8: 'inicio minhas escalas', 9: 'perfil indisponivel indisponibilidade folga viagem dia', 10: 'responder aceitar recusar troca confirmar escala', 11: 'cadastrar crianca filho familia responsavel foto autorizacao', 12: 'entrada chegada chegou codigo etiqueta checkin', 13: 'mensagem chamar responsavel trocar sala culto', 14: 'saida sair retirada retirar entregar buscar codigo perdeu etiqueta', 15: 'atualizar dados foto autorizacao vencida qrcode telefone completou anos' };
-const indice = [
+const itens = [
   ...caps.map(c => ({ t: c.t, d: 'Ver o passo a passo · Kids', url: `ajuda/kids/index.html#c${c.n}`, k: CHAVES[c.n] || c.t })),
   ...PROBLEMAS.map(([q]) => ({ t: q, d: 'Problema comum · Kids', url: 'ajuda/kids/index.html#problemas', k: q }))
 ];
-writeFileSync(path.join(AJ, 'indice.js'), `/* Gerado por docs/tutorial/kids/ajuda.mjs. A barra de busca do app consulta este índice (nada é enviado). */
-(function (g) {
-  var ITENS = ${JSON.stringify(indice.map(i => ({ m: 'ministerios', ...i })))};
-  var VAZIAS = ' quero queria gostaria preciso como onde posso consigo fazer faco para pra um uma o a os as de da do das dos no na em meu minha e ou que me eu por com nao esta ';
-  var GERAIS = ' kids crianca criancas ministerio cadastrar cadastro ';
-  var AJUDA = ' ajuda tutorial duvida duvidas aprender manual ';
-  function limpa(s) { return String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w && VAZIAS.indexOf(' ' + w + ' ') < 0; }); }
-  function igual(a, b) { return a === b || (a.length > 3 && b.length > 3 && a.slice(0, 5) === b.slice(0, 5)); }
-  /** até 3 capítulos ou problemas para a frase digitada */
-  function buscar(q) {
-    var ws = limpa(q), pede = false;
-    ws = ws.filter(function (w) { if (AJUDA.indexOf(' ' + w + ' ') < 0) return true; pede = true; return false; });
-    var achados = ITENS.map(function (it, i) {
-      var ks = limpa(it.k), n = 0;
-      ws.forEach(function (w) { if (ks.some(function (k) { return igual(w, k); })) n += GERAIS.indexOf(' ' + w + ' ') < 0 ? 2 : 1; });
-      return { n: n, i: i, it: it };
-    }).filter(function (x) { return x.n > 1; }).sort(function (a, b) { return b.n - a.n || a.i - b.i; });
-    if (achados.length) return achados.filter(function (x) { return x.n >= achados[0].n - 1; }).slice(0, 3).map(function (x) { return x.it; });
-    var kids = ws.some(function (w) { return ' kids crianca criancas '.indexOf(' ' + w + ' ') >= 0; });
-    return pede || kids ? [{ m: 'ministerios', t: 'Tutorial do Kids', d: 'Ver o passo a passo completo', url: 'ajuda/kids/index.html' }] : [];
-  }
-  g.G2_AJUDA = { buscar: buscar };
-})(typeof window !== 'undefined' ? window : globalThis);
-`);
+publicar('kids', { ordem: 1, nome: 'Kids', resumo: 'Configuração, equipe, escala, cadastro das crianças, entrada, retirada e atualização de dados.',
+  modulos: ['ministerios'], nomes: 'kids crianca criancas', gerais: 'kids crianca criancas ministerio cadastrar cadastro', itens }, pagina);
 console.log('ajuda ok:', passos.length, 'passos,', caps.length, 'capítulos');

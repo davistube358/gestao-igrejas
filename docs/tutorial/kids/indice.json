@@ -1,0 +1,168 @@
+{
+ "ordem": 1,
+ "nome": "Kids",
+ "resumo": "Configuração, equipe, escala, cadastro das crianças, entrada, retirada e atualização de dados.",
+ "modulos": [
+  "ministerios"
+ ],
+ "nomes": "kids crianca criancas",
+ "gerais": "kids crianca criancas ministerio cadastrar cadastro",
+ "itens": [
+  {
+   "t": "Onde fica e o que tem no Kids",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c1",
+   "k": "kids ministerio inicio abas"
+  },
+  {
+   "t": "Criar o ministério",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c2",
+   "k": "criar novo ministerio"
+  },
+  {
+   "t": "Configurar o ministério",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c3",
+   "k": "configurar sala idade capacidade funcao"
+  },
+  {
+   "t": "Montar a equipe",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c4",
+   "k": "equipe time voluntario incluir adicionar"
+  },
+  {
+   "t": "Informar as restrições de cada um",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c5",
+   "k": "restricao junto limite"
+  },
+  {
+   "t": "Gerar e publicar a escala",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c6",
+   "k": "escala gerar publicar automatica"
+  },
+  {
+   "t": "Acompanhar, ajustar e avisar",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c7",
+   "k": "ajustar trocar professor avisar confirmacao"
+  },
+  {
+   "t": "Seu Início no Kids",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c8",
+   "k": "inicio minhas escalas"
+  },
+  {
+   "t": "Seu perfil e os dias em que não pode",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c9",
+   "k": "perfil indisponivel indisponibilidade folga viagem dia"
+  },
+  {
+   "t": "Responder à escala",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c10",
+   "k": "responder aceitar recusar troca confirmar escala"
+  },
+  {
+   "t": "Cadastrar a criança",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c11",
+   "k": "cadastrar crianca filho familia responsavel foto autorizacao"
+  },
+  {
+   "t": "Entrada",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c12",
+   "k": "entrada chegada chegou codigo etiqueta checkin"
+  },
+  {
+   "t": "Durante o culto",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c13",
+   "k": "mensagem chamar responsavel trocar sala culto"
+  },
+  {
+   "t": "Saída (retirada)",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c14",
+   "k": "saida sair retirada retirar entregar buscar codigo perdeu etiqueta"
+  },
+  {
+   "t": "Manter os dados em dia",
+   "d": "Ver o passo a passo · Kids",
+   "url": "ajuda/kids/index.html#c15",
+   "k": "atualizar dados foto autorizacao vencida qrcode telefone completou anos"
+  },
+  {
+   "t": "A criança aparece como \"entrada travada\"",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "A criança aparece como \"entrada travada\""
+  },
+  {
+   "t": "O responsável perdeu o código",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "O responsável perdeu o código"
+  },
+  {
+   "t": "Quem veio buscar não aparece na saída",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "Quem veio buscar não aparece na saída"
+  },
+  {
+   "t": "O responsável ainda não tem cadastro",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "O responsável ainda não tem cadastro"
+  },
+  {
+   "t": "A criança está na sala errada",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "A criança está na sala errada"
+  },
+  {
+   "t": "Apareceu o botão de enviar o código ou o aviso de saída",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "Apareceu o botão de enviar o código ou o aviso de saída"
+  },
+  {
+   "t": "O WhatsApp da igreja não está conectado",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "O WhatsApp da igreja não está conectado"
+  },
+  {
+   "t": "Não consigo escalar um voluntário",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "Não consigo escalar um voluntário"
+  },
+  {
+   "t": "A equipe não recebeu a escala",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "A equipe não recebeu a escala"
+  },
+  {
+   "t": "A troca de escala não valeu",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "A troca de escala não valeu"
+  },
+  {
+   "t": "A criança completou 12 anos",
+   "d": "Problema comum · Kids",
+   "url": "ajuda/kids/index.html#problemas",
+   "k": "A criança completou 12 anos"
+  }
+ ]
+}
