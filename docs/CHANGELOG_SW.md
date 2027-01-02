@@ -5,6 +5,7 @@ Lista da mais nova para a mais antiga. Cada linha é um valor de `VERSAO` (sem o
 **A cada release:** troque a `VERSAO` no `app/sw.js` e adicione a versão que saiu no topo desta lista. No `sw.js` fica só a versão atual e a anterior.
 
 Até 17/12/2026 este histórico ficava num comentário de uma única linha no `sw.js` (~40 mil caracteres), lido inteiro sempre que um agente abria o arquivo.
+- bloqfunc1 · BLOQ-FUNCOES-1 (antes de suspender ou bloquear, mostra o que a pessoa deixa de fazer).
 - agendageral1 · AGENDA-GERAL-1 (agenda da igreja sem os eventos internos dos ministérios).
 - comulti1 · COM-MULTI-1 (várias formas no mesmo envio; salvar o evento e programar as mensagens).
 - cultofecha1 · CULTO-FECHA-1 (fechamento do culto no cartão e no Início).
