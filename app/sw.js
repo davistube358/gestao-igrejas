@@ -3,7 +3,7 @@
    - Arquivos do app (HTML/JS/CSS/config) sempre buscados na internet primeiro, sem cache HTTP.
    - Sem internet: usa a última cópia guardada.
    - Pré-cache tolerante: um arquivo ausente não impede a instalação da versão nova. */
-var VERSAO = '2gather-v39-ajudagc2';   // AJUDA-GC-2 (vídeos do tutorial do GC na Ajuda). Antes: ajudagc1 · AJUDA-GC-1 (tutorial do GC na Ajuda e na busca).
+var VERSAO = '2gather-v39-finexport1b';   // FIN-EXPORT-1B (natureza Neutra no arquivo do plano de contas). Antes: ajudagc2 · AJUDA-GC-2 (vídeos do tutorial do GC na Ajuda).
 var PRECACHE = ['./', './index.html', './manifest.webmanifest', './kids/', './kids/index.html', './manifest-kids.webmanifest', './kids/porta.js', './kids/img/carregando.webp', './app_v39_kids_marca.js', './app_v39_kids_primeiro.js', './app_v39_licenca.js', '../design/kids.css', './config.js', './app.js', './icons/icon-192.png', './icons/favicon.svg', '../design/tokens.css', '../design/legacy.css', '../design/tema.css', '../design/nav.css', '../design/inicio.css'];
 
 self.addEventListener('install', function (e) {
