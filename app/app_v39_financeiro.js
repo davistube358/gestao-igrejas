@@ -2781,7 +2781,7 @@ function itensAbertos(f) {
         return '<div class="row g2f-mv"><span class="g2f-ri pri">' + ic(a.tipo === 'cash' ? 'cash' : 'bank') + '</span><div class="info"><div class="nm">' + esc(a.nome) + (a.status !== 'active' ? ' ' + pill('inativa', 'cinza') : '') + '</div>' +
           '<div class="sb">' + esc([ROT.conta[a.tipo] || a.tipo, a.banco, a.agencia ? 'ag. ' + a.agencia : '', a.numero ? 'c/c ' + a.numero : ''].filter(Boolean).join(' · ')) + '</div></div>' +
           '<div class="g2f-amt">' + (a.saldoInicial ? '<span class="g2f-mut">saldo inicial ' + esc(brl(a.saldoInicial.valor)) + ' em ' + esc(dataBR(a.saldoInicial.data)) + '</span>' : pill('sem saldo inicial', 'amarelo')) + '</div>' +
-          '<div class="g2f-acts">' + bt('editConta', a.id, 'Editar', 'sec') + (!a.saldoInicial && tes() ? bt('saldoIni', a.id, 'Saldo inicial') : '') + (a.saldoInicial && tes() ? bt('saldoAlt', a.id, 'Alterar saldo inicial', 'sec') : '') + '</div></div>';
+          '<div class="g2f-acts">' + bt('editConta', a.id, 'Editar', 'sec') + bt('codConta', a.id, 'Código contábil', 'sec') + (!a.saldoInicial && tes() ? bt('saldoIni', a.id, 'Saldo inicial') : '') + (a.saldoInicial && tes() ? bt('saldoAlt', a.id, 'Alterar saldo inicial', 'sec') : '') + '</div></div>';
       }).join('') || '<div class="g-empty">Nenhuma conta.</div>') + '</div>';
     }
     if (pode('financial.categories.manage') && ve('plano')) {
@@ -2811,6 +2811,60 @@ function itensAbertos(f) {
       { k: 'banco', l: 'Banco', v: a.banco }, { k: 'agencia', l: 'Agência', v: a.agencia }, { k: 'numero', l: 'Número da conta', v: a.numero }, { k: 'pix', l: 'Chave PIX', v: a.pix },
       { k: 'status', l: 'Situação', t: 'select', o: [['active', 'Ativa'], ['inactive', 'Inativa']], v: a.status || 'active', vazio: false }, { k: 'obs', l: 'Observação', t: 'textarea', v: a.obs }
     ], 'Salvar', function (v) { return rpc('v39_fin_save_account', C({ p_id: a.id || null, p_payload: Object.assign({ abertaEm: a.abertaEm || null }, v) })).then(function () { return 'Conta salva.'; }); });
+  }
+  /* FIN-EXPORT-1: exportação para o contador (livro caixa em regime de caixa). Depende do sql/FIN_EXPORT_1. */
+  function erroExport(e) {
+    if (e && (e.code === 'PGRST202' || e.code === '42883')) throw new Error('A exportação para o contador ainda não foi ativada no banco.');
+    throw e;
+  }
+  function numCsv(v) { return num(v).toFixed(2).replace('.', ','); }
+  function baixarCsv(nome, lin) {
+    var b = new Blob(['\ufeff' + lin.map(function (r) { return r.map(csvTxt).join(';'); }).join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = nome; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function csvContador(d, arquivo) {
+    var ent = d.entidade || {}, per = d.periodo || {}, linhas = d.linhas || [], contas = d.contas || [], nome = (d.previa ? 'previa_' : '') + String(per.de).slice(0, 10) + '_a_' + String(per.ate).slice(0, 10) + '.csv';
+    var soma = {}; linhas.forEach(function (x) { soma[x.contaId] = arr2(num(soma[x.contaId]) + num(x.valor)); });
+    var abertas = contas.filter(function (k) { return Math.abs(arr2(num(k.saldoAnterior) + num(soma[k.id]) - num(k.saldoFinal))) > 0.004; });
+    var caminho = {}; (d.plano || []).forEach(function (x) { caminho[x.id] = x.caminho; });
+    if (arquivo === 'plano') {
+      var l = [['PLANO DE CONTAS'], ['Codigo no contador', 'Conta no 2Gather', 'Natureza']];
+      (d.plano || []).forEach(function (x) { l.push([x.codigo, x.caminho || x.nome, x.natureza === 'income' ? 'Receita' : x.natureza === 'expense' ? 'Despesa' : x.natureza]); });
+      l.push([], ['CONTAS FINANCEIRAS E CONFERENCIA'], ['Codigo no contador', 'Conta', 'Saldo anterior', 'Movimento', 'Saldo final', 'Confere']);
+      contas.forEach(function (k) { l.push([k.codigo, k.nome, numCsv(k.saldoAnterior), numCsv(soma[k.id]), numCsv(k.saldoFinal), abertas.indexOf(k) < 0 ? 'sim' : 'NAO']); });
+      baixarCsv('plano_e_conferencia_' + nome, l);
+    } else {
+      baixarCsv('lancamentos_' + nome, [['Identificador', 'Data', 'Entidade', 'CNPJ', 'Tipo', 'Valor', 'Codigo contabil', 'Conta contabil', 'Codigo da conta financeira', 'Conta financeira', 'Historico', 'Favorecido', 'Forma', 'Comprovante', 'Conciliado', 'Estorno de']].concat(linhas.map(function (x) {
+        return [x.id, dataBR(x.data), ent.nome, ent.cnpj, x.tipo, numCsv(x.valor), x.codigo, caminho[x.categoriaId] || '', x.codigoConta, x.conta, x.historico, x.favorecido, x.forma, x.comprovante ? 'sim' : 'nao', x.conciliado ? 'sim' : 'nao', x.estornoDe || ''];
+      })));
+    }
+    var avisos = [];
+    if (d.previa) avisos.push('há mês aberto no período (prévia)');
+    var sc = linhas.filter(function (x) { return x.categoriaId && !x.codigo; }).length; if (sc) avisos.push(sc + ' linha(s) sem código contábil');
+    var scc = contas.filter(function (k) { return !k.codigo; }).length; if (scc) avisos.push(scc + ' conta(s) financeira(s) sem código');
+    var sd = linhas.filter(function (x) { return x.historico === 'Fatura de cartão sem detalhamento'; }).length; if (sd) avisos.push(sd + ' valor(es) de fatura sem detalhamento');
+    if (abertas.length) avisos.push('o saldo NÃO confere em: ' + abertas.map(function (k) { return k.nome; }).join(', '));
+    toast(linhas.length + ' lançamento(s) exportado(s)' + (avisos.length ? '. Atenção: ' + avisos.join('; ') : '') + '.', avisos.length ? 9000 : 3500);
+  }
+  function formContador() {
+    var ym = S.ano + '-' + pad(S.mes);
+    form('Exportar para o contador', [
+      { t: 'info', l: 'Livro caixa em regime de caixa: cada valor entra na data em que o dinheiro se moveu; a compra no cartão entra no pagamento da fatura. Nomes de doadores não saem no arquivo.' },
+      { k: 'de', l: 'De', t: 'date', v: S.relMes ? ym + '-01' : S.ano + '-01-01', req: true }, { k: 'ate', l: 'Até', t: 'date', v: S.relMes ? ymFim(ym) : S.ano + '-12-31', req: true },
+      { k: 'arquivo', l: 'Arquivo', t: 'select', o: [['lanc', 'Lançamentos'], ['plano', 'Plano de contas e conferência de saldos']], v: 'lanc', vazio: false }
+    ], 'Baixar CSV', function (v) {
+      if (v.ate < v.de) return Promise.reject(new Error('A data final é anterior à inicial.'));
+      return rpc('v39_fin_export_contabil', C({ p_de: v.de, p_ate: v.ate })).catch(erroExport).then(function (d) { csvContador(d || {}, v.arquivo); return false; });
+    });
+  }
+  function formCodigoConta(a) {
+    if (!a) return Promise.resolve();
+    return rpc('v39_fin_export_contabil', C({ p_de: hoje(), p_ate: hoje() })).catch(erroExport).then(function (d) {
+      var k = ((d && d.contas) || []).filter(function (x) { return x.id === a.id; })[0] || {};
+      form('Código contábil · ' + a.nome, [{ k: 'codigo', l: 'Código desta conta no sistema do contador', v: k.codigo || '' }], 'Salvar',
+        function (v) { return rpc('v39_fin_account_code_set', C({ p_account: a.id, p_code: v.codigo })).then(function () { return 'Código salvo.'; }); });
+    }).catch(function (e) { toast(e.message || 'Não foi possível abrir o código da conta.'); });
   }
   function formCat(c, novoGrupo) {
     c = c || {}; var fixa = !!c.sistema, grupo0 = c.id ? !!c.grupo : !!novoGrupo;
@@ -2988,7 +3042,7 @@ function itensAbertos(f) {
       Promise.all((S.relMes ? [S.mes] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).map(function (m) { return rpc('v39_fin_overview', C({ p_year: S.ano, p_month: m })).catch(function () { return null; }); }))]).then(function (rr) {
       var x = rr[0], saldoHoje = rr[1] ? saldoDe(rr[1]) : null, ovs = rr[4] || []; CAMPS = rr[3] || [];
       var p = x.periodo || {}, r = x.resultado || {}, f = x.fluxo || {}, tit = (S.relMes ? MESES[S.mes - 1] + '/' : 'Ano ') + S.ano;
-      var h = '<div class="g2f-tool g2f-noprint"><select data-c="relMes" style="flex:1 1 180px"><option value="1"' + (S.relMes ? ' selected' : '') + '>Mês selecionado</option><option value="0"' + (!S.relMes ? ' selected' : '') + '>Ano inteiro</option></select>' + btn('imprimir', 'Imprimir / PDF', 'file', 'g2f-soft') + '</div>';
+      var h = '<div class="g2f-tool g2f-noprint"><select data-c="relMes" style="flex:1 1 180px"><option value="1"' + (S.relMes ? ' selected' : '') + '>Mês selecionado</option><option value="0"' + (!S.relMes ? ' selected' : '') + '>Ano inteiro</option></select>' + btn('imprimir', 'Imprimir / PDF', 'file', 'g2f-soft') + btn('expContador', 'Para o contador', 'dl', 'g2f-soft') + '</div>';
       h += '<div class="g-card"><h3>' + esc(x.entidade || 'Igreja') + ' — Relatório financeiro ' + esc(tit) + '</h3><div class="g2f-mut">' + (x.documento ? 'CNPJ ' + esc(x.documento) + ' · ' : '') + 'Período ' + dataBR(p.inicio) + ' a ' + dataBR(p.fim) + ' · ' + (p.definitivo ? 'meses fechados (definitivo)' : 'PRÉVIA: há mês aberto no período') + ' · gerado em ' + esc(new Date(p.geradoEm || Date.now()).toLocaleString('pt-BR')) + '</div></div>';
       var kP = S.ano + '-' + pad(S.mes), d1 = S.relMes ? kP + '-01' : S.ano + '-01-01', d2 = S.relMes ? ymFim(kP) : S.ano + '-12-31', livroP = [];
       ovs.forEach(function (o) { if (o && o.livro) livroP = livroP.concat(o.livro); });
@@ -3489,6 +3543,8 @@ function itensAbertos(f) {
             { k: 'pag', l: 'Quem aprovou não pode pagar', t: 'check', v: !!g.pagadorNaoAprova }].concat(g.comprovanteContagem == null ? [] : [{ k: 'cmp', l: 'Exigir comprovante da contagem de culto e GC', t: 'check', v: !!g.comprovanteContagem }]), 'Salvar',
             function (x) { return rpc('v39_fin_rules_save', C({ p: { segundaAcimaDe: x.lim || null, pagadorNaoAprova: !!x.pag, comprovanteContagem: x.cmp } })).then(function () { return 'Regras salvas.'; }); });
         }, function (e) { toast(traduz(e)); });
+      case 'expContador': return formContador();
+      case 'codConta': return umaVez(b, function () { return formCodigoConta(achar(S.cat.contas, v)); });
       case 'novaConta': return formConta(null);
       case 'editConta': return formConta(achar(S.cat.contas, v));
       case 'saldoAlt': {
