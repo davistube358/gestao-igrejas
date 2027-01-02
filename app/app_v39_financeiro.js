@@ -2830,7 +2830,7 @@ function itensAbertos(f) {
     var caminho = {}; (d.plano || []).forEach(function (x) { caminho[x.id] = x.caminho; });
     if (arquivo === 'plano') {
       var l = [['PLANO DE CONTAS'], ['Codigo no contador', 'Conta no 2Gather', 'Natureza']];
-      (d.plano || []).forEach(function (x) { l.push([x.codigo, x.caminho || x.nome, x.natureza === 'income' ? 'Receita' : x.natureza === 'expense' ? 'Despesa' : x.natureza]); });
+      (d.plano || []).forEach(function (x) { l.push([x.codigo, x.caminho || x.nome, x.natureza === 'income' ? 'Receita' : x.natureza === 'expense' ? 'Despesa' : x.natureza === 'neutral' ? 'Neutra' : x.natureza]); });
       l.push([], ['CONTAS FINANCEIRAS E CONFERENCIA'], ['Codigo no contador', 'Conta', 'Saldo anterior', 'Movimento', 'Saldo final', 'Confere']);
       contas.forEach(function (k) { l.push([k.codigo, k.nome, numCsv(k.saldoAnterior), numCsv(soma[k.id]), numCsv(k.saldoFinal), abertas.indexOf(k) < 0 ? 'sim' : 'NAO']); });
       baixarCsv('plano_e_conferencia_' + nome, l);
