@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>2Gather Kids: controle de crianças no culto para o ministério infantil · 2Gather</title>
-<meta name="description" content="Chega de ficha de papel: entrada com foto, código de retirada, alergias à vista e escala de voluntários para o ministério infantil da sua igreja.">
+<title>2Gather Kids: check-in infantil para o ministério infantil da igreja</title>
+<meta name="description" content="Check-in infantil para igrejas: entrada com foto, código de retirada, alergias à vista e escala de voluntários. Parte do 2Gather, sistema para igrejas e células.">
 <link rel="canonical" href="https://2gather.app.br/controle-kids-igreja">
 <meta name="theme-color" content="#F7F6F2"><!-- ds-exception: meta theme-color não lê variável CSS (valor = --g-canvas) -->
-<meta property="og:title" content="2Gather Kids: controle de crianças no culto para o ministério infantil · 2Gather">
-<meta property="og:description" content="Chega de ficha de papel: entrada com foto, código de retirada, alergias à vista e escala de voluntários para o ministério infantil da sua igreja.">
+<meta property="og:title" content="2Gather Kids: check-in infantil para o ministério infantil da igreja">
+<meta property="og:description" content="Check-in infantil para igrejas: entrada com foto, código de retirada, alergias à vista e escala de voluntários. Parte do 2Gather, sistema para igrejas e células.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://2gather.app.br/controle-kids-igreja">
 <meta property="og:image" content="https://2gather.app.br/kids/capa.jpg">
@@ -263,7 +263,7 @@ main{overflow-x:clip}
 .k-trilha li{background:var(--g-surface);border-radius:var(--g-r-xl);padding:28px 20px;box-shadow:var(--g-shadow-lg)}
 .k-trilha li:nth-child(1) .g-step__n{background:var(--g-coral);color:var(--g-on-coral)}.k-trilha li:nth-child(2) .g-step__n{background:var(--k-sol);color:var(--g-ink)}.k-trilha li:nth-child(3) .g-step__n{background:var(--k-uva);color:var(--g-surface)}
 .k-faq .g-card{border-radius:var(--g-r-xl);border-left:8px solid var(--k-sol)}
-.k-faq .g-card:nth-child(2){border-left-color:var(--k-rosa)}.k-faq .g-card:nth-child(3){border-left-color:var(--k-ceu)}.k-faq .g-card:nth-child(4){border-left-color:var(--k-menta)}
+.k-faq .g-card:nth-child(2){border-left-color:var(--k-rosa)}.k-faq .g-card:nth-child(3){border-left-color:var(--k-ceu)}.k-faq .g-card:nth-child(4){border-left-color:var(--k-menta)}.k-faq .g-card:nth-child(5){border-left-color:var(--k-sol)}.k-faq .g-card:nth-child(6){border-left-color:var(--k-rosa)}
 .s-final{background:var(--k-ceu);color:var(--g-ink)}
 .s-final h2,.s-final p{color:var(--g-ink)}
 .s-final .g-btn--outline{background:var(--g-surface);color:var(--g-ink);border-color:var(--g-surface)}
@@ -384,12 +384,13 @@ main :is(h1,h2,h3,#_),.k-selo,.k-preco__valor,.k-preco__de{font-family:var(--k-f
 .k-barra.fora{display:none}
 @media(max-width:640px){.k-planos,.k-inclui{grid-template-columns:1fr}.k-plano--anual{order:-1}.k-planos{margin-top:var(--g-s6)}.k-v2{display:none}.k-v1{left:auto;right:16px;top:20px;width:40px}}
 </style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Como funciona o check-in infantil?","acceptedAnswer":{"@type":"Answer","text":"A equipe registra a entrada da criança pelo celular, com foto, e o responsável recebe um código. Na saída, a criança é entregue com esse código a quem está autorizado."}},{"@type":"Question","name":"E se o responsável perder o código?","acceptedAnswer":{"@type":"Answer","text":"A equipe escolhe a criança, confere o rosto de quem veio buscar pela foto e informa o motivo. A entrega fica marcada como feita sem código."}},{"@type":"Question","name":"Avó ou tio podem buscar a criança?","acceptedAnswer":{"@type":"Answer","text":"Sim, se estiverem na ficha como autorizados, com foto e mais de 12 anos."}},{"@type":"Question","name":"Precisa de computador?","acceptedAnswer":{"@type":"Answer","text":"Não. A equipe usa o celular. As etiquetas, de 62 × 29 mm, pedem uma impressora."}},{"@type":"Question","name":"Como ficam os dados de saúde?","acceptedAnswer":{"@type":"Answer","text":"Alergias, doenças e medicamentos ficam cifrados, e cada abertura é registrada."}},{"@type":"Question","name":"Há cobrança por criança?","acceptedAnswer":{"@type":"Answer","text":"Não. Os planos são por igreja, sem cobrança por criança e sem cobrança por check-in."}}]}</script>
 </head>
 <body>
 
 <header class="s-nav">
   <div class="s-wrap">
-    <a class="k-logo" href="./" aria-label="2Gather Kids, início"><img src="kids/logo.png" alt="2Gather Kids" width="600" height="112"></a>
+    <a class="k-logo" href="./" aria-label="2Gather Kids, início"><img src="kids/logo.webp" alt="2Gather Kids" width="600" height="112"></a>
     <div class="s-cta" style="margin-left:auto"><a class="g-btn g-btn--primary" href="app/">Entrar no app</a></div>
   </div>
 </header>
@@ -399,10 +400,10 @@ main :is(h1,h2,h3,#_),.k-selo,.k-preco__valor,.k-preco__de{font-family:var(--k-f
   <section class="k-hero"><img class="k-giz k-giz1" src="kids/estrela-amarela.png" alt="" aria-hidden="true"><img class="k-giz k-giz2" src="kids/nuvem-rosa.png" alt="" aria-hidden="true"><img class="k-giz k-giz3" src="kids/estrela-rosa.png" alt="" aria-hidden="true"><img class="k-giz k-giz4" src="kids/brilho.png" alt="" aria-hidden="true"><img class="k-giz k-giz5" src="kids/nuvem-rosa.png" alt="" aria-hidden="true"><img class="k-giz k-giz6" src="kids/estrela-amarela.png" alt="" aria-hidden="true">
     <div class="s-wrap">
       <div class="k-entra">
-        <img class="k-simbolo" src="kids/simbolo.png" alt="" width="560" height="564" aria-hidden="true">
+        <img class="k-simbolo" src="kids/simbolo.webp" alt="" width="560" height="564" aria-hidden="true">
         <span class="k-selo">Aprender e brincar juntos</span>
         <h1>Enquanto você adora,<br>seus filhos aprendem <em>em segurança</em>.</h1>
-        <p>Chega de ficha de papel e de dúvida na porta. Entrada com foto, alergias à vista e retirada com código, no celular da sua equipe.</p>
+        <p>Check-in infantil com foto, alergias à vista e retirada com código, no celular da sua equipe.</p>
         <div class="s-acoes"><a class="g-btn g-btn--primary g-btn--lg k-pulsa" href="#contato">Quero saber mais <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="g-btn g-btn--outline g-btn--lg k-claro" href="#dores">Ver o que resolve</a></div>
         <div class="k-pontos" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
@@ -420,7 +421,7 @@ main :is(h1,h2,h3,#_),.k-selo,.k-preco__valor,.k-preco__de{font-family:var(--k-f
 
   <section id="dores" class="s-sec">
     <div class="s-wrap">
-      <div class="s-tit k-anima"><img class="k-mascote" src="kids/curioso.png" alt="" width="96" height="96" loading="lazy"><span class="g-eyebrow">Problema → solução</span><h2>Seu domingo já passou por isso?</h2><p>Toque em uma situação e veja como o app responde.</p></div>
+      <div class="s-tit k-anima"><img class="k-mascote" src="kids/curioso.webp" alt="" width="96" height="96" loading="lazy"><span class="g-eyebrow">Problema → solução</span><h2>Seu domingo já passou por isso?</h2><p>Toque em uma situação e veja como o app responde.</p></div>
       <div class="k-mostra">
         <div class="k-abas"><button type="button" class="k-aba ativa" data-i="0" aria-pressed="true"><span class="k-fala">“Quem é essa moça que veio buscar o Pedro?”</span><span class="k-resp"><b>Só retira quem está autorizado</b>Na saída, a equipe digita o código e vê o rosto de cada pessoa autorizada antes de entregar.<img class="k-mini" src="app/ajuda/kids/img/p086.jpg" alt="Retirada com código e fotos das pessoas autorizadas" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button><button type="button" class="k-aba" data-i="1" aria-pressed="false"><span class="k-fala">“Ninguém me avisou que ela tem alergia.”</span><span class="k-resp"><b>O alerta aparece na porta</b>O aviso de alergia salta na tela já na entrada e acompanha a criança na lista da sala.<img class="k-mini" src="app/ajuda/kids/img/p078.jpg" alt="Entrada com aviso de alergia" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button><button type="button" class="k-aba" data-i="2" aria-pressed="false"><span class="k-fala">“A autorização desse menino está em dia?”</span><span class="k-resp"><b>Pendência trava a entrada</b>Autorização e foto valem 12 meses. Venceu, o app avisa e diz exatamente o que falta.<img class="k-mini" src="app/ajuda/kids/img/p057.jpg" alt="Ficha com entrada travada e o que falta" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button><button type="button" class="k-aba" data-i="3" aria-pressed="false"><span class="k-fala">“Precisamos chamar a mãe no meio do culto.”</span><span class="k-resp"><b>Um toque e a mensagem vai</b>Textos prontos pelo WhatsApp da igreja, quando conectado, sem ninguém sair da sala.<img class="k-mini" src="app/ajuda/kids/img/p083.jpg" alt="Mensagem para o responsável com textos prontos" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button><button type="button" class="k-aba" data-i="4" aria-pressed="false"><span class="k-fala">“Sábado à noite e ainda falta professor.”</span><span class="k-resp"><b>A escala se monta sozinha</b>Ela respeita quem avisou que não pode. O líder revisa, publica e cada um confirma no celular.<img class="k-mini" src="app/ajuda/kids/img/p027.jpg" alt="Rascunho da escala automática" width="520" height="1125" loading="lazy"></span><i class="k-tempo"></i></button></div>
         <div class="k-tela"><div class="k-fone k-pilha"><img class="ativa" src="app/ajuda/kids/img/p086.jpg" alt="Retirada com código e fotos das pessoas autorizadas" width="520" height="1125" loading="lazy"><img class="" src="app/ajuda/kids/img/p078.jpg" alt="Entrada com aviso de alergia" width="520" height="1125" loading="lazy"><img class="" src="app/ajuda/kids/img/p057.jpg" alt="Ficha com entrada travada e o que falta" width="520" height="1125" loading="lazy"><img class="" src="app/ajuda/kids/img/p083.jpg" alt="Mensagem para o responsável com textos prontos" width="520" height="1125" loading="lazy"><img class="" src="app/ajuda/kids/img/p027.jpg" alt="Rascunho da escala automática" width="520" height="1125" loading="lazy"></div></div>
@@ -501,17 +502,19 @@ main :is(h1,h2,h3,#_),.k-selo,.k-preco__valor,.k-preco__de{font-family:var(--k-f
     <div class="s-wrap">
       <div class="s-tit k-anima"><h2>Perguntas que os líderes fazem</h2></div>
       <div class="k-faq">
+        <details class="g-card k-anima"><summary>Como funciona o check-in infantil?</summary><p>A equipe registra a entrada da criança pelo celular, com foto, e o responsável recebe um código. Na saída, a criança é entregue com esse código a quem está autorizado.</p></details>
         <details class="g-card k-anima"><summary>E se o responsável perder o código?</summary><p>A equipe escolhe a criança, confere o rosto de quem veio buscar pela foto e informa o motivo. A entrega fica marcada como feita sem código.</p></details>
         <details class="g-card k-anima"><summary>Avó ou tio podem buscar a criança?</summary><p>Sim, se estiverem na ficha como autorizados, com foto e mais de 12 anos.</p></details>
         <details class="g-card k-anima"><summary>Precisa de computador?</summary><p>Não. A equipe usa o celular. As etiquetas, de 62 × 29 mm, pedem uma impressora.</p></details>
         <details class="g-card k-anima"><summary>Como ficam os dados de saúde?</summary><p>Alergias, doenças e medicamentos ficam cifrados, e cada abertura é registrada.</p></details>
+        <details class="g-card k-anima"><summary>Há cobrança por criança?</summary><p>Não. Os planos são por igreja, sem cobrança por criança e sem cobrança por check-in.</p></details>
       </div>
     </div>
   </section>
 
   <section class="s-sec s-final">
     <div class="s-wrap k-anima">
-      <img class="k-mascote" src="kids/simbolo-lavanda.png" alt="" width="140" loading="lazy"><h2>No próximo culto, pais tranquilos e equipe segura.</h2>
+      <img class="k-mascote" src="kids/simbolo-lavanda.webp" alt="" width="140" loading="lazy"><h2>No próximo culto, pais tranquilos e equipe segura.</h2>
       <p>2Gather Kids faz parte do 2Gather: pessoas, células (GCs), cultos, escalas e financeiro no mesmo lugar.</p>
       <div id="contato" class="k-contato">
         <a class="g-btn g-btn--primary g-btn--lg" id="k-falar" href="https://wa.me/5516997347822?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20o%202Gather%20Kids." target="_blank" rel="noopener">Falar com a gente</a>
