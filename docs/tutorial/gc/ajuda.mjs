@@ -16,7 +16,8 @@ const PUB = { lider: ['Líder', 'tutorial-gc-lider.pdf', 'Lider'], disc: ['Disc�
 for (const [, pdf, arq] of Object.values(PUB)) copyFileSync(path.join(PRIV, `2Gather_Tutorial_GC_${arq}.pdf`), path.join(G, pdf));
 
 /* Endereço de cada vídeo no YouTube: preencher depois de subir; vazio = não mostra o botão. Chave = id do vídeo no roteiro. */
-const YOUTUBE = { L1: '', L2: '', L3: '', D1: '', D2: '' };
+const YOUTUBE = { L1: 'https://youtu.be/xSa6GtAErq8', L2: 'https://youtu.be/kUmYaYiJtj8', L3: 'https://youtu.be/Ic4n3m2KKUs',
+  D1: 'https://youtu.be/pYQMTWvwpZg', D2: 'https://youtu.be/OuaDRQ-U5r8', completo: 'https://youtu.be/w0WMxiLHLtc' };
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const logo = readFileSync(path.join(RAIZ, 'design', 'reference', 'dashboard.html'), 'utf8').match(/<a class="g-logo ".*?<\/a>/s)[0]
@@ -53,7 +54,7 @@ const botaoVideo = v => YOUTUBE[v.id] ? `<div class="aj-acoes"><a class="g-btn g
 
 writeFileSync(path.join(G, 'index.html'), pagina('Tutorial do GC', '../../../', '../../', `<h1 class="g-h1">Módulo GC</h1>
 <p class="aj-sub">Uma semana no GC Esperança, com o líder Rafael e o discípulo Daniel. As telas mostram pessoas e dados fictícios; o círculo destacado mostra onde tocar.</p>
-<div class="aj-acoes">${publicos.map(p => `<a class="g-btn g-btn--primary" href="#${p.pub}">${p.rotulo}</a>`).join('')}<a class="g-btn g-btn--outline" href="../index.html">Outros tutoriais</a></div>
+<div class="aj-acoes">${publicos.map(p => `<a class="g-btn g-btn--primary" href="#${p.pub}">${p.rotulo}</a>`).join('')}${YOUTUBE.completo ? `<a class="g-btn g-btn--outline" href="${YOUTUBE.completo}" target="_blank" rel="noopener">Vídeo completo</a>` : ''}<a class="g-btn g-btn--outline" href="../index.html">Outros tutoriais</a></div>
 ${publicos.map(p => `<section id="${p.pub}" class="g-card"><h2 class="g-h2">${p.rotulo}</h2>
 <div class="aj-acoes"><a class="g-btn g-btn--primary" href="${p.pdf}" download>Baixar o PDF</a><a class="g-btn g-btn--outline" href="#problemas-${p.pub}">Problemas comuns</a></div>
 ${p.vids.map(v => `<h3 class="aj-parte">${esc(v.t)}</h3>${botaoVideo(v)}<ol class="aj-ind">${p.caps.filter(c => c.v === v.id).map(c => `<li><a href="#c${c.i}">${c.n}. ${esc(c.t)}</a></li>`).join('')}</ol>`).join('')}</section>`).join('\n')}
