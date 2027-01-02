@@ -1,0 +1,211 @@
+{
+ "ordem": 2,
+ "nome": "GC",
+ "resumo": "Para o líder e para o discípulo: dados do GC, equipe, encontro, chamada, visitantes e quem faltou.",
+ "modulos": [
+  "chamada",
+  "gcs"
+ ],
+ "nomes": "gc gcs celula grupo",
+ "gerais": "gc gcs celula grupo encontro cadastrar cadastro",
+ "itens": [
+  {
+   "t": "Conheça sua tela",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c1",
+   "k": "gc inicio tela fila atencao barra menu configuracoes primeiro acesso"
+  },
+  {
+   "t": "Como o GC nasce",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c2",
+   "k": "gc criar novo gc grupo lider setor pastor supervisor"
+  },
+  {
+   "t": "Conferir os dados do GC",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c3",
+   "k": "gc editar dados gc endereco cep dia horario frequencia mudou"
+  },
+  {
+   "t": "Sua equipe",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c4",
+   "k": "gc equipe discipulo acesso liberar delegacao permissao colider"
+  },
+  {
+   "t": "Cadastrar quem já participa",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c5",
+   "k": "gc cadastrar pessoa participante membro novo lista whatsapp"
+  },
+  {
+   "t": "Criar o encontro e a escala",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c6",
+   "k": "gc criar agendar novo encontro escala funcoes louvor agenda"
+  },
+  {
+   "t": "Abrir o encontro",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c7",
+   "k": "gc abrir encontro tema pregador recados valores lembrete"
+  },
+  {
+   "t": "Fazer a chamada",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c8",
+   "k": "gc chamada presenca falta justificada marcar internet sincronizar"
+  },
+  {
+   "t": "Receber um visitante",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c9",
+   "k": "gc visitante novo primeira vez chamada boas vindas"
+  },
+  {
+   "t": "Encerrar e reabrir",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c10",
+   "k": "gc encerrar finalizar reabrir travado trava prazo 48 horas"
+  },
+  {
+   "t": "Evento do GC",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c11",
+   "k": "gc evento confraternizacao especial gc"
+  },
+  {
+   "t": "Quem faltou",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c12",
+   "k": "gc faltou falta ausente mensagem faltas"
+  },
+  {
+   "t": "A ponte para o Lar de Vida",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c13",
+   "k": "gc lar vida visita direcionar faltoso ponte"
+  },
+  {
+   "t": "Manter os dados em dia",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c14",
+   "k": "gc atualizar ficha dados pessoa situacao endereco telefone aniversario"
+  },
+  {
+   "t": "Acompanhar o GC",
+   "d": "Ver o passo a passo · GC · Líder",
+   "url": "ajuda/gc/index.html#c15",
+   "k": "gc acompanhar historico exportar relatorio frequencia indicadores"
+  },
+  {
+   "t": "\"... já está no GC ...\"",
+   "d": "Problema comum · GC · Líder",
+   "url": "ajuda/gc/index.html#problemas-lider",
+   "k": "gc \"... já está no GC ...\""
+  },
+  {
+   "t": "\"Já existe um encontro deste GC nesta data.\"",
+   "d": "Problema comum · GC · Líder",
+   "url": "ajuda/gc/index.html#problemas-lider",
+   "k": "gc \"Já existe um encontro deste GC nesta data.\""
+  },
+  {
+   "t": "Encontro travado (mais de 48 horas)",
+   "d": "Problema comum · GC · Líder",
+   "url": "ajuda/gc/index.html#problemas-lider",
+   "k": "gc Encontro travado (mais de 48 horas)"
+  },
+  {
+   "t": "Sumiu o botão de WhatsApp",
+   "d": "Problema comum · GC · Líder",
+   "url": "ajuda/gc/index.html#problemas-lider",
+   "k": "gc Sumiu o botão de WhatsApp"
+  },
+  {
+   "t": "Não acho o discípulo em Editar GC",
+   "d": "Problema comum · GC · Líder",
+   "url": "ajuda/gc/index.html#problemas-lider",
+   "k": "gc Não acho o discípulo em Editar GC"
+  },
+  {
+   "t": "Entrar no app",
+   "d": "Ver o passo a passo · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#c16",
+   "k": "gc entrar login senha acesso convite instalar"
+  },
+  {
+   "t": "Sua tela inicial",
+   "d": "Ver o passo a passo · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#c17",
+   "k": "gc inicio tela primeiro acesso barra menu"
+  },
+  {
+   "t": "Sua escala",
+   "d": "Ver o passo a passo · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#c18",
+   "k": "gc escala minha funcao aviso confirmar"
+  },
+  {
+   "t": "Consultar o GC",
+   "d": "Ver o passo a passo · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#c19",
+   "k": "gc consultar ver gc pessoas endereco dia"
+  },
+  {
+   "t": "Ajudar na chamada",
+   "d": "Ver o passo a passo · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#c20",
+   "k": "gc ajudar chamada presenca falta marcar discipulo"
+  },
+  {
+   "t": "Receber um visitante",
+   "d": "Ver o passo a passo · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#c21",
+   "k": "gc visitante novo primeira vez chamada boas vindas"
+  },
+  {
+   "t": "Ajudar quem faltou",
+   "d": "Ver o passo a passo · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#c22",
+   "k": "gc faltou falta ausente mensagem discipulo"
+  },
+  {
+   "t": "Sua casa no Lar de Vida",
+   "d": "Ver o passo a passo · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#c23",
+   "k": "gc casa lar vida anfitriao visita discipulo"
+  },
+  {
+   "t": "Posso alterar os dados do GC?",
+   "d": "Problema comum · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#problemas-disc",
+   "k": "gc Posso alterar os dados do GC?"
+  },
+  {
+   "t": "Não aparece \"+ Novo encontro\"",
+   "d": "Problema comum · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#problemas-disc",
+   "k": "gc Não aparece \"+ Novo encontro\""
+  },
+  {
+   "t": "\"Você pode editar este encontro só no horário dele\"",
+   "d": "Problema comum · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#problemas-disc",
+   "k": "gc \"Você pode editar este encontro só no horário dele\""
+  },
+  {
+   "t": "\"Visitante novo do GC só no horário do encontro\"",
+   "d": "Problema comum · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#problemas-disc",
+   "k": "gc \"Visitante novo do GC só no horário do encontro\""
+  },
+  {
+   "t": "Não vejo o GC no app",
+   "d": "Problema comum · GC · Discípulo ou voluntário",
+   "url": "ajuda/gc/index.html#problemas-disc",
+   "k": "gc Não vejo o GC no app"
+  }
+ ]
+}
